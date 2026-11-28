@@ -91,9 +91,9 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, try LyricSheetTests.fixture("songselect-amazing-grace"), at: NSRange(location: 0, length: 0))
         let verses = try LyricSheet.read(try LyricSheetTests.fixture("songselect-amazing-grace"), breaking: .paragraphs, words: .english).chunks
         XCTAssertEqual(rig.commands.last, try verses.enumerated().map { index, verse in
-            try insert(index + 1, verse.text, label: "Verse \(index + 1)", section: "Verse \(index + 1)", at: index)
+            try insert(index + 1, verse.text, label: String(verse.text.split(separator: "\n")[0]), section: "Verse \(index + 1)", at: index)
         } + [try set("ccli", "22025"), try set("copyright", "© Public Domain")],
-                       "one cue per chunk, its section as its label and its section, every other channel held; the footer fills the empty fields")
+                       "one cue per chunk, labeled by the start of its text (G-53), with its section, every other channel held; the footer fills the empty fields")
         XCTAssertEqual(rig.sent.last?.type, "commands")
         XCTAssertEqual(rig.sent.last?.fields["group"], .bool(true), "all in one group, so one undo takes it back")
         XCTAssertTrue(heard.asked.isEmpty)
@@ -119,10 +119,10 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, try LyricSheetTests.fixture("typed-nothing-but-the-blood"), at: NSRange(location: 0, length: 0))
         let commands = try XCTUnwrap(rig.commands.last)
         XCTAssertEqual(commands.count, 20)
-        XCTAssertEqual(commands[0], try insert(1, "What can wash away my sin?", label: "Verse 1", section: "Verse 1", at: 0))
-        XCTAssertEqual(commands[4], try insert(5, "Oh! precious is the flow", label: "Pre-Chorus 1", section: "Pre-Chorus 1", at: 4),
+        XCTAssertEqual(commands[0], try insert(1, "What can wash away my sin?", label: "What can wash away my sin?", section: "Verse 1", at: 0))
+        XCTAssertEqual(commands[4], try insert(5, "Oh! precious is the flow", label: "Oh! precious is the flow", section: "Pre-Chorus 1", at: 4),
                        "PRE-CHORUS 1 sets \"Pre-Chorus 1\", as E3 spells it (G-52)")
-        XCTAssertEqual(commands[8], try insert(9, "", label: "Interlude", section: "Interlude", at: 8), "a bare section's empty cue clears")
+        XCTAssertEqual(commands[8], try insert(9, "", label: "Interlude", section: "Interlude", at: 8), "a bare section's empty cue clears, named by its section")
         XCTAssertTrue(heard.asked.isEmpty, "nothing is asked, since every line is a cue already")
         XCTAssertEqual(text.document.chunks.count, 20)
         XCTAssertEqual(text.document.chunks.filter(\.startsRun).compactMap(\.section),
@@ -147,9 +147,9 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, " at all\n\nNot one\n\nChorus\nNever", at: NSRange(location: length("There is no shadow"), length: 0))
         XCTAssertEqual(rig.commands.last, [
             try TextTypingTests.cueChannel(42, c[1], .write(TextTypingTests.text("There is no shadow at all"), .none)),
-            try insert(1, "Not one", label: "Verse 1", section: "Verse 1", at: 2),
-            try insert(2, "Never\nof turning with Thee", label: "Chorus", section: "Chorus", at: 3),
-        ], "one group, with the chunk's own edit; a new cue before any section line takes the chunk's label and section")
+            try insert(1, "Not one", label: "Not one", section: "Verse 1", at: 2),
+            try insert(2, "Never\nof turning with Thee", label: "Never", section: "Chorus", at: 3),
+        ], "one group, with the chunk's own edit; each new cue labeled by its text, a cue before any section line in the chunk's section")
         XCTAssertEqual(text.caret, name(2))
         XCTAssertEqual(text.caretText, "Never\nof turning with Thee")
         XCTAssertEqual(text.document.chunks.map(\.cue), [c[0], c[1], name(1), name(2), c[2], c[3]])
@@ -163,8 +163,9 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, "\n\nPraise Him above, ye heavenly host;\n\nPraise Father, Son, and Holy Ghost.", at: NSRange(location: length(body), length: 0))
         let commands = try XCTUnwrap(rig.commands.last)
         XCTAssertEqual(commands.count, 2, "the chunk's text doesn't change, so it sends no edit of its own")
-        XCTAssertEqual(commands[0], try insert(1, "Praise Him above, ye heavenly host;", label: "Verse", section: "Verse", at: 1, fields: ["title": "Doxology"], list: 7),
-                       "the blank line the paste opens with is a break at the caret; the chunk's label and section are copied, as at a split")
+        XCTAssertEqual(commands[0], try insert(1, "Praise Him above, ye heavenly host;", label: "Praise Him above, ye heavenly host;", section: "Verse", at: 1,
+                                                fields: ["title": "Doxology"], list: 7),
+                       "the blank line the paste opens with is a break at the caret; the chunk's section is copied, as at a split")
     }
 
     func test_aPasteThatOpensWithASectionLineBreaksAtTheCaret() throws {
@@ -173,7 +174,7 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, "Bridge\nNo shadow\n", at: NSRange(location: length("There is no shadow\n"), length: 0))
         XCTAssertEqual(rig.commands.last, [
             try TextTypingTests.cueChannel(42, c[1], .write(TextTypingTests.text("There is no shadow"), .none)),
-            try insert(1, "No shadow\nof turning with Thee", label: "Bridge", section: "Bridge", at: 2),
+            try insert(1, "No shadow\nof turning with Thee", label: "No shadow", section: "Bridge", at: 2),
         ], "the text above the caret stays, its line end going with the break; the paste ended a line, so the rest starts one")
     }
 
@@ -183,8 +184,25 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, "Some\n\nOther", at: NSRange(location: 0, length: length("There is no shadow")))
         XCTAssertEqual(rig.commands.last, [
             try TextTypingTests.cueChannel(42, c[1], .write(TextTypingTests.text("Some"), .none)),
-            try insert(1, "Other\nof turning with Thee", label: "Verse 1", section: "Verse 1", at: 2),
+            try insert(1, "Other\nof turning with Thee", label: "Other", section: "Verse 1", at: 2),
         ])
+    }
+
+    // MARK: - Labels (G-53)
+
+    /// Adam, 2026-11-28, G-53 — a pasted cue is "labeled by the start of its text ...: its first line, cut at a word to
+    /// forty characters at most), or by its section's name when it has no text".
+    func test_aPastedCuesLabelIsTheStartOfItsText() {
+        XCTAssertEqual(TextPaste.label("Amazing grace how sweet the sound\nThat saved a wretch like me", section: "Verse 1"),
+                       "Amazing grace how sweet the sound", "its first line")
+        XCTAssertEqual(TextPaste.label("A very long first line of lyrics that goes on and on\nand on", section: nil),
+                       "A very long first line of lyrics that", "cut at a word, forty characters at most")
+        XCTAssertEqual(TextPaste.label("'Twas grace that taught my heart to fear and more", section: nil),
+                       "'Twas grace that taught my heart to fear", "a word ending at the fortieth character stays whole")
+        XCTAssertEqual(TextPaste.label(String(repeating: "a", count: 50), section: nil), String(repeating: "a", count: 40), "a word longer than the limit is cut")
+        XCTAssertEqual(TextPaste.label("  Hallelujah  ", section: nil), "Hallelujah")
+        XCTAssertEqual(TextPaste.label("", section: "Instrumental"), "Instrumental", "a cue with no text is named by its section")
+        XCTAssertEqual(TextPaste.label("", section: nil), "")
     }
 
     // MARK: - No breaks
@@ -227,8 +245,8 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, "One\nTwo\nThree\nFour\nFive\nSix\nSeven", twoLines: true, at: NSRange(location: 0, length: 0))
         XCTAssertTrue(heard.asked.isEmpty)
         XCTAssertEqual(rig.commands.last, [
-            try insert(1, "One\nTwo", label: "", section: nil, at: 0), try insert(2, "Three\nFour", label: "", section: nil, at: 1),
-            try insert(3, "Five\nSix", label: "", section: nil, at: 2), try insert(4, "Seven", label: "", section: nil, at: 3),
+            try insert(1, "One\nTwo", label: "One", section: nil, at: 0), try insert(2, "Three\nFour", label: "Three", section: nil, at: 1),
+            try insert(3, "Five\nSix", label: "Five", section: nil, at: 2), try insert(4, "Seven", label: "Seven", section: nil, at: 3),
         ], "a cue of every two lines, an odd last line alone")
     }
 

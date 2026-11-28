@@ -38,6 +38,22 @@ public enum TextPaste {
         return commands
     }
 
+    /// Spec 11 §5 (Adam, 2026-11-28, G-53) — a pasted cue is "labeled by the
+    /// start of its text (... its first line, cut at a word to forty
+    /// characters at most), or by its section's name when it has no text".
+    public static let labelLength = 40
+
+    public static func label(_ text: String, section: String?) -> String {
+        let first = text.split(separator: "\n", omittingEmptySubsequences: true).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        guard !first.isEmpty else { return section ?? "" }
+        guard first.count > labelLength else { return first }
+        let head = first.prefix(labelLength)
+        // A word that ends at the limit stays whole; otherwise the cut goes back to the last space, unless there is none.
+        if first[head.endIndex] == " " { return String(head) }
+        if let space = head.lastIndex(of: " "), space > head.startIndex { return head[..<space].trimmingCharacters(in: .whitespaces) }
+        return String(head)
+    }
+
     /// A cue a paste makes: its text in a write with `fields`, or a clear when
     /// it has none ("a bare "Instrumental", makes one empty cue in that
     /// section, which clears"); every other channel held.
@@ -54,15 +70,17 @@ public enum TextPaste {
     }
 
     /// Spec 11 §5, "Into a list with no cues" — "one cue per chunk, all in
-    /// one group (Spec 5 §5), each holding every other channel, with its
-    /// section as its label and its section. Pasting a lyric sheet into a new
-    /// list makes the song in one step, and one undo takes it back."
+    /// one group (Spec 5 §5), each holding every other channel, labeled by the
+    /// start of its text (Adam, 2026-11-28, G-53 ...), or by its section's
+    /// name when it has no text, and with its section. Pasting a lyric sheet
+    /// into a new list makes the song in one step, and one undo takes it back."
     /// `uuids` holds one for each chunk, in order.
     public static func intoEmpty(_ sheet: LyricSheet, uuids: [UUID], list: List, channel: Int) -> Result? {
         guard !sheet.chunks.isEmpty, uuids.count >= sheet.chunks.count else { return nil }
         var commands: [Command] = []
         for (index, chunk) in sheet.chunks.enumerated() {
-            let made = cue(chunk.text, uuid: uuids[index], label: chunk.section ?? "", section: chunk.section, fields: [:], channel: channel)
+            let made = cue(chunk.text, uuid: uuids[index], label: label(chunk.text, section: chunk.section), section: chunk.section, fields: [:],
+                           channel: channel)
             commands.append(TextEdits.insert(made, at: index, list: list.number))
         }
         commands += footer(sheet, list: list)
@@ -75,17 +93,16 @@ public enum TextPaste {
     /// typed with a split at each break. The chunk keeps the text before the
     /// caret and the first paragraph; each later paragraph becomes a new cue
     /// after it, in a write with the other fields of the chunk's, the last one
-    /// also taking the text that followed the caret. One group, with the
-    /// chunk's own edit."
+    /// also taking the text that followed the caret, each labeled by the start
+    /// of its text as above (G-53), with the section a section line gave it or
+    /// the chunk's. One group, with the chunk's own edit."
     ///
     /// `side` is the caret's chunk as typed, `before` and `after` its text on
     /// either side of the selection, `index` its cue's place in the list, and
     /// `uuids` one for each new cue. Area 10 readings: a paste that opens with
     /// a section line breaks at the caret, so its first paragraph is a new cue
-    /// too; a new cue takes the paste's section as its label and section, or,
-    /// before the paste names one, the chunk's label and section, as a split
-    /// copies them; a paste that ends with a line end puts what followed the
-    /// caret on a line of its own.
+    /// too; a paste that ends with a line end puts what followed the caret on
+    /// a line of its own.
     public static func intoChunk(_ sheet: LyricSheet, side: TextSide, before: String, after: String, index: Int, uuids: [UUID],
                                  list: List, channel: Int) -> Result? {
         var rest = sheet.chunks
@@ -124,8 +141,8 @@ public enum TextPaste {
                 caret = uuids[offset]
                 text = body
             }
-            let made = cue(body, uuid: uuids[offset], label: chunk.section ?? side.cue.label, section: chunk.section ?? side.cue.section,
-                           fields: fields, channel: channel)
+            let section = chunk.section ?? side.cue.section
+            let made = cue(body, uuid: uuids[offset], label: label(body, section: section), section: section, fields: fields, channel: channel)
             commands.append(TextEdits.insert(made, at: index + 1 + offset, list: list.number))
         }
         commands += footer(sheet, list: list)

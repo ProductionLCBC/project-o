@@ -113,7 +113,8 @@ final class TextEngineTests: XCTestCase {
         let pasted = try list42()
         XCTAssertEqual(pasted.cues.map(\.uuid), uuids)
         XCTAssertEqual(pasted.cues.map(\.section), ["Verse 1", "Verse 2", "Verse 3", "Verse 4"])
-        XCTAssertEqual(pasted.cues.map(\.label), ["Verse 1", "Verse 2", "Verse 3", "Verse 4"])
+        XCTAssertEqual(pasted.cues.map(\.label), ["Amazing grace how sweet the sound", "'Twas grace that taught my heart to fear",
+                                                  "Through many dangers toils and snares", "The Lord has promised good to me"], "labeled by their text (G-53)")
         XCTAssertEqual(try chunk(pasted, 3).text, sheet.chunks[3].text)
         XCTAssertEqual(pasted.ccli, "22025")
         XCTAssertEqual(pasted.copyright, "© Public Domain")
