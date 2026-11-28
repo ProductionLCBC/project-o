@@ -1383,6 +1383,16 @@ public enum StringKey: String, CaseIterable, Sendable {
     case menuMoveLinePrevious = "menu.moveLinePrevious"
     case menuMoveLineNext = "menu.moveLineNext"
     case textSheet = "text.sheet"
+    case textPasteSectionNames = "text.paste.sectionNames"
+    case textPasteRepeatMark = "text.paste.repeatMark"
+    case textPasteSongSelectFooter = "text.paste.songSelectFooter"
+    case textPasteQuestionTitle = "text.paste.question.title"
+    case textPasteQuestionBody = "text.paste.question.body"
+    case textPasteEveryLine = "text.paste.everyLine"
+    case textPasteTwoLines = "text.paste.twoLines"
+    case textPasteKeep = "text.paste.keep"
+    case textSaidPasted = "text.said.pasted"
+    case menuPasteTwoLines = "menu.pasteTwoLines"
 }
 
 /// The table the keys are looked up in, and what is done to a string on its

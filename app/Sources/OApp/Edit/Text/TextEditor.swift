@@ -560,6 +560,68 @@ public final class TextEditor {
         return -max(0, up - 1)...max(0, down - 1)
     }
 
+    // MARK: - Paste (Spec 11 §5)
+
+    /// Spec 11 §5, "Paste" — ⌘V, or Paste as Two-Line Cues (⌥⌘V, `twoLines`),
+    /// over `range` of the caret's chunk's text as it shows. In the document
+    /// "a run of blank lines is one break" and a section line is one; "A paste
+    /// of more than four lines with no blank lines and no section lines asks
+    /// how to break it ... A shorter one is typing." In the sheet view (G-52)
+    /// "⌘V makes a cue of every line ... and nothing is asked ... A single line
+    /// is typing." Paste as Two-Line Cues "never asks". `typing` puts text in
+    /// as typed, which the text view does: a paste that is typing, and Keep in
+    /// This Cue.
+    public func paste(_ pasted: String, twoLines: Bool, range: NSRange, typing: @escaping @MainActor (String) -> Void) {
+        guard let caret, cannotEdit == nil else { return }
+        let plain = LyricSheet.plain(pasted)
+        // "Cue removed": nothing is sent until Add as New Cue or Copy is chosen, so a paste is the ghost's typing.
+        guard removed?.cue != caret else { return typing(plain) }
+        let words = LyricWords.catalog
+        if twoLines || isSheet {
+            pasteCues(LyricSheet.read(plain, breaking: twoLines ? .twoLines : .everyLine, words: words), plain: plain, range: range, typing: typing)
+            return
+        }
+        let sheet = LyricSheet.read(plain, breaking: .paragraphs, words: words)
+        guard !sheet.hasBreaks else { return pasteCues(sheet, plain: plain, range: range, typing: typing) }
+        guard sheet.lines > 4 else { return typing(plain) }
+        // "Every Line a Cue, Two Lines per Cue or Keep in This Cue"; with no window to ask, nothing is pasted.
+        editing.model.askBreaks?(sheet.lines) { [weak self] choice in
+            guard let self, self.caret == caret, let choice else { return }
+            switch choice {
+            case .everyLine: self.pasteCues(LyricSheet.read(plain, breaking: .everyLine, words: words), plain: plain, range: range, typing: typing)
+            case .twoLines: self.pasteCues(LyricSheet.read(plain, breaking: .twoLines, words: words), plain: plain, range: range, typing: typing)
+            case .keep: typing(plain)
+            }
+        }
+    }
+
+    /// The paste's cues, in one group: "Into a list with no cues" or "Into a chunk".
+    private func pasteCues(_ sheet: LyricSheet, plain: String, range: NSRange, typing: @MainActor (String) -> Void) {
+        // A paste that makes no cue of its own is typing.
+        if sheet.chunks.count <= 1, !sheet.leadingBreak, sheet.ccli == nil, sheet.copyright == nil { return typing(plain) }
+        guard let caret, let list else { return }
+        let result: TextPaste.Result?
+        if caret == Self.emptyChunk {
+            guard isEmptyList else { return }
+            result = TextPaste.intoEmpty(sheet, uuids: sheet.chunks.map { _ in editing.makeUuid() }, list: list, channel: channel)
+        } else {
+            guard let chunk = document.chunk(caret), chunk.isEditable, let cue = cue(caret),
+                  let index = list.cues.firstIndex(where: { $0.uuid == cue.uuid }) else { return }
+            // What is pasted is typed: into held text, the write is "a copy of the held write" with it as its body.
+            let side = TextSide(chunk: chunk, cue: cue, text: caretText, typed: true)
+            let text = caretText as NSString
+            let start = max(0, min(range.location, text.length))
+            let end = max(start, min(range.location + range.length, text.length))
+            let made = max(0, sheet.chunks.count - (sheet.leadingBreak ? 0 : 1))
+            result = TextPaste.intoChunk(sheet, side: side, before: text.substring(to: start), after: text.substring(from: end), index: index,
+                                         uuids: (0..<made).map { _ in editing.makeUuid() }, list: list, channel: channel)
+        }
+        guard let result, send(result.sending, shown: true, caretBefore: caret) else { return }
+        // Spec 11 §10 — what a change did, said to VoiceOver.
+        if result.made > 0 { announce(Strings.counted(.textSaidPasted, result.made)) }
+        moveCaret(to: result.caret.uuidString.lowercased(), text: result.text, at: result.at)
+    }
+
     // MARK: - Other clients (Spec 11 §5)
 
     /// Spec 11 §5, "Other clients" — a `library` event. The editor's own

@@ -52,6 +52,10 @@ public final class ShowModel {
     /// Cancel and the button that does it (Spec 10 §4, §9). With no window
     /// to ask, nothing that needs asking is done.
     public var confirm: ((Confirmation, @escaping @MainActor (Bool) -> Void) -> Void)?
+    /// Spec 11 §5, "No breaks" — how the window asks how to break a long
+    /// paste, given its number of lines: Every Line a Cue, Two Lines per Cue
+    /// or Keep in This Cue, or nil for Cancel. With no window, nothing is pasted.
+    public var askBreaks: ((_ lines: Int, @escaping @MainActor (PasteBreaks?) -> Void) -> Void)?
     /// How a note reaches the engine's command log (Spec 10 §3, "Notes"):
     /// the session's `note` request. Nil while no engine is connected, and
     /// then nothing is noted and nothing kept to note later.

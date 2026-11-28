@@ -12277,6 +12277,18 @@
         }
       }
     },
+    "menu.pasteTwoLines" : {
+      "comment" : "Edit menu, in the text editor: pastes a cue of every two lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste as Two-Line Cues"
+          }
+        }
+      }
+    },
     "menu.quit" : {
       "comment" : "The app menu's last item.",
       "extractionState" : "manual",
@@ -15529,6 +15541,114 @@
         }
       }
     },
+    "text.paste.everyLine" : {
+      "comment" : "The paste question's button: each pasted line becomes a cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every Line a Cue"
+          }
+        }
+      }
+    },
+    "text.paste.keep" : {
+      "comment" : "The paste question's button: the text goes into the cue as typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep in This Cue"
+          }
+        }
+      }
+    },
+    "text.paste.question.body" : {
+      "comment" : "The paste question's detail.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text has no blank lines or section names to break it at."
+          }
+        }
+      }
+    },
+    "text.paste.question.title" : {
+      "comment" : "Asked when a pasted text has no blank lines or section names to break it into cues: how many lines it has.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Make cues of %lld line?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Make cues of %lld lines?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "text.paste.repeatMark" : {
+      "comment" : "Matched, not shown: the letter of a repeat mark in a pasted song, as in “2x” or “x2”.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "x"
+          }
+        }
+      }
+    },
+    "text.paste.sectionNames" : {
+      "comment" : "Matched, not shown as a sentence: the section names a pasted song's lines are recognized by, separated by |, each written into a cue's section as it is spelled here. Translate each name and keep the |.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intro|Verse|Pre-Chorus|Chorus|Bridge|Tag|Interlude|Instrumental|Outro|Ending"
+          }
+        }
+      }
+    },
+    "text.paste.songSelectFooter" : {
+      "comment" : "Matched, not shown: how SongSelect's footer begins in a pasted song. Keep it as SongSelect writes it in this language.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CCLI Song #"
+          }
+        }
+      }
+    },
+    "text.paste.twoLines" : {
+      "comment" : "The paste question's button: every two pasted lines become a cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two Lines per Cue"
+          }
+        }
+      }
+    },
     "text.said.merge" : {
       "comment" : "VoiceOver, after a merge in the text editor: the cue removed and the cue its text joined.",
       "extractionState" : "manual",
@@ -15558,6 +15678,30 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Moved %lld lines to cue %lld"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "text.said.pasted" : {
+      "comment" : "VoiceOver, after a paste in the text editor made cues: how many.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Pasted %lld new cue"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Pasted %lld new cues"
                 }
               }
             }

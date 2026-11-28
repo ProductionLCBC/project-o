@@ -1449,6 +1449,17 @@ ENTRIES = [
     ("menu.moveLinePrevious", "Move Line to Previous Cue", "Edit menu, in the text editor: the caret's first line moves to the end of the cue above."),
     ("menu.moveLineNext", "Move Line to Next Cue", "Edit menu, in the text editor: the caret's last line moves to the start of the cue below."),
     ("text.sheet", "Sheet", "The text editor's toggle: shows the song's text as one field, as a printed lyric sheet reads, with a mark at each cue."),
+    ("text.paste.sectionNames", "Intro|Verse|Pre-Chorus|Chorus|Bridge|Tag|Interlude|Instrumental|Outro|Ending",
+     "Matched, not shown as a sentence: the section names a pasted song's lines are recognized by, separated by |, each written into a cue's section as it is spelled here. Translate each name and keep the |."),
+    ("text.paste.repeatMark", "x", "Matched, not shown: the letter of a repeat mark in a pasted song, as in “2x” or “x2”."),
+    ("text.paste.songSelectFooter", "CCLI Song #", "Matched, not shown: how SongSelect's footer begins in a pasted song. Keep it as SongSelect writes it in this language."),
+    ("text.paste.question.title", ("Make cues of %lld line?", "Make cues of %lld lines?"), "Asked when a pasted text has no blank lines or section names to break it into cues: how many lines it has."),
+    ("text.paste.question.body", "The text has no blank lines or section names to break it at.", "The paste question's detail."),
+    ("text.paste.everyLine", "Every Line a Cue", "The paste question's button: each pasted line becomes a cue."),
+    ("text.paste.twoLines", "Two Lines per Cue", "The paste question's button: every two pasted lines become a cue."),
+    ("text.paste.keep", "Keep in This Cue", "The paste question's button: the text goes into the cue as typed."),
+    ("text.said.pasted", ("Pasted %lld new cue", "Pasted %lld new cues"), "VoiceOver, after a paste in the text editor made cues: how many."),
+    ("menu.pasteTwoLines", "Paste as Two-Line Cues", "Edit menu, in the text editor: pastes a cue of every two lines."),
 ]
 
 
