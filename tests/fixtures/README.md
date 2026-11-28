@@ -47,6 +47,21 @@ wrote it, `clean: false`, `restored: false` and `pendingClears: []`, as a run th
 Identities are fixed: UUIDs are `XXXXXXXX-0000-4000-8000-NNNNNNNNNNNN` with a readable prefix
 and the object's number at the end; media ids are the real SHA-256 of the files.
 
+## `lyric-sheets/` — pasted songs (Spec 11 §5, §13)
+
+Three public-domain hymns as the text editor's paste meets them, each byte as its source leaves it:
+
+- `songselect-amazing-grace.txt` (John Newton, 1779): SongSelect's text download, CRLF, the title alone
+  on the first line before a blank line, "Verse 1" to "Verse 4", one stray space at a line's end, and the
+  footer from "CCLI Song # 22025" (the song's real number) with a © line and a made-up licence number.
+- `word-it-is-well.txt` (Horatio Spafford, 1873): Word's plain text on the pasteboard, paragraphs ending
+  in CR, soft returns as vertical tabs (U+000B), "empty" paragraphs holding a no-break space (U+00A0),
+  and section lines as "Verse 1:" and "[Chorus]".
+- `typed-nothing-but-the-blood.txt` (Robert Lowry, 1876; the arrangement is the fixture's own): a typed
+  chart, LF, section names in capitals with numbers and stray spaces round them ("PRE-CHORUS 1",
+  " CHORUS 2 (2x)"), no blank lines, bare sections ("INTERLUDE", "INSTRUMENTAL") and a repeat on a line
+  of its own ("x2").
+
 ## `migrations/`
 
 `list-schema-0.json` is the schema-0 fixture Spec 1 §10 asks for, invented for the test: a

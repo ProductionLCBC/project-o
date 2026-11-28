@@ -57,6 +57,7 @@ final class AppController {
         windowController.banner.onRestart = { [weak self] in self?.askToRestart() }
         // Spec 10 §4 — "every confirmation and file dialog is a sheet on the main window".
         model.confirm = { [weak self] confirmation, answer in self?.ask(confirmation, answer) }
+        model.askBreaks = { [weak self] lines, answer in self?.askBreaks(lines: lines, answer) }
         windowController.regions.chooseFiles = { [weak self] choice, answer in self?.chooseFiles(choice, answer) }
         windowController.regions.reveal = { url in NSWorkspace.shared.activateFileViewerSelecting([url]) }
         // Spec 10 §8, §9 — an output's menu releases its screen as ⌃⌥⌘⎋ does, and puts it back.
@@ -178,6 +179,31 @@ final class AppController {
         alert.addButton(withTitle: words.button)
         Self.keepReturnFromPressing(alert)
         presentAlert(alert, sheetParent) { response in answer(response == .alertSecondButtonReturn) }
+    }
+
+    /// Spec 11 §5, "No breaks" — "A paste of more than four lines with no
+    /// blank lines and no section lines asks how to break it: Every Line a
+    /// Cue, Two Lines per Cue or Keep in This Cue." A sheet with Cancel first,
+    /// which Escape presses; Return presses nothing, so no answer is given by
+    /// a key meant for the text.
+    func askBreaks(lines: Int, _ answer: @escaping @MainActor (PasteBreaks?) -> Void) {
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = Strings.counted(.textPasteQuestionTitle, lines)
+        alert.informativeText = Strings.text(.textPasteQuestionBody)
+        alert.addButton(withTitle: Strings.text(.cancel))
+        alert.addButton(withTitle: Strings.text(.textPasteEveryLine))
+        alert.addButton(withTitle: Strings.text(.textPasteTwoLines))
+        alert.addButton(withTitle: Strings.text(.textPasteKeep))
+        Self.keepReturnFromPressing(alert)
+        presentAlert(alert, sheetParent) { response in
+            switch response {
+            case .alertSecondButtonReturn: answer(.everyLine)
+            case .alertThirdButtonReturn: answer(.twoLines)
+            case NSApplication.ModalResponse(rawValue: NSApplication.ModalResponse.alertThirdButtonReturn.rawValue + 1): answer(.keep)
+            default: answer(nil)
+            }
+        }
     }
 
     /// How the app answers the system once Quit's question is answered; a seam, since the real one ends the process.

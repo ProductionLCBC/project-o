@@ -374,6 +374,35 @@ final class SheetTextView: NSTextView, TextEditorField {
 
     override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [] }
 
+    // MARK: - Paste (Spec 11 §5, "Paste"; G-52)
+
+    /// "In the sheet view ... ⌘V makes a cue of every line", which the editor does.
+    override func paste(_ sender: Any?) { pasted(twoLines: false) }
+
+    /// "styled text pastes as its plain text": the plain and the styled paste are one.
+    override func pasteAsPlainText(_ sender: Any?) { pasted(twoLines: false) }
+    override func pasteAsRichText(_ sender: Any?) { pasted(twoLines: false) }
+
+    /// "Paste as Two-Line Cues pairs the lines there as anywhere."
+    @objc func pasteAsTwoLineCues(_ sender: Any?) { pasted(twoLines: true) }
+
+    private func pasted(twoLines: Bool) {
+        guard isEditable, !hasMarkedText(), let text = PastedText.read(pasteboard) else { return }
+        let range = selectedRange()
+        // "typing, Delete, Cut or Paste over a selection that crosses a cue's dashed line does nothing and says
+        // "Select within one cue.""
+        guard let place = sheet.within(range) else {
+            // Over a dashed line it says so; on a line of other content it does nothing.
+            if let first = sheet.index(at: range.location), range.location + range.length > sheet.segments[first].end { editor.refuseAcrossBreaks() }
+            return
+        }
+        let cue = sheet.segments[place.index].cue
+        if editor.caret != cue { editor.enter(cue, sheet: true) }
+        editor.paste(text, twoLines: twoLines, range: place.range) { [weak self] typed in
+            self?.insertText(typed, replacementRange: range)
+        }
+    }
+
     // MARK: - Lines
 
     /// The line fragment that the character at `index` sits on, in this view's coordinates; the last empty line at the end.

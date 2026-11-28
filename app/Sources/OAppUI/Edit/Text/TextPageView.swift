@@ -284,6 +284,7 @@ final class TextDocumentView: NSView {
         text.onMerge = { [weak self] _, up in
             if up { self?.editor.mergeUp() } else { self?.editor.mergeDown() }
         }
+        text.onPaste = { [weak self] text, twoLines in self?.paste(into: text, twoLines: twoLines) }
         view.rule.onDrag = { [weak self] phase, point in self?.dragged(break: id, phase, at: point) }
         view.add.onPress = { [weak self] in self?.editor.addRemovedAsNewCue() }
         view.copy.onPress = { [weak self] in
@@ -473,6 +474,13 @@ final class TextDocumentView: NSView {
     func splitAtCaret() {
         guard let text = focusedChunk else { return }
         editor.split(at: text.selectedRange().location)
+    }
+
+    /// Spec 11 §5, "Paste" — the pasteboard's plain text, over the chunk's selection.
+    private func paste(into text: ChunkTextView, twoLines: Bool) {
+        guard let pasted = PastedText.read(pasteboard) else { return }
+        let range = text.selectedRange()
+        editor.paste(pasted, twoLines: twoLines, range: range) { [weak text] typed in text?.typePasted(typed, over: range) }
     }
 
     /// Whether Edit ▸ Move Line to Previous Cue or Next Cue can move a line now.
@@ -779,6 +787,20 @@ final class TextWorkspaceView: NSView {
             model.editing.text.moveLine(previous: previous, at: place.location)
         } else {
             document.moveLineAtCaret(previous: previous)
+        }
+    }
+
+    /// Whether Edit ▸ Paste as Two-Line Cues can paste now: the editor has the focus and the pasteboard holds text.
+    var canPasteTwoLines: Bool {
+        isEditing && PastedText.has(isSheet ? sheet.pasteboard : document.pasteboard)
+    }
+
+    /// Edit ▸ Paste as Two-Line Cues (⌥⌘V, choice A-15), in whichever view shows.
+    func pasteAsTwoLineCues() {
+        if isSheet {
+            sheet.pasteAsTwoLineCues(nil)
+        } else {
+            document.focusedChunk?.pasteAsTwoLineCues(nil)
         }
     }
 }

@@ -1000,8 +1000,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
              })
     }
 
-    /// Spec 10 §4's Edit menu — "in edit mode's text editor, Split Cue ⌥Return, Move Line to Previous Cue ⌥⌘↑, Move
-    /// Line to Next Cue ⌥⌘↓" (Spec 11 §5, G-48): there always, enabled while the editor has the focus.
+    /// Spec 10 §4's Edit menu — "in edit mode's text editor, Split Cue Return, Move Line to Previous Cue ⌥⌘↑, Move
+    /// Line to Next Cue ⌥⌘↓ and Paste as Two-Line Cues ⌥⌘V (Spec 11 §5)": there always, enabled while the editor has
+    /// the focus.
     private func textEditorItems() -> [NSMenuItem] {
         let up = String(utf16CodeUnits: [unichar(NSUpArrowFunctionKey)], count: 1)
         let down = String(utf16CodeUnits: [unichar(NSDownArrowFunctionKey)], count: 1)
@@ -1017,6 +1018,10 @@ final class MenuBar: NSObject, NSMenuDelegate {
             item(.menuMoveLineNext, key: down, modifiers: [.option, .command],
                  enabled: { [weak self] in self?.view?.workspace.text.canMoveLineAtCaret(previous: false) ?? false }) { [weak self] in
                 self?.view?.workspace.text.moveLineAtCaret(previous: false)
+            },
+            item(.menuPasteTwoLines, key: "v", modifiers: [.option, .command],
+                 enabled: { [weak self] in self?.view?.workspace.text.canPasteTwoLines ?? false }) { [weak self] in
+                self?.view?.workspace.text.pasteAsTwoLineCues()
             },
         ]
     }

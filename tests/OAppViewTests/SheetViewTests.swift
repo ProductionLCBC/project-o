@@ -264,6 +264,77 @@ final class SheetViewTests: XCTestCase {
                                    try write(c[1], "There is no shadow\nof turning with Thee")])
     }
 
+    // MARK: - Paste (Spec 11 §5, G-52)
+
+    private final class Counter {
+        var n = 0
+    }
+
+    /// The uuids the editor makes, one after another, and a pasteboard of the test's own holding `text`.
+    private func pasting(_ rig: Rig, _ text: String) {
+        let made = Counter()
+        rig.model.editing.makeUuid = {
+            made.n += 1
+            return UUID(uuidString: String(format: "eeee%04d-0000-4000-8000-0000000000cc", made.n)) ?? UUID()
+        }
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("o-sheet-test-\(UUID().uuidString)"))
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        sheet(rig).pasteboard = pasteboard
+    }
+
+    func test_aSongPastedIntoAnEmptySheetMakesACueOfEveryLineWithItsSections() throws {
+        let rig = try sheeted()
+        try vary(rig) { $0.cues = [] }
+        // Adam's shape: section names in capitals, numbered, with spaces round them, and no blank lines between.
+        pasting(rig, "VERSE 1\nAmazing grace how sweet the sound\nThat saved a wretch like me\n CHORUS 1 \nMy chains are gone\nINSTRUMENTAL\n")
+        var asked = 0
+        rig.model.askBreaks = { _, _ in asked += 1 }
+        focus(rig, at: 0)
+        sheet(rig).paste(nil)
+        let commands = try XCTUnwrap(last(rig))
+        XCTAssertEqual(commands.count, 4, "a cue of every line, and the bare INSTRUMENTAL's empty cue")
+        XCTAssertEqual(asked, 0, "nothing is asked")
+        redraw(rig)
+        let view = sheet(rig)
+        XCTAssertEqual(view.sheet.segments.map(\.text), ["Amazing grace how sweet the sound", "That saved a wretch like me", "My chains are gone", ""])
+        XCTAssertEqual(view.sheet.segments.map(\.section), ["Verse 1", nil, "Chorus 1", "Instrumental"], "the sections as E3 spells them")
+        XCTAssertEqual(rig.model.editing.text.caret, "eeee0004-0000-4000-8000-0000000000cc", "the caret goes on in the last cue")
+    }
+
+    func test_aSingleLinePastedIntoTheSheetIsTyping() throws {
+        let rig = try sheeted()
+        pasting(rig, " and Thee")
+        focus(rig, at: length("Great is Thy faithfulness,\nO God my Father\nThere is no shadow\nof turning with Thee"))
+        sheet(rig).paste(nil)
+        XCTAssertEqual(rig.model.editing.text.caretText, "There is no shadow\nof turning with Thee and Thee")
+        XCTAssertEqual(last(rig), [try write(c[1], "There is no shadow\nof turning with Thee and Thee")])
+    }
+
+    func test_aPasteOverADashedLineDoesNothingAndSaysSo() throws {
+        let rig = try sheeted()
+        pasting(rig, "One\nTwo")
+        focus(rig, at: 0)
+        let view = sheet(rig)
+        view.setSelectedRange(NSRange(location: 5, length: length("Great is Thy faithfulness,\nO God my Father\nThere")))
+        let sent = count(rig)
+        view.paste(nil)
+        XCTAssertEqual(count(rig), sent)
+        XCTAssertEqual(rig.model.editing.text.notice, "Select within one cue.")
+    }
+
+    func test_pasteIntoACueSplitsAtEveryLineAndTheLastNewCueTakesTheRest() throws {
+        let rig = try sheeted()
+        pasting(rig, "Thou changest not\nThy compassions fail not\n")
+        // The caret at the start of cue 2's second line: "There is no shadow\n|of turning with Thee".
+        focus(rig, at: length("Great is Thy faithfulness,\nO God my Father\nThere is no shadow\n"))
+        sheet(rig).paste(nil)
+        let commands = try XCTUnwrap(last(rig))
+        XCTAssertEqual(commands.first, try write(c[1], "There is no shadow\nThou changest not"), "the first line joins the text before the caret")
+        XCTAssertEqual(commands.count, 2)
+        XCTAssertTrue(commands[1].contains("Thy compassions fail not\\nof turning with Thee"), commands[1])
+    }
+
     // MARK: - The look, for review
 
     func test_theSheetDrawsIntoAPicture() throws {

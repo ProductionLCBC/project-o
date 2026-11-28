@@ -82,8 +82,9 @@ public enum TextBreaks {
         public var below: String
     }
 
-    /// Spec 11 §5, "Split" — "⌥Return, or Edit ▸ Split Cue, at the caret. The
-    /// text above stays with the cue; a new cue right after it takes the text
+    /// Spec 11 §5, "Split" — "Return, or Edit ▸ Split Cue, at the caret (Adam,
+    /// 2026-11-28, G-51: Return makes a new cue, and ⇧Return a new line within
+    /// the cue). The text above stays with the cue; a new cue right after it takes the text
     /// below, in a write with the other fields of the one it was split from and
     /// none of its riders, with every other channel held and the label and
     /// section copied. One group: `edit.cueChannel`, then `edit.insert` with a

@@ -435,7 +435,7 @@ public final class TextEditor {
         return TextSide(chunk: chunk, cue: cue, text: ownText(uuid), typed: isTyped(uuid))
     }
 
-    /// Spec 11 §5, "Split" — "⌥Return, or Edit ▸ Split Cue, at the caret":
+    /// Spec 11 §5, "Split" — "Return, or Edit ▸ Split Cue, at the caret" (G-51):
     /// one group, and the caret goes on at the start of the new cue's chunk.
     /// `location` is the caret's place in its chunk's text.
     public func split(at location: Int) {

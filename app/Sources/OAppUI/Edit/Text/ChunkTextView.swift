@@ -6,10 +6,33 @@ import OCore
 
 /// Marks the text editor's views for the keys: "The editor is a text field
 /// (Spec 10 §9): it takes every key but ⇧⎋, a binding that includes `ctrl`,
-/// and the function keys", and the top bar says "Editing text: ⌥Return
-/// splits · Esc leaves" while it has the focus (Spec 11 §5, "Keys").
+/// and the function keys", and the top bar says "Editing text: Return makes a
+/// cue · ⇧Return a line · Esc leaves" while it has the focus (Spec 11 §5,
+/// "Keys"; G-51).
 @MainActor
 protocol TextEditorField: AnyObject {}
+
+/// Spec 11 §5, "Paste" — "takes plain text; styled text pastes as its plain text, line by line."
+@MainActor
+enum PastedText {
+    private static let styled: [(NSPasteboard.PasteboardType, NSAttributedString.DocumentType)] = [(.rtf, .rtf), (.rtfd, .rtfd), (.html, .html)]
+
+    /// The pasteboard's text: its plain text, or its styled text's.
+    static func read(_ pasteboard: NSPasteboard) -> String? {
+        if let plain = pasteboard.string(forType: .string) { return plain }
+        for (type, kind) in styled {
+            guard let data = pasteboard.data(forType: type),
+                  let text = try? NSAttributedString(data: data, options: [.documentType: kind], documentAttributes: nil) else { continue }
+            return text.string
+        }
+        return nil
+    }
+
+    /// Whether the pasteboard holds text to paste.
+    static func has(_ pasteboard: NSPasteboard) -> Bool {
+        pasteboard.availableType(from: [.string] + styled.map(\.0)) != nil
+    }
+}
 
 /// Spec 11 §5 — one chunk's text view. "Selection stays within one chunk, so
 /// no keystroke ever reaches two cues": each cue's chunk is a text view of its
@@ -198,6 +221,38 @@ final class ChunkTextView: NSTextView, TextEditorField {
             return
         }
         super.cut(sender)
+    }
+
+    // MARK: - Paste (Spec 11 §5, "Paste")
+
+    /// ⌘V (`twoLines` false) or Paste as Two-Line Cues (⌥⌘V): the page reads the pasteboard, and the editor breaks
+    /// the text into cues or hands it back as typing.
+    var onPaste: ((ChunkTextView, _ twoLines: Bool) -> Void)?
+
+    override func paste(_ sender: Any?) { pasted(twoLines: false) }
+
+    /// "styled text pastes as its plain text": the plain and the styled paste are one.
+    override func pasteAsPlainText(_ sender: Any?) { pasted(twoLines: false) }
+    override func pasteAsRichText(_ sender: Any?) { pasted(twoLines: false) }
+
+    /// Edit ▸ Paste as Two-Line Cues (⌥⌘V, choice A-15).
+    @objc func pasteAsTwoLineCues(_ sender: Any?) { pasted(twoLines: true) }
+
+    private func pasted(twoLines: Bool) {
+        // "Typing, Delete, Cut or Paste over a selection that crosses a break does nothing and says "Select within one cue.""
+        if isDocumentSelected() {
+            onRefused?()
+            return
+        }
+        guard isEditable, !hasMarkedText() else { return }
+        onPaste?(self, twoLines)
+    }
+
+    /// Puts pasted text in as typed, over the selection the paste was made on: a paste that is typing, and Keep in This Cue.
+    func typePasted(_ text: String, over range: NSRange) {
+        let length = (string as NSString).length
+        let start = min(range.location, length)
+        insertText(text, replacementRange: NSRange(location: start, length: min(range.length, length - start)))
     }
 
     // MARK: - Breaks (Spec 11 §5)

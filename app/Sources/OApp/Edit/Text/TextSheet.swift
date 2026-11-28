@@ -119,6 +119,14 @@ public struct TextSheet: Equatable, Sendable {
         return .edit(index: first, text: text)
     }
 
+    /// A selection within one cue's text that takes typing: the cue's segment
+    /// and the selection's place in its text. Nil when it crosses a dashed line
+    /// ("Select within one cue.") or lies on other content.
+    public func within(_ range: NSRange) -> (index: Int, range: NSRange)? {
+        guard let first = index(at: range.location), range.location + range.length <= segments[first].end, segments[first].isEditable else { return nil }
+        return (first, NSRange(location: range.location - segments[first].location, length: range.length))
+    }
+
     /// The sheet after an edit of one cue's text: the segments after it move along.
     public mutating func apply(index: Int, text: String) {
         guard segments.indices.contains(index) else { return }

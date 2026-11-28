@@ -504,6 +504,108 @@ final class TextPageViewTests: XCTestCase {
         XCTAssertEqual(chunks(rig).map(\.cue), [c[0], c[1], c[3]])
     }
 
+    // MARK: - Paste (Spec 11 §5)
+
+    /// The uuids the editor makes, one after another, and a pasteboard of the test's own holding `text`.
+    private func pasting(_ rig: Rig, _ text: String) -> NSPasteboard {
+        let made = Counter()
+        rig.model.editing.makeUuid = {
+            made.n += 1
+            return UUID(uuidString: String(format: "eeee%04d-0000-4000-8000-0000000000bb", made.n)) ?? UUID()
+        }
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("o-text-test-\(UUID().uuidString)"))
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        page(rig).document.pasteboard = pasteboard
+        page(rig).sheet.pasteboard = pasteboard
+        return pasteboard
+    }
+
+    private final class Counter {
+        var n = 0
+    }
+
+    private func made(_ n: Int) -> String { String(format: "eeee%04d-0000-4000-8000-0000000000bb", n) }
+
+    func test_aLyricSheetPastedIntoAnEmptyListMakesTheSongAndTheCaretGoesOnInItsLastCue() throws {
+        let rig = try editing()
+        try vary(rig, "list-42") { $0.cues = [] }
+        redraw(rig)
+        _ = pasting(rig, "Verse 1\nAmazing grace how sweet the sound\nThat saved a wretch like me\n\nChorus\nMy chains are gone")
+        let only = try XCTUnwrap(chunks(rig).first)
+        focus(rig, only)
+        only.text.paste(nil)
+        let commands = try XCTUnwrap(last(rig))
+        XCTAssertEqual(commands.count, 2, "one group: a cue for each paragraph")
+        XCTAssertTrue(commands[0].contains("\"label\": \"Verse 1\""), commands[0])
+        XCTAssertEqual(rig.sent.last?.fields["group"], .bool(true))
+        redraw(rig)
+        let views = chunks(rig)
+        XCTAssertEqual(views.map(\.cue), [made(1), made(2)], "the song shows before the engine answers")
+        XCTAssertEqual(views.map(\.margin.stringValue), ["Verse 1", "Chorus"])
+        XCTAssertTrue(rig.window.window.firstResponder === views[1].text, "the caret goes on at the end of the last cue")
+        XCTAssertEqual(views[1].text.selectedRange().location, ("My chains are gone" as NSString).length)
+    }
+
+    func test_aShortPasteWithNoBreaksIsTypedIntoTheChunk() throws {
+        let rig = try editing()
+        _ = pasting(rig, "Thou art\r\nunchanging")
+        let views = chunks(rig)
+        focus(rig, views[1])
+        let sent = count(rig)
+        views[1].text.paste(nil)
+        XCTAssertEqual(views[1].text.string, "There is no shadow\nof turning with TheeThou art\nunchanging", "typing, with one kind of line end")
+        XCTAssertEqual(rig.model.editing.text.caretText, views[1].text.string)
+        XCTAssertEqual(count(rig), sent + 1, "the typing's first send goes at once, as typing's does")
+        XCTAssertEqual(last(rig), [try cueChannel(c[1], .write(Self.text(views[1].text.string), .none))])
+    }
+
+    func test_aLongPasteWithNoBreaksAsksAndKeepInThisCueTypesIt() throws {
+        let rig = try editing()
+        _ = pasting(rig, "One\nTwo\nThree\nFour\nFive")
+        var asked: [Int] = []
+        rig.model.askBreaks = { lines, answer in
+            asked.append(lines)
+            answer(.keep)
+        }
+        let views = chunks(rig)
+        focus(rig, views[1])
+        views[1].text.placeCaret(at: 0)
+        views[1].text.paste(nil)
+        XCTAssertEqual(asked, [5])
+        XCTAssertTrue(views[1].text.string.hasPrefix("One\nTwo\nThree\nFour\nFiveThere is no shadow"))
+    }
+
+    func test_pasteAsTwoLineCuesFromTheEditMenuPairsTheLines() throws {
+        let rig = try editing()
+        _ = pasting(rig, "One\nTwo\nThree")
+        var asked = 0
+        rig.model.askBreaks = { _, _ in asked += 1 }
+        let views = chunks(rig)
+        focus(rig, views[3])
+        XCTAssertTrue(page(rig).canPasteTwoLines)
+        page(rig).pasteAsTwoLineCues()
+        XCTAssertEqual(asked, 0, "Paste as Two-Line Cues never asks")
+        let commands = try XCTUnwrap(last(rig))
+        XCTAssertEqual(commands.count, 2, "the chunk's own edit, its first pair joining its text, and a cue of the odd last line")
+        XCTAssertTrue(commands[1].contains("Three"), commands[1])
+        redraw(rig)
+        XCTAssertEqual(chunks(rig).map(\.cue), [c[0], c[1], c[2], c[3], made(1)])
+    }
+
+    func test_pasteOverTheWholeDocumentsSelectionDoesNothing() throws {
+        let rig = try editing()
+        _ = pasting(rig, "One\n\nTwo")
+        let views = chunks(rig)
+        focus(rig, views[1])
+        views[1].text.selectAll(nil)
+        views[1].text.selectAll(nil)
+        let sent = count(rig)
+        views[1].text.paste(nil)
+        XCTAssertEqual(count(rig), sent)
+        XCTAssertEqual(rig.model.editing.text.notice, "Select within one cue.")
+    }
+
     // MARK: - Read-only (Spec 11 §5, "Other clients")
 
     func test_aLocalCopyOpensReadOnlyWithItsReason() throws {
