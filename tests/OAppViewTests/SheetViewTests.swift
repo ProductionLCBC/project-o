@@ -357,4 +357,25 @@ final class SheetViewTests: XCTestCase {
             try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("edit-window-text-sheet.png"))
         }
     }
+
+    /// The typed chart pasted into an empty list's sheet, before the engine answers: every line a cue, the sections in the margin.
+    func test_aPastedSongInTheSheetDrawsIntoAPicture() throws {
+        let rig = try sheeted()
+        try vary(rig) { $0.cues = [] }
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("fixtures/lyric-sheets/typed-nothing-but-the-blood.txt")
+        pasting(rig, try XCTUnwrap(String(data: try Data(contentsOf: url), encoding: .utf8)))
+        focus(rig, at: 0)
+        sheet(rig).paste(nil)
+        redraw(rig)
+        XCTAssertEqual(sheet(rig).sheet.segments.count, 20)
+        let view = rig.view
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        XCTAssertGreaterThan(png.count, 20_000)
+        if let folder = ProcessInfo.processInfo.environment["O_RENDER_DIR"] {
+            try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("edit-window-text-sheet-pasted.png"))
+        }
+    }
 }

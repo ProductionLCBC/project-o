@@ -484,8 +484,9 @@ final class SheetTextView: NSTextView, TextEditorField {
                 label.draw(with: NSRect(x: Self.sectionWidth - 6 - width, y: first.midY - size.height / 2, width: width, height: size.height),
                            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
             }
-            // "a faint dashed line under each cue, an empty cue's included".
-            if index + 1 < sheet.segments.count, let y = ruleY(after: index) {
+            // "a faint dashed line under each cue, an empty cue's included": the last one's too, where the song ends.
+            // Only those between two cues drag (`breakAt`). An empty list's one line is no cue, and has none.
+            if !editor.isEmptyList, let y = ruleY(after: index) {
                 let path = NSBezierPath()
                 path.move(to: NSPoint(x: Self.margin, y: y))
                 path.line(to: NSPoint(x: right, y: y))
