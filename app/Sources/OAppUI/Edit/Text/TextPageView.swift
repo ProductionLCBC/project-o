@@ -201,6 +201,8 @@ final class TextDocumentView: NSView {
     private(set) var isDocumentSelected = false
     /// Where Copy puts text: the system's pasteboard, or a test's own.
     var pasteboard = NSPasteboard.general
+    /// Tab or ⇧Tab in a chunk: the workspace moves the focus out of the editor.
+    var onTab: ((_ forward: Bool) -> Void)?
     /// Spec 11 §5, "Moving a break" — where a dragged break would land, drawn while it is dragged.
     let dropLine = NSView()
     /// The break being dragged, by the cue below it, and how many lines it would move.
@@ -286,6 +288,7 @@ final class TextDocumentView: NSView {
         }
         text.onPaste = { [weak self] text, twoLines in self?.paste(into: text, twoLines: twoLines) }
         text.onUndo = { [weak self] undo in self?.editor.undoKey(undo: undo) }
+        text.onTab = { [weak self] forward in self?.onTab?(forward) }
         view.rule.onDrag = { [weak self] phase, point in self?.dragged(break: id, phase, at: point) }
         view.add.onPress = { [weak self] in self?.editor.addRemovedAsNewCue() }
         view.copy.onPress = { [weak self] in
@@ -643,6 +646,8 @@ final class TextWorkspaceView: NSView {
         sheetScroll.borderType = .noBorder
         sheetScroll.scrollerStyle = .overlay
         sheet.autoresizingMask = [.width]
+        document.onTab = { [weak self] forward in self?.tab(forward: forward) }
+        sheet.onTab = { [weak self] forward in self?.tab(forward: forward) }
         // A split, a merge or a moved line puts the caret in another chunk, in whichever view shows.
         model.editing.text.onCaret = { [weak self] cue, location in
             guard let self else { return }
@@ -789,6 +794,17 @@ final class TextWorkspaceView: NSView {
         } else {
             document.moveLineAtCaret(previous: previous)
         }
+    }
+
+    /// The control before the document, which ⇧Tab moves to: the page header's channel picker (WorkspaceView).
+    var onTabBack: (() -> Bool)?
+
+    /// Spec 11 §5, "Keys" — "Tab and ⇧Tab move the focus on (Spec 10 §15)": out of the editor, past its other
+    /// chunks, which the arrows reach, so a long song is one stop for the keyboard (Area 10 reading). Forward to the
+    /// fields column's first field, back to the page's header; when neither takes the focus, out of the editor.
+    func tab(forward: Bool) {
+        let moved = forward ? window?.makeFirstResponder(titleField) ?? false : onTabBack?() ?? false
+        if !moved { window?.makeFirstResponder(nil) }
     }
 
     /// Whether Edit ▸ Paste as Two-Line Cues can paste now: the editor has the focus and the pasteboard holds text.

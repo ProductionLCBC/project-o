@@ -377,12 +377,15 @@ final class ChunkTextView: NSTextView, TextEditorField {
     }
 
     /// "Tab and ⇧Tab move the focus on (Spec 10 §15)."
+    /// "Tab and ⇧Tab move the focus on (Spec 10 §15)": out of the editor, forward (true) or back, which the page does.
+    var onTab: ((_ forward: Bool) -> Void)?
+
     override func insertTab(_ sender: Any?) {
-        window?.selectNextKeyView(self)
+        if let onTab { onTab(true) } else { window?.selectNextKeyView(self) }
     }
 
     override func insertBacktab(_ sender: Any?) {
-        window?.selectPreviousKeyView(self)
+        if let onTab { onTab(false) } else { window?.selectPreviousKeyView(self) }
     }
 
     override func moveUp(_ sender: Any?) {

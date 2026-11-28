@@ -357,9 +357,16 @@ final class SheetTextView: NSTextView, TextEditorField {
 
     override func complete(_ sender: Any?) { leaveEditor() }
 
-    override func insertTab(_ sender: Any?) { window?.selectNextKeyView(self) }
+    /// "Tab and ⇧Tab move the focus on (Spec 10 §15)": out of the editor, forward (true) or back, which the page does.
+    var onTab: ((_ forward: Bool) -> Void)?
 
-    override func insertBacktab(_ sender: Any?) { window?.selectPreviousKeyView(self) }
+    override func insertTab(_ sender: Any?) {
+        if let onTab { onTab(true) } else { window?.selectNextKeyView(self) }
+    }
+
+    override func insertBacktab(_ sender: Any?) {
+        if let onTab { onTab(false) } else { window?.selectPreviousKeyView(self) }
+    }
 
     private func leaveEditor() {
         window?.makeFirstResponder(enclosingScrollView?.superview?.superview)

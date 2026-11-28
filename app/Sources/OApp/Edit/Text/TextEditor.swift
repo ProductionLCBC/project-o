@@ -279,6 +279,9 @@ public final class TextEditor {
         lastIndex = document.index(of: uuid) ?? 0
         cadence.start(caretText, holdsBack: chunk.holdsBack)
         editing.selectFromText(cue: uuid)
+        // Spec 11 §10 — "the caret entering a chunk announces its cue ("Cue 4, Chorus")". In the chunked document each
+        // chunk is a field of its own, labeled so, which VoiceOver reads as the focus reaches it; the sheet is one field.
+        if sheet { announce(TextWording.spoken(chunk)) }
     }
 
     /// Spec 11 §2, §4 — Open in Text Editor "on this cue's chunk": the page

@@ -335,6 +335,21 @@ final class SheetViewTests: XCTestCase {
         XCTAssertTrue(commands[1].contains("Thy compassions fail not\\nof turning with Thee"), commands[1])
     }
 
+    // MARK: - VoiceOver (Spec 11 §10)
+
+    func test_theCaretEnteringACueInTheSheetAnnouncesIt() throws {
+        let rig = try sheeted()
+        var said: [String] = []
+        rig.model.editing.text.onSay = { said.append($0) }
+        focus(rig, at: 3)
+        XCTAssertEqual(said.last, "Cue 1, Verse 1", "the caret entering a chunk announces its cue")
+        let count = said.count
+        sheet(rig).setSelectedRange(NSRange(location: 6, length: 0))
+        XCTAssertEqual(said.count, count, "moving within the cue says nothing")
+        sheet(rig).setSelectedRange(NSRange(location: length("Great is Thy faithfulness,\nO God my Father\nThere"), length: 0))
+        XCTAssertEqual(said.last, "Cue 2, Verse 1")
+    }
+
     // MARK: - Undo (Spec 11 §5, choice A-5)
 
     func test_commandZInTheSheetIsTheEditorsUndo() throws {

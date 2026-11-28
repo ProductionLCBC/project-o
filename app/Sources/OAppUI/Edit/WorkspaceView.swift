@@ -98,6 +98,11 @@ final class WorkspaceView: PanelView {
         channelPicker.setAccessibilityLabel(Strings.text(.textChannelPicker))
         sheetToggle.font = .systemFont(ofSize: 11.5)
         sheetToggle.onToggle = { [weak model] on in model?.editing.text.setSheet(on) }
+        // ⇧Tab out of the text editor reaches the header's channel picker, where the keyboard can take it.
+        text.onTabBack = { [weak self] in
+            guard let self else { return false }
+            return self.window?.makeFirstResponder(self.channelPicker) ?? false
+        }
         addRemoved.fontSize = 11.5
         copyRemoved.fontSize = 11.5
         addRemoved.onPress = { [weak model] in model?.editing.text.addRemovedAsNewCue() }

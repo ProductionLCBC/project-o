@@ -606,6 +606,33 @@ final class TextPageViewTests: XCTestCase {
         XCTAssertEqual(rig.model.editing.text.notice, "Select within one cue.")
     }
 
+    // MARK: - Keys (Spec 11 §5, "Keys")
+
+    private func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags = [], _ characters: String = "") throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                                       characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+    }
+
+    func test_theEditorIsATextFieldForTheKeys() throws {
+        let rig = try editing()
+        let views = chunks(rig)
+        focus(rig, views[1])
+        // "The editor is a text field (Spec 10 §9): it takes every key but ⇧⎋, a binding that includes `ctrl`, and the
+        // function keys": Space is typing, not `next`.
+        XCTAssertFalse(rig.window.keyTap.take(try key(49, [], " ")), "Space types in the chunk")
+        let sent = count(rig)
+        XCTAssertTrue(rig.window.keyTap.take(try key(53, .shift)), "⇧⎋ still clears all")
+        XCTAssertEqual(last(rig), ["system clearall"])
+        XCTAssertEqual(count(rig), sent + 1)
+        // The top bar says how the keys work while the editor has the focus.
+        redraw(rig)
+        XCTAssertEqual(rig.view.topBar.hint.stringValue, "Editing text: Return makes a cue · ⇧Return a line · Esc leaves")
+        // "Tab and ⇧Tab move the focus on (Spec 10 §15)": out of the editor, its typing sent.
+        views[1].text.insertTab(nil)
+        XCTAssertFalse(rig.window.window.firstResponder === views[1].text)
+        XCTAssertNil(rig.model.editing.text.caret)
+    }
+
     // MARK: - Undo (Spec 11 §5, choice A-5)
 
     /// ⌘Z (or ⇧⌘Z) as the keyboard sends it.
