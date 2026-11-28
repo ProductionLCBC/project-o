@@ -257,8 +257,7 @@ final class EditsViewTests: XCTestCase {
         let menu = try XCTUnwrap(row.menuNow)
         XCTAssertEqual(menu.titles, ["Add to Playlist", "  Sunday Night", "  Sunday", "Rename", "Duplicate", "Open in Text Editor", "Restore a Version…", "Delete…",
                                      "New List Here"])
-        XCTAssertEqual(menu.items.first { $0.title == "Open in Text Editor" }?.isEnabled, false)
-        XCTAssertEqual(menu.items.first { $0.title == "Open in Text Editor" }?.toolTip, "Not in this build yet.")
+        XCTAssertEqual(menu.items.first { $0.title == "Open in Text Editor" }?.isEnabled, true, "since Area 10")
         try XCTUnwrap(menu.entry("Sunday Night")).choose()
         try XCTUnwrap(menu.entry("Duplicate")).choose()
         // Spec 10 §5 as corrected 2026-11-24 — the title field opens "holding "New List"", and Return names the list.

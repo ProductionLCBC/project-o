@@ -999,6 +999,9 @@ final class GridView: Surface {
             if case .playlist(let playlist)? = model.grid.context, let item = section.itemUuid { model.removeItem(item, from: playlist, at: .grid) }
         case .showInLibrary:
             if let list = section.listUuid { model.showInLibrary(list: list) }
+        case .openInTextEditor:
+            // Spec 11 §2 — "Open in Text Editor, in a list header's menu ..., opens the Text page on that list."
+            if let list = section.listUuid, let context = model.grid.context { model.editing.openText(list: list, from: context, item: section.itemUuid) }
         case .grade(let channel, let grade):
             say(model.grade(grade, channel: channel, in: section))
         case .restoreVersion:

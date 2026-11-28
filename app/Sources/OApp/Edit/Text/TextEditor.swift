@@ -281,6 +281,14 @@ public final class TextEditor {
         editing.selectFromText(cue: uuid)
     }
 
+    /// Spec 11 §2, §4 — Open in Text Editor "on this cue's chunk": the page
+    /// puts the caret at the start of its text, in whichever view shows. A cue
+    /// whose chunk is other content takes no caret; the page opens on it.
+    public func focus(cue: String) {
+        guard document.chunk(cue)?.isEditable == true else { return }
+        onCaret?(cue, 0)
+    }
+
     /// The caret's chunk changed as typed: its whole text, and whether the input method is still composing it.
     public func typed(_ text: String, composing: Bool) {
         guard let caret, removed?.cue != caret else {

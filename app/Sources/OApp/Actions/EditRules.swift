@@ -234,7 +234,10 @@ public enum Menus {
     /// "A list's menu: Add to Playlist ▸ ...; Rename ...; Duplicate ...;
     /// Open in Text Editor ...; Restore a Version… ...; Delete… ...; New
     /// List Here."
-    public static func list(_ list: ListSummary, playlists: [CatalogPlaylist], cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?) -> [MenuEntry] {
+    /// `cannotOpenEdit` is why edit mode can't open (the lock): Open in Text Editor
+    /// stays enabled for a list that opens read-only, which says why on the page.
+    public static func list(_ list: ListSummary, playlists: [CatalogPlaylist], cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?,
+                            cannotOpenEdit: Unavailable? = nil) -> [MenuEntry] {
         let edit = cannotEdit(list: list, cannotEditMasters: cannotEditMasters)
         let open = PlaylistTree.ordered(playlists, showArchived: false).map {
             MenuEntry(.addToPlaylist($0.playlist.uuid.uuidString.lowercased()), reason: reason(cannotEditMachine), name: $0.playlist.title)
@@ -243,7 +246,7 @@ public enum Menus {
         // With no playlist to add it to, the submenu has nothing to offer.
         add.isEnabled = !open.isEmpty
         return [add, .separator,
-                MenuEntry(.renameList, reason: edit), MenuEntry(.duplicateList, reason: edit), MenuEntry(.openInTextEditor, reason: .later),
+                MenuEntry(.renameList, reason: edit), MenuEntry(.duplicateList, reason: edit), MenuEntry(.openInTextEditor, reason: reason(cannotOpenEdit)),
                 MenuEntry(.restoreVersion, reason: edit), .separator, MenuEntry(.deleteList, reason: edit), .separator,
                 MenuEntry(.newListHere, reason: reason(cannotEditMasters))]
     }
@@ -324,11 +327,13 @@ public enum Menus {
     /// "Its menu: Remove from Playlist; Show in Library; Open in Text Editor
     /// ...; Grade for Channel N ▸ (§10, one submenu per channel the list
     /// writes content to); Restore a Version… (§14)."
-    public static func listHeader(inPlaylist: Bool, isLinked: Bool, removeItem: CannotEdit?, edit: CannotEdit?, channels: [GradeChoice], grades: [Grade]) -> [MenuEntry] {
+    /// `openText` is why Open in Text Editor can't open the list: the lock, or a missing list.
+    public static func listHeader(inPlaylist: Bool, isLinked: Bool, removeItem: CannotEdit?, edit: CannotEdit?, channels: [GradeChoice], grades: [Grade],
+                                  openText: CannotEdit? = nil) -> [MenuEntry] {
         var entries: [MenuEntry] = []
         if inPlaylist { entries.append(MenuEntry(.removeItem, reason: removeItem)) }
         if isLinked { entries.append(MenuEntry(.showInLibrary)) }
-        entries.append(MenuEntry(.openInTextEditor, reason: .later))
+        entries.append(MenuEntry(.openInTextEditor, reason: openText))
         if !channels.isEmpty { entries.append(.separator) }
         for choice in channels {
             var children = [MenuEntry(.grade(channel: choice.channel, grade: nil), reason: edit, isOn: choice.tracked == nil)]

@@ -624,7 +624,8 @@ final class LeftColumnView: Surface {
     /// Spec 10 §5, "A list's menu".
     private func listMenu(_ row: LibraryRow, over view: RowView?) -> NSMenu? {
         guard let catalog = model.store.catalog, let uuid = row.uuid, let list = catalog.list(uuid: uuid) else { return nil }
-        let entries = Menus.list(list, playlists: catalog.playlists, cannotEditMasters: model.cannotEditMasters, cannotEditMachine: model.cannotEditMachine)
+        let entries = Menus.list(list, playlists: catalog.playlists, cannotEditMasters: model.cannotEditMasters, cannotEditMachine: model.cannotEditMachine,
+                                 cannotOpenEdit: model.editing.cannotOpen)
         return MenuBuilder.menu(entries) { [weak self, weak view] chosen in self?.perform(chosen, list: list, over: view) }
     }
 
@@ -637,6 +638,9 @@ final class LeftColumnView: Surface {
             host?.editInPlace(over: view, text: list.title, label: Strings.text(.fieldRename, list.title)) { [weak model] in model?.rename(list: list.uuid, to: $0) }
         case .duplicateList:
             model.edit(Edits.duplicate(list: list.number), at: .left)
+        case .openInTextEditor:
+            // Spec 11 §2 — "a list's menu in the Library window, opens the Text page on that list".
+            model.editing.openText(list: list.uuid, from: .list(list.uuid), item: nil)
         case .restoreVersion:
             host?.restoreVersion(of: list.uuid)
         case .deleteList:

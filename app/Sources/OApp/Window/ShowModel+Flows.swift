@@ -241,7 +241,8 @@ extension ShowModel {
         var remove: CannotEdit? = cannotEditMachine.map(CannotEdit.unavailable)
         if case .playlist(let uuid)? = grid.context, catalog?.playlist(uuid: uuid)?.playlist.archived == true { remove = remove ?? .archived }
         return Menus.listHeader(inPlaylist: inPlaylist, isLinked: !section.isLocal && !section.isMissing && section.listUuid != nil, removeItem: remove,
-                                edit: section.isRemoved ? .removed : cannotEdit(listUuid: section.listUuid), channels: channels, grades: catalog?.grades ?? [])
+                                edit: section.isRemoved ? .removed : cannotEdit(listUuid: section.listUuid), channels: channels, grades: catalog?.grades ?? [],
+                                openText: editing.cannotOpen.map(CannotEdit.unavailable) ?? (section.listUuid == nil || section.isMissing ? .missing : nil))
     }
 
     /// "The grade picker ... sets the grade of the first cue in that list that writes content to channel N".

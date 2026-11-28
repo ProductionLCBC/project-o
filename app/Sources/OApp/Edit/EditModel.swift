@@ -148,6 +148,53 @@ public final class EditModel {
         return true
     }
 
+    /// Spec 11 §2 — "Open in Text Editor, in a list header's menu or a list's
+    /// menu in the Library window, opens the Text page on that list"; in the
+    /// Cues page, a header's menu opens it "on this cue's chunk" and "A
+    /// double-click on a cell ... on a text write ... opens the Text page on
+    /// this cue's chunk" (§4), "or on the channel whose cell was double-clicked
+    /// in the Cues page" (§5). From show mode it opens edit mode; in edit mode
+    /// it changes the page and the list. A list that is read-only opens as the
+    /// page shows any such list, with its reason (Area 10 reading).
+    @discardableResult
+    public func openText(list uuid: String, from context: GridContext, item: String?, cue: String? = nil, channel: Int? = nil) -> Bool {
+        guard cannotOpen == nil else { return false }
+        // The caret's typing goes before the page, the list or the channel changes under it.
+        text.leave()
+        if let channel { model.settings.editTextChannel = channel }
+        if model.mode == .edit {
+            acted()
+            standing = nil
+            model.settings.editPage = .text
+            set(source: context, item: item, list: uuid, cue: cue)
+            text.opened()
+            model.changed([.edit, .top])
+            askPreview()
+        } else {
+            model.settings.editPage = .text
+            enter(source: context, item: item, list: uuid, cue: cue)
+        }
+        if let cue { text.focus(cue: cue) }
+        return true
+    }
+
+    /// The Cues page's Open in Text Editor, in its header and a header's menu:
+    /// the page's list, "on this cue's chunk", the first selected; and a
+    /// double-click on a text write's cell, on that cell's channel.
+    @discardableResult
+    public func openTextOnSelection(channel: Int? = nil) -> Bool {
+        guard let list = listUuid else { return false }
+        return openText(list: list, from: source ?? .list(list), item: itemUuid, cue: selection.first(in: grid.headers.map(\.uuid)), channel: channel)
+    }
+
+    /// Spec 11 §4 — "A double-click on a cell opens the popover too; on a
+    /// text write it opens the Text page on this cue's chunk instead": whether
+    /// the selected cue writes text on `channel`.
+    public func writesText(channel: Int) -> Bool {
+        guard !selection.isMulti, let cue = selectedCues.first, case .write(.text, _) = CueSays.about(channel, in: cue).state else { return false }
+        return true
+    }
+
     /// A page opened from show mode: Edit on a macro tile opens Objects, and
     /// Edit in Stack Editor opens Stacks (Spec 11 §2). Edit mode opens as
     /// Mode ▸ Edit does, on that page.

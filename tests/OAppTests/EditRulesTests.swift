@@ -86,7 +86,10 @@ final class MenusTests: XCTestCase {
         XCTAssertEqual(kinds(menu), [.addToPlaylistMenu, .renameList, .duplicateList, .openInTextEditor, .restoreVersion, .deleteList, .newListHere])
         // "Add to Playlist ▸ (the playlists ...)": the ones that take an item, in the tree's order; an archived one takes none.
         XCTAssertEqual(try entry(.addToPlaylistMenu, in: menu).children.map(\.name), ["Sunday Night", "Sunday"])
-        XCTAssertEqual(try entry(.openInTextEditor, in: menu).reason, .later, "Area 10's")
+        XCTAssertNil(try entry(.openInTextEditor, in: menu).reason, "Area 10's, built")
+        // "While operator lock is on, ... every entry above are disabled with the reason" (Spec 11 §2).
+        let locked = Menus.list(list, playlists: catalog.playlists, cannotEditMasters: nil, cannotEditMachine: nil, cannotOpenEdit: .locked)
+        XCTAssertEqual(try entry(.openInTextEditor, in: locked).reason, .unavailable(.locked))
         // Adam's answer to the Area 13 plan — "A list whose number another shares: its edits are disabled too", with "Renumber to edit".
         var twin = list
         twin.named = false

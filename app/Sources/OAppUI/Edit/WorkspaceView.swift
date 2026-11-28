@@ -77,9 +77,8 @@ final class WorkspaceView: PanelView {
         zoom.isContinuous = true
         zoom.setAccessibilityLabel(Strings.text(.editCuesZoom))
         zoom.toolTip = Strings.text(.editCuesZoom)
-        // "Open in Text Editor ... stays disabled until it lands" (Spec 11 §11).
-        openText.isEnabled = false
-        openText.reason = Strings.text(.unavailableLater)
+        // Spec 11 §4 — the header's "Open in Text Editor (§5)": the Text page on this list, at the selected cue's chunk.
+        openText.onPress = { [weak model] in model?.editing.openTextOnSelection() }
         openText.fontSize = 11.5
         renumber.fontSize = 11.5
         tracking.font = .systemFont(ofSize: 11.5)
