@@ -222,6 +222,11 @@ final class ChunkTextView: NSTextView, TextEditorField {
         insertLine()
     }
 
+    /// ⌃Return: a new line too, never the Unicode line separator AppKit would put in, which a body's lines don't part at.
+    override func insertLineBreak(_ sender: Any?) {
+        insertLine()
+    }
+
     /// "Backspace at the start of a chunk joins it to the chunk above ... A
     /// merge takes a fresh press: a held key stops at the chunk's edge."
     override func deleteBackward(_ sender: Any?) {

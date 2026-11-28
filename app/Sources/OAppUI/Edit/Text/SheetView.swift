@@ -61,8 +61,11 @@ final class SheetTextView: NSTextView, TextEditorField {
         insertionPointColor = Palette.text
         typingAttributes = Self.attributes(color: Palette.text, gap: false)
         selectedTextAttributes = [.backgroundColor: Palette.selection.withAlphaComponent(0.45), .foregroundColor: Palette.text]
+        // The field grows with its text, so its scroll view reaches a long song's last line: a text view made in code
+        // keeps the frame it was made with as its largest size, and grows no taller than that, unless told otherwise.
         isVerticallyResizable = true
         isHorizontallyResizable = false
+        maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textContainerInset = NSSize(width: 0, height: 16)
         isContinuousSpellCheckingEnabled = true
         isGrammarCheckingEnabled = false
@@ -294,6 +297,11 @@ final class SheetTextView: NSTextView, TextEditorField {
     }
 
     override func insertNewlineIgnoringFieldEditor(_ sender: Any?) {
+        insertLine()
+    }
+
+    /// ⌃Return: a new line too, never the Unicode line separator AppKit would put in, which a body's lines don't part at.
+    override func insertLineBreak(_ sender: Any?) {
         insertLine()
     }
 

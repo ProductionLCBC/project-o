@@ -81,6 +81,32 @@ final class SheetViewTests: XCTestCase {
 
     // MARK: - The layout (Spec 11 §5, "The sheet view")
 
+    /// Adam, 2026-11-28: on a long song "I can't scroll down to see the rest in
+    /// sheet mode". The field grows with its text, so its scroll view scrolls
+    /// to the last line, and grows again as lines are typed.
+    func test_aLongSongScrollsToItsLastLine() throws {
+        let rig = try sheeted()
+        let long = (1...80).map { "Line \($0) of a long song" }.joined(separator: "\n")
+        try vary(rig) { list in
+            list.cues[0].commands = [GuardedCommand(.channelWrite(ChannelWrite(channel: .number(2), content: .text(fields: ["body": long]))))]
+        }
+        let view = sheet(rig)
+        let scroll = rig.view.workspace.text.sheetScroll
+        XCTAssertGreaterThan(view.frame.height, scroll.contentSize.height + 1000, "the field is as tall as its text")
+        view.scrollRangeToVisible(NSRange(location: view.string.utf16.count, length: 0))
+        XCTAssertGreaterThan(scroll.contentView.bounds.minY, 1000, "the scroll view scrolls to the end")
+        let height = view.frame.height
+        focus(rig, at: length(long))
+        view.insertLineBreak(nil)
+        let editor = rig.model.editing.text
+        XCTAssertTrue(editor.caretText.hasSuffix("long song\n"), "⌃Return makes a plain new line, as ⇧Return does")
+        type(rig, "Line 81")
+        XCTAssertTrue(editor.caretText.hasSuffix("Line 80 of a long song\nLine 81"), editor.caretText.suffix(40).description)
+        // The field lays its text out before it draws, as the window does each refresh.
+        if let container = view.textContainer { view.layoutManager?.ensureLayout(for: container) }
+        XCTAssertGreaterThan(view.frame.height, height, "typing a line makes it taller")
+    }
+
     func test_theSheetShowsTheDocumentAsOneField() throws {
         let rig = try sheeted()
         XCTAssertTrue(rig.model.settings.textSheet, "the toggle, kept in view.json")
