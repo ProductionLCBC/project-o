@@ -119,10 +119,10 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertFalse(bar.show.isOn)
         XCTAssertEqual(bar.crumb.stringValue, "Sunday › Great Is Thy Faithfulness")
         XCTAssertTrue(bar.position.isHidden, "the live position is said under the Program monitor")
-        // "Center: the page picker: Cues, Text, Stacks, Channels, Presets, Objects. Text is disabled until Area 10 lands".
+        // "Center: the page picker: Cues, Text, Stacks, Channels, Presets, Objects", every one enabled since Area 10.
         XCTAssertEqual(bar.pagePicker.segments.map(\.title), ["Cues", "Text", "Stacks", "Channels", "Presets", "Objects"])
         XCTAssertEqual(bar.pagePicker.selected, 0)
-        XCTAssertEqual(bar.pagePicker.segments.map(\.isEnabled), [true, false, true, true, true, true])
+        XCTAssertEqual(bar.pagePicker.segments.map(\.isEnabled), [true, true, true, true, true, true])
         // "beside it the Live toggle" (G-44): off, "which edit mode always opens with"; "drawn in the live red while it is on".
         XCTAssertEqual(bar.liveToggle.title, "Live")
         XCTAssertFalse(bar.liveToggle.isHidden)
@@ -333,7 +333,7 @@ final class EditModeViewTests: XCTestCase {
         // A cell's menu: "Write…, or Edit Content… on a write, then Clear and Hold, then the header's items".
         XCTAssertEqual(grid.menuNow.titles, ["Edit Content…", "Clear", "Hold", "Fire", "New Cue After", "Duplicate", "Duplicate Section", "Move Earlier",
                                              "Move Later", "Delete", "Open in Text Editor"])
-        XCTAssertEqual(grid.menuNow.items.first { $0.title == "Open in Text Editor" }?.isEnabled, false, "until Area 10")
+        XCTAssertEqual(grid.menuNow.items.first { $0.title == "Open in Text Editor" }?.isEnabled, true, "since Area 10")
         try XCTUnwrap(grid.menuNow.entry("Clear")).choose()
         XCTAssertEqual(last(rig), ["edit list 42 cue \(c[0]) channel 2 clear"])
         rig.model.editing.click(cue: 2, row: .header)
@@ -358,6 +358,76 @@ final class EditModeViewTests: XCTestCase {
         // Under the lock nothing is taken.
         try rig.lock()
         XCTAssertEqual(rig.model.mode, .show, "the lock closes edit mode")
+    }
+
+    // MARK: - Open in Text Editor (Spec 11 §2, §4; Area 10)
+
+    /// The chunk view with the caret, if a chunk of the Text page has it.
+    private static let list42 = "a9f00000-0000-4000-8000-00000000002a"
+
+    private func caretChunk(_ rig: Rig) -> String? {
+        (rig.window.window.firstResponder as? ChunkTextView)?.cue
+    }
+
+    func test_openInTextEditorFromTheCuesPageOpensTheTextPageOnTheCuesChunk() throws {
+        let rig = try editing()
+        let grid = rig.view.workspace.grid
+        func back() {
+            rig.model.editing.show(page: .cues)
+            rig.view.refresh([.edit, .top])
+            rig.view.layoutSubtreeIfNeeded()
+        }
+        // "A header's menu: ... Open in Text Editor, on this cue's chunk."
+        rig.model.editing.click(cue: 2, row: .header)
+        try XCTUnwrap(grid.menuNow.entry("Open in Text Editor")).choose()
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rig.model.editing.page, .text)
+        XCTAssertEqual(rig.model.editing.text.caret, c[2])
+        XCTAssertEqual(caretChunk(rig), c[2], "the caret in that cue's chunk")
+        // The workspace header's Open in Text Editor.
+        back()
+        rig.model.editing.click(cue: 3, row: .header)
+        rig.view.workspace.openText.press()
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rig.model.editing.page, .text)
+        XCTAssertEqual(caretChunk(rig), c[3])
+        // "A double-click on a cell opens the popover too; on a text write it opens the Text page on this cue's chunk
+        // instead", on that cell's channel (§5).
+        back()
+        let text = middle(grid, cue: 1, row: 1)
+        try click(grid, x: text.x, y: text.y, clicks: 2)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rig.model.editing.page, .text)
+        XCTAssertEqual(rig.model.settings.editTextChannel, 2)
+        XCTAssertEqual(caretChunk(rig), c[1])
+        // On a media write it opens the popover, as before.
+        back()
+        let media = middle(grid, cue: 0, row: 0)
+        try click(grid, x: media.x, y: media.y, clicks: 2)
+        XCTAssertEqual(rig.model.editing.page, .cues)
+    }
+
+    func test_openInTextEditorFromShowModesListMenusOpensTheTextPageOnTheList() throws {
+        let rig = try Rig()
+        rig.view.layoutSubtreeIfNeeded()
+        // A list header's menu in the grid: the list, from where the grid has it.
+        let header = try XCTUnwrap(rig.view.grid.document.headers.compactMap { $0.view as? ListHeaderView }.first { $0.section.listUuid == Self.list42 && !$0.section.isLocal })
+        let entry = try XCTUnwrap(header.menuNow?.entry("Open in Text Editor"))
+        XCTAssertTrue(entry.isEnabled)
+        entry.choose()
+        XCTAssertEqual(rig.model.mode, .edit)
+        XCTAssertEqual(rig.model.editing.page, .text)
+        XCTAssertEqual(rig.model.editing.listUuid, Self.list42)
+        XCTAssertEqual(rig.model.editing.itemUuid, header.section.itemUuid, "from its playlist's item")
+        // A list's menu in the Library window: the list, from the Library.
+        XCTAssertTrue(rig.model.editing.leave())
+        rig.model.toggle(folder: "Hymns")
+        rig.view.layoutSubtreeIfNeeded()
+        let row = try XCTUnwrap(rig.view.left.library.rows.first { $0.title.stringValue == "Great Is Thy Faithfulness" })
+        try XCTUnwrap(row.menuNow?.entry("Open in Text Editor")).choose()
+        XCTAssertEqual(rig.model.mode, .edit)
+        XCTAssertEqual(rig.model.editing.page, .text)
+        XCTAssertNil(rig.model.editing.itemUuid, "from the Library, not a playlist")
     }
 
     // MARK: - The inspector (Spec 11 §4)
@@ -1218,6 +1288,18 @@ final class EditModeViewTests: XCTestCase {
             }
             rig.model.editing.click(cue: 2, row: .channel(2))
             check("cues")
+            // Spec 11 §5 — the Text page, with the caret in a chunk so the top bar says what the editor's keys do.
+            rig.model.editing.show(page: .text)
+            if let chunk = view.workspace.text.document.chunkViews.dropFirst().first { rig.window.window.makeFirstResponder(chunk.text) }
+            check("text")
+            // A hint longer than the edit bar's room wraps to two lines, every word of it inside them.
+            let hint = view.topBar.hint
+            XCTAssertFalse(hint.isHidden, "Editing text: Return makes a cue · ⇧Return a line · Esc leaves")
+            if hint.maximumNumberOfLines == 2, let cell = hint.cell {
+                let needed = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: hint.frame.width, height: 1000)).height
+                XCTAssertLessThanOrEqual(needed, hint.frame.height + 0.5, "the hint wraps whole (\(index))")
+            }
+            rig.window.window.makeFirstResponder(nil)
             rig.model.editing.show(page: .stacks)
             check("stacks")
             rig.model.editing.show(page: .channels)

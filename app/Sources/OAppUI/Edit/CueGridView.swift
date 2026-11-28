@@ -124,8 +124,16 @@ final class CueGridView: Surface, EditFocus {
         switch hit(event) {
         case .cell(let cue, let row):
             model.editing.click(cue: cue, row: .channel(grid.rows[row].channel), shift: flags.contains(.shift), command: flags.contains(.command))
-            // "A double-click on a cell opens the popover too".
-            if event.clickCount == 2, !flags.contains(.shift), !flags.contains(.command) { onEditContent?() }
+            // "A double-click on a cell opens the popover too; on a text write it opens the Text page on this cue's
+            // chunk instead", on that channel (Spec 11 §4, §5).
+            if event.clickCount == 2, !flags.contains(.shift), !flags.contains(.command) {
+                let channel = grid.rows[row].channel
+                if model.editing.writesText(channel: channel), model.editing.cannotOpen == nil {
+                    model.editing.openTextOnSelection(channel: channel)
+                } else {
+                    onEditContent?()
+                }
+            }
         case .header(let cue):
             // "A drag that starts on a selected header ... moves every selected cue": a plain press on one of several
             // selected headers keeps them, and selects that cue alone only when it comes up without a drag.
@@ -241,10 +249,9 @@ final class CueGridView: Surface, EditFocus {
         add(.editMenuMoveLater, enabled: canEdit) { [weak editing] in editing?.moveSelected(earlier: false) }
         add(.editMenuDelete, enabled: canEdit) { [weak editing] in editing?.deleteCues() }
         menu.addItem(.separator())
-        // "Open in Text Editor ... stays disabled until it lands" (Spec 11 §11).
-        let text = ClosureMenuItem(title: Strings.text(.editCuesOpenText)) {}
-        text.isEnabled = false
-        text.toolTip = Strings.text(.unavailableLater)
+        // "Open in Text Editor, on this cue's chunk", even on a read-only list, whose page says why.
+        let text = ClosureMenuItem(title: Strings.text(.editCuesOpenText)) { [weak editing] in editing?.openTextOnSelection() }
+        text.isEnabled = editing.cannotOpen == nil
         menu.addItem(text)
         return menu
     }

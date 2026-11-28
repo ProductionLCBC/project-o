@@ -39,7 +39,7 @@ public enum FieldKind: Equatable, Sendable, CaseIterable {
     public enum Hint: Equatable, Sendable {
         /// "Editing: ⌘Return saves · Esc discards" over in-place text and edit mode's text popover and commands as text.
         case commandReturnSaves
-        /// "Editing text: ⌥Return splits · Esc leaves" over edit mode's text editor.
+        /// "Editing text: Return makes a cue · ⇧Return a line · Esc leaves" over edit mode's text editor (Spec 11 §5, G-51).
         case textEditor
         /// "Editing: Return saves · Esc discards" over any other field that edits.
         case returnSaves

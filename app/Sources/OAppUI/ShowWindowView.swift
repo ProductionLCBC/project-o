@@ -206,6 +206,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         model.onFollowLive = { [weak self] in self?.grid.scrollToLive() }
         // Spec 10 §15 — what VoiceOver is told as the show moves.
         model.onAnnounce = { [weak self] announcement in self?.say(AnnounceWording.text(announcement)) }
+        // Spec 11 §10 — the text editor's words: "Select within one cue.", and later what a split, merge or moved break did.
+        model.editing.text.onSay = { [weak self] words in self?.say(words) }
         // The regions the keyboard's focus rests in, by name.
         for (list, name) in [(left.playlists, StringKey.focusPlaylists), (left.library, .focusLibrary), (pool.rail, .focusPoolFolders)] {
             list.setAccessibilityLabel(Strings.text(name))
@@ -587,7 +589,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             guard let self else { return true }
             guard self.commitOpenField() else { return false }
             // A field of edit mode's commits as the cursor leaves it; what can't be sent keeps edit mode open.
-            if let editor = self.window?.firstResponder as? NSText, editor.isDescendant(of: self.inspector) || editor.isFieldEditor {
+            if let editor = self.window?.firstResponder as? NSText, editor.isDescendant(of: self.inspector) || editor.isFieldEditor || editor is any TextEditorField {
                 self.window?.makeFirstResponder(self)
             }
             if case .notSent? = self.model.editing.notice { return false }
@@ -601,8 +603,11 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     /// with Copy, since the engine would refuse it."
     private func offerUnsentText() {
         closePrompt()
-        guard let editor = window?.firstResponder as? NSText, editor.isDescendant(of: inspector) || (editor.isFieldEditor && (editor.delegate as? NSView)?.isDescendant(of: inspector) == true) else { return }
-        let text = editor.string
+        guard let editor = window?.firstResponder as? NSText,
+              editor.isDescendant(of: inspector) || editor is any TextEditorField
+                || (editor.isFieldEditor && (editor.delegate as? NSView)?.isDescendant(of: inspector) == true) else { return }
+        // Spec 11 §5 — the text editor's chunk has sent what it could; what waits to be sent is what the lock refuses.
+        let text = editor is any TextEditorField ? (model.editing.text.unsent ?? "") : editor.string
         guard !text.isEmpty else { return }
         unsentText = text
         window?.makeFirstResponder(self)
@@ -973,19 +978,27 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
     /// Spec 10 §10, "Undo and redo" — "Edit ▸ Undo and Redo send `undo` and
     /// `redo` ... While a text field has the focus, ⌘Z and ⇧⌘Z undo its own
-    /// typing instead (Spec 5 §8)".
+    /// typing instead (Spec 5 §8)". The text editor is the exception (Spec 11
+    /// §5, choice A-5): it keeps no undo of its own, so the menu is the
+    /// library's there, named from the history, and "Edit ▸ Undo, naming it,
+    /// still undoes it"; ⌘Z itself the editor takes first.
     private func history(undo: Bool) -> NSMenuItem {
         item(undo ? .menuUndo : .menuRedo, key: "z", modifiers: undo ? [.command] : [.shift, .command],
              enabled: { [weak self] in
+                 if self?.typingField is TextEditorField, let model = self?.model {
+                     return undo ? model.undoStep != nil || (model.cannotUndo == nil && model.editing.text.unsent != nil) : model.redoStep != nil
+                 }
                  if let field = self?.typingField { return undo ? field.undoManager?.canUndo ?? false : field.undoManager?.canRedo ?? false }
                  return (undo ? self?.model?.undoStep : self?.model?.redoStep) != nil
              },
              named: { [weak self] in
-                 if self?.typingField != nil { return Strings.text(undo ? .menuUndo : .menuRedo) }
+                 if let field = self?.typingField, !(field is TextEditorField) { return Strings.text(undo ? .menuUndo : .menuRedo) }
                  return EditWording.menuTitle(undo: undo, step: undo ? self?.model?.undoStep : self?.model?.redoStep)
              },
              { [weak self] in
-                 if let field = self?.typingField {
+                 if self?.typingField is TextEditorField {
+                     self?.model?.editing.text.undoFromMenu(undo: undo)
+                 } else if let field = self?.typingField {
                      if undo { field.undoManager?.undo() } else { field.undoManager?.redo() }
                  } else if undo {
                      self?.model?.undo()
@@ -993,6 +1006,32 @@ final class MenuBar: NSObject, NSMenuDelegate {
                      self?.model?.redo()
                  }
              })
+    }
+
+    /// Spec 10 §4's Edit menu — "in edit mode's text editor, Split Cue Return, Move Line to Previous Cue ⌥⌘↑, Move
+    /// Line to Next Cue ⌥⌘↓ and Paste as Two-Line Cues ⌥⌘V (Spec 11 §5)": there always, enabled while the editor has
+    /// the focus.
+    private func textEditorItems() -> [NSMenuItem] {
+        let up = String(utf16CodeUnits: [unichar(NSUpArrowFunctionKey)], count: 1)
+        let down = String(utf16CodeUnits: [unichar(NSDownArrowFunctionKey)], count: 1)
+        return [
+            .separator(),
+            item(.menuSplitCue, key: "\r", modifiers: [], enabled: { [weak self] in self?.view?.workspace.text.isEditing ?? false }) { [weak self] in
+                self?.view?.workspace.text.splitAtCaret()
+            },
+            item(.menuMoveLinePrevious, key: up, modifiers: [.option, .command],
+                 enabled: { [weak self] in self?.view?.workspace.text.canMoveLineAtCaret(previous: true) ?? false }) { [weak self] in
+                self?.view?.workspace.text.moveLineAtCaret(previous: true)
+            },
+            item(.menuMoveLineNext, key: down, modifiers: [.option, .command],
+                 enabled: { [weak self] in self?.view?.workspace.text.canMoveLineAtCaret(previous: false) ?? false }) { [weak self] in
+                self?.view?.workspace.text.moveLineAtCaret(previous: false)
+            },
+            item(.menuPasteTwoLines, key: "v", modifiers: [.option, .command],
+                 enabled: { [weak self] in self?.view?.workspace.text.canPasteTwoLines ?? false }) { [weak self] in
+                self?.view?.workspace.text.pasteAsTwoLineCues()
+            },
+        ]
     }
 
     private func standard(_ title: StringKey, _ action: Selector, key: String) -> NSMenuItem {
@@ -1028,7 +1067,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
             standard(.menuPaste, #selector(NSText.paste(_:)), key: "v"), standard(.menuSelectAll, #selector(NSText.selectAll(_:)), key: "a"),
             .separator(),
             item(.menuFindInList, key: "f", enabled: { [weak self] in self?.model?.grid.context != nil }) { [weak self] in self?.view?.grid.focusSearch() },
-        ]
+        ] + textEditorItems()
         add(.menuEdit, to: edit)
         // The text items find their target along the responder chain: AppKit enables Cut, Copy, Paste and Select All
         // by asking it, and leaves Undo, Redo and Find in List, whose targets are their own, as the app set them.

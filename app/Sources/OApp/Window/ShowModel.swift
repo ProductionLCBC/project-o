@@ -52,6 +52,10 @@ public final class ShowModel {
     /// Cancel and the button that does it (Spec 10 §4, §9). With no window
     /// to ask, nothing that needs asking is done.
     public var confirm: ((Confirmation, @escaping @MainActor (Bool) -> Void) -> Void)?
+    /// Spec 11 §5, "No breaks" — how the window asks how to break a long
+    /// paste, given its number of lines: Every Line a Cue, Two Lines per Cue
+    /// or Keep in This Cue, or nil for Cancel. With no window, nothing is pasted.
+    public var askBreaks: ((_ lines: Int, @escaping @MainActor (PasteBreaks?) -> Void) -> Void)?
     /// How a note reaches the engine's command log (Spec 10 §3, "Notes"):
     /// the session's `note` request. Nil while no engine is connected, and
     /// then nothing is noted and nothing kept to note later.
@@ -126,6 +130,9 @@ public final class ShowModel {
 
     /// The app's clock, for a view that times something of its own.
     public var now: TimeInterval { clock.now }
+
+    /// The clock itself, for a model that paces what it sends (Spec 11 §5's typing).
+    var appClock: any AppClock { clock }
 
     /// Runs `work` on the app's clock, `seconds` from now.
     @discardableResult
@@ -219,6 +226,8 @@ public final class ShowModel {
             after(RemoteDot.glow) { [weak self] in self?.changed([.top]) }
             changed([.top])
         case .library(let event):
+            // Spec 11 §5 — the Text page reads each event for its caret's chunk.
+            if mode == .edit { editing.libraryChanged(event) }
             // Spec 5 §2 — cause `file`: a master reloaded from disk (Spec 1 §8).
             guard event.cause == "file" else { return }
             for change in event.changed where change.object == "list" || change.object == "cue" {

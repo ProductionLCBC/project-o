@@ -10316,7 +10316,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Editing text: ⌥Return splits · Esc leaves"
+            "value" : "Editing text: Return makes a cue · ⇧Return a line · Esc leaves"
           }
         }
       }
@@ -10465,6 +10465,42 @@
         }
       }
     },
+    "history.object.audioOutput" : {
+      "comment" : "What an undo changed: an audio output, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "audio output %lld"
+          }
+        }
+      }
+    },
+    "history.object.audioTransition" : {
+      "comment" : "What an undo changed: an audio transition, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "audio transition %lld"
+          }
+        }
+      }
+    },
+    "history.object.channel" : {
+      "comment" : "What an undo changed: a channel, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "channel %lld"
+          }
+        }
+      }
+    },
     "history.object.cue" : {
       "comment" : "What an undo changed: a cue of a list, by the list's title.",
       "extractionState" : "manual",
@@ -10489,6 +10525,30 @@
         }
       }
     },
+    "history.object.grade" : {
+      "comment" : "What an undo changed: a grade, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "grade %lld"
+          }
+        }
+      }
+    },
+    "history.object.input" : {
+      "comment" : "What an undo changed: an input, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "input %lld"
+          }
+        }
+      }
+    },
     "history.object.item" : {
       "comment" : "What an undo changed: an item of a playlist.",
       "extractionState" : "manual",
@@ -10497,6 +10557,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "an item of the playlist %@"
+          }
+        }
+      }
+    },
+    "history.object.keys" : {
+      "comment" : "What an undo changed: the key bindings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the key bindings"
           }
         }
       }
@@ -10525,6 +10597,42 @@
         }
       }
     },
+    "history.object.listNumber" : {
+      "comment" : "What an undo changed: a list, by its number, when it has no title to name it by.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "list %lld"
+          }
+        }
+      }
+    },
+    "history.object.machine" : {
+      "comment" : "What an undo changed: the machine settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this Mac’s settings"
+          }
+        }
+      }
+    },
+    "history.object.macro" : {
+      "comment" : "What an undo changed: a macro, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macro %lld"
+          }
+        }
+      }
+    },
     "history.object.media" : {
       "comment" : "What an undo changed: a media item, by its file's name.",
       "extractionState" : "manual",
@@ -10537,6 +10645,18 @@
         }
       }
     },
+    "history.object.output" : {
+      "comment" : "What an undo changed: an output, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output %lld"
+          }
+        }
+      }
+    },
     "history.object.playlist" : {
       "comment" : "What an undo changed: a playlist, by its title.",
       "extractionState" : "manual",
@@ -10545,6 +10665,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the playlist %@"
+          }
+        }
+      }
+    },
+    "history.object.preset" : {
+      "comment" : "What an undo changed: a preset, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "preset %lld"
+          }
+        }
+      }
+    },
+    "history.object.slot" : {
+      "comment" : "What an undo changed: a stack's slot, by the stack's number and its channel's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stack %1$lld’s slot for channel %2$lld"
+          }
+        }
+      }
+    },
+    "history.object.stack" : {
+      "comment" : "What an undo changed: a stack, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stack %lld"
+          }
+        }
+      }
+    },
+    "history.object.textStyle" : {
+      "comment" : "What an undo changed: a text style, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "text style %lld"
+          }
+        }
+      }
+    },
+    "history.object.transition" : {
+      "comment" : "What an undo changed: a transition, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transition %lld"
           }
         }
       }
@@ -12157,6 +12337,30 @@
         }
       }
     },
+    "menu.moveLineNext" : {
+      "comment" : "Edit menu, in the text editor: the caret's last line moves to the start of the cue below.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Line to Next Cue"
+          }
+        }
+      }
+    },
+    "menu.moveLinePrevious" : {
+      "comment" : "Edit menu, in the text editor: the caret's first line moves to the end of the cue above.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Line to Previous Cue"
+          }
+        }
+      }
+    },
     "menu.multiviewer" : {
       "comment" : "View menu: shows every stack's preview at once.",
       "extractionState" : "manual",
@@ -12249,6 +12453,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paste"
+          }
+        }
+      }
+    },
+    "menu.pasteTwoLines" : {
+      "comment" : "Edit menu, in the text editor: pastes a cue of every two lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste as Two-Line Cues"
           }
         }
       }
@@ -12441,6 +12657,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show in Library"
+          }
+        }
+      }
+    },
+    "menu.splitCue" : {
+      "comment" : "Edit menu, in the text editor: a new cue takes the text after the caret.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split Cue"
           }
         }
       }
@@ -14997,6 +15225,726 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "updated"
+          }
+        }
+      }
+    },
+    "text.addAsNewCue" : {
+      "comment" : "The text editor: a button on a removed cue's chunk that adds its text back as a new cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add as New Cue"
+          }
+        }
+      }
+    },
+    "text.changedElsewhere" : {
+      "comment" : "The text editor: the chunk being typed in was changed by another station or source meanwhile.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changed elsewhere"
+          }
+        }
+      }
+    },
+    "text.channel" : {
+      "comment" : "The text editor's channel picker: one channel. %1$lld is its number, %2$@ its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel %1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "text.channelPicker" : {
+      "comment" : "The text editor: VoiceOver's name for the channel picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel"
+          }
+        }
+      }
+    },
+    "text.clears" : {
+      "comment" : "The text editor: the placeholder of a cue's chunk when the cue clears the channel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clears"
+          }
+        }
+      }
+    },
+    "text.column.cue" : {
+      "comment" : "The heading of the text editor's fields for the cue with the caret. %lld is its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue %lld"
+          }
+        }
+      }
+    },
+    "text.column.list" : {
+      "comment" : "The heading of the text editor's column of the list's fields.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List"
+          }
+        }
+      }
+    },
+    "text.confidence" : {
+      "comment" : "The text editor: a chunk that shows ahead of time on an output, which sends only when the caret leaves it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the confidence screen"
+          }
+        }
+      }
+    },
+    "text.content" : {
+      "comment" : "The text editor: content that isn't text, as its kind and its name, \"Video: Ocean loop\". %1$@ is the kind, %2$@ the name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "text.copy" : {
+      "comment" : "The text editor: a button on a removed cue's chunk that copies its text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
+    "text.cue.spoken" : {
+      "comment" : "VoiceOver: a chunk of the text editor, by its cue's number and section or label, \"Cue 4, Chorus\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue %1$lld, %2$@"
+          }
+        }
+      }
+    },
+    "text.cue.spoken.plain" : {
+      "comment" : "VoiceOver: a chunk of the text editor whose cue has no section or label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue %lld"
+          }
+        }
+      }
+    },
+    "text.cueRemoved" : {
+      "comment" : "The text editor: the cue of the chunk being typed in was removed elsewhere; its text is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue removed"
+          }
+        }
+      }
+    },
+    "text.document.spoken" : {
+      "comment" : "VoiceOver: the text editor's document.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text of the list on channel %lld"
+          }
+        }
+      }
+    },
+    "text.empty" : {
+      "comment" : "The text editor: the one chunk of a list with no cues.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type or paste the song’s text"
+          }
+        }
+      }
+    },
+    "text.field.author" : {
+      "comment" : "The text editor's field for the list's author.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Author"
+          }
+        }
+      }
+    },
+    "text.field.ccli" : {
+      "comment" : "The text editor's field for the list's CCLI song number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CCLI number"
+          }
+        }
+      }
+    },
+    "text.field.copyright" : {
+      "comment" : "The text editor's field for the list's copyright.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copyright"
+          }
+        }
+      }
+    },
+    "text.field.title" : {
+      "comment" : "The text editor's field for the list's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
+          }
+        }
+      }
+    },
+    "text.field.trackThrough" : {
+      "comment" : "The text editor's checkbox: tracked attributes don't reset when the list is entered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Track through"
+          }
+        }
+      }
+    },
+    "text.hold" : {
+      "comment" : "The text editor's button: the cue with the caret leaves the channel as it is.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold"
+          }
+        }
+      }
+    },
+    "text.holds" : {
+      "comment" : "The text editor: the placeholder of a cue's chunk over held media. %@ is what is held, as \"Video: Ocean loop\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holds %@"
+          }
+        }
+      }
+    },
+    "text.holdsNothing" : {
+      "comment" : "The text editor: the placeholder of a cue's chunk when the channel holds nothing there.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holds nothing"
+          }
+        }
+      }
+    },
+    "text.merge.advance" : {
+      "comment" : "The merge question, in a list: the cue has an advance-after time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "advances to the next cue by itself"
+          }
+        }
+      }
+    },
+    "text.merge.also" : {
+      "comment" : "The merge question: what else the cue that goes does. %2$@ is a list such as \"writes channel 1 and runs macro 3\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue %1$lld also %2$@."
+          }
+        }
+      }
+    },
+    "text.merge.armed" : {
+      "comment" : "The merge question: the cue that goes is about to fire by itself.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue %lld is armed to fire next."
+          }
+        }
+      }
+    },
+    "text.merge.button" : {
+      "comment" : "The button that merges two cues; never the sheet's default.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge"
+          }
+        }
+      }
+    },
+    "text.merge.changes" : {
+      "comment" : "The merge question, in a list: riders or attribute writes on the text editor's channel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "changes how channel %lld plays"
+          }
+        }
+      }
+    },
+    "text.merge.live" : {
+      "comment" : "The merge question: the cue that goes is the one on air now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue %lld is the live cue."
+          }
+        }
+      }
+    },
+    "text.merge.note" : {
+      "comment" : "The merge question, in a list: the cue has a note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has a note"
+          }
+        }
+      }
+    },
+    "text.merge.otherCommands" : {
+      "comment" : "The merge question, in a list: commands for stacks, outputs, timers, popups or the system.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "has %lld other command"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "has %lld other commands"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "text.merge.removesIt" : {
+      "comment" : "The merge question's last sentence, after it says the cue is live or armed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merging removes it."
+          }
+        }
+      }
+    },
+    "text.merge.removesThem" : {
+      "comment" : "The merge question's last sentence, after what else the cue does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merging removes them."
+          }
+        }
+      }
+    },
+    "text.merge.runsMacro" : {
+      "comment" : "The merge question, in a list: the cue runs a macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "runs macro %lld"
+          }
+        }
+      }
+    },
+    "text.merge.runsMacros" : {
+      "comment" : "The merge question, in a list: the cue runs macros. %@ is their numbers, already joined.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "runs macros %@"
+          }
+        }
+      }
+    },
+    "text.merge.title" : {
+      "comment" : "The question before a merge in the text editor. %1$lld is the cue that goes, %2$lld the cue its text joins.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge cue %1$lld into cue %2$lld?"
+          }
+        }
+      }
+    },
+    "text.merge.trigger" : {
+      "comment" : "The merge question, in a list: the cue's trigger isn't Go.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "has a trigger of its own"
+          }
+        }
+      }
+    },
+    "text.merge.writesChannel" : {
+      "comment" : "The merge question, in a list: the cue writes or changes one other channel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "writes channel %lld"
+          }
+        }
+      }
+    },
+    "text.merge.writesChannels" : {
+      "comment" : "The merge question, in a list: the cue writes or changes other channels. %@ is their numbers, already joined.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "writes channels %@"
+          }
+        }
+      }
+    },
+    "text.noList" : {
+      "comment" : "The text editor when no list is chosen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a list in the Browser to edit its text"
+          }
+        }
+      }
+    },
+    "text.paste.everyLine" : {
+      "comment" : "The paste question's button: each pasted line becomes a cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every Line a Cue"
+          }
+        }
+      }
+    },
+    "text.paste.keep" : {
+      "comment" : "The paste question's button: the text goes into the cue as typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep in This Cue"
+          }
+        }
+      }
+    },
+    "text.paste.question.body" : {
+      "comment" : "The paste question's detail.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The text has no blank lines or section names to break it at."
+          }
+        }
+      }
+    },
+    "text.paste.question.title" : {
+      "comment" : "Asked when a pasted text has no blank lines or section names to break it into cues: how many lines it has.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Make cues of %lld line?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Make cues of %lld lines?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "text.paste.repeatMark" : {
+      "comment" : "Matched, not shown: the letter of a repeat mark in a pasted song, as in “2x” or “x2”.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "x"
+          }
+        }
+      }
+    },
+    "text.paste.sectionNames" : {
+      "comment" : "Matched, not shown as a sentence: the section names a pasted song's lines are recognized by, separated by |, each written into a cue's section as it is spelled here. Translate each name and keep the |.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intro|Verse|Pre-Chorus|Chorus|Bridge|Tag|Interlude|Instrumental|Outro|Ending"
+          }
+        }
+      }
+    },
+    "text.paste.songSelectFooter" : {
+      "comment" : "Matched, not shown: how SongSelect's footer begins in a pasted song. Keep it as SongSelect writes it in this language.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CCLI Song #"
+          }
+        }
+      }
+    },
+    "text.paste.twoLines" : {
+      "comment" : "The paste question's button: every two pasted lines become a cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two Lines per Cue"
+          }
+        }
+      }
+    },
+    "text.redo.elsewhere" : {
+      "comment" : "Said when ⇧⌘Z in the text editor meets a change it didn't make, which it leaves alone; %@ is what changed, such as stack 1. Edit ▸ Redo still redoes it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The change to redo was to %@"
+          }
+        }
+      }
+    },
+    "text.said.merge" : {
+      "comment" : "VoiceOver, after a merge in the text editor: the cue removed and the cue its text joined.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue %1$lld joined to cue %2$lld"
+          }
+        }
+      }
+    },
+    "text.said.moved" : {
+      "comment" : "VoiceOver, after a cue break moved in the text editor: how many lines, and the cue they went to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Moved %lld line to cue %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Moved %lld lines to cue %lld"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "text.said.pasted" : {
+      "comment" : "VoiceOver, after a paste in the text editor made cues: how many.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Pasted %lld new cue"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Pasted %lld new cues"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "text.said.split" : {
+      "comment" : "VoiceOver, after a split in the text editor: the new cue's number and the cue it was split from.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New cue %1$lld after cue %2$lld"
+          }
+        }
+      }
+    },
+    "text.selectWithinOneCue" : {
+      "comment" : "The text editor: said when typing, Delete, Cut or Paste meets a selection that crosses a cue break.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select within one cue."
+          }
+        }
+      }
+    },
+    "text.sheet" : {
+      "comment" : "The text editor's toggle: shows the song's text as one field, as a printed lyric sheet reads, with a mark at each cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sheet"
+          }
+        }
+      }
+    },
+    "text.undo.elsewhere" : {
+      "comment" : "Said when ⌘Z in the text editor meets a change it didn't make, which it leaves alone; %@ is what changed, such as stack 1. Edit ▸ Undo still undoes it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last change was to %@"
           }
         }
       }

@@ -82,6 +82,14 @@ public enum EditedObject: Equatable, Sendable {
     case cue(list: String)
     case folder(String)
     case media(String)
+    /// A channel, a preset, a stack and the other numbered objects (Spec 11 §5's "The last change was to stack 1").
+    case numbered(NumberedType, Int)
+    /// A stack's slot, by its channel.
+    case slot(stack: Int, channel: Int)
+    /// This Mac's settings.
+    case machine
+    /// The key bindings.
+    case keys
     /// A snapshot's restore, or something the app can't name.
     case library
 
@@ -104,6 +112,10 @@ public enum EditedObject: Equatable, Sendable {
             case .cue(let list, _): return .cue(list: listTitle(list))
             case .folder(let path): return .folder(path)
             case .media(let id): return .media(media.first { $0.id == id }.map { ($0.entry.path as NSString).lastPathComponent } ?? id)
+            case .numbered(let type, let number?): return .numbered(type, number)
+            case .slot(let stack, let channel): return .slot(stack: stack, channel: channel)
+            case .machine: return .machine
+            case .keys, .key: return .keys
             default: return .library
             }
         case .media(.delete(let id, _)):
@@ -222,7 +234,10 @@ public enum Menus {
     /// "A list's menu: Add to Playlist ▸ ...; Rename ...; Duplicate ...;
     /// Open in Text Editor ...; Restore a Version… ...; Delete… ...; New
     /// List Here."
-    public static func list(_ list: ListSummary, playlists: [CatalogPlaylist], cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?) -> [MenuEntry] {
+    /// `cannotOpenEdit` is why edit mode can't open (the lock): Open in Text Editor
+    /// stays enabled for a list that opens read-only, which says why on the page.
+    public static func list(_ list: ListSummary, playlists: [CatalogPlaylist], cannotEditMasters: Unavailable?, cannotEditMachine: Unavailable?,
+                            cannotOpenEdit: Unavailable? = nil) -> [MenuEntry] {
         let edit = cannotEdit(list: list, cannotEditMasters: cannotEditMasters)
         let open = PlaylistTree.ordered(playlists, showArchived: false).map {
             MenuEntry(.addToPlaylist($0.playlist.uuid.uuidString.lowercased()), reason: reason(cannotEditMachine), name: $0.playlist.title)
@@ -231,7 +246,7 @@ public enum Menus {
         // With no playlist to add it to, the submenu has nothing to offer.
         add.isEnabled = !open.isEmpty
         return [add, .separator,
-                MenuEntry(.renameList, reason: edit), MenuEntry(.duplicateList, reason: edit), MenuEntry(.openInTextEditor, reason: .later),
+                MenuEntry(.renameList, reason: edit), MenuEntry(.duplicateList, reason: edit), MenuEntry(.openInTextEditor, reason: reason(cannotOpenEdit)),
                 MenuEntry(.restoreVersion, reason: edit), .separator, MenuEntry(.deleteList, reason: edit), .separator,
                 MenuEntry(.newListHere, reason: reason(cannotEditMasters))]
     }
@@ -312,11 +327,13 @@ public enum Menus {
     /// "Its menu: Remove from Playlist; Show in Library; Open in Text Editor
     /// ...; Grade for Channel N ▸ (§10, one submenu per channel the list
     /// writes content to); Restore a Version… (§14)."
-    public static func listHeader(inPlaylist: Bool, isLinked: Bool, removeItem: CannotEdit?, edit: CannotEdit?, channels: [GradeChoice], grades: [Grade]) -> [MenuEntry] {
+    /// `openText` is why Open in Text Editor can't open the list: the lock, or a missing list.
+    public static func listHeader(inPlaylist: Bool, isLinked: Bool, removeItem: CannotEdit?, edit: CannotEdit?, channels: [GradeChoice], grades: [Grade],
+                                  openText: CannotEdit? = nil) -> [MenuEntry] {
         var entries: [MenuEntry] = []
         if inPlaylist { entries.append(MenuEntry(.removeItem, reason: removeItem)) }
         if isLinked { entries.append(MenuEntry(.showInLibrary)) }
-        entries.append(MenuEntry(.openInTextEditor, reason: .later))
+        entries.append(MenuEntry(.openInTextEditor, reason: openText))
         if !channels.isEmpty { entries.append(.separator) }
         for choice in channels {
             var children = [MenuEntry(.grade(channel: choice.channel, grade: nil), reason: edit, isOn: choice.tracked == nil)]
@@ -358,6 +375,10 @@ public enum Menus {
 /// sheets ask before a delete or a restore, and "A button that deletes,
 /// restores or quits is never a sheet's default" (§9).
 public enum Confirmation: Equatable, Sendable {
+    /// Spec 11 §5, "Merge" — "The editor asks first when the second cue has
+    /// anything beyond its text on this channel ... or is the live or the
+    /// armed cue ... Merge is never the sheet's default."
+    case mergeCues(MergeQuestion)
     /// "Delete… (`… delete`, after a confirmation, which says the service
     /// keeps running from the engine's copy when it is live, Spec 7 §4)".
     case deletePlaylist(title: String, isLive: Bool)
