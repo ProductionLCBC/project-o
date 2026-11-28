@@ -1224,7 +1224,7 @@ final class EditModeViewTests: XCTestCase {
             check("text")
             // A hint longer than the edit bar's room wraps to two lines, every word of it inside them.
             let hint = view.topBar.hint
-            XCTAssertFalse(hint.isHidden, "Editing text: ⌥Return splits · Esc leaves")
+            XCTAssertFalse(hint.isHidden, "Editing text: Return makes a cue · ⇧Return a line · Esc leaves")
             if hint.maximumNumberOfLines == 2, let cell = hint.cell {
                 let needed = cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: hint.frame.width, height: 1000)).height
                 XCTAssertLessThanOrEqual(needed, hint.frame.height + 0.5, "the hint wraps whole (\(index))")

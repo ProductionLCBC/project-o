@@ -441,7 +441,7 @@ ENTRIES = [
     ("hint.typing", "Typing: Esc for show keys", "The top bar, while the cursor is in a search field or another field that doesn't edit the library."),
     ("hint.returnSaves", "Editing: Return saves · Esc discards", "The top bar, while the cursor is in a field that edits and saves on Return."),
     ("hint.commandReturnSaves", "Editing: ⌘Return saves · Esc discards", "The top bar, while the cursor is in a field of several lines that saves on Command-Return."),
-    ("hint.textEditor", "Editing text: ⌥Return splits · Esc leaves", "The top bar, while the cursor is in edit mode's text editor."),
+    ("hint.textEditor", "Editing text: Return makes a cue · ⇧Return a line · Esc leaves", "The top bar, while the cursor is in edit mode's text editor."),
 
     # The keys overlay (Spec 10 §9)
     ("keys.bindings", "This Mac’s key bindings", "The keys overlay: the heading over the list of keys and what each sends."),

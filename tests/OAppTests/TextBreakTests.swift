@@ -3,7 +3,7 @@ import XCTest
 import OCore
 @testable import OApp
 
-/// Spec 11 §13, "Area 10, the text editor" — breaks: "⌥Return splits in the
+/// Spec 11 §13, "Area 10, the text editor" — breaks: "Return splits in the
 /// middle and at the end, the new write keeping the other fields and none of
 /// the riders ...; a merge both ways on a fresh press only, asking when the
 /// second cue does more or is the live or the armed cue; a moved break, by a

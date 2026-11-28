@@ -10316,7 +10316,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Editing text: ⌥Return splits · Esc leaves"
+            "value" : "Editing text: Return makes a cue · ⇧Return a line · Esc leaves"
           }
         }
       }

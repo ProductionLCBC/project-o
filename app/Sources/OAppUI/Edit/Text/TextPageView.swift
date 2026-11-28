@@ -126,6 +126,15 @@ final class ChunkView: NSView {
         NSRect(x: textX - 4, y: Self.ruleHeight, width: max(0, textWidth + 8), height: max(0, bounds.height - Self.ruleHeight - 4)).fill()
     }
 
+    /// A click on the placeholder, or beside the text, puts the caret in the chunk's text: the placeholder is a label
+    /// laid over the text, and caught the click, so an empty list's one chunk took no click at all.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        guard let hit, hit === placeholder || hit === self, !text.isHidden else { return hit }
+        let local = convert(point, from: superview)
+        return local.y > Self.ruleHeight ? text : hit
+    }
+
     var textX: CGFloat { Self.marginWidth + Self.gap }
     var textWidth: CGFloat { max(80, bounds.width - textX - Self.gap - Self.thumbnailWidth - Self.gap) }
 
@@ -728,6 +737,7 @@ final class TextWorkspaceView: NSView {
         sheetScroll.frame = scroll.frame
         sheet.frame.size.width = sheetScroll.contentSize.width
         sheet.minSize = NSSize(width: 0, height: sheetScroll.contentSize.height)
+        sheet.sizeToFit()
         column.scroll.frame = NSRect(x: bounds.width - width, y: 0, width: width, height: bounds.height)
         column.place()
         document.relayout()
@@ -737,8 +747,10 @@ final class TextWorkspaceView: NSView {
 
     /// Whether the editor has the focus and the caret is in a cue's text that takes typing.
     var isEditing: Bool {
-        if isSheet { return sheet.caretInCue != nil && sheet.isEditable }
-        return document.focusedChunk?.isEditable ?? false
+        // An input method composing has Return for itself.
+        if isSheet { return sheet.caretInCue != nil && sheet.isEditable && !sheet.hasMarkedText() }
+        guard let chunk = document.focusedChunk else { return false }
+        return chunk.isEditable && !chunk.hasMarkedText()
     }
 
     /// Edit ▸ Split Cue.

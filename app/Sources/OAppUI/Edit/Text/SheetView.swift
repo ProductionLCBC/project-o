@@ -282,10 +282,19 @@ final class SheetTextView: NSTextView, TextEditorField {
 
     // MARK: - Breaks (Spec 11 §5)
 
-    /// "⌥Return ... at the caret".
-    override func insertNewlineIgnoringFieldEditor(_ sender: Any?) {
+    /// "Return, or Edit ▸ Split Cue, at the caret" (G-51).
+    override func insertNewline(_ sender: Any?) {
         guard isEditable, let place = caretInCue else { return }
         editor.split(at: place.location)
+    }
+
+    /// "⇧Return or ⌥Return makes a new line within the chunk" (G-51).
+    func insertLine() {
+        super.insertNewline(nil)
+    }
+
+    override func insertNewlineIgnoringFieldEditor(_ sender: Any?) {
+        insertLine()
     }
 
     /// "Backspace or forward Delete at a dashed line merges, as at a chunk's edge", on a fresh press only.
@@ -317,6 +326,10 @@ final class SheetTextView: NSTextView, TextEditorField {
         lastKeyWasRepeat = event.isARepeat
         if (event.keyCode == 36 || event.keyCode == 76), event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
             leaveEditor()
+            return
+        }
+        if !hasMarkedText(), ChunkTextView.isLineReturn(event) {
+            insertLine()
             return
         }
         super.keyDown(with: event)

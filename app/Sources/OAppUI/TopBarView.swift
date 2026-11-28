@@ -397,7 +397,7 @@ final class TopBarView: Surface {
             right -= size.width + 2
         }
         // What is edited, then what a focused field's keys do, in the room left before the page picker. The hint is the
-        // app's own words and must read whole ("Editing text: ⌥Return splits · Esc leaves", Spec 11 §5); the crumb is a
+        // app's own words and must read whole ("Editing text: Return makes a cue · ⇧Return a line · Esc leaves", Spec 11 §5); the crumb is a
         // title, which may be cut short.
         let hintNeed = hint.isHidden ? 0 : Kit.width(of: hint) + 14
         // The page picker gives way to the right while the hint needs the room, as far as the status at the right allows.

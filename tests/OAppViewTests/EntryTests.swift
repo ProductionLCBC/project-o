@@ -125,7 +125,7 @@ final class EntryTests: XCTestCase {
             let item = bar.entries(of: "Edit").first { $0.title == title }
             XCTAssertEqual(item?.isEnabled, false, "\(title) waits for the text editor's focus")
         }
-        XCTAssertEqual(bar.entries(of: "Edit").first { $0.title == "Split Cue" }?.keyEquivalentModifierMask, [.option])
+        XCTAssertEqual(bar.entries(of: "Edit").first { $0.title == "Split Cue" }?.keyEquivalentModifierMask, [], "Return makes a cue (G-51)")
         XCTAssertEqual(bar.entries(of: "Edit").first { $0.title == "Move Line to Next Cue" }?.keyEquivalentModifierMask, [.option, .command])
         // "in edit mode, its six pages, ⌥⌘1 to ⌥⌘6 (Spec 11 §2)".
         XCTAssertEqual(entries("View"), ["Multiviewer m", "Show Archived Playlists", "Compact Grid", "Collapse Panel", "Reset Layout", "Enter Full Screen",

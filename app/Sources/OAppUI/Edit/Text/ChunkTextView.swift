@@ -47,7 +47,7 @@ final class ChunkTextView: NSTextView, TextEditorField {
     var onRefused: (() -> Void)?
     /// Anything that moves the caret or the selection while the whole document is selected ends that selection.
     var onSelectionMoved: (() -> Void)?
-    /// Spec 11 §5, "Split" — ⌥Return, at the caret's place in the text.
+    /// Spec 11 §5, "Split" — Return, at the caret's place in the text (G-51).
     var onSplit: ((ChunkTextView, Int) -> Void)?
     /// Spec 11 §5, "Merge" — Backspace at the chunk's start (up) or forward Delete at its end (down).
     var onMerge: ((ChunkTextView, _ up: Bool) -> Void)?
@@ -202,16 +202,24 @@ final class ChunkTextView: NSTextView, TextEditorField {
 
     // MARK: - Breaks (Spec 11 §5)
 
-    /// "⌥Return, or Edit ▸ Split Cue, at the caret": AppKit reads ⌥Return as a
-    /// line break a field editor ignores, which here is the split. With a
-    /// selection, at its start (Area 10 reading).
-    override func insertNewlineIgnoringFieldEditor(_ sender: Any?) {
+    /// "Return, or Edit ▸ Split Cue, at the caret" (G-51). With a selection,
+    /// at its start (Area 10 reading).
+    override func insertNewline(_ sender: Any?) {
         if isDocumentSelected() {
             onRefused?()
             return
         }
         guard isEditable else { return }
         onSplit?(self, selectedRange().location)
+    }
+
+    /// "⇧Return or ⌥Return makes a new line within the chunk" (G-51).
+    func insertLine() {
+        super.insertNewline(nil)
+    }
+
+    override func insertNewlineIgnoringFieldEditor(_ sender: Any?) {
+        insertLine()
     }
 
     /// "Backspace at the start of a chunk joins it to the chunk above ... A
@@ -254,7 +262,18 @@ final class ChunkTextView: NSTextView, TextEditorField {
             onLeave?(self)
             return
         }
+        // ⇧Return and ⌥Return make a line; Return itself splits (G-51). An input method composing has Return first.
+        if !hasMarkedText(), Self.isLineReturn(event) {
+            insertLine()
+            return
+        }
         super.keyDown(with: event)
+    }
+
+    /// ⇧Return or ⌥Return: a new line within the chunk.
+    static func isLineReturn(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        return (event.keyCode == 36 || event.keyCode == 76) && (flags == .shift || flags == .option)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

@@ -1007,7 +1007,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         let down = String(utf16CodeUnits: [unichar(NSDownArrowFunctionKey)], count: 1)
         return [
             .separator(),
-            item(.menuSplitCue, key: "\r", modifiers: [.option], enabled: { [weak self] in self?.view?.workspace.text.isEditing ?? false }) { [weak self] in
+            item(.menuSplitCue, key: "\r", modifiers: [], enabled: { [weak self] in self?.view?.workspace.text.isEditing ?? false }) { [weak self] in
                 self?.view?.workspace.text.splitAtCaret()
             },
             item(.menuMoveLinePrevious, key: up, modifiers: [.option, .command],

@@ -164,7 +164,7 @@ final class TextPageViewTests: XCTestCase {
         let views = chunks(rig)
         focus(rig, views[1])
         XCTAssertEqual(rig.model.editing.text.caret, c[1])
-        XCTAssertEqual(rig.view.topBar.fieldHint, "Editing text: ⌥Return splits · Esc leaves")
+        XCTAssertEqual(rig.view.topBar.fieldHint, "Editing text: Return makes a cue · ⇧Return a line · Esc leaves")
         XCTAssertEqual(rig.model.editing.selection.lead, c[1], "the caret's cue is the page's selection, which the Preview shows")
         type(views[1], "!")
         XCTAssertEqual(last(rig), [try cueChannel(c[1], .write(Self.text("There is no shadow\nof turning with Thee!"), .none))])
@@ -311,7 +311,7 @@ final class TextPageViewTests: XCTestCase {
         let views = chunks(rig)
         focus(rig, views[1])
         views[1].text.placeCaret(at: ("There is no shadow\n" as NSString).length)
-        views[1].text.insertNewlineIgnoringFieldEditor(nil)
+        views[1].text.insertNewline(nil)
         let cue = Cue(uuid: made, label: "Verse 1", section: "Verse 1", commands: [GuardedCommand(Self.write(2, Self.text("of turning with Thee")))])
         XCTAssertEqual(last(rig), [try cueChannel(c[1], .write(Self.text("There is no shadow"), .none)), try insert(cue, at: 2)])
         // "the caret goes on": a new chunk, between cue 2 and cue 3, with the focus at its start.
@@ -329,6 +329,36 @@ final class TextPageViewTests: XCTestCase {
         rig.clock.advance(by: 1)
         type(after[2], "!")
         XCTAssertEqual(last(rig), [try cueChannel(made.uuidString.lowercased(), .write(Self.text("!of turning with Thee"), .none))])
+    }
+
+    func test_shiftReturnAndOptionReturnMakeALineWithinTheChunk() throws {
+        let rig = try editing()
+        let views = chunks(rig)
+        focus(rig, views[1])
+        // "⇧Return or ⌥Return makes a new line within the chunk" (G-51); Return itself splits (above).
+        let shiftReturn = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: 0, windowNumber: 0, context: nil,
+                                                         characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        views[1].text.keyDown(with: shiftReturn)
+        XCTAssertEqual(views[1].text.string, "There is no shadow\nof turning with Thee\n")
+        XCTAssertEqual(last(rig), [try cueChannel(c[1], .write(Self.text("There is no shadow\nof turning with Thee\n"), .none))])
+        rig.clock.advance(by: 1)
+        views[1].text.insertNewlineIgnoringFieldEditor(nil)
+        XCTAssertEqual(views[1].text.string, "There is no shadow\nof turning with Thee\n\n")
+        XCTAssertEqual(chunks(rig).count, 4, "no cue was made")
+    }
+
+    func test_aClickOnAnEmptyListsPlaceholderPutsTheCaretInItsText() throws {
+        let rig = try editing()
+        try vary(rig, "list-42") { $0.cues = [] }
+        redraw(rig)
+        let only = try XCTUnwrap(chunks(rig).first)
+        XCTAssertEqual(only.placeholder.stringValue, "Type or paste the song’s text")
+        XCTAssertFalse(only.placeholder.isHidden)
+        // The placeholder is laid over the text: a click on it reaches the text, as a click beside it does.
+        let onPlaceholder = only.convert(NSPoint(x: only.placeholder.frame.midX, y: only.placeholder.frame.midY), to: only.superview)
+        XCTAssertTrue(only.hitTest(onPlaceholder) === only.text)
+        let beside = only.convert(NSPoint(x: only.textX + only.textWidth - 4, y: ChunkView.ruleHeight + 30), to: only.superview)
+        XCTAssertTrue(only.hitTest(beside) === only.text)
     }
 
     func test_backspaceAtTheStartAndDeleteAtTheEndMergeOnAFreshPressOnly() throws {
@@ -437,7 +467,7 @@ final class TextPageViewTests: XCTestCase {
         focus(rig, views[1])
         views[1].text.placeCaret(at: ("There is no shadow\n" as NSString).length)
         try picture("before-split")
-        views[1].text.insertNewlineIgnoringFieldEditor(nil)
+        views[1].text.insertNewline(nil)
         try picture("after-split")
         let after = chunks(rig)
         let below = line(after[3], at: 0, in: rig)

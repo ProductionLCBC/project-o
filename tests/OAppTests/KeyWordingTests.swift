@@ -208,7 +208,7 @@ final class KeysOverlayTests: XCTestCase {
     /// Spec 10 §8 — the four lines, word for word.
     func test_whatTheTopBarSaysOverAField() {
         XCTAssertEqual(KeyWording.hint(.commandReturnSaves), "Editing: ⌘Return saves · Esc discards")
-        XCTAssertEqual(KeyWording.hint(.textEditor), "Editing text: ⌥Return splits · Esc leaves")
+        XCTAssertEqual(KeyWording.hint(.textEditor), "Editing text: Return makes a cue · ⇧Return a line · Esc leaves")
         XCTAssertEqual(KeyWording.hint(.returnSaves), "Editing: Return saves · Esc discards")
         XCTAssertEqual(KeyWording.hint(.typing), "Typing: Esc for show keys")
     }

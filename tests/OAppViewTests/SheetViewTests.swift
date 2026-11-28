@@ -130,7 +130,7 @@ final class SheetViewTests: XCTestCase {
         let view = sheet(rig)
         focus(rig, at: view.sheet.segments[1].end)
         XCTAssertEqual(rig.model.editing.text.caret, c[1])
-        XCTAssertEqual(rig.view.topBar.fieldHint, "Editing text: ⌥Return splits · Esc leaves")
+        XCTAssertEqual(rig.view.topBar.fieldHint, "Editing text: Return makes a cue · ⇧Return a line · Esc leaves")
         type(rig, "!")
         XCTAssertEqual(last(rig), [try write(c[1], "There is no shadow\nof turning with Thee!")])
         XCTAssertEqual(view.sheet.segments[2].location, view.sheet.segments[1].end + 1, "the cues after it move along")
@@ -140,9 +140,10 @@ final class SheetViewTests: XCTestCase {
         XCTAssertEqual(rig.model.editing.text.caret, c[2])
         type(rig, "O ")
         XCTAssertEqual(last(rig), [try write(c[2], "O Thou changest not,\nThy compassions, they fail not")])
-        // Return makes a line within the cue.
+        // ⇧Return makes a line within the cue (G-51).
         rig.clock.advance(by: 1)
-        view.insertNewline(nil)
+        view.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .shift, timestamp: 0, windowNumber: 0,
+                                                          context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)))
         XCTAssertEqual(last(rig), [try write(c[2], "O \nThou changest not,\nThy compassions, they fail not")])
         XCTAssertEqual(view.sheet.segments.count, 4)
     }
@@ -199,7 +200,7 @@ final class SheetViewTests: XCTestCase {
         rig.model.editing.makeUuid = { [made] in made }
         let view = sheet(rig)
         focus(rig, at: view.sheet.segments[1].location + length("There is no shadow\n"))
-        view.insertNewlineIgnoringFieldEditor(nil)
+        view.insertNewline(nil)
         let cue = Cue(uuid: made, label: "Verse 1", section: "Verse 1",
                       commands: [GuardedCommand(.channelWrite(ChannelWrite(channel: .number(2), content: .text(fields: ["body": "of turning with Thee"]))))])
         XCTAssertEqual(last(rig), [try write(c[1], "There is no shadow"), try XCTUnwrap(CommandText.print(TextEdits.insert(cue, at: 2, list: 42)))])
