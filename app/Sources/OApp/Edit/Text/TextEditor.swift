@@ -622,6 +622,61 @@ public final class TextEditor {
         moveCaret(to: result.caret.uuidString.lowercased(), text: result.text, at: result.at)
     }
 
+    // MARK: - Undo (Spec 11 §5, choice A-5)
+
+    /// Spec 11 §5, "Undo" — whether ⌘Z (`undo`) or ⇧⌘Z is the library's undo
+    /// now: "while the last change is this editor's own: its open second of
+    /// typing, or the history's top step when it is a group this editor sent,
+    /// which it knows from the results' `group` (Spec 10 §3)".
+    public func isOwnLastChange(undo: Bool) -> Bool {
+        if undo, caret != nil, unsent != nil { return true }
+        guard let step = undo ? editing.model.undoStep : editing.model.redoStep else { return false }
+        return ownGroups.contains(step.group)
+    }
+
+    /// ⌘Z (`undo`) or ⇧⌘Z in the editor. "⌘Z sends the chunk's unsent text,
+    /// then `undo`, which closes the run and takes it back (Spec 5 §5).
+    /// Otherwise ⌘Z in the editor does nothing and names the last change ("The
+    /// last change was to stack 1"), so it never undoes what another page,
+    /// station or source did". True when it undid or redid.
+    @discardableResult
+    public func undoKey(undo: Bool) -> Bool {
+        guard editing.model.cannotUndo == nil else { return false }
+        guard isOwnLastChange(undo: undo) else {
+            if let step = undo ? editing.model.undoStep : editing.model.redoStep {
+                let object = EditedObject.of(text: step.text, catalog: store.catalog, media: store.media)
+                say(Strings.text(undo ? .textUndoElsewhere : .textRedoElsewhere, EditWording.object(object)))
+            }
+            return false
+        }
+        return step(undo: undo)
+    }
+
+    /// Edit ▸ Undo or Redo chosen from the menu while the editor has the focus:
+    /// "Edit ▸ Undo, naming it, still undoes it." Waiting text goes first, so
+    /// that what the menu named is what it undoes.
+    public func undoFromMenu(undo: Bool) {
+        guard editing.model.cannotUndo == nil else { return }
+        if isOwnLastChange(undo: undo) {
+            step(undo: undo)
+        } else if undo {
+            editing.model.undo()
+        } else {
+            editing.model.redo()
+        }
+    }
+
+    /// The editor's own step undone or redone, its waiting text sent first.
+    @discardableResult
+    private func step(undo: Bool) -> Bool {
+        guard undo else { return editing.model.redo() }
+        // "⌘Z sends the chunk's unsent text": an emptied chunk's clear waits for the caret to leave, so it doesn't.
+        if !caretText.isEmpty { cadence.left() }
+        // The history names the step once the engine has answered; until then `undo` goes as it is.
+        if editing.model.undoStep != nil { return editing.model.undo() }
+        return editing.model.edit(Edits.undo(), at: .top)
+    }
+
     // MARK: - Other clients (Spec 11 §5)
 
     /// Spec 11 §5, "Other clients" — a `library` event. The editor's own

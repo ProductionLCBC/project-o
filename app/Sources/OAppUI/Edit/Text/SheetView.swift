@@ -330,6 +330,15 @@ final class SheetTextView: NSTextView, TextEditorField {
         super.deleteForward(sender)
     }
 
+    /// Spec 11 §5, "Undo" (choice A-5) — ⌘Z and ⇧⌘Z go to the editor before the Edit menu, as in the chunked document.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if let undo = ChunkTextView.undoKey(event), window?.firstResponder === self {
+            editor.undoKey(undo: undo)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
     override func keyDown(with event: NSEvent) {
         lastKeyWasRepeat = event.isARepeat
         if (event.keyCode == 36 || event.keyCode == 76), event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {

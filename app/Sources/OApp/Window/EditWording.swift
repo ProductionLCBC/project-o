@@ -149,7 +149,8 @@ public enum EditWording {
         }
     }
 
-    private static func object(_ object: EditedObject) -> String {
+    /// What a step changed, as a sentence names it: "the playlist Sunday", "stack 1".
+    static func object(_ object: EditedObject) -> String {
         switch object {
         case .playlist(let title): return Strings.text(.historyObjectPlaylist, title)
         case .item(let playlist): return Strings.text(.historyObjectItem, playlist)
@@ -157,9 +158,20 @@ public enum EditWording {
         case .cue(let list): return Strings.text(.historyObjectCue, list)
         case .folder(let path): return Strings.text(.historyObjectFolder, path)
         case .media(let name): return Strings.text(.historyObjectMedia, name)
+        case .numbered(let type, let number): return Strings.text(numberedKeys[type] ?? .historyObjectLibrary, number)
+        case .slot(let stack, let channel): return Strings.text(.historyObjectSlot, stack, channel)
+        case .machine: return Strings.text(.historyObjectMachine)
+        case .keys: return Strings.text(.historyObjectKeys)
         case .library: return Strings.text(.historyObjectLibrary)
         }
     }
+
+    private static let numberedKeys: [NumberedType: StringKey] = [
+        .channel: .historyObjectChannel, .preset: .historyObjectPreset, .textStyle: .historyObjectTextStyle, .grade: .historyObjectGrade,
+        .transition: .historyObjectTransition, .audioTransition: .historyObjectAudioTransition, .macro: .historyObjectMacro,
+        .list: .historyObjectListNumber, .stack: .historyObjectStack, .output: .historyObjectOutput, .audioOutput: .historyObjectAudioOutput,
+        .input: .historyObjectInput,
+    ]
 
     /// "After an undo or a redo, the window says for three seconds what
     /// changed: "Undid the rename of the playlist Sunday"."

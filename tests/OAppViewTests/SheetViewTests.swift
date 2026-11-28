@@ -335,6 +335,19 @@ final class SheetViewTests: XCTestCase {
         XCTAssertTrue(commands[1].contains("Thy compassions fail not\\nof turning with Thee"), commands[1])
     }
 
+    // MARK: - Undo (Spec 11 §5, choice A-5)
+
+    func test_commandZInTheSheetIsTheEditorsUndo() throws {
+        let rig = try sheeted()
+        focus(rig, at: length("Great is Thy faithfulness,\nO God my Father\nThere is no shadow\nof turning with Thee"))
+        let stack = try XCTUnwrap(CommandText.print(.edit(EditCommand(.numbered(.stack, 1), .set(path: "label", value: .string("Main"))))))
+        TextPageViewTests.history(rig, group: "g-stack", text: stack)
+        let sent = count(rig)
+        XCTAssertTrue(sheet(rig).performKeyEquivalent(with: try TextPageViewTests.commandZ()))
+        XCTAssertEqual(count(rig), sent, "another page's change is left alone")
+        XCTAssertEqual(rig.model.editing.text.notice, "The last change was to stack 1")
+    }
+
     // MARK: - The look, for review
 
     func test_theSheetDrawsIntoAPicture() throws {

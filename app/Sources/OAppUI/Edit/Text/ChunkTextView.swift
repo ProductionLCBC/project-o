@@ -341,7 +341,25 @@ final class ChunkTextView: NSTextView, TextEditorField {
             onLeave?(self)
             return true
         }
+        if let undo = Self.undoKey(event), window?.firstResponder === self {
+            onUndo?(undo)
+            return true
+        }
         return super.performKeyEquivalent(with: event)
+    }
+
+    /// Spec 11 §5, "Undo" (choice A-5) — ⌘Z (true) or ⇧⌘Z (false), which the editor takes before the Edit menu does:
+    /// the library's undo while the last change is its own, else nothing, naming the last change.
+    var onUndo: ((_ undo: Bool) -> Void)?
+
+    /// ⌘Z, true; ⇧⌘Z, false; any other key, nil.
+    static func undoKey(_ event: NSEvent) -> Bool? {
+        guard event.type == .keyDown, event.charactersIgnoringModifiers?.lowercased() == "z" else { return nil }
+        switch event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) {
+        case .command: return true
+        case [.command, .shift]: return false
+        default: return nil
+        }
     }
 
     private static func isCommandReturn(_ event: NSEvent) -> Bool {

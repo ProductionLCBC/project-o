@@ -285,6 +285,7 @@ final class TextDocumentView: NSView {
             if up { self?.editor.mergeUp() } else { self?.editor.mergeDown() }
         }
         text.onPaste = { [weak self] text, twoLines in self?.paste(into: text, twoLines: twoLines) }
+        text.onUndo = { [weak self] undo in self?.editor.undoKey(undo: undo) }
         view.rule.onDrag = { [weak self] phase, point in self?.dragged(break: id, phase, at: point) }
         view.add.onPress = { [weak self] in self?.editor.addRemovedAsNewCue() }
         view.copy.onPress = { [weak self] in

@@ -606,6 +606,44 @@ final class TextPageViewTests: XCTestCase {
         XCTAssertEqual(rig.model.editing.text.notice, "Select within one cue.")
     }
 
+    // MARK: - Undo (Spec 11 §5, choice A-5)
+
+    /// ⌘Z (or ⇧⌘Z) as the keyboard sends it.
+    static func commandZ(shift: Bool = false) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: shift ? [.command, .shift] : .command, timestamp: 0, windowNumber: 0,
+                                       context: nil, characters: shift ? "Z" : "z", charactersIgnoringModifiers: shift ? "Z" : "z", isARepeat: false, keyCode: 6))
+    }
+
+    /// The `history` topic's top undo step, as the engine sends it.
+    static func history(_ rig: Rig, group: String, text: String) {
+        rig.store.apply(event: "history", ["topic": .string("history"), "undo": .object(["group": .string(group), "commands": .number(1),
+                                                                                         "source": .object(["kind": .string("ui")]), "text": .string(text)]),
+                                           "redo": .null], now: rig.clock.now)
+    }
+
+    func test_commandZInAChunkIsTheEditorsUndo() throws {
+        let rig = try editing()
+        let views = chunks(rig)
+        focus(rig, views[1])
+        // Another page's change is the history's top: ⌘Z leaves it alone and names it.
+        let stack = try XCTUnwrap(CommandText.print(.edit(EditCommand(.numbered(.stack, 1), .set(path: "label", value: .string("Main"))))))
+        Self.history(rig, group: "g-stack", text: stack)
+        let sent = count(rig)
+        XCTAssertTrue(views[1].text.performKeyEquivalent(with: try Self.commandZ()), "the chunk takes ⌘Z before the Edit menu")
+        XCTAssertEqual(count(rig), sent)
+        XCTAssertEqual(rig.model.editing.text.notice, "The last change was to stack 1")
+        // Its own typing: ⌘Z takes it back.
+        type(views[1], "!")
+        rig.answers[rig.answers.count - 1](.result(CommandOutcome(kind: .ok, group: "g-mine")))
+        Self.history(rig, group: "g-mine", text: try cueChannel(c[1], .write(Self.text("There is no shadow\nof turning with Thee!"), .none)))
+        XCTAssertTrue(views[1].text.performKeyEquivalent(with: try Self.commandZ()))
+        XCTAssertEqual(last(rig), ["undo"])
+        // Any other key equivalent goes on to the menu.
+        XCTAssertNil(ChunkTextView.undoKey(try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+                                                                         context: nil, characters: "x", charactersIgnoringModifiers: "x", isARepeat: false, keyCode: 7))))
+        XCTAssertEqual(ChunkTextView.undoKey(try Self.commandZ(shift: true)), false, "⇧⌘Z is redo")
+    }
+
     // MARK: - Read-only (Spec 11 §5, "Other clients")
 
     func test_aLocalCopyOpensReadOnlyWithItsReason() throws {

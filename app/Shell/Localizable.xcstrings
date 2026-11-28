@@ -10465,6 +10465,42 @@
         }
       }
     },
+    "history.object.audioOutput" : {
+      "comment" : "What an undo changed: an audio output, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "audio output %lld"
+          }
+        }
+      }
+    },
+    "history.object.audioTransition" : {
+      "comment" : "What an undo changed: an audio transition, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "audio transition %lld"
+          }
+        }
+      }
+    },
+    "history.object.channel" : {
+      "comment" : "What an undo changed: a channel, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "channel %lld"
+          }
+        }
+      }
+    },
     "history.object.cue" : {
       "comment" : "What an undo changed: a cue of a list, by the list's title.",
       "extractionState" : "manual",
@@ -10489,6 +10525,30 @@
         }
       }
     },
+    "history.object.grade" : {
+      "comment" : "What an undo changed: a grade, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "grade %lld"
+          }
+        }
+      }
+    },
+    "history.object.input" : {
+      "comment" : "What an undo changed: an input, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "input %lld"
+          }
+        }
+      }
+    },
     "history.object.item" : {
       "comment" : "What an undo changed: an item of a playlist.",
       "extractionState" : "manual",
@@ -10497,6 +10557,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "an item of the playlist %@"
+          }
+        }
+      }
+    },
+    "history.object.keys" : {
+      "comment" : "What an undo changed: the key bindings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the key bindings"
           }
         }
       }
@@ -10525,6 +10597,42 @@
         }
       }
     },
+    "history.object.listNumber" : {
+      "comment" : "What an undo changed: a list, by its number, when it has no title to name it by.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "list %lld"
+          }
+        }
+      }
+    },
+    "history.object.machine" : {
+      "comment" : "What an undo changed: the machine settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "this Mac’s settings"
+          }
+        }
+      }
+    },
+    "history.object.macro" : {
+      "comment" : "What an undo changed: a macro, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macro %lld"
+          }
+        }
+      }
+    },
     "history.object.media" : {
       "comment" : "What an undo changed: a media item, by its file's name.",
       "extractionState" : "manual",
@@ -10537,6 +10645,18 @@
         }
       }
     },
+    "history.object.output" : {
+      "comment" : "What an undo changed: an output, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "output %lld"
+          }
+        }
+      }
+    },
     "history.object.playlist" : {
       "comment" : "What an undo changed: a playlist, by its title.",
       "extractionState" : "manual",
@@ -10545,6 +10665,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "the playlist %@"
+          }
+        }
+      }
+    },
+    "history.object.preset" : {
+      "comment" : "What an undo changed: a preset, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "preset %lld"
+          }
+        }
+      }
+    },
+    "history.object.slot" : {
+      "comment" : "What an undo changed: a stack's slot, by the stack's number and its channel's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stack %1$lld’s slot for channel %2$lld"
+          }
+        }
+      }
+    },
+    "history.object.stack" : {
+      "comment" : "What an undo changed: a stack, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stack %lld"
+          }
+        }
+      }
+    },
+    "history.object.textStyle" : {
+      "comment" : "What an undo changed: a text style, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "text style %lld"
+          }
+        }
+      }
+    },
+    "history.object.transition" : {
+      "comment" : "What an undo changed: a transition, by its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transition %lld"
           }
         }
       }
@@ -15649,6 +15829,18 @@
         }
       }
     },
+    "text.redo.elsewhere" : {
+      "comment" : "Said when ⇧⌘Z in the text editor meets a change it didn't make, which it leaves alone; %@ is what changed, such as stack 1. Edit ▸ Redo still redoes it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The change to redo was to %@"
+          }
+        }
+      }
+    },
     "text.said.merge" : {
       "comment" : "VoiceOver, after a merge in the text editor: the cue removed and the cue its text joined.",
       "extractionState" : "manual",
@@ -15741,6 +15933,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sheet"
+          }
+        }
+      }
+    },
+    "text.undo.elsewhere" : {
+      "comment" : "Said when ⌘Z in the text editor meets a change it didn't make, which it leaves alone; %@ is what changed, such as stack 1. Edit ▸ Undo still undoes it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last change was to %@"
           }
         }
       }

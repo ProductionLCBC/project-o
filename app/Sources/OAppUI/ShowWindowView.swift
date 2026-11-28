@@ -978,19 +978,27 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
     /// Spec 10 §10, "Undo and redo" — "Edit ▸ Undo and Redo send `undo` and
     /// `redo` ... While a text field has the focus, ⌘Z and ⇧⌘Z undo its own
-    /// typing instead (Spec 5 §8)".
+    /// typing instead (Spec 5 §8)". The text editor is the exception (Spec 11
+    /// §5, choice A-5): it keeps no undo of its own, so the menu is the
+    /// library's there, named from the history, and "Edit ▸ Undo, naming it,
+    /// still undoes it"; ⌘Z itself the editor takes first.
     private func history(undo: Bool) -> NSMenuItem {
         item(undo ? .menuUndo : .menuRedo, key: "z", modifiers: undo ? [.command] : [.shift, .command],
              enabled: { [weak self] in
+                 if self?.typingField is TextEditorField, let model = self?.model {
+                     return undo ? model.undoStep != nil || (model.cannotUndo == nil && model.editing.text.unsent != nil) : model.redoStep != nil
+                 }
                  if let field = self?.typingField { return undo ? field.undoManager?.canUndo ?? false : field.undoManager?.canRedo ?? false }
                  return (undo ? self?.model?.undoStep : self?.model?.redoStep) != nil
              },
              named: { [weak self] in
-                 if self?.typingField != nil { return Strings.text(undo ? .menuUndo : .menuRedo) }
+                 if let field = self?.typingField, !(field is TextEditorField) { return Strings.text(undo ? .menuUndo : .menuRedo) }
                  return EditWording.menuTitle(undo: undo, step: undo ? self?.model?.undoStep : self?.model?.redoStep)
              },
              { [weak self] in
-                 if let field = self?.typingField {
+                 if self?.typingField is TextEditorField {
+                     self?.model?.editing.text.undoFromMenu(undo: undo)
+                 } else if let field = self?.typingField {
                      if undo { field.undoManager?.undo() } else { field.undoManager?.redo() }
                  } else if undo {
                      self?.model?.undo()

@@ -82,6 +82,14 @@ public enum EditedObject: Equatable, Sendable {
     case cue(list: String)
     case folder(String)
     case media(String)
+    /// A channel, a preset, a stack and the other numbered objects (Spec 11 §5's "The last change was to stack 1").
+    case numbered(NumberedType, Int)
+    /// A stack's slot, by its channel.
+    case slot(stack: Int, channel: Int)
+    /// This Mac's settings.
+    case machine
+    /// The key bindings.
+    case keys
     /// A snapshot's restore, or something the app can't name.
     case library
 
@@ -104,6 +112,10 @@ public enum EditedObject: Equatable, Sendable {
             case .cue(let list, _): return .cue(list: listTitle(list))
             case .folder(let path): return .folder(path)
             case .media(let id): return .media(media.first { $0.id == id }.map { ($0.entry.path as NSString).lastPathComponent } ?? id)
+            case .numbered(let type, let number?): return .numbered(type, number)
+            case .slot(let stack, let channel): return .slot(stack: stack, channel: channel)
+            case .machine: return .machine
+            case .keys, .key: return .keys
             default: return .library
             }
         case .media(.delete(let id, _)):

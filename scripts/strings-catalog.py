@@ -597,6 +597,21 @@ ENTRIES = [
     ("history.object.folder", "the folder %@", "What an undo changed: a library folder."),
     ("history.object.media", "the media file %@", "What an undo changed: a media item, by its file's name."),
     ("history.object.library", "the library", "What an undo changed, when it was a snapshot's restore or can't be named."),
+    ("history.object.channel", "channel %lld", "What an undo changed: a channel, by its number."),
+    ("history.object.preset", "preset %lld", "What an undo changed: a preset, by its number."),
+    ("history.object.textStyle", "text style %lld", "What an undo changed: a text style, by its number."),
+    ("history.object.grade", "grade %lld", "What an undo changed: a grade, by its number."),
+    ("history.object.transition", "transition %lld", "What an undo changed: a transition, by its number."),
+    ("history.object.audioTransition", "audio transition %lld", "What an undo changed: an audio transition, by its number."),
+    ("history.object.macro", "macro %lld", "What an undo changed: a macro, by its number."),
+    ("history.object.listNumber", "list %lld", "What an undo changed: a list, by its number, when it has no title to name it by."),
+    ("history.object.stack", "stack %lld", "What an undo changed: a stack, by its number."),
+    ("history.object.output", "output %lld", "What an undo changed: an output, by its number."),
+    ("history.object.audioOutput", "audio output %lld", "What an undo changed: an audio output, by its number."),
+    ("history.object.input", "input %lld", "What an undo changed: an input, by its number."),
+    ("history.object.slot", "stack %1$lld’s slot for channel %2$lld", "What an undo changed: a stack's slot, by the stack's number and its channel's."),
+    ("history.object.machine", "this Mac’s settings", "What an undo changed: the machine settings."),
+    ("history.object.keys", "the key bindings", "What an undo changed: the key bindings."),
 
     # Confirmations (Spec 10 §5, §10, §14)
     ("confirm.delete", "Delete", "A confirmation's button that deletes."),
@@ -1460,6 +1475,8 @@ ENTRIES = [
     ("text.paste.keep", "Keep in This Cue", "The paste question's button: the text goes into the cue as typed."),
     ("text.said.pasted", ("Pasted %lld new cue", "Pasted %lld new cues"), "VoiceOver, after a paste in the text editor made cues: how many."),
     ("menu.pasteTwoLines", "Paste as Two-Line Cues", "Edit menu, in the text editor: pastes a cue of every two lines."),
+    ("text.undo.elsewhere", "The last change was to %@", "Said when ⌘Z in the text editor meets a change it didn't make, which it leaves alone; %@ is what changed, such as stack 1. Edit ▸ Undo still undoes it."),
+    ("text.redo.elsewhere", "The change to redo was to %@", "Said when ⇧⌘Z in the text editor meets a change it didn't make, which it leaves alone; %@ is what changed, such as stack 1. Edit ▸ Redo still redoes it."),
 ]
 
 
