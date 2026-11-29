@@ -25,6 +25,9 @@ public protocol SecretStore: Sendable {
     func read(account: String) -> SecretRead
     /// Writes the item, replacing what it held; false when it couldn't.
     func write(_ value: Data, account: String) -> Bool
+    /// Spec 10 §12 — `resetPasscode` "removes it": true when the item is
+    /// gone, or was never there; false when it couldn't be removed.
+    func delete(account: String) -> Bool
 }
 
 /// Spec 10 §12 — the items' names: the service "Project O", and the
@@ -35,5 +38,11 @@ public enum SecretAccount {
     /// The API token's item for one machine (Area 19 reading: the account is `api-token.<uuid>`).
     public static func token(machine: UUID) -> String {
         "api-token." + machine.uuidString.lowercased()
+    }
+
+    /// The passcode's item for one machine, "the passcode as a salted hash
+    /// (PBKDF2) with the attempt count" (Area 18 reading: `passcode.<uuid>`).
+    public static func passcode(machine: UUID) -> String {
+        "passcode." + machine.uuidString.lowercased()
     }
 }

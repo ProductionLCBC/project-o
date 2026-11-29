@@ -34,6 +34,17 @@ public final class Engine: @unchecked Sendable {
     public var metricsSource: (@Sendable () -> MetricsSnapshot)?
     /// Spec 10 §3 — the devices this Mac has, for the `devices` query and topic.
     public var deviceLister: (any DeviceLister)?
+    /// Spec 10 §12 — the keeper of the passcode and the API token (`attachSecrets`); nil until one is attached.
+    public private(set) var secrets: SecretKeeper?
+
+    /// Spec 10 §12 — the keeper of the passcode and the token: the lock's
+    /// requests go to it, the lock edit is checked against what it knows, and
+    /// the `engine` topic says what it holds. Set before the engine runs; a
+    /// test may attach its own.
+    public func attachSecrets(_ keeper: SecretKeeper) {
+        secrets = keeper
+        control.passcodeStanding = { keeper.standing }
+    }
     public let pacing: Pacing
     public let backend: any RenderBackend
     public let clock: any MasterClock
@@ -339,6 +350,9 @@ public final class Engine: @unchecked Sendable {
         // Spec 10 §3 — the `preview` topic: "a JPEG of each stack the client names ..., twice a second".
         preview.publish(engine: self, snapshot: snapshot, now: now)
         power?.update(snapshot.standings)
+        // Spec 10 §12 — an unlock or a reset this build applied is answered after its `library` and `engine` events
+        // (Area 18 reading), so its client sees the station unlocked before its `ok`.
+        for answer in control.lastLockAnswers { answer() }
         api.takeRequests(self, snapshot: snapshot)
     }
 

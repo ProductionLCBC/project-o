@@ -32,8 +32,8 @@ public final class LanListener: @unchecked Sendable {
 
     private let hub: ApiHub
     private let server: any LanServer
-    private let secrets: any SecretStore
-    private let machine: UUID
+    /// Where the token comes from: the engine's keeper of secrets, which reads it at launch (Area 18).
+    private let tokens: @Sendable (@escaping @Sendable (ApiToken.Outcome) -> Void) -> Void
     private let port: Int
     private let campus: String
     private let log: EngineLog
@@ -47,13 +47,34 @@ public final class LanListener: @unchecked Sendable {
     private var advertised = false
     private var lastTrouble: String?
     private var boundPort = 0
+    /// Closed because the token's item couldn't be read, until a new token is made (Spec 10 §12).
+    private var closedForTheKeychain = false
 
-    public init(hub: ApiHub, server: any LanServer, secrets: any SecretStore, machine: UUID, port: Int, campus: String, log: EngineLog,
-                retrySeconds: Double = 5, authSeconds: Double = 10) {
+    /// Spec 10 §12 — the listener of an engine whose `SecretKeeper` holds the
+    /// token: one thread reads both Keychain items, so a prompt after an
+    /// update comes one item at a time (Area 18).
+    public convenience init(hub: ApiHub, server: any LanServer, keeper: SecretKeeper, port: Int, campus: String, log: EngineLog,
+                            retrySeconds: Double = 5, authSeconds: Double = 10) {
+        self.init(hub: hub, server: server, tokens: { then in keeper.whenTokenRead(then) }, port: port, campus: campus, log: log,
+                  retrySeconds: retrySeconds, authSeconds: authSeconds)
+    }
+
+    /// A listener that reads the token from `secrets` itself, on a thread of its own, as Area 19 built it.
+    public convenience init(hub: ApiHub, server: any LanServer, secrets: any SecretStore, machine: UUID, port: Int, campus: String, log: EngineLog,
+                            retrySeconds: Double = 5, authSeconds: Double = 10) {
+        self.init(hub: hub, server: server, tokens: { then in
+            let thread = Thread { then(ApiToken.load(from: secrets, machine: machine)) }
+            thread.name = "o.engine.keychain"
+            thread.qualityOfService = .utility
+            thread.start()
+        }, port: port, campus: campus, log: log, retrySeconds: retrySeconds, authSeconds: authSeconds)
+    }
+
+    private init(hub: ApiHub, server: any LanServer, tokens: @escaping @Sendable (@escaping @Sendable (ApiToken.Outcome) -> Void) -> Void,
+                 port: Int, campus: String, log: EngineLog, retrySeconds: Double, authSeconds: Double) {
         self.hub = hub
         self.server = server
-        self.secrets = secrets
-        self.machine = machine
+        self.tokens = tokens
         self.port = port
         self.campus = campus
         self.log = log
@@ -64,17 +85,26 @@ public final class LanListener: @unchecked Sendable {
     /// The port the listener is open on; 0 while it isn't.
     public var openPort: Int { queue.sync { listening ? boundPort : 0 } }
 
-    /// Starts the Keychain read on a thread of its own and returns at once;
-    /// the listener opens when the token is there.
+    /// Asks for the token and returns at once; the listener opens when the
+    /// token is there.
     public func start() {
         set(.closed)
-        let thread = Thread { [self] in
-            let outcome = ApiToken.load(from: secrets, machine: machine)
-            queue.async { self.tokenRead(outcome) }
+        tokens { [self] outcome in queue.async { self.tokenRead(outcome) } }
+    }
+
+    /// Spec 10 §12 — `newToken`, and Area 19's reading that "replacing it is
+    /// New Token…'s job": a listener that stayed closed because the token's
+    /// item couldn't be read opens with the new token the hub now holds.
+    public func tokenRenewed() {
+        queue.async { [self] in
+            guard !stopped, closedForTheKeychain else { return }
+            closedForTheKeychain = false
+            var standing = hub.lan
+            standing.keychainUnreadable = false
+            hub.lan = standing
+            log.info("a new API token was made: the LAN listener opens")
+            open()
         }
-        thread.name = "o.engine.keychain"
-        thread.qualityOfService = .utility
-        thread.start()
     }
 
     /// Closes the listener; the connections are the hub's to close.
@@ -101,6 +131,7 @@ public final class LanListener: @unchecked Sendable {
         case .unreadable(let why):
             // Spec 10 §3 — the `keychain` badge: "an item can't be read".
             log.error("the Keychain can't be read (\(why)); the LAN listener stays closed")
+            closedForTheKeychain = true
             var standing = hub.lan
             standing.state = .closed
             standing.keychainUnreadable = true

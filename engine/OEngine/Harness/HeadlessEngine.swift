@@ -48,6 +48,10 @@ public final class HeadlessEngine: @unchecked Sendable {
         Date(timeIntervalSince1970: 1_793_368_800)   // 2026-10-26, 10:00:00 America/New_York (14:00 UTC)
     }
 
+    /// Spec 10 §12 — the harness's PBKDF2 count, low so the lock's tests are quick; the item records it, so it
+    /// checks like any count.
+    public static let quickIterations = 1_000
+
     /// The harness over the recording backend and the fakes: no GPU, no decoder.
     public convenience init(library: Library, machine: Machine, media: MediaFolders, backend: RecordingBackend = RecordingBackend(),
                             wallClock: @escaping @Sendable () -> Date = HeadlessEngine.fixedWallClock,
@@ -114,6 +118,14 @@ public final class HeadlessEngine: @unchecked Sendable {
                             sinks: made, sourceFactory: sourceFactory, posters: posters, text: text,
                             variables: variables, audio: audio, mediaCache: mediaCache, log: log)
         engine.sinkFactory = factory
+        // Spec 10 §12 — a keeper of the passcode and the token in memory, with a fake administrator's check and a
+        // quick PBKDF2 count: the lock works in the harness and nothing touches the Keychain. Read before the first
+        // tick; a test may attach its own (`attachSecrets`).
+        let keeper = SecretKeeper(store: MemorySecretStore(), machine: machine.settings.uuid, administrator: FakeAdministratorCheck(),
+                                  log: log, iterations: HeadlessEngine.quickIterations)
+        engine.attachSecrets(keeper)
+        keeper.start()
+        keeper.settle()
         clock.start(rate: engine.pacing.masterRate) { [weak self] time in self?.handleTick(time) }
     }
 

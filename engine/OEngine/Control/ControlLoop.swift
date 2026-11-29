@@ -147,6 +147,13 @@ public final class ControlLoop: @unchecked Sendable {
     /// The machine root's path, which `mediaRoot` is relative to (Spec 10 §11 as corrected 2026-11-28); nil
     /// until the documents are attached.
     var machineRootPath: String?
+    /// Spec 10 §12 — what the engine's keeper knows of the passcode, which the lock edit is checked against; nil
+    /// for an engine with no keeper, whose station never locks.
+    var passcodeStanding: (@Sendable () -> PasscodeStanding)?
+    /// Spec 10 §12 — the unlocks and resets the keeper passed, waiting for the next build (under `screenLock`).
+    var pendingLock: [(LockAction, @Sendable (Bool) -> Void)] = []
+    /// Their answers, run once the build's events have gone (`Engine.finishBuild`).
+    public internal(set) var lastLockAnswers: [@Sendable () -> Void] = []
     /// Spec 3 §6 — "the set of media ids the resolver cannot find", as
     /// Spec 8 §2 works it out per location: "again after every walk and
     /// whenever either index reloads, not once at launch".
@@ -544,6 +551,7 @@ public final class ControlLoop: @unchecked Sendable {
         lastRejected = []
         lastResults = []
         lastLibraryEvents = []
+        lastLockAnswers = []
         lastMediaEvents = []
         lastHistoryEvent = nil
         lastSavingEvent = nil
@@ -575,6 +583,9 @@ public final class ControlLoop: @unchecked Sendable {
         absorbMedia(frame: frame, now: now)
         // Spec 8 §6 and Spec 9 §6 (plan) — a park neither worker has answered in time fails, whichever workers run here.
         checkParkTimeout(frame: frame, now: now)
+        // Spec 10 §12 — an unlock or a reset the keeper passed, before the queued groups: a command sent after its
+        // `ok` finds the station unlocked.
+        absorbLock(frame: frame, now: now)
         for group in groups { run(group, frame: frame, now: now) }
         // Spec 5 §2 — the writes that are due, planned here and carried out on the writer's queue.
         if let documents, documents.writeDue(library: &library, machine: &machine, now: now) {
@@ -858,7 +869,8 @@ public final class ControlLoop: @unchecked Sendable {
     /// Mac an edit of the outputs, the audio outputs and the machine settings is checked against (Area 17 built
     /// the checks; Area 18 fills them, on Adam's answer to its plan).
     var editingContext: EditContext {
-        EditContext(today: variables.today(), timestamp: variables.timestamp(), checks: machineChecks)
+        EditContext(today: variables.today(), timestamp: variables.timestamp(), checks: machineChecks,
+                    passcode: passcodeStanding?() ?? .unknown("this engine keeps no passcode"))
     }
 
     /// Spec 10 §11 and Spec 5 §6 as corrected 2026-11-28 — "what the engine knows of this Mac": the devices and the

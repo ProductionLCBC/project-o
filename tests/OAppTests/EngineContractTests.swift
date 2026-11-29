@@ -156,8 +156,8 @@ final class EngineContractTests: XCTestCase {
         XCTAssertNotNil(rejected.rejection?.reason, "a code OCore knows: \(rejected.rejection?.code ?? "")")
         let query = try XCTUnwrap(client.ask(.query("list", ["list": .number(999)])).outcome)
         XCTAssertEqual(query.rejection?.reason, .unknownObject)
-        let later = try XCTUnwrap(client.ask(EngineRequest(type: "unlock", fields: ["passcode": .string("1234")])).outcome)
-        XCTAssertEqual(later.rejection?.reason, .notInV1, "the lock's requests are Area 18's")
+        let unlock = try XCTUnwrap(client.ask(EngineRequest(type: "unlock", fields: ["passcode": .string("1234")])).outcome)
+        XCTAssertEqual(unlock.rejection?.reason, .noPasscode, "Spec 10 §12 as corrected 2026-11-29: unlocking with no passcode set")
         let noop = try XCTUnwrap(client.ask(.command(.next, source: .key)).outcome)
         XCTAssertEqual(noop.kind, .noop, "Spec 10 §7: with nothing live, next does nothing")
     }

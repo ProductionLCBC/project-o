@@ -91,7 +91,8 @@ final class EngineProcessApiTests: XCTestCase {
         var options = EngineProcess.Options()
         options.audio = false
         options.oscPort = 0
-        options.lan = EngineProcess.LanOptions(server: server, secrets: store)
+        options.lan = EngineProcess.LanOptions(server: server)
+        options.secrets = store
 
         let process = try EngineProcess(roots: roots, options: options, log: EngineLog(category: "test-process"))
         XCTAssertEqual(server.starts, [], "nothing listens before the engine takes commands")

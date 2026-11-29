@@ -57,9 +57,6 @@ public final class ApiHub: @unchecked Sendable {
     /// are rejected with `localOnly`."
     static let localOnly: Set<String> = ["ping", "stop", "releaseScreen", "retakeScreen", "passcode", "unlock", "resetPasscode", "token", "newToken"]
 
-    /// Spec 10 §12 — the requests Area 18 builds; until then the local socket refuses them.
-    static let later: Set<String> = ["passcode", "unlock", "resetPasscode", "token", "newToken"]
-
     struct Request {
         var connection: ApiConnection
         var id: JSONValue
@@ -121,6 +118,9 @@ public final class ApiHub: @unchecked Sendable {
     /// Spec 10 §3, `retakeScreen` — "Puts back on the named screen every
     /// output released from it in this run"; answers as `releaseScreen` does.
     public var retakeScreen: (@Sendable (String, @escaping @Sendable ([Int]) -> Void) -> Void)?
+    /// Spec 10 §12 — told when `newToken` made a new token, so a LAN listener
+    /// closed because the old one couldn't be read opens; the process sets it.
+    public var tokenRenewed: (@Sendable () -> Void)?
 
     init(publisher: EnginePublisher, log: EngineLog) {
         self.publisher = publisher
@@ -377,8 +377,9 @@ public final class ApiHub: @unchecked Sendable {
             // Spec 10 §2 — "No token is sent" on the local socket; a LAN connection that is here has given its own already.
             connection.send(Self.rejected(request.id, Rejection(reason: .badValue, message: connection.origin == .local
                                                                     ? "the local socket takes no token" : "this connection is already authorized")))
-        case let type where Self.later.contains(type):
-            connection.send(Self.rejected(request.id, Rejection(reason: .notInV1, message: "\(type) comes with the operator lock (Area 18)")))
+        case let type where Self.lockRequests.contains(type):
+            // Spec 10 §12 — the lock's requests and the token's (Area 18).
+            lockRequest(request, engine: engine)
         default:
             connection.send(Self.rejected(request.id, Rejection(reason: .badValue, message: "there is no \(request.type) request")))
         }
@@ -387,7 +388,7 @@ public final class ApiHub: @unchecked Sendable {
     /// The source a request's sender has: named on the local socket (`ui`
     /// when it names none or one the socket doesn't know), always `api` on
     /// the LAN.
-    private func sourceKind(of request: Request) -> SourceKind {
+    func sourceKind(of request: Request) -> SourceKind {
         guard request.connection.origin == .local else { return .api }
         return request.members["source"]?.stringValue.flatMap { Self.localSources[$0] } ?? .ui
     }
