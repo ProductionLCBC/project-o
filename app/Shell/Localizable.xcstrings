@@ -14641,6 +14641,18 @@
         }
       }
     },
+    "settings.editInStackEditor" : {
+      "comment" : "Opens edit mode’s stack editor on this output, where its default stack and transitions are edited.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit in Stack Editor"
+          }
+        }
+      }
+    },
     "settings.fallbackFont" : {
       "comment" : "A field label.",
       "extractionState" : "manual",

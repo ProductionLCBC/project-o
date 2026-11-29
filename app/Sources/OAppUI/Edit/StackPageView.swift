@@ -402,8 +402,8 @@ final class StackOutputsView: NSView {
         scroll.autohidesScrollers = true
         scroll.drawsBackground = false
         scroll.scrollerStyle = .overlay
-        changeInSettings.isEnabled = false
-        changeInSettings.reason = Strings.text(.unavailableLater)
+        // Spec 11 §6 — the output's own fields are Settings' (Spec 10 §11, Area 17): "Change in Settings…" opens Outputs.
+        changeInSettings.onPress = { SettingsEntry.open?(.outputs) }
         changeInSettings.fontSize = 11
         setDefault.fontSize = 11
         setDefault.onPress = { [weak model] in model?.editing.setAsDefault() }

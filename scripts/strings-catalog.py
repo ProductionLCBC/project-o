@@ -1483,6 +1483,7 @@ ENTRIES = [
     ('confirm.keepScreen', 'Keep this screen as output %lld? Reverting in %lld s. Press ⌃⌥⌘⎋ at any time to take outputs off this screen.', 'The confirmation above an output put on the app’s own screen. The output, then the seconds left.'),
     ('confirm.keep', 'Keep', 'Keeps an output on the app’s own screen.'),
     ('confirm.revert', 'Revert', 'Puts the screen back; the default, on Return and Escape.'),
+    ('settings.editInStackEditor', 'Edit in Stack Editor', 'Opens edit mode’s stack editor on this output, where its default stack and transitions are edited.'),
     ('top.restartWaiting', 'Restart waiting', 'A tag in the top bar while a saved output change waits for the engine to restart; it opens Settings ▸ Outputs.'),
     ('settings.title', 'Settings', "The Settings window's title."),
     ('settings.page.outputs', 'Outputs', "A page of the Settings window's sidebar."),

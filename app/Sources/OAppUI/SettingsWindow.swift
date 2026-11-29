@@ -365,6 +365,13 @@ struct OutputRow: View {
             }
             Text(Strings.text(.settingsOutputLine, formatWords(output.format), output.defaultStack, output.transitions.switch, output.transitions.blackout))
                 .font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.faintText))
+            // Spec 10 §11 — "Its default stack and its switch and blackout transitions show here read-only and are
+            // edited in the stack editor, which Edit in Stack Editor opens on it (E6, Spec 11 §6)."
+            Button(Strings.text(.settingsEditInStackEditor)) {
+                observer.model.editing.selectOutput(output.number)
+                observer.model.editing.open(page: .stacks)
+            }
+            .disabled(observer.model.editing.cannotOpen != nil)
             if let refusal = observer.refusals[key] { Text(refusal).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.live)) }
         }
         .padding(10)

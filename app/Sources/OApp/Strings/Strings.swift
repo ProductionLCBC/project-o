@@ -1416,6 +1416,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case confirmKeepScreen = "confirm.keepScreen"
     case confirmKeep = "confirm.keep"
     case confirmRevert = "confirm.revert"
+    case settingsEditInStackEditor = "settings.editInStackEditor"
     case topRestartWaiting = "top.restartWaiting"
     case settingsTitle = "settings.title"
     case settingsPageOutputs = "settings.page.outputs"
