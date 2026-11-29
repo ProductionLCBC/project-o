@@ -54,6 +54,14 @@ extension Engine {
                 }
                 // Installed after a slower make, the old sink's grace counts from the frame the change was made at,
                 // so it is doubled: nothing the render thread holds is let go early.
+                // Spec 4 §2 — "the master clock is adopted again at the same rate" when its card's sink is made again.
+                if let master = self.clock as? AdoptableClock, master.output == output.uuid, let deckLink = sink as? DeckLinkSink,
+                   let cardClock = deckLink.clock {
+                    deckLink.referenceIsStreamTime = true
+                    master.adopt(cardClock)
+                    self.scheduler?.returnToFirst()
+                    self.log.info("output \(output.number): the master clock follows its new sink's card clock")
+                }
                 let old = self.outputSinks.install(sink, for: output.number, frame: frame, grace: self.sinksInline ? grace : grace * 2)
                 old?.stop()
                 self.log.info("output \(output.number): \(old == nil ? "sink made" : "sink made again") (\(output.kind.rawValue) \(output.device))")

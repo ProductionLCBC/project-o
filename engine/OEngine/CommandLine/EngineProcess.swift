@@ -198,7 +198,8 @@ public final class EngineProcess: @unchecked Sendable {
         if DeckLinkSink.sdkAvailable, let first = deckLinks.first {
             try first.start()
             if let clock = first.clock {
-                master = clock
+                // Spec 4 §2 — through a stand-in, so a remade sink's card clock is adopted again (Area 17).
+                master = AdoptableClock(clock, output: machine.outputs.first { $0.number == first.output }?.uuid)
                 fallbacks = displayLink.map { [$0 as any MasterClock, timer] } ?? [timer]
             }
         }

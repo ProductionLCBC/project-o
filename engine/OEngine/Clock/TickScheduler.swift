@@ -177,6 +177,18 @@ public final class TickScheduler: @unchecked Sendable {
         }
     }
 
+    /// Spec 4 §2 — the first row's clock back, once it gives ticks again: a
+    /// DeckLink sink made again by an edit, its clock adopted by the engine's
+    /// stand-in (`AdoptableClock`, Area 17). Off the render thread; nothing
+    /// changes while the first clock is the one in use.
+    public func returnToFirst() {
+        let current = activeIndex.load(ordering: .acquiring)
+        guard current != 0, running.load(ordering: .relaxed) else { return }
+        clocks[current].stop()
+        log.info("master clock back to \(clocks[0].name) from \(clocks[current].name)")
+        startClock(at: 0)
+    }
+
     /// Spec 4 §2 — "falls back to the next row in the table within one second and logs it".
     private func fallBack() {
         let current = activeIndex.load(ordering: .relaxed)

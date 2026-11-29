@@ -153,7 +153,8 @@ public final class Engine: @unchecked Sendable {
             // Spec 4 §10 — a display sink refreshes one frame behind the master tick it can name.
             (sink as? DisplaySink)?.configure(masterRate: pacing.masterRate, ticksPerFrame: pacing.ticksPerFrame(output: sink.output))
             // Spec 4 §13 — a DeckLink sink whose clock is the master measures its latency on stream time.
-            if let deckLink = sink as? DeckLinkSink, let sinkClock = deckLink.clock, sinkClock === (clock as AnyObject) {
+            if let deckLink = sink as? DeckLinkSink, let sinkClock = deckLink.clock,
+               sinkClock === (clock as AnyObject) || sinkClock === ((clock as? AdoptableClock)?.current as AnyObject?) {
                 deckLink.referenceIsStreamTime = true
             }
         }
