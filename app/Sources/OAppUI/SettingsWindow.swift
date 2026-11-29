@@ -353,7 +353,7 @@ struct OutputRow: View {
                     let question = observer.facts.presenting.contains(output.number) ? SettingsQuestion.outputPresenting(output: output.number, removing: false) : nil
                     observer.commit(key, SettingsEdits.device(of: output, to: device), asking: question)
                 })) {
-                    ForEach(devices, id: \.self) { Text($0).tag($0) }
+                    ForEach(devices, id: \.self) { Text(deviceName($0)).tag($0) }
                 }.frame(width: 320)
             }
             HStack {
@@ -370,6 +370,12 @@ struct OutputRow: View {
         .padding(10)
         .background(Color(nsColor: Palette.raised))
         .cornerRadius(6)
+    }
+
+    /// A device by the name the engine reports for it (`devices`), else as written.
+    private func deviceName(_ device: String) -> String {
+        let known = observer.model.store.devices
+        return known?.screens.first { $0.device == device }?.name ?? known?.ports.first { $0.device == device }?.name ?? device
     }
 
     private var devices: [String] {
@@ -530,5 +536,5 @@ final class SettingsWindowController: NSWindowController {
 /// A format as a person reads it: "1920×1080 at 59.94 Hz, interlaced" (numbers and units, no words to translate).
 @MainActor
 func formatWords(_ format: VideoFormat) -> String {
-    "\(format.width)×\(format.height) \(OutputPacing.words(format.rate))\(format.interlaced ? "i" : "p")"
+    "\(format.width)×\(format.height)\(format.interlaced ? "i" : "p") · \(OutputPacing.words(format.rate))"
 }
