@@ -133,7 +133,10 @@ public final class ControlLoop: @unchecked Sendable {
     let log: EngineLog
     let encodeKinds: [Int: EncodeKind]
     /// Spec 8 §2 — the media root and `machine/media/`, which locations read against.
-    let media: MediaFolders
+    /// Spec 8 §2 — the media root and `machine/media/`; Spec 10 §11, a new media root taken at once (Area 17,
+    /// `mediaFoldersChanged`).
+    var media: MediaFolders
+    var pendingMedia: MediaFolders?
     /// Spec 3 §6 — "the set of media ids the resolver cannot find", as
     /// Spec 8 §2 works it out per location: "again after every walk and
     /// whenever either index reloads, not once at launch".

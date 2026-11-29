@@ -125,7 +125,10 @@ public final class EngineProcess: @unchecked Sendable {
     /// Spec 10 §11 — where the settings an edit changed are applied, off the control thread.
     private let settingsQueue = DispatchQueue(label: "o.engine.settings", qos: .userInitiated)
     /// Spec 1 §8 — documents that change on disk under the engine are reloaded.
-    public let watcher: DiskWatcher
+    public private(set) var watcher: DiskWatcher
+    /// Spec 8 §2 — the media worker and the poster loader, which a new media root reaches (Spec 10 §11).
+    public private(set) var mediaWorker: MediaWorker?
+    private var posters: ImagePosterProvider?
     private let startedAt = MonotonicClock.now()
 
     @MainActor
@@ -207,6 +210,7 @@ public final class EngineProcess: @unchecked Sendable {
         let geometry = MachineGeometry(library: library, machine: machine)
         let posters = ImagePosterProvider(backend: backend, media: roots.media,
                                           fit: ImagePosterProvider.fit(channels: library.channels.map { geometry.channelSize($0.number) }), log: log)
+        self.posters = posters
         FontLibrary.shared.register(log: log)
         textCache = TextCache(renderer: CoreTextLineRasterizer(fallbackFont: machine.settings.fallbackFont), backend: backend, log: log)
         let variables = VariableProvider(settings: machine.settings)
@@ -236,6 +240,7 @@ public final class EngineProcess: @unchecked Sendable {
         let render = engine.render
         let worker = MediaWorker(folders: roots.media, machineRoot: roots.machineRoot, staging: staging,
                                  seams: .live(blocked: { render.isSkippingAux }), log: log)
+        mediaWorker = worker
         control.attachMedia(worker)
         let mediaFolders = [roots.media.mediaRoot, roots.media.machineMedia].compactMap { $0 }
         watcher = DiskWatcher(libraryRoot: roots.libraryRoot, machineRoot: roots.machineRoot, media: mediaFolders,
@@ -400,9 +405,9 @@ public final class EngineProcess: @unchecked Sendable {
     /// once (S12)": OSC rebinds its in-port and sends its feedback to the new
     /// targets; a new API port or campus name reopens the LAN listener, which
     /// closes the LAN connections, and registers Bonjour again under the new
-    /// name. On the settings queue. A new media root takes effect at the next
-    /// start (Area 17's stop 1: not swapped live yet), and says so. The
-    /// fallback font is the control loop's (`applySettings`).
+    /// name; a new media root is swapped in everywhere media is read
+    /// (`changeMediaRoot`). On the settings queue. The fallback font is the
+    /// control loop's (`applySettings`).
     func apply(settings new: MachineSettings, from old: MachineSettings) {
         if let osc, new.network.oscInPort != old.network.oscInPort || new.network.oscOutTargets != old.network.oscOutTargets {
             let port = options.oscPort ?? new.network.oscInPort
@@ -419,9 +424,30 @@ public final class EngineProcess: @unchecked Sendable {
             openLan(new)
             log.info("the LAN listener reopened on port \(new.network.apiPort) as \(new.campusName)")
         }
-        if new.mediaRoot != old.mediaRoot {
-            log.warning("the media root is now \(new.mediaRoot); the engine reads media from it at its next start")
-        }
+        if new.mediaRoot != old.mediaRoot { changeMediaRoot(to: new) }
+    }
+
+    /// Spec 10 §11 — "Changing the media root, saying that media not found
+    /// there will show missing": the worker, the thumbnail job, the posters,
+    /// the folder watcher and the control loop take the new folders, then the
+    /// media is walked, so each item reads present or missing as the new root
+    /// has it. A root where media may not live was refused by the edit
+    /// (Spec 8 §2); one that is gone reads every item missing.
+    func changeMediaRoot(to settings: MachineSettings) {
+        let folders = MediaFolders.of(machineRoot: roots.machineRoot, settings: settings, places: roots.media.places)
+        engine.control.mediaFoldersChanged(folders)
+        mediaWorker?.setFolders(folders)
+        engine.thumbnails?.setMediaFolders(folders)
+        posters?.setMedia(folders)
+        let control = engine.control
+        let worker = mediaWorker
+        watcher.stop()
+        watcher = DiskWatcher(libraryRoot: roots.libraryRoot, machineRoot: roots.machineRoot,
+                              media: [folders.mediaRoot, folders.machineMedia].compactMap { $0 },
+                              onChange: { control.requestScan() }, onMedia: { worker?.requestWalk() })
+        if !watcher.start() { log.error("the folder watcher did not start on the new media root") }
+        worker?.requestWalk()
+        log.info("the media root is now \(folders.mediaRoot?.path ?? settings.mediaRoot); the media is walked again")
     }
 
     /// Spec 4 §13 — the live summary, now; empty before the black box starts.

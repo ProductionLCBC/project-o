@@ -4,6 +4,7 @@
 
 import Foundation
 import OCore
+import OFormats
 
 extension ControlLoop {
     /// What one build changed of the running outputs: for the engine, which
@@ -36,6 +37,14 @@ extension ControlLoop {
     /// device, from the process when the screens change. Any thread; the
     /// next build reads them, and a display output whose mode changed is
     /// rebuilt at its screen's size.
+    /// Spec 10 §11 — a new media root, from the process once an edit changed
+    /// it; the next build resolves media from it. Any thread.
+    public func mediaFoldersChanged(_ folders: MediaFolders) {
+        screenLock.lock()
+        pendingMedia = folders
+        screenLock.unlock()
+    }
+
     public func screensChanged(_ modes: [String: VideoFormat]) {
         screenLock.lock()
         pendingScreenModes = modes
@@ -58,7 +67,15 @@ extension ControlLoop {
         screenLock.lock()
         let modes = pendingScreenModes
         pendingScreenModes = nil
+        let folders = pendingMedia
+        pendingMedia = nil
         screenLock.unlock()
+        // Spec 10 §11 — "Changing the media root ... saying that media not found there will show missing": the
+        // control side resolves from the new folders now, and the walk the process asked for says what is there.
+        if let folders {
+            media = folders
+            log.info("frame \(frame): the media root is \(folders.mediaRoot?.path ?? "not read here")")
+        }
         if let modes { screenModes = modes }
         guard lastRootsChanged || modes != nil else { return }
         applySettings(frame: frame)

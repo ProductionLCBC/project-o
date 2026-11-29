@@ -123,12 +123,27 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
     let gradeFrames = GradeFrameReader()
     var gradeFrameTexture: (size: PixelSize, texture: TextureHandle)?
     /// The media folders a video's file is found in.
-    let mediaFolders: MediaFolders
+    /// Spec 8 §2 — where the thumbnail job finds a video's file for a grade's frame (Spec 11 §3); a new media
+    /// root reaches it at once (Spec 10 §11, Area 17).
+    var mediaFolders: MediaFolders {
+        foldersLock.lock()
+        defer { foldersLock.unlock() }
+        return currentFolders
+    }
+    private var currentFolders: MediaFolders
+    private let foldersLock = NSLock()
+
+    /// Spec 10 §11 — a new media root, for the frames drawn from now on.
+    public func setMediaFolders(_ folders: MediaFolders) {
+        foldersLock.lock()
+        currentFolders = folders
+        foldersLock.unlock()
+    }
 
     public init(library: Library, machine: Machine, media: MediaFolders, backend: MetalBackend, posters: any PosterProvider, variables: VariableProvider,
                 cacheFolder: URL, log: EngineLog, poolSize: Int = 32, textCacheBytes: Int = 64 * 1024 * 1024, memoryBytes: Int = 32 * 1024 * 1024) throws {
         roots = (library, machine)
-        mediaFolders = media
+        currentFolders = media
         self.backend = backend
         self.posters = posters
         self.variables = variables

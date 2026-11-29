@@ -29,7 +29,14 @@ public final class ImagePosterProvider: PosterProvider, @unchecked Sendable {
     static let idleTicks: Int64 = 120
 
     private let backend: MetalBackend
-    private let media: MediaFolders
+    /// Spec 8 §2 — the folders posters are read from; a new media root reaches them at once (Spec 10 §11).
+    private var media: MediaFolders {
+        mediaLock.lock()
+        defer { mediaLock.unlock() }
+        return currentMedia
+    }
+    private var currentMedia: MediaFolders
+    private let mediaLock = NSLock()
     private let log: EngineLog?
     private let fit: PixelSize
     private let cap: Int
@@ -52,10 +59,17 @@ public final class ImagePosterProvider: PosterProvider, @unchecked Sendable {
 
     /// Spec 4 §5 — `fit` is half the largest channel render size
     /// (`fit(channels:)`); posters are made no larger than it.
+    /// Spec 10 §11 — a new media root: the posters loaded from now on read from it.
+    public func setMedia(_ folders: MediaFolders) {
+        mediaLock.lock()
+        currentMedia = folders
+        mediaLock.unlock()
+    }
+
     public init(backend: MetalBackend, media: MediaFolders, fit: PixelSize = PixelSize(width: 960, height: 540),
                 cap: Int = ImagePosterProvider.defaultCap, synchronous: Bool = false, log: EngineLog? = nil) {
         self.backend = backend
-        self.media = media
+        currentMedia = media
         self.fit = fit
         self.cap = cap
         self.synchronous = synchronous
