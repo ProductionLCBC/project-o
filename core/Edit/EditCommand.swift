@@ -196,6 +196,15 @@ public struct EditCommand: Equatable, Sendable {
     }
 
     public var cmd: String { "edit." + action.verb }
+
+    /// Spec 10 §12 — the edit that locks the station, `edit machine
+    /// operatorLock.enabled true`. Spec 5 §8 — "The edit that turns the
+    /// operator lock on doesn't join it either, so undo and redo never lock or
+    /// unlock".
+    public var locksTheStation: Bool {
+        guard case .machine = address, case .set(let path, let value) = action else { return false }
+        return path == "operatorLock.enabled" && value == .bool(true)
+    }
 }
 
 // MARK: - Spec 5 §4, the object form

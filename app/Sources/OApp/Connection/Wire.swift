@@ -114,6 +114,10 @@ public struct CommandOutcome: Equatable, Sendable {
     public var unsaved: [String]?
     /// Spec 10 §3, `releaseScreen` — "`ok` with the outputs released".
     public var outputs: [Int]?
+    /// Spec 10 §12 — `token` and `newToken` answer "the API token".
+    public var token: String?
+    /// Spec 10 §12 as corrected 2026-11-29 — "every `tooManyAttempts` says in `retryMs` how many milliseconds are left".
+    public var retryMs: Int?
 
     public struct Each: Equatable, Sendable {
         public var kind: ResultKind
@@ -127,7 +131,7 @@ public struct CommandOutcome: Equatable, Sendable {
 
     public init(kind: ResultKind, seq: Int? = nil, rejection: EngineRejection? = nil, group: String? = nil, applied: [AppliedEdit] = [],
                 warnings: [String] = [], job: String? = nil, snapshot: String? = nil, each: [Each] = [], unsaved: [String]? = nil,
-                outputs: [Int]? = nil) {
+                outputs: [Int]? = nil, token: String? = nil, retryMs: Int? = nil) {
         self.kind = kind
         self.seq = seq
         self.rejection = rejection
@@ -139,6 +143,8 @@ public struct CommandOutcome: Equatable, Sendable {
         self.each = each
         self.unsaved = unsaved
         self.outputs = outputs
+        self.token = token
+        self.retryMs = retryMs
     }
 
     /// Reads the fields of a `result` message; nil when it names no result this build knows.
@@ -159,7 +165,8 @@ public struct CommandOutcome: Equatable, Sendable {
                       return Each(kind: kind, seq: fields["seq"]?.intValue)
                   },
                   unsaved: members["unsaved"]?.arrayValue.map { $0.compactMap(\.stringValue) },
-                  outputs: members["outputs"]?.arrayValue.map { $0.compactMap(\.intValue) })
+                  outputs: members["outputs"]?.arrayValue.map { $0.compactMap(\.intValue) },
+                  token: members["token"]?.stringValue, retryMs: members["retryMs"]?.intValue)
     }
 
     /// Whether the request did what it asked: `ok`, or `steppedOn`, which ran and cut older content out.

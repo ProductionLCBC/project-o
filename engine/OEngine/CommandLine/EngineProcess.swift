@@ -83,21 +83,26 @@ public final class EngineProcess: @unchecked Sendable {
         /// app] has released while it runs": screens whose outputs stay
         /// closed from the start of this run.
         public var released: [String] = []
-        /// Spec 10 §2 — the LAN API's wire and the Keychain it reads its token from; nil opens no listener and
-        /// touches no Keychain, which is what a test or a run with `--no-lan` wants.
+        /// Spec 10 §2 — the LAN API's wire; nil opens no listener, which is what a test or a run with `--no-lan`
+        /// wants.
         public var lan: LanOptions?
+        /// Spec 10 §12 — where the passcode and the API token live: the login keychain for the app's engines; nil
+        /// keeps both in memory for the run and never touches the Keychain, as a test or a run with `--no-lan`
+        /// wants (Area 18 reading).
+        public var secrets: (any SecretStore)?
+        /// Spec 10 §12 — what checks an administrator's authorization for `resetPasscode`.
+        public var administrator: any AdministratorCheck = SystemAdministratorCheck()
 
         public init() {}
     }
 
-    /// Spec 10 §2, "The LAN API" — what the listener runs on: both are seams (Spec 4 §14).
+    /// Spec 10 §2, "The LAN API" — what the listener runs on, a seam (Spec 4 §14). The token it checks comes from
+    /// the engine's keeper of secrets (Area 18).
     public struct LanOptions: Sendable {
         public var server: any LanServer
-        public var secrets: any SecretStore
 
-        public init(server: any LanServer, secrets: any SecretStore) {
+        public init(server: any LanServer) {
             self.server = server
-            self.secrets = secrets
         }
     }
 
@@ -274,6 +279,14 @@ public final class EngineProcess: @unchecked Sendable {
     // MARK: - Lifecycle
 
     public func start() {
+        // Spec 10 §2 — "At launch the engine reads its two Keychain items, the token and the passcode (§12), on a
+        // background thread, and makes the token if there is none, so a Keychain prompt after an update comes when
+        // the app first starts the new build, while someone is there, and never holds back the outputs (R2)."
+        let keeper = SecretKeeper(store: options.secrets ?? MemorySecretStore(), machine: roots.machine.settings.uuid,
+                                  administrator: options.administrator, log: log)
+        if options.secrets == nil { log.info("the passcode and the API token are kept in memory for this run: the Keychain is left alone") }
+        engine.attachSecrets(keeper)
+        keeper.start()
         // Spec 10 §2 — "It holds a latency-critical activity so macOS never naps or throttles it, and while any
         // output presents it keeps the displays and the system from sleeping."
         let outputPower = OutputPower(power: power)
@@ -314,6 +327,8 @@ public final class EngineProcess: @unchecked Sendable {
         }
         devices.watchAudio { listed.devicesChanged() }
         listed.devicesChanged()
+        // Spec 10 §11 — the fonts `fallbackFont` may name, read once now and again at each `fonts` query (Area 18).
+        listed.fontsChanged()
         // Spec 10 §2 — "The engine registers a Mach service in the user's bootstrap namespace under the name `hello`
         // gives". "If the Mach channel fails, the preview tiles and the strip's pictures say so, and everything else works."
         do { try engine.openMachChannel() } catch { log.error("the Mach channel did not open: \(error)") }
@@ -370,6 +385,8 @@ public final class EngineProcess: @unchecked Sendable {
         hub.retakeScreen = { uuid, done in
             DispatchQueue.main.async { MainActor.assumeIsolated { done(outputs.retake(screen: uuid)) } }
         }
+        // Spec 10 §12 — a new token opens a listener that stayed closed because the old one couldn't be read.
+        hub.tokenRenewed = { [weak self] in self?.lan?.tokenRenewed() }
         let socket = LocalSocket(url: LocalSocket.url(machineRoot: roots.machineRoot), log: log) { transport in
             let connection = hub.accept(transport, origin: .local)
             transport.read(onLine: { [weak connection] line in
@@ -387,15 +404,15 @@ public final class EngineProcess: @unchecked Sendable {
     }
 
     /// Spec 10 §2 — "opens its local socket and its LAN listener at that list's step 5": the listener starts here
-    /// and opens once the token has been read, on a thread of its own, so a Keychain prompt "never holds back the
+    /// and opens once the keeper has read the token on its own thread, so a Keychain prompt "never holds back the
     /// outputs".
     private func openLan(_ given: MachineSettings? = nil) {
-        guard let wire = options.lan else {
+        guard let wire = options.lan, let keeper = engine.secrets else {
             log.info("the LAN API is off for this run")
             return
         }
         let settings = given ?? roots.machine.settings
-        let listener = LanListener(hub: engine.api, server: wire.server, secrets: wire.secrets, machine: settings.uuid,
+        let listener = LanListener(hub: engine.api, server: wire.server, keeper: keeper,
                                    port: settings.network.apiPort, campus: settings.campusName, log: log)
         listener.start()
         lan = listener
@@ -422,6 +439,9 @@ public final class EngineProcess: @unchecked Sendable {
         if new.network.apiPort != old.network.apiPort || new.campusName != old.campusName, let old = lan {
             old.stop()
             lan = nil
+            // Spec 10 §11 as corrected 2026-11-29 — the reopened listener "closes every LAN connection, as New Token…
+            // does".
+            engine.api.closeLanConnections()
             openLan(new)
             log.info("the LAN listener reopened on port \(new.network.apiPort) as \(new.campusName)")
         }

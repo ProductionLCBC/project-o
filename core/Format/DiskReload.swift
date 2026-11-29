@@ -466,6 +466,8 @@ struct Reload {
         var removed = delta.removed
         if let file = delta.arrived.first(where: { $0.path == DocumentKind.mediaLocal.fixedPath }) { arriveIndex(file, .mediaLocal) }
         if removed.removeValue(forKey: DocumentKind.mediaLocal.fixedPath ?? "") != nil { indexGone(.mediaLocal) }
+        if let file = delta.arrived.first(where: { $0.path == DocumentKind.machine.fixedPath }) { arriveMachineSettings(file) }
+        if removed.removeValue(forKey: DocumentKind.machine.fixedPath ?? "") != nil { machineSettingsGone() }
         for file in delta.arrived.sorted(by: { $0.path < $1.path }) {
             if file.path.hasPrefix("playlists/") {
                 arrivePlaylist(file, removed: &removed, present: delta.present)
@@ -476,6 +478,32 @@ struct Reload {
         for (path, _) in removed.sorted(by: { $0.key < $1.key }) {
             goneFromMachine(path)
         }
+    }
+
+    /// Spec 10 §12 as corrected 2026-11-29 — "The lock is the engine's: a
+    /// change to `operatorLock.enabled` that arrives on disk never changes it,
+    /// since the reload keeps the engine's value and writes it back, with a
+    /// log line, so editing `machine.json` by hand doesn't unlock the
+    /// station." A `machine.json` that says otherwise of the lock, or doesn't
+    /// read while the station is locked, has the engine's written over it.
+    /// Nothing else of it is taken: the engine doesn't reload the machine
+    /// settings, and a change made while it is stopped is read at the next
+    /// launch (Area 18 reading).
+    mutating func arriveMachineSettings(_ file: ArrivedFile) {
+        let held = outcome.machine.settings.operatorLock.enabled
+        var says: Bool?
+        if case .success(let loaded) = file.document, case .machine(let settings) = loaded.body { says = settings.operatorLock.enabled }
+        guard says != held, held || says != nil else { return }
+        outcome.rewrite.append(.machineSettings)
+        let arrived = says.map { $0 ? "on" : "off" } ?? "unreadable"
+        outcome.warnings.append("machine.json changed on disk with the operator lock \(arrived); the engine's (\(held ? "on" : "off")) stands and machine.json is written back")
+    }
+
+    /// The same for a `machine.json` that went while the station is locked: written back.
+    mutating func machineSettingsGone() {
+        guard outcome.machine.settings.operatorLock.enabled else { return }
+        outcome.rewrite.append(.machineSettings)
+        outcome.warnings.append("machine.json went from disk while the station is locked; it is written back")
     }
 
     func loadedPlaylist(at path: String) -> Int? {

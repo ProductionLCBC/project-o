@@ -105,18 +105,23 @@ final class ApiRequestTests: XCTestCase {
 
     // MARK: - the local socket
 
-    func test_theLocalSocketTakesNoTokenAndRefusesWhatComesLater() throws {
+    /// Spec 10 §12 — the lock's requests are answered since Area 18 (`LockRequestTests` has their table).
+    func test_theLocalSocketTakesNoTokenAndAnswersTheLocksRequests() throws {
         let api = try ApiFixture()
         let client = api.local()
         XCTAssertEqual(client.messages().first?["type"], .string("hello"), "no auth: the first message is hello")
         let auth = client.send("auth", ["token": .string("anything")])
-        let later = ["passcode", "unlock", "resetPasscode", "token", "newToken"].map { ($0, client.send($0)) }
+        let lock = ["passcode", "unlock", "resetPasscode", "token", "newToken"].map { ($0, client.send($0)) }
         let unknown = client.send("frobnicate")
         api.tick()
+        api.engine.engine.secrets?.settle()
+        api.tick()
         XCTAssertTrue(reason(client.answer(to: auth)).hasPrefix("badValue: "))
-        for (type, id) in later {
-            XCTAssertTrue(reason(client.answer(to: id)).hasPrefix("notInV1: "), "\(type) is Area 18's: \(reason(client.answer(to: id)))")
+        for (type, id) in lock {
+            let answer = try XCTUnwrap(client.answer(to: id), type)
+            XCTAssertFalse(reason(answer).hasPrefix("notInV1: "), "\(type) is built: \(reason(answer))")
         }
+        XCTAssertEqual(client.answer(to: lock[3].1)?["result"], .string("ok"), "token")
         XCTAssertTrue(reason(client.answer(to: unknown)).hasPrefix("badValue: "))
         XCTAssertFalse(client.connection.isClosed)
     }

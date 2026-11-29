@@ -120,12 +120,16 @@ public final class DocumentWriter: @unchecked Sendable {
 
     /// Spec 7 §2, §3 and Spec 5 §10 — the folders whose files the engine
     /// watches: `lists/` in the library root, `playlists/` and `lists-local/`
-    /// in the machine root.
+    /// in the machine root. Spec 10 §12 as corrected 2026-11-29 — and
+    /// `machine.json`, for the operator lock alone: "The engine watches
+    /// `machine.json` for this while it runs".
     static func watched(_ root: Root, _ path: String) -> Bool {
         guard !FileLayout.isIgnored(path: path) else { return false }
         switch root {
         case .library: return path.hasPrefix("lists/") || path == DocumentKind.mediaIndex.fixedPath
-        case .machine: return path.hasPrefix("playlists/") || path.hasPrefix("lists-local/") || path == DocumentKind.mediaLocal.fixedPath
+        case .machine:
+            return path.hasPrefix("playlists/") || path.hasPrefix("lists-local/") || path == DocumentKind.mediaLocal.fixedPath
+                || path == DocumentKind.machine.fixedPath
         }
     }
 
@@ -213,7 +217,8 @@ public final class DocumentWriter: @unchecked Sendable {
     func scan() -> DiskDelta {
         var delta = DiskDelta()
         delta.library = scan(.library, under: ["lists"], files: [DocumentKind.mediaIndex.fixedPath ?? "media-index.json"])
-        delta.machine = scan(.machine, under: ["playlists", "lists-local"], files: [DocumentKind.mediaLocal.fixedPath ?? "media-local.json"])
+        delta.machine = scan(.machine, under: ["playlists", "lists-local"],
+                             files: [DocumentKind.mediaLocal.fixedPath ?? "media-local.json", DocumentKind.machine.fixedPath ?? "machine.json"])
         return delta
     }
 

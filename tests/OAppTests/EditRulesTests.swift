@@ -318,16 +318,18 @@ final class EditWordingTests: XCTestCase {
                      "archived", "notEmpty", "cycle", "operatorLock", "readOnlyLibrary", "conflict", "notInV1", "noTrash", "diskFull", "noPasscode", "keychain"]
         let spec8 = ["unreadable", "unknownObject", "onAir", "noTrash", "readOnlyLibrary", "operatorLock", "badValue", "conflict", "unsupported", "changed",
                      "diskFull", "notListed"]
-        XCTAssertEqual(Set(EditWording.rejectionCodes), Set(spec5 + spec8))
+        // Spec 10 §12 — the lock's requests' refusals (Area 18).
+        let spec10 = ["badPasscode", "tooManyAttempts", "notAdmin", "noPasscode", "keychain", "operatorLock", "badValue"]
+        XCTAssertEqual(Set(EditWording.rejectionCodes), Set(spec5 + spec8 + spec10))
         var sentences: Set<String> = []
-        for code in Set(spec5 + spec8) {
+        for code in Set(spec5 + spec8 + spec10) {
             let sentence = EditWording.rejection(code: code)
             XCTAssertNotEqual(sentence, "The engine refused it (\(code)).", "\(code) has a sentence of its own")
             // Spec 11 §9 as corrected 2026-11-25 — a macro's refusal "is said the same way", in a short tag.
             XCTAssertTrue(sentence.hasSuffix(".") || code == "cycle", sentence)
             sentences.insert(sentence)
         }
-        XCTAssertEqual(sentences.count, Set(spec5 + spec8).count, "one sentence each")
+        XCTAssertEqual(sentences.count, Set(spec5 + spec8 + spec10).count, "one sentence each")
         // Every code the edit path can answer with is one of OCore's reasons.
         for code in spec5 where !["noTrash", "diskFull", "noPasscode", "keychain", "notInV1"].contains(code) {
             XCTAssertNotNil(RejectionReason(rawValue: code), code)

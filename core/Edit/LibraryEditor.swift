@@ -31,16 +31,35 @@ public struct EditContext: Sendable {
     /// Spec 10 §11 — what the engine knows of this Mac that an edit of the
     /// machine's objects is checked against (Area 17).
     public var checks: MachineChecks
+    /// Spec 10 §12 — whether a passcode is set, as the engine read it from
+    /// the Keychain, for the lock edit. Unknown unless the engine says, so a
+    /// context nobody filled never locks a station.
+    public var passcode: PasscodeStanding
 
     public init(state: ShowState? = nil, today: String = "", restoring: Bool = false, timestamp: String = "",
-                checks: MachineChecks = MachineChecks()) {
+                checks: MachineChecks = MachineChecks(), passcode: PasscodeStanding = .unknown("the passcode hasn't been read")) {
         self.state = state
         self.today = today
         self.restoring = restoring
         self.dryRun = false
         self.timestamp = timestamp
         self.checks = checks
+        self.passcode = passcode
     }
+}
+
+/// Spec 10 §12 — "Locking is an edit, `edit machine operatorLock.enabled
+/// true` ... refused with `noPasscode` until a passcode is set and with
+/// `keychain` while the passcode can't be read, so a station never locks
+/// without a way to unlock it." What the engine knows of the passcode.
+public enum PasscodeStanding: Equatable, Sendable {
+    /// A passcode is set: the station may be locked.
+    case set
+    /// None is set: locking is `noPasscode`.
+    case notSet
+    /// Its Keychain item hasn't been read yet, or can't be read (the text
+    /// says why): locking is `keychain`.
+    case unknown(String)
 }
 
 /// Spec 10 §11 — the facts of this Mac an edit of the outputs, the audio

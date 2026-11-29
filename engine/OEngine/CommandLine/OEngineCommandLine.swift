@@ -65,7 +65,8 @@ public enum OEngineCommandLine {
            the engine on the machine's outputs until Ctrl-C or --seconds; OSC on the machine's port;
            the logs in <machine>/logs and the black box in <machine>/blackbox unless --blackbox names a folder;
            the LAN API on the machine's apiPort once its token is read from the login keychain (made there
-           at the first launch), advertised over Bonjour; --no-lan opens no listener and leaves the Keychain alone;
+           at the first launch), advertised over Bonjour, and the passcode from there too; --no-lan opens no
+           listener and leaves the Keychain alone, keeping a passcode and a token in memory for the run;
            first run: a library root without library.json gets the first-run library, and a machine root
            without machine.json gets this Mac's (its outputs are every DeckLink port, then every screen but the
            one --operator-screen names; --campus names it); a file that is there is never written over, and
@@ -207,9 +208,12 @@ public enum OEngineCommandLine {
         options.relaunch = args.flag("--relaunch")
         options.bootedAtMs = BootTime.wallMilliseconds()
         options.released = args.all("--released")
-        // Spec 10 §2 — the LAN API: the system's WebSocket listener, and the token from the login keychain. A run
-        // with --no-lan opens neither and never touches the Keychain.
-        if !args.flag("--no-lan") { options.lan = EngineProcess.LanOptions(server: NetworkLanServer(), secrets: KeychainStore()) }
+        // Spec 10 §2 and §12 — the LAN API: the system's WebSocket listener; the token and the passcode from the login
+        // keychain. A run with --no-lan opens no listener and never touches the Keychain: it keeps both in memory.
+        if !args.flag("--no-lan") {
+            options.lan = EngineProcess.LanOptions(server: NetworkLanServer())
+            options.secrets = KeychainStore()
+        }
         let blackBoxFolder = blackBoxFolder(named: args.optionalURL("--blackbox"), machineRoot: roots.machineRoot, soak: soak,
                                             stamp: fileStamp(Date()), working: URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
         options.blackBoxFolder = blackBoxFolder

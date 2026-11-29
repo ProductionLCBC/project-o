@@ -48,6 +48,11 @@ public struct KeychainStore: SecretStore {
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
+    public func delete(account: String) -> Bool {
+        let status = SecItemDelete(match(account) as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
+    }
+
     static func text(_ status: OSStatus) -> String {
         (SecCopyErrorMessageString(status, nil) as String?) ?? "OSStatus \(status)"
     }

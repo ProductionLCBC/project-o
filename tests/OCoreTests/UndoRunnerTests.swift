@@ -22,8 +22,11 @@ final class UndoRunnerTests: XCTestCase {
     var restores = RestoreInputs()
     var snapshot = SnapshotAnswer.unavailable
     var first: (library: Library, machine: Machine)!
+    /// The edit context each group runs with; Area 18's tests say a passcode is set.
+    var editing = EditContext(today: "2026-11-08")
 
     override func setUp() {
+        editing = EditContext(today: "2026-11-08")
         let (library, machine, _) = F.load()
         self.library = library
         self.machine = machine
@@ -54,7 +57,7 @@ final class UndoRunnerTests: XCTestCase {
         groups += 1
         let group = CommandGroup(id: GroupID(String(format: "g-%08x", groups)), source: CommandSource(kind: source), commands: commands(texts))
         let context = ProjectionContext(frame: 100, library: library, machine: machine, source: CommandSource(kind: source))
-        let result = CommandRunner.run(group, state: state, context: context, editing: EditContext(today: "2026-11-08"),
+        let result = CommandRunner.run(group, state: state, context: context, editing: editing,
                                        history: history, restores: restores, snapshot: snapshot,
                                        makeGroupID: { self.groups += 1; return GroupID(String(format: "g-%08x", self.groups)) },
                                        makeUUID: { self.uuids += 1; return F.uuid("e0e0", self.uuids) })
@@ -299,6 +302,42 @@ final class UndoRunnerTests: XCTestCase {
         let held = try send(["undo", "redo", "system restore list 42 version 16", "channel 1 lock"], source: .scheduler).get()
         XCTAssertEqual(held.executed.map(\.result), [.blocked, .blocked, .blocked, .ok])
         XCTAssertEqual(Set(held.executed.prefix(3).compactMap { $0.refusal?.reason }), [.operatorLock])
+    }
+
+    /// Spec 5 §8 — "The edit that turns the operator lock on doesn't join it either, so undo and redo never lock or
+    /// unlock (Spec 10 §12)." It touches neither stack: the redo stack an earlier undo left stays (Area 18 reading,
+    /// taken by Adam with the plan), and in a group with other edits the group's step holds the others.
+    func test_theLockEditNeverJoinsTheUndoStack() throws {
+        editing.passcode = .set
+        send("edit list 42 title \"One\"")
+        send("edit list 7 title \"Two\"")
+        send("undo")
+        let undo = history.undo
+        let redo = history.redo
+        XCTAssertEqual(redo.count, 1)
+        XCTAssertNil(reason(send("edit machine operatorLock.enabled true")))
+        XCTAssertTrue(machine.settings.operatorLock.enabled)
+        XCTAssertEqual(history.undo, undo, "the lock edit isn't a step")
+        XCTAssertEqual(history.redo, redo, "nor does it clear the redo stack")
+        // Under the lock, undo and redo are refused; nothing they could reach locks or unlocks.
+        XCTAssertEqual(reason(send("undo")), .operatorLock)
+        // A group that also edits something else: its step holds the other edit alone.
+        machine.settings.operatorLock.enabled = false
+        XCTAssertNil(reason(send(["edit list 42 title \"Three\"", "edit machine operatorLock.enabled true"])))
+        let step = try XCTUnwrap(history.undoTop)
+        XCTAssertEqual(step.commands, [.edit(EditCommand(.list(42), .set(path: "title", value: .string("Three"))))])
+        XCTAssertTrue(history.redo.isEmpty, "the other edit clears it, as any new edit does")
+    }
+
+    /// Spec 5 §2 — "A failing edit doesn't stop the cue": held by a macro or a key, the lock edit with no passcode is
+    /// `blocked` with `noPasscode`, and the rest of the group runs.
+    func test_aHeldLockEditWithNoPasscodeIsBlocked() throws {
+        editing.passcode = .notSet
+        let held = try send(["edit machine operatorLock.enabled true", "channel 1 lock"], source: .key).get()
+        XCTAssertEqual(held.executed.map(\.result), [.blocked, .ok])
+        XCTAssertEqual(held.executed.first?.refusal?.reason, .noPasscode)
+        XCTAssertFalse(machine.settings.operatorLock.enabled)
+        XCTAssertEqual(reason(send("edit machine operatorLock.enabled true")), .noPasscode, "from the UI it is rejected")
     }
 
     // MARK: - The restore commands (Spec 9 §6)

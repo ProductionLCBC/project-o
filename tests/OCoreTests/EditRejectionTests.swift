@@ -63,6 +63,10 @@ final class EditRejectionTests: XCTestCase {
             row(.readOnlyField, "edit transition 2 builtIn false"),
             row(.notInV1, "edit output 1 keyMode unshaped"),
             row(.notInV1, "edit playlist \(p) insert items 0 { \"kind\": \"local\", \"localUuid\": \"\(u(F.localCopyUuid))\" }"),
+            // Spec 10 §12 (Area 18) — "refused with `noPasscode` until a passcode is set and with `keychain` while the
+            // passcode can't be read".
+            row(.noPasscode, "edit machine operatorLock.enabled true") { edits in edits.context.passcode = .notSet },
+            row(.keychain, "edit machine operatorLock.enabled true") { edits in edits.context.passcode = .unknown("the keychain is locked") },
         ]
     }
 
@@ -76,7 +80,7 @@ final class EditRejectionTests: XCTestCase {
         }
         XCTAssertEqual(codes, [.unknownObject, .unknownPath, .readOnlyField, .badValue, .unknownReference, .duplicate,
                                .danglingReferences, .protected, .onAir, .archived, .notEmpty, .cycle, .operatorLock, .readOnlyLibrary,
-                               .notInV1])
+                               .notInV1, .noPasscode, .keychain])
     }
 
     /// Spec 5 §6 — "The first failure rejects it": lock and library mode come
@@ -97,7 +101,8 @@ final class EditRejectionTests: XCTestCase {
     /// Spec 7 §7 as Spec 11 corrected it — "Area 17 for settings (the rest of
     /// outputs, audio outputs, keys and the machine)", built; what is left is
     /// Spec 10 §11's "What v1 doesn't edit", refused with `notInV1` (corrected
-    /// 2026-11-28 on Adam's answers to the Area 17 plan).
+    /// 2026-11-28 on Adam's answers to the Area 17 plan); the lock's edit left
+    /// that list with Area 18 (corrected 2026-11-29).
     func test_theSettingsEditsApplyButForWhatV1DoesntEdit() {
         var edits = Edits()
         for text in ["edit output 1 colorRange limited", "edit output 2 delete", "edit audiooutput 1 delayMs 40",
@@ -105,7 +110,7 @@ final class EditRejectionTests: XCTestCase {
             edits.apply(text)
         }
         for text in ["edit output 1 keyMode unshaped", "edit machine defaultRole operator", "edit machine snapshots.retention \"30d\"",
-                     "edit machine operatorLock.enabled true", "edit keys \"streamdeck:AL12K3\" \"button 1\" remove"] {
+                     "edit keys \"streamdeck:AL12K3\" \"button 1\" remove"] {
             XCTAssertEqual(edits.refuse(text)?.reason, .notInV1, text)
         }
         // What Area 14 opened applies.

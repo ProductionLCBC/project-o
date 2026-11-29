@@ -19,6 +19,9 @@ final class TopBarView: Surface {
     private let liveDot = DotView()
     let position = Kit.content(Kit.label(size: 13, weight: .medium))
     let backToLive = FlatButton(style: .amber)
+    /// Spec 10 §8 — "and the lock tag while the lock is on, which opens the unlock sheet (§12)".
+    let lockTag = FlatButton(style: .bare)
+    var onLockTag: (() -> Void)?
     let countdown = Kit.label(size: 13, weight: .semibold, mono: true)
     private var outputs: [(button: FlatButton, dot: DotView)] = []
     /// The tags: a word alone, or a button drawn as one where the tag opens something.
@@ -106,6 +109,11 @@ final class TopBarView: Surface {
         liveDot.color = Palette.live
         backToLive.title = Strings.text(.menuBackToLive)
         backToLive.onPress = { [weak model] in model?.backToLive() }
+        lockTag.title = Strings.text(.lockTag)
+        lockTag.fontSize = 10
+        lockTag.tagStyle = .red
+        lockTag.setAccessibilityLabel(Strings.text(.lockTagSpoken))
+        lockTag.onPress = { [weak self] in self?.onLockTag?() }
         countdown.textColor = Palette.browsing
         countdown.alignment = .center
         note.textColor = Palette.dimText
@@ -122,7 +130,7 @@ final class TopBarView: Surface {
         hint.alignment = .center
         notActive.alignment = .center
         notActive.textColor = Palette.browsing
-        for view in [show, edit, liveDot, position, backToLive, countdown, hint, note, remote, time, keys, notActive] as [NSView] { addSubview(view) }
+        for view in [show, edit, liveDot, position, backToLive, lockTag, countdown, hint, note, remote, time, keys, notActive] as [NSView] { addSubview(view) }
         refresh()
     }
 
@@ -161,6 +169,8 @@ final class TopBarView: Surface {
         position.stringValue = ShowWording.position(model.livePosition)
         liveDot.isHidden = !model.store.live.isSomethingLive || inactive
         backToLive.isHidden = !browsing || inactive
+        // The lock closes edit mode (Spec 10 §10), so the tag is show mode's.
+        lockTag.isHidden = !model.lock.isLocked || inactive || editing
         if let ms = model.countdownMs, !editing {
             countdown.stringValue = ShowWording.countdown(ms: ms)
             countdown.isHidden = inactive
@@ -352,6 +362,11 @@ final class TopBarView: Surface {
         if !backToLive.isHidden {
             let size = backToLive.fitting
             backToLive.frame = NSRect(x: x, y: (h - 24) / 2, width: size.width, height: 24)
+            x += size.width + 12
+        }
+        if !lockTag.isHidden {
+            let size = lockTag.fitting
+            lockTag.frame = NSRect(x: x, y: (h - size.height) / 2, width: size.width, height: size.height)
             x += size.width + 12
         }
         // "Center: the armed countdown ...; and, while a text field has the focus, what its keys do": side by side, centered together.

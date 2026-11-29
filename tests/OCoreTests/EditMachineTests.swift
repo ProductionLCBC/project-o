@@ -78,7 +78,10 @@ final class EditMachineTests: XCTestCase {
             ("edit machine tracking.chase false", .notInV1),
             ("edit machine tracking {\"audioTransition\": true, \"chase\": false, \"gain\": true, \"grade\": true, \"transition\": true}", .notInV1),
             ("edit machine snapshots.cadence \"hourly\"", .notInV1),
-            ("edit machine operatorLock.enabled true", .notInV1),
+            // Spec 10 §12 — a context nobody filled can't say a passcode exists.
+            ("edit machine operatorLock.enabled true", .keychain),
+            // Spec 10 §11 as corrected 2026-11-29 — "`operatorLock` as a whole is `readOnlyField`".
+            ("edit machine operatorLock {\"enabled\": true}", .readOnlyField),
             ("edit machine uuid \"7a7a0000-0000-4000-8000-000000000009\"", .readOnlyField),
             ("edit machine network.apiToken \"secret\"", .readOnlyField),
             ("edit machine network {\"apiPort\": 8220, \"apiToken\": \"plain\", \"oscInPort\": 8000, \"oscOutTargets\": []}", .readOnlyField),
@@ -166,6 +169,56 @@ final class EditMachineTests: XCTestCase {
         edits.apply("edit machine decoderCapDefault 3")
         edits.apply("edit channel create")
         XCTAssertEqual(edits.library.channel(4)?.decoderCap, 3)
+    }
+
+    // MARK: - The operator lock (Spec 10 §12, Area 18)
+
+    /// Spec 10 §12 — "Locking is an edit, `edit machine operatorLock.enabled true`, from any source (choice U-6),
+    /// refused with `noPasscode` until a passcode is set and with `keychain` while the passcode can't be read, so a
+    /// station never locks without a way to unlock it."
+    func test_lockingNeedsAPasscodeTheEngineHasRead() throws {
+        var edits = Edits()
+        XCTAssertEqual(edits.refuse("edit machine operatorLock.enabled true")?.reason, .keychain, "a context nobody filled never locks")
+        edits.context.passcode = .unknown("the system's prompt was refused")
+        let unread = try XCTUnwrap(edits.refuse("edit machine operatorLock.enabled true"))
+        XCTAssertEqual(unread.reason, .keychain)
+        XCTAssertTrue(unread.message.contains("the system's prompt was refused"), unread.message)
+        edits.context.passcode = .notSet
+        XCTAssertEqual(edits.refuse("edit machine operatorLock.enabled true")?.reason, .noPasscode)
+        edits.context.passcode = .set
+        let outcome = try XCTUnwrap(edits.apply("edit machine operatorLock.enabled true").first)
+        XCTAssertTrue(edits.machine.settings.operatorLock.enabled)
+        XCTAssertEqual(outcome.changes, [LibraryChange(object: "machine", address: [:], paths: ["operatorLock.enabled"])])
+        XCTAssertEqual(outcome.inverse, EditCommand(.machine, .set(path: "operatorLock.enabled", value: .bool(false))))
+        // Spec 5 §7 — the lock check comes first: locked, no edit gets through, the one that would turn it off
+        // included; turning it off is the `unlock` request, not an edit.
+        XCTAssertEqual(edits.refuse("edit machine operatorLock.enabled false")?.reason, .operatorLock)
+        XCTAssertEqual(edits.refuse("edit machine operatorLock.enabled true")?.reason, .operatorLock)
+    }
+
+    /// Spec 10 §11 as corrected 2026-11-29 — "`operatorLock` as a whole is `readOnlyField`: only
+    /// `operatorLock.enabled` is edited, to lock the station (§12)". Unlocked, setting it false changes nothing.
+    func test_onlyTheLockFlagIsEditedAndOnlyToLock() {
+        var edits = Edits()
+        edits.context.passcode = .set
+        for text in ["edit machine operatorLock {\"enabled\": true}", "edit machine operatorLock {\"enabled\": false}",
+                     "edit machine unset operatorLock", "edit machine unset operatorLock.enabled"] {
+            XCTAssertEqual(edits.refuse(text)?.reason, .readOnlyField, text)
+        }
+        XCTAssertEqual(edits.apply("edit machine operatorLock.enabled false").first?.isNoop, true)
+        XCTAssertFalse(edits.machine.settings.operatorLock.enabled)
+    }
+
+    /// Spec 5 §6, check 8 — an edit a cue, macro or key holds "is validated when its holder is saved": a macro that
+    /// locks the station can be saved before a passcode exists, and the passcode is checked when it runs (Area 18
+    /// reading, taken by Adam with the plan).
+    func test_aHeldLockEditIsSavedBeforeAPasscodeExists() {
+        var edits = Edits()
+        edits.context.passcode = .notSet
+        let lock = "{\"cmd\": \"edit.set\", \"object\": \"machine\", \"path\": \"operatorLock.enabled\", \"value\": true}"
+        edits.apply("edit macro 30 create {\"commands\": [\(lock)], \"label\": \"Lock the station\"}")
+        XCTAssertNotNil(edits.machine.macro(30) ?? edits.library.macro(30))
+        XCTAssertFalse(edits.machine.settings.operatorLock.enabled, "saving the macro locks nothing")
     }
 
     /// Spec 5 §7 — "Machine-level edits pass" on a `readOnlyMasters` machine; under the lock every edit is refused.

@@ -193,7 +193,11 @@ enum ApiQueries {
     /// Spec 10 §3 — "Screens ..., DeckLink output ports ... and audio output
     /// devices", as the lister reads them now.
     static func devices(_ lister: any DeviceLister) -> [String: JSONValue] {
-        guard case .object(let members)? = try? JSONCoding.encode(lister.devices()) else { return [:] }
+        devices(lister.devices())
+    }
+
+    static func devices(_ devices: DetectedDevices) -> [String: JSONValue] {
+        guard case .object(let members)? = try? JSONCoding.encode(devices) else { return [:] }
         return members
     }
 
@@ -202,6 +206,20 @@ enum ApiQueries {
     /// true for a face the engine draws from its own copy (Spec 6 §4: "an
     /// installed copy wins").
     static func fonts(_ library: FontLibrary = .shared) -> [String: JSONValue] {
+        let fonts = fontList()
+        return ["fonts": .array(fonts.map { font in
+            .object(["name": .string(font.name), "family": .string(font.family), "bundled": .bool(library.origin(of: font.name) == .bundled)])
+        })]
+    }
+
+    /// The PostScript names of the fonts the engine resolves, as the `fonts` query lists them (Spec 10 §11: what
+    /// `fallbackFont` may name).
+    static func fontNames() -> [String] {
+        fontList().map(\.name)
+    }
+
+    /// The fonts Core Text has for this process, installed and bundled, by family then name.
+    private static func fontList() -> [(name: String, family: String)] {
         let collection = CTFontCollectionCreateFromAvailableFonts(nil)
         let descriptors = (CTFontCollectionCreateMatchingFontDescriptors(collection) as? [CTFontDescriptor]) ?? []
         var seen: Set<String> = []
@@ -213,9 +231,7 @@ enum ApiQueries {
             fonts.append((name, (CTFontDescriptorCopyAttribute(descriptor, kCTFontFamilyNameAttribute) as? String) ?? name))
         }
         fonts.sort { ($0.family, $0.name) < ($1.family, $1.name) }
-        return ["fonts": .array(fonts.map { font in
-            .object(["name": .string(font.name), "family": .string(font.family), "bundled": .bool(library.origin(of: font.name) == .bundled)])
-        })]
+        return fonts
     }
 
     // MARK: - thumbnails

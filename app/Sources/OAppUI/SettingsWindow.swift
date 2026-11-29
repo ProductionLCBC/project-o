@@ -178,10 +178,15 @@ final class SettingsObserver: ObservableObject {
     var restartEngine: (() -> Void)?
     private var restartAfterSave = false
 
+    /// Spec 10 §12 — the lock's controls on Roles and lock, and its sheets on this window (Area 18).
+    let lock: LockObserver
+
     init(model: ShowModel, clock: any AppClock) {
         self.model = model
         self.clock = clock
+        lock = LockObserver(lock: model.lock, reducesMotion: { [weak model] in model?.reducesMotion ?? false })
         model.onSettingsChange = { [weak self] in self?.changed() }
+        model.lock.observe { [weak self] in self?.revision += 1 }
     }
 
     private func changed() {
@@ -196,8 +201,11 @@ final class SettingsObserver: ObservableObject {
     var settings: MachineSettings? { catalog?.settings }
 
     /// Spec 10 §11 — "Under the lock every page is read-only, apart from the lock's own controls on Roles and
-    /// lock (§12)"; and while the engine is away or silent nothing is sent (Spec 10 §2).
+    /// lock (§12)"; and while the engine is away or silent nothing is sent (Spec 10 §2). As corrected 2026-11-29, "a
+    /// page's actions that aren't edits keep working": each page disables its edits by this, and those actions by
+    /// what they need.
     var readOnly: String? { model.cannotEditMachine.map { UnavailableWording.sentence(for: $0) } }
+    var editsDisabled: Bool { readOnly != nil }
 
     /// Sends a control's edit, asking first when §11 says so.
     func commit(_ key: String, _ sending: Sending, asking question: SettingsQuestion? = nil) {
@@ -258,6 +266,15 @@ struct SettingsView: View {
     }
 
     private var sidebar: some View {
+        sidebarList
+            // Spec 10 §4 — Settings' own questions are sheets on this window: the lock's too (Spec 10 §12, Area 18).
+            .sheet(isPresented: Binding(get: { observer.model.lock.sheet != nil && observer.model.lock.host == .settings },
+                                        set: { if !$0 { observer.model.lock.close() } })) {
+                LockSheetView(observer: observer.lock)
+            }
+    }
+
+    private var sidebarList: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(SettingsPage.allCases, id: \.self) { page in
                 Button { observer.page = page } label: {
@@ -284,7 +301,6 @@ struct SettingsView: View {
                     Text(reason).foregroundColor(Color(nsColor: Palette.browsing))
                 }
                 SettingsPageView(observer: observer, page: observer.page)
-                    .disabled(observer.readOnly != nil && observer.page != .rolesAndLock)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -304,20 +320,25 @@ struct SettingsPageView: View {
     var settings: MachineSettings { observer.settings ?? MachineSettings() }
     var catalog: Catalog? { observer.catalog }
 
+    /// Spec 10 §11 — "Under the lock every page is read-only, apart from the lock's own controls"; and, as corrected
+    /// 2026-11-29, a page's actions that aren't edits keep working: Startup and backup and Network disable their edits
+    /// row by row, the others whole.
+    var locked: Bool { observer.editsDisabled }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             switch page {
-            case .outputs: OutputsPage(observer: observer)
-            case .audioOutputs: AudioOutputsPage(observer: observer)
-            case .keyBindings: KeysPage(observer: observer)
-            case .media: media
+            case .outputs: OutputsPage(observer: observer).disabled(locked)
+            case .audioOutputs: AudioOutputsPage(observer: observer).disabled(locked)
+            case .keyBindings: KeysPage(observer: observer).disabled(locked)
+            case .media: media.disabled(locked)
             case .startup: startup
             case .rolesAndLock: rolesAndLock
-            case .variables: variables
-            case .tracking: tracking
-            case .thumbnailsAndEngine: thumbnailsAndEngine
+            case .variables: variables.disabled(locked)
+            case .tracking: tracking.disabled(locked)
+            case .thumbnailsAndEngine: thumbnailsAndEngine.disabled(locked)
             case .network: network
-            case .commandBar: SettingsRow(Strings.text(.settingsCommandBar)) { onOff("commandBar", settings.commandBar) }
+            case .commandBar: SettingsRow(Strings.text(.settingsCommandBar)) { onOff("commandBar", settings.commandBar) }.disabled(locked)
             }
         }
     }
@@ -344,14 +365,20 @@ struct SettingsPageView: View {
     }
 
     @ViewBuilder private var startup: some View {
-        macroPicker(Strings.text(.settingsStartupMacro), key: "startupMacro", value: settings.startupMacro)
-        macroPicker(Strings.text(.settingsShutdownMacro), key: "shutdownMacro", value: settings.shutdownMacro)
-        SettingsRow(Strings.text(.settingsRestoreLastState)) { onOff("restoreLastState", settings.restoreLastState) }
+        Group {
+            macroPicker(Strings.text(.settingsStartupMacro), key: "startupMacro", value: settings.startupMacro)
+            macroPicker(Strings.text(.settingsShutdownMacro), key: "shutdownMacro", value: settings.shutdownMacro)
+            SettingsRow(Strings.text(.settingsRestoreLastState)) { onOff("restoreLastState", settings.restoreLastState) }
+        }
+        .disabled(locked)
         SettingsRow(Strings.text(.settingsSnapshots)) { faint(Strings.text(.settingsSnapshotsFixed)) }
         SettingsRow("") {
+            // Spec 10 §12 — "Take Snapshot, Reveal in Finder ... all work" under the lock; "the restore pickers" don't.
             HStack(spacing: 6) {
                 Button(Strings.text(.settingsTakeSnapshot)) { observer.model.takeSnapshot() }
+                    .disabled(observer.model.store.cannotSend != nil)
                 Button(Strings.text(.settingsRestoreSnapshot)) { SettingsEntry.restoreSnapshot?() }
+                    .disabled(observer.model.cannotRestore != nil)
                 Button(Strings.text(.settingsRevealSnapshots)) { SettingsEntry.revealSnapshots?() }
             }
         }
@@ -360,18 +387,39 @@ struct SettingsPageView: View {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") { NSWorkspace.shared.open(url) }
             }
         }
+        .disabled(locked)
     }
 
+    /// Spec 10 §11, Roles and lock — "The operator lock (§12): Unlock with its passcode field at the top while the lock
+    /// is on (S13), then Lock Now, Set or Change Passcode… and Forgot Passcode…; and the library mode ... Under the lock,
+    /// Lock Now and the library mode show disabled with the reason."
     @ViewBuilder private var rolesAndLock: some View {
+        let lock = observer.model.lock
         SettingsSection(Strings.text(.settingsOperatorLock))
-        SettingsRow("") {
-            HStack(spacing: 6) {
-                Button(Strings.text(.settingsLockNow)) {}.disabled(true)
-                Button(Strings.text(.settingsSetPasscode)) {}.disabled(true)
-                Button(Strings.text(.settingsForgotPasscode)) {}.disabled(true)
+        if lock.isLocked {
+            SettingsRow(Strings.text(.lockPasscodeField), refusal: lock.sheet == nil ? lock.problemWords : nil) {
+                InlineUnlock(observer: observer.lock)
             }
         }
-        note(Strings.text(.settingsLockLater))
+        SettingsRow(Strings.text(.settingsStation)) {
+            HStack(spacing: 12) {
+                Text(Strings.text(lock.isLocked ? .settingsLocked : .settingsUnlocked))
+                faint(Strings.text(lock.passcodeIsSet.map { $0 ? .settingsPasscodeSet : .settingsPasscodeNone } ?? .settingsPasscodeUnread))
+            }
+        }
+        SettingsRow("", refusal: !lock.isLocked && lock.sheet == nil ? lock.problemWords : nil) {
+            HStack(spacing: 6) {
+                Button(Strings.text(.settingsLockNow)) { lock.lockNow(from: .settings) }
+                    .disabled(lock.cannotLockNow != nil)
+                    .help(lock.cannotLockNow.map { LockWording.cannot($0) } ?? "")
+                Button(lock.passcodeTitle) { lock.openPasscode(from: .settings) }
+                    .disabled(lock.cannotSetPasscode != nil)
+                    .help(lock.cannotSetPasscode.map { LockWording.cannot($0) } ?? "")
+                Button(Strings.text(.settingsForgotPasscode)) { lock.forgot(from: .settings) }
+                    .disabled(lock.cannotForget != nil)
+                    .help(lock.cannotForget.map { LockWording.cannot($0) } ?? "")
+            }
+        }
         SettingsSection(Strings.text(.settingsLibraryMode))
         SettingsRow(Strings.text(.settingsLibraryMode)) {
             pair(selected: settings.libraryMode == .writable, Strings.text(.settingsWritable), Strings.text(.settingsReadOnly)) { writable in
@@ -422,19 +470,14 @@ struct SettingsPageView: View {
     }
 
     @ViewBuilder private var network: some View {
-        field(Strings.text(.settingsCampusName), key: "campusName", text: settings.campusName) { .string($0) }
-        field(Strings.text(.settingsOscInPort), key: "network.oscInPort", text: String(settings.network.oscInPort), width: 90) { Int($0).map { .number(Double($0)) } ?? .string($0) }
-        oscTargets
-        field(Strings.text(.settingsApiPort), key: "network.apiPort", text: String(settings.network.apiPort), width: 90) { Int($0).map { .number(Double($0)) } ?? .string($0) }
-        SettingsRow(Strings.text(.settingsApiToken)) {
-            HStack(spacing: 6) {
-                faint("••••••••••••")
-                Button(Strings.text(.settingsShow)) {}.disabled(true)
-                Button(Strings.text(.settingsCopy)) {}.disabled(true)
-                Button(Strings.text(.settingsNewToken)) {}.disabled(true)
-            }
-            .help(Strings.text(.settingsTokenLater))
+        Group {
+            field(Strings.text(.settingsCampusName), key: "campusName", text: settings.campusName) { .string($0) }
+            field(Strings.text(.settingsOscInPort), key: "network.oscInPort", text: String(settings.network.oscInPort), width: 90) { Int($0).map { .number(Double($0)) } ?? .string($0) }
+            oscTargets
+            field(Strings.text(.settingsApiPort), key: "network.apiPort", text: String(settings.network.apiPort), width: 90) { Int($0).map { .number(Double($0)) } ?? .string($0) }
         }
+        .disabled(locked)
+        token
         SettingsRow(Strings.text(.settingsLan)) {
             // Spec 10 §3 — "the LAN listener's state (`open`, `closed` or `waiting`) and client count".
             let engine = observer.model.store.engine
@@ -444,6 +487,40 @@ struct SettingsPageView: View {
                 if engine.lanState == "open" { faint(Strings.counted(.settingsLanState, engine.lanClients)) }
             }
         }
+    }
+
+    /// Spec 10 §11, Network — "the API token, with Show, Copy and New Token… (§12)". Spec 10 §12 — "Show and Copy for
+    /// the token" work under the lock, "New Token…" doesn't; it asks first while LAN clients are connected ("2 clients
+    /// will be disconnected"). Shown until Hide or until the page closes.
+    private var token: some View {
+        let lock = observer.model.lock
+        return SettingsRow(Strings.text(.settingsApiToken), refusal: lock.tokenProblem.map { EditWording.rejection($0) }) {
+            HStack(spacing: 6) {
+                if let shown = lock.shownToken {
+                    Text(shown).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                        .frame(maxWidth: 300, alignment: .leading)
+                } else {
+                    faint("••••••••••••")
+                }
+                Button(Strings.text(lock.shownToken == nil ? .settingsShow : .settingsHide)) {
+                    if lock.shownToken == nil { lock.showToken() } else { lock.hideToken() }
+                }
+                .disabled(lock.cannotShowToken != nil)
+                Button(Strings.text(.settingsCopy)) { lock.copyToken() }
+                    .disabled(lock.cannotShowToken != nil)
+                Button(Strings.text(.settingsNewToken)) {
+                    if let question = lock.renewQuestion {
+                        observer.pending = { lock.renewToken() }
+                        observer.question = question
+                    } else {
+                        lock.renewToken()
+                    }
+                }
+                .disabled(lock.cannotRenewToken != nil)
+                .help(lock.cannotRenewToken.map { LockWording.cannot($0) } ?? "")
+            }
+        }
+        .onDisappear { lock.hideToken() }
     }
 
     /// Spec 10 §11, Network — "OSC out targets", a row each with + to add one, as the mockup draws them; each row

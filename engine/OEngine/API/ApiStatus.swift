@@ -69,7 +69,8 @@ final class ApiStatus {
         if let at = gpuAt, now.nanoseconds - at <= Self.recentNanoseconds { badge("gpu") }
         if let scheduler = engine.scheduler, scheduler.activeClock !== engine.clock { badge("clock") }
         var lan = engine.api.lan
-        if lan.keychainUnreadable { badge("keychain") }
+        // Spec 10 §12 — the keeper reads both items, the passcode's and the token's (Area 18).
+        if lan.keychainUnreadable || engine.secrets?.keychainUnreadable == true { badge("keychain") }
         // Spec 10 §2 — "the engine retries a refused registration or send every few seconds, and the `engine` topic
         // shows the LAN as waiting meanwhile": a listener that is open while OSC sends are held back is waiting too.
         if lan.state == .open, engine.oscRefused?() == true { lan.state = .waiting }
@@ -100,8 +101,9 @@ final class ApiStatus {
             "oscAt": oscAt.map(JSONValue.string) ?? .null,
             "run": .string(engine.run.uuidString.lowercased()),
             "lock": .bool(snapshot.machine.settings.operatorLock.enabled),
-            // Spec 10 §12 — the passcode's Keychain item is Area 18's; until then none is set.
-            "passcode": .bool(false),
+            // Spec 10 §3 as corrected 2026-11-29 — "`passcode` being true or false, or null while its Keychain item
+            // hasn't been read or can't be read".
+            "passcode": engine.secrets?.isSet.map(JSONValue.bool) ?? .null,
             "lan": .object(["state": .string(lan.state.rawValue), "clients": .number(Double(lan.clients))]),
             "lastState": lastState,
             "badges": .array(badges),

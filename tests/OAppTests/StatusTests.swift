@@ -168,6 +168,10 @@ final class StatusTests: XCTestCase {
                        "Spec 10 §3's example")
         let restored = try XCTUnwrap(EngineStatus(event: event(#"{ "type": "event", "topic": "engine", "run": "51e2", "lastState": { "restored": true, "writtenAt": "2026-11-08T09:41:00-05:00", "left": [ { "channel": 1 } ] } }"#)))
         XCTAssertEqual(restored.lastState, .restored(writtenAt: "2026-11-08T09:41:00-05:00", left: [.object(["channel": .number(1)])]))
+        // Spec 10 §3 as corrected 2026-11-29 — "`passcode` being true or false, or null while its Keychain item hasn't
+        // been read or can't be read".
+        XCTAssertNil(try XCTUnwrap(EngineStatus(event: event(#"{ "type": "event", "topic": "engine", "run": "51e2", "passcode": null }"#))).passcode)
+        XCTAssertEqual(try XCTUnwrap(EngineStatus(event: event(#"{ "type": "event", "topic": "engine", "run": "51e2", "passcode": false }"#))).passcode, false)
     }
 
     func test_remoteActivityIsAnEventOfItsOwn() throws {

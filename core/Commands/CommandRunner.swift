@@ -305,9 +305,13 @@ struct Runner {
     }
 
     /// Spec 5 §2 and §8 — what an applied edit leaves on the undo stack:
-    /// its line, its inverse and the documents it changed.
+    /// its line, its inverse and the documents it changed. "The edit that
+    /// turns the operator lock on doesn't join it either, so undo and redo
+    /// never lock or unlock (Spec 10 §12)": it touches neither stack, so the
+    /// redo stack stays as it was (Area 18 reading).
     mutating func remember(_ line: ExecutedCommand, before: (library: Library, machine: Machine)) {
         guard !replaying, line.result == .ok, let inverse = line.inverse else { return }
+        if case .edit(let edit) = line.command, edit.locksTheStation { return }
         history.record(group: line.group, source: line.source, command: line.command, inverse: inverse,
                        documents: DocumentChanges.touched(before, (context.library, context.machine), structure: line.structure))
     }
