@@ -49,6 +49,9 @@ extension Engine {
                 }
                 // Spec 4 §10 — a display sink refreshes one frame behind the master tick it can name.
                 (sink as? DisplaySink)?.configure(masterRate: pacing.masterRate, ticksPerFrame: pacing.ticksPerFrame(output: output.number))
+                // A card's port takes one output at a time: the DeckLink sink it replaces lets the port go first, and
+                // the card holds its last frame meanwhile. A display's goes on presenting until the new window is up.
+                if sink is DeckLinkSink, let held = self.outputSinks[output.number], held is DeckLinkSink { held.stop() }
                 if self.isRunning {
                     do { try sink.start() } catch { self.log.error("output \(output.number) did not start: \(error)") }
                 }

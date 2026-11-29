@@ -526,12 +526,16 @@ public final class EngineProcess: @unchecked Sendable {
         } else {
             lines.append("ticks \(engine.render.totalTicks), video repeats \(engine.render.totalRepeats), GPU failures \(engine.render.gpuFailures)")
         }
-        for sink in displaySinks {
+        // The sinks as they stand at the end, by output number now: an edit may have made, remade or removed some (Area 17).
+        let current = engine.sinks.sorted { $0.key < $1.key }
+        for (number, held) in current {
+            guard let sink = held as? DisplaySink else { continue }
             let state = sink.currentState
-            lines.append("display output \(sink.output): \(state.phase), presented \(state.presented), re-presented \(state.rePresented), dropped \(state.drops)\(sink.usesEightBitFallback ? ", 8-bit fallback" : "")")
+            lines.append("display output \(number): \(state.phase), presented \(state.presented), re-presented \(state.rePresented), dropped \(state.drops)\(sink.usesEightBitFallback ? ", 8-bit fallback" : "")")
         }
-        for sink in deckLinkSinks {
-            lines.append("DeckLink output \(sink.output) (\(sink.persistentID)): \(sink.currentPhase)")
+        for (number, held) in current {
+            guard let sink = held as? DeckLinkSink else { continue }
+            lines.append("DeckLink output \(number) (\(sink.persistentID)): \(sink.currentPhase)")
         }
         if let audio {
             for state in audio.deviceStates {
