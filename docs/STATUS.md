@@ -32,7 +32,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 14 | Edit mode, minimal: the Cues page with the inspector and palette, stack editor, channel sheet, preset editor with text styles, small editors for grades, transitions, audio transitions and macros; the render and uses queries | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, with a twenty-minute soak of ef279ac accepted in place of a green three-hour run; every spec correction (G-8 to G-45, Specs 3, 4 and 9, American spelling) went on the branch before its code; `area/edit` merged into `main` with `--no-ff` (a08c5d2), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 15 | Macros, basic: command lists without guards, the clears tab | `specs/2-commands.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief; `area/macros` merged into `main` with `--no-ff` (8ae03ef), with its Spec 2 §3, §5, §6, §9 and Spec 1 §2 corrections (1894f17); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 16 | Audio, basic: routing to numbered outputs, gain | `specs/4-render-pipeline.md` §11 | merged | Adam's `approved` on 2026-11-04 with every reading as built; `area/audio` merged into `main` with `--no-ff` (89641e9), branch and worktree removed, task `shipped`. The hardware path (a real device unplugged, a card) waits for the bench. |
-| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | not started | Spec 10 accepted 2026-11-08, its prompt block in `docs/build-order.md`, to start after Areas 13 and 14, both merged; it still waits for the bench run. Its `edit machine mediaRoot` refuses a root where media may not live with the check Area 8 built (`MediaPlaces`, on `main`; Adam's answer to Area 8's plan). Area 19 left it these: an edit of the campus name or the API port reaches Bonjour and the listener only at the next launch, a screen's mode change moves only the output's window (its render size and rate stay its `format`), and the Mach channel sends a stack's surfaces again through one entry point when its size changes. |
+| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | in progress | In progress on `area/settings` since 2026-11-28: Adam lifted the bench-run gate for it that day (207f338) and answered its plan in a form. Stage 1, the engine side, comes first and ends at a stop for review; stage 2, the Settings window and its pages, ends at a second. Its `edit machine mediaRoot` refuses a root where media may not live with the check Area 8 built (`MediaPlaces`, on `main`; Adam's answer to Area 8's plan). Area 19 left it these: an edit of the campus name or the API port reaches Bonjour and the listener only at the next launch, a screen's mode change moves only the output's window (its render size and rate stay its `format`), and the Mach channel sends a stack's surfaces again through one entry point when its size changes. |
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | not started | Spec 10 accepted 2026-11-08, its prompt block in `docs/build-order.md`, to start after Area 17. Keeping the edit that turns the lock on off the undo stack (Spec 5 §8) is its work: Area 12's stack takes every applied edit. Area 19 keeps only the token's Keychain item, behind its seam (`SecretStore`), and answers `passcode`, `unlock`, `resetPasscode`, `token` and `newToken` with `notInV1` until then; `newToken` has to close every LAN connection. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. After the merge Adam lifted his pause on runs that open outputs, and the last stage's checks ran on the external screen the same day: a relaunch after a real kill, a clean stop that isn't one, `--released`, the audio start on the real device with no watchdog event, and a one-minute smoke of the soak command with its own Mach client, which failed its GPU budget on a Mac that was busy (Housekeeping). The three-hour display-only soak that followed held its GPU budget throughout and had the soak's Mach client sent every preview and picture; what it failed is not Area 19's, and is fixed on `main` since Area 14. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution conventions | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker. |
@@ -51,8 +51,11 @@ checkout's `.build/area-text-scratch/`; his try-out app is rebuilt from `main`. 
 is in progress but Area 7, paused on `area/sinks`** (fb607d1) since 2026-11-22 while Adam
 moves the card's chassis: three of the loopback's faults are fixed with tests and the
 capture check is built; faults 5 and 6 and the runs at 1080p60, 1080i60 and 2160p30 wait
-for the card. **Area 17, settings, is next**, after the bench run or Adam's word to start
-without it.
+for the card. **Area 17, settings, is in progress on `area/settings`** since 2026-11-28, on Adam's
+word lifting the bench-run gate for it (207f338) and his answers to its plan: the engine
+side first (the edits of outputs, audio outputs, key bindings and the machine settings,
+and their changes applied between ticks), then a stop for review with a mockup of the
+Settings window; then the pages, and a second stop.
 
 ## Needs Adam
 
@@ -291,10 +294,10 @@ Adam's word: Spec 11 (G-46 to G-54, Find among them) with Spec 10 §4 and §8.
 
 ## Next
 
-**Area 17 — Settings** (branch `area/settings`) comes next. It waits for the bench run by
-its block, unless Adam lifts the gate for it as he did for Areas 13, 14 and 10; Areas 13
-and 14, which it follows, are merged, and so is Area 10. It runs in its own session from the common preamble
-in `docs/build-order.md` and its own block there, verbatim:
+**Area 17 — Settings** (branch `area/settings`) is in progress, in its own session since
+2026-11-28; Adam lifted the bench-run gate for it that day, as he did for Areas 13, 14
+and 10. It runs from the common preamble in `docs/build-order.md` and its own block
+there, verbatim:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
