@@ -28,13 +28,50 @@ public struct EditContext: Sendable {
     /// Spec 8 §6 — the time a `media delete` applies, for the entry's
     /// `deletedAt` (Spec 1 §5, an ISO date).
     public var timestamp: String
+    /// Spec 10 §11 — what the engine knows of this Mac that an edit of the
+    /// machine's objects is checked against (Area 17).
+    public var checks: MachineChecks
 
-    public init(state: ShowState? = nil, today: String = "", restoring: Bool = false, timestamp: String = "") {
+    public init(state: ShowState? = nil, today: String = "", restoring: Bool = false, timestamp: String = "",
+                checks: MachineChecks = MachineChecks()) {
         self.state = state
         self.today = today
         self.restoring = restoring
         self.dryRun = false
         self.timestamp = timestamp
+        self.checks = checks
+    }
+}
+
+/// Spec 10 §11 — the facts of this Mac an edit of the outputs, the audio
+/// outputs or the machine settings is checked against, which the engine fills
+/// and a test fakes. Each is nil when it isn't known, and its check is then
+/// left out, as a held edit's dry run leaves out what is on air (Spec 5 §6).
+public struct MachineChecks: Sendable {
+    /// Spec 10 §3, `devices` — the screens, DeckLink ports and audio devices
+    /// now: Spec 5 §6 as corrected 2026-11-28, "a DeckLink mode the port
+    /// doesn't play while the port is present", and an audio output's
+    /// channels within its device's count.
+    public var devices: DetectedDevices?
+    /// Spec 8 §2 — where media may live: "setting `mediaRoot` anywhere else
+    /// is refused with `badValue`".
+    public var places: MediaPlaces?
+    /// The machine root's absolute path, which `mediaRoot` is relative to
+    /// (Spec 10 §11 as corrected 2026-11-28).
+    public var machineRoot: String?
+    /// Spec 6 §4 — the PostScript names of the fonts the engine resolves,
+    /// installed and bundled: what `fallbackFont` may name.
+    public var fonts: Set<String>?
+    /// The time zones this Mac knows, by identifier: what `timeZone` may name.
+    public var timeZones: Set<String>?
+
+    public init(devices: DetectedDevices? = nil, places: MediaPlaces? = nil, machineRoot: String? = nil,
+                fonts: Set<String>? = nil, timeZones: Set<String>? = nil) {
+        self.devices = devices
+        self.places = places
+        self.machineRoot = machineRoot
+        self.fonts = fonts
+        self.timeZones = timeZones
     }
 }
 
@@ -214,8 +251,10 @@ struct Editor {
         // Spec 7 §7 as Spec 11 corrected it — what edit mode edits (Area 14).
         case .numbered(let type, let number): return try editNumbered(type, number, edit.action, makeUUID: makeUUID)
         case .slot(let stack, let channel): return try editSlot(stack: stack, channel: channel, edit.action)
-        case .key, .keys: throw reject(.notInV1, "key binding edits come with Area 17")
-        case .machine: throw reject(.notInV1, "machine settings edits come with Area 17")
+        // Spec 7 §7 — "Area 17 for settings (the rest of outputs, audio outputs, keys and the machine)".
+        case .key(let device, let key): return try editKey(device: device, key: key, edit.action)
+        case .keys: return try editKeys(edit.action)
+        case .machine: return try editMachine(edit.action)
         case .media(let id): return try editMedia(id, edit.action)
         }
     }
@@ -314,7 +353,9 @@ struct Editor {
     /// machine (check 5, a portable document's machine-level numbers
     /// excepted), its macros free of cycles (check 8), and an edit it holds
     /// "validated when its holder is saved, like any edit" (check 8).
-    func checkCueCommand(_ entry: GuardedCommand, holder: SourceKind = .cue) throws {
+    /// A key binding's command is the machine's own, so its stacks and
+    /// outputs must exist here (`portable` false; Spec 10 §11, Area 17).
+    func checkCueCommand(_ entry: GuardedCommand, holder: SourceKind = .cue, portable: Bool = true) throws {
         if entry.command.isUnknown || entry.command.isInvalid {
             throw reject(.badValue, "\(entry.command.cmd): " + (entry.command.invalidReason ?? "not in the vocabulary"))
         }
@@ -330,7 +371,7 @@ struct Editor {
             return
         }
         let validation = ValidationContext(library: library, machine: machine, state: nil,
-                                           source: CommandSource(kind: holder), portable: true)
+                                           source: CommandSource(kind: holder), portable: portable)
         guard let rejection = CommandValidator.validate(entry.command, guard: entry.when, context: validation) else { return }
         let mapped = Editor.editCode(rejection.reason)
         if context.restoring, mapped == .unknownReference { return }

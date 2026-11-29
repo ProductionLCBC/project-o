@@ -92,7 +92,7 @@ final class DocumentStore {
         self.log = log
         self.wallMilliseconds = wallMilliseconds
         var onDisk: Set<DocumentRef> = [.keys, .mediaIndex, .mediaLocal, .libraryInfo, .channels, .textStyles, .grades, .transitions,
-                                        .audioTransitions, .stacks, .outputs, .machineSettings]
+                                        .audioTransitions, .stacks, .outputs, .audioOutputs, .machineSettings]
         for preset in library.presets where library.documentPaths["preset/\(preset.number)"] != nil { onDisk.insert(.preset(preset.number)) }
         for list in library.lists where library.documentPaths[FileLayout.documentKey(list: list.uuid)] != nil { onDisk.insert(.list(list.uuid)) }
         for macro in library.macros where library.documentPaths["macro/\(macro.number)"] != nil { onDisk.insert(.libraryMacro(macro.number)) }
@@ -160,6 +160,7 @@ final class DocumentStore {
                 ?? "presets/\(number)")
         case .stacks: return "machine/" + FileLayout.path(for: .stacks(machine.stacks))
         case .outputs: return "machine/" + FileLayout.path(for: .outputs(machine.outputs))
+        case .audioOutputs: return "machine/" + FileLayout.path(for: .audioOutputs(machine.audioOutputs))
         case .machineSettings: return "machine/" + FileLayout.path(for: .machine(machine.settings))
         }
     }
@@ -410,6 +411,7 @@ final class DocumentStore {
             issue(ref, .library, plan.operations, path: path, recorded: recorded, wasOnDisk: onDisk.contains(ref))
         case .stacks: issueMachine(ref, .stacks(machine.stacks), machine)
         case .outputs: issueMachine(ref, .outputs(machine.outputs), machine)
+        case .audioOutputs: issueMachine(ref, .audioOutputs(machine.audioOutputs), machine)
         case .machineSettings: issueMachine(ref, .machine(machine.settings), machine)
         }
     }
@@ -586,7 +588,7 @@ final class DocumentStore {
         case .preset(let number):
             if let recorded = revert.recorded, library.documentPaths["preset/\(number)"] == revert.planned { library.documentPaths["preset/\(number)"] = recorded }
         case .localList, .keys, .mediaIndex, .mediaLocal, .libraryInfo, .channels, .textStyles, .grades, .transitions, .audioTransitions,
-             .stacks, .outputs, .machineSettings:
+             .stacks, .outputs, .audioOutputs, .machineSettings:
             break
         }
     }

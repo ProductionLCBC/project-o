@@ -61,7 +61,7 @@ final class EditRejectionTests: XCTestCase {
             row(.duplicate, "edit stack 1 insert slots 0 { \"channel\": 2, \"mute\": false, \"opacity\": 1, \"preset\": null }"),
             row(.unknownPath, "edit preset 3 layouts.2.boxes.4.frame.x 0.1"),
             row(.readOnlyField, "edit transition 2 builtIn false"),
-            row(.notInV1, "edit output 1 label \"Wall\""),
+            row(.notInV1, "edit output 1 keyMode unshaped"),
             row(.notInV1, "edit playlist \(p) insert items 0 { \"kind\": \"local\", \"localUuid\": \"\(u(F.localCopyUuid))\" }"),
         ]
     }
@@ -95,20 +95,18 @@ final class EditRejectionTests: XCTestCase {
     }
 
     /// Spec 7 §7 as Spec 11 corrected it — "Area 17 for settings (the rest of
-    /// outputs, audio outputs, keys and the machine)": rejected with
-    /// `notInV1`, naming the area, until it lands. Areas 8 and 14 have built
-    /// theirs (MediaDefaultsEditTests; EditChannelTests and its neighbors).
-    func test_theSettingsEditsWaitForArea17() {
+    /// outputs, audio outputs, keys and the machine)", built; what is left is
+    /// Spec 10 §11's "What v1 doesn't edit", refused with `notInV1` (corrected
+    /// 2026-11-28 on Adam's answers to the Area 17 plan).
+    func test_theSettingsEditsApplyButForWhatV1DoesntEdit() {
         var edits = Edits()
-        let expected: [(String, String)] = [
-            ("edit output 1 colorRange limited", "Area 17"), ("edit output 1 delete", "Area 17"),
-            ("edit audiooutput 1 delayMs 40", "Area 17"), ("edit keys keyboard \"space\" command null", "Area 17"),
-            ("edit machine timers 8", "Area 17"),
-        ]
-        for (text, area) in expected {
-            let rejection = edits.refuse(text)
-            XCTAssertEqual(rejection?.reason, .notInV1, text)
-            XCTAssertTrue(rejection?.message.contains(area) == true, "\(text): \(rejection?.message ?? "")")
+        for text in ["edit output 1 colorRange limited", "edit output 2 delete", "edit audiooutput 1 delayMs 40",
+                     "edit keys keyboard \"space\" command {\"cmd\": \"playlist.previous\"}", "edit machine timers 8"] {
+            edits.apply(text)
+        }
+        for text in ["edit output 1 keyMode unshaped", "edit machine defaultRole operator", "edit machine snapshots.retention \"30d\"",
+                     "edit machine operatorLock.enabled true", "edit keys \"streamdeck:AL12K3\" \"button 1\" remove"] {
+            XCTAssertEqual(edits.refuse(text)?.reason, .notInV1, text)
         }
         // What Area 14 opened applies.
         for text in ["edit channel 2 label \"x\"", "edit preset 3 duplicate 9", "edit textstyle 1 size.value 48",

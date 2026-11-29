@@ -12,14 +12,27 @@ public enum PacingError: Error, Equatable, Sendable {
     /// output on a 60 Hz tick): it "cannot be paced from one clock without
     /// periodic repeats".
     case rateNotADivisor(output: Int)
-    case noOutputs
+    /// Spec 4 §2 as corrected 2026-11-28 — the outputs can be paced, but not
+    /// at the running tick: "an edit that needs another tick ... is saved ...
+    /// so the edit takes effect at the next start".
+    case needsAnotherTick(FrameRate)
+
+    init(_ problem: OutputPacingProblem) {
+        switch problem {
+        case .mixedRateFamily(let outputs): self = .mixedRateFamily(outputs)
+        case .rateNotADivisor(let output): self = .rateNotADivisor(output: output)
+        case .needsAnotherTick(let rate): self = .needsAnotherTick(rate)
+        }
+    }
 }
 
 /// Spec 4 §2 — "One master tick. The engine runs on a single tick whose rate
 /// is the highest output rate on the machine, counting fields for interlaced
 /// outputs. With a 4K30 LED wall and 1080i60 sides the tick is 60 Hz; the wall
 /// consumes every second tick, the sides consume two ticks per frame (one per
-/// field)." "Render only what is due."
+/// field)." "Render only what is due." The rule is OCore's `OutputPacing`,
+/// which the edit path shares (Area 17); this keeps the tick tables the
+/// render thread reads.
 public struct Pacing: Equatable, Sendable {
     public let masterRate: FrameRate
     public let tickNanoseconds: Int64
@@ -31,47 +44,40 @@ public struct Pacing: Equatable, Sendable {
         try self.init(outputs: machine.outputs)
     }
 
+    /// The pacing a run launches with. Spec 4 §2 as corrected 2026-11-28 —
+    /// "A machine with no outputs runs at 60 Hz on a timer of its own ... and
+    /// starts that way rather than refusing."
     public init(outputs: [Output]) throws {
-        guard let first = outputs.first else { throw PacingError.noOutputs }
-        let family = first.format.rate.reduced.den
-        let disagreeing = outputs.filter { $0.format.rate.reduced.den != family }.map(\.number)
-        if !disagreeing.isEmpty {
-            throw PacingError.mixedRateFamily(([first.number] + disagreeing).sorted())
+        do {
+            self.init(try OutputPacing(outputs: outputs))
+        } catch let problem as OutputPacingProblem {
+            throw PacingError(problem)
         }
-        // Field rates: an interlaced output's rate is in frames; it consumes a tick per field.
-        var master = first.format.rate.reduced
-        for output in outputs {
-            let field = Pacing.fieldRate(of: output)
-            if field.perSecond > master.perSecond { master = field }
+    }
+
+    /// Spec 4 §2 as corrected 2026-11-28 — "An edit of the outputs between
+    /// ticks (Spec 5 §2) recomputes the pacing at the running tick".
+    public init(outputs: [Output], tick: FrameRate) throws {
+        do {
+            self.init(try OutputPacing(outputs: outputs, tick: tick))
+        } catch let problem as OutputPacingProblem {
+            throw PacingError(problem)
         }
-        var stackTicks: [Int: Int] = [:]
-        var sinkTicks: [Int: Int] = [:]
-        interlaced = Set(outputs.filter(\.format.interlaced).map(\.number))
-        for output in outputs {
-            let field = Pacing.fieldRate(of: output)
-            let frame = output.format.rate.reduced
-            // master / field must be a whole number of ticks.
-            let perField = master.num * field.den
-            let fieldTicks = perField / max(1, field.num * master.den)
-            guard fieldTicks >= 1, fieldTicks * field.num * master.den == perField else {
-                throw PacingError.rateNotADivisor(output: output.number)
-            }
-            let perFrame = master.num * frame.den
-            let frameTicks = perFrame / max(1, frame.num * master.den)
-            stackTicks[output.number] = fieldTicks
-            sinkTicks[output.number] = frameTicks
-        }
-        masterRate = master
-        tickNanoseconds = master.nanosecondsPerFrame
-        self.stackTicks = stackTicks
-        self.sinkTicks = sinkTicks
+    }
+
+    init(_ pacing: OutputPacing) {
+        masterRate = pacing.masterRate
+        tickNanoseconds = pacing.masterRate.nanosecondsPerFrame
+        stackTicks = pacing.stackTicks
+        sinkTicks = pacing.sinkTicks
+        interlaced = pacing.interlaced
     }
 
     /// Spec 4 §2 — fields per second for an interlaced output, frames otherwise.
-    static func fieldRate(of output: Output) -> FrameRate {
-        let rate = output.format.rate.reduced
-        return output.format.interlaced ? FrameRate(num: rate.num * 2, den: rate.den).reduced : rate
-    }
+    static func fieldRate(of output: Output) -> FrameRate { OutputPacing.fieldRate(of: output) }
+
+    /// The outputs this pacing has tick tables for.
+    public var outputs: Set<Int> { Set(sinkTicks.keys) }
 
     /// Spec 4 §2 — "A stack pass runs on a tick only if an output that
     /// consumes it is due that tick": for an interlaced output, every field.

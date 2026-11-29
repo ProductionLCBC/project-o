@@ -94,16 +94,18 @@ final class EditFieldsTests: XCTestCase {
             return "(" + fields.map(describe).sorted().joined(separator: " | ") + ")"
         case .literal(let word): return "\"\(word)\""
         case .commands: return "[command]"
+        case .command: return "{cmd: string}"
         case .anything: return "object"
         case .readOnly(let inner): return describe(inner)
         }
     }
 
     /// An object's schema, without the keys every document carries (Spec 1 §5).
-    private func object(_ node: JSONValue, in root: JSONValue, only keys: Set<String>? = nil) -> String {
+    private func object(_ node: JSONValue, in root: JSONValue, only keys: Set<String>? = nil, keepingKind: Bool = false) -> String {
         var trimmed = node.objectValue ?? [:]
         var properties = trimmed["properties"]?.objectValue ?? [:]
-        for key in ["schema", "app", "kind"] { properties[key] = nil }
+        for key in ["schema", "app"] + (keepingKind ? [] : ["kind"]) { properties[key] = nil }
+        trimmed["oneOf"] = nil
         if let keys { properties = properties.filter { keys.contains($0.key) } }
         trimmed["properties"] = .object(properties)
         return describe(.object(trimmed), in: root)
@@ -143,13 +145,29 @@ final class EditFieldsTests: XCTestCase {
         XCTAssertEqual(describe(EditFields.macro).replacingOccurrences(of: "[command]", with: "[\"command\"]"),
                        object(.object(withoutCommands), in: macro), "macro")
 
-        // Spec 11 §11 — of an output, only its default stack and transitions; the rest is named for Area 17.
+        // Spec 10 §11 — an output whole (Area 17); its `kind` is a field of its own (Spec 5 §6 as corrected 2026-11-28).
         let outputs = try schema("outputs.schema.json")
         let output = try XCTUnwrap(outputs["$defs"]?["output"])
-        XCTAssertEqual(describe(EditFields.output), object(output, in: outputs, only: ["defaultStack", "transitions"]), "output")
-        let all = Set(output["properties"]?.objectValue?.keys.map { $0 } ?? [])
-        XCTAssertEqual(all, EditFields.outputLater.union(["defaultStack", "transitions", "number", "uuid"]),
-                       "every field of an output is Area 14's, Area 17's or never edited")
+        XCTAssertEqual(describe(EditFields.output), object(output, in: outputs, keepingKind: true), "output")
+        XCTAssertEqual(EditFields.outputLater, ["keyFillPartner", "keyMode"], "Spec 10 §11, what v1 doesn't edit")
+
+        // An audio output; its device is a UID or an SDI output's number, which the schema writes as two types.
+        let audioOutputs = try schema("audio-outputs.schema.json")
+        let audioOutput = try XCTUnwrap(audioOutputs["$defs"]?["audioOutput"])
+        XCTAssertEqual(describe(EditFields.audioOutput).replacingOccurrences(of: "device: (int | string)", with: "device: string"),
+                       object(audioOutput, in: audioOutputs, keepingKind: true), "audioOutput")
+
+        // A key binding: a key or a schedule, and one command object.
+        let keys = try schema("keys.schema.json")
+        let binding = try XCTUnwrap(keys["$defs"]?["binding"])
+        XCTAssertEqual(describe(EditFields.binding).replacingOccurrences(of: "key?: string|null", with: "key: string|null")
+                        .replacingOccurrences(of: "when?:", with: "when:"),
+                       object(binding, in: keys).replacingOccurrences(of: "key?: string|null", with: "key: string|null")
+                        .replacingOccurrences(of: "when?:", with: "when:"), "binding")
+
+        // The machine settings, a single document.
+        let machine = try schema("machine.schema.json")
+        XCTAssertEqual(describe(EditFields.machine), object(machine, in: machine), "machine")
     }
 
     // MARK: - Paths

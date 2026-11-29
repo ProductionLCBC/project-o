@@ -1,6 +1,7 @@
-// OCore — Spec 5 §4 and §6 for stacks, their slots, and an output's default
-// stack and transitions (Spec 11 §6, §11). Machine-level, so they pass on a
-// `readOnlyMasters` machine (Spec 5 §7).
+// OCore — Spec 5 §4 and §6 for stacks and their slots (Spec 11 §6, §11).
+// Machine-level, so they pass on a `readOnlyMasters` machine (Spec 5 §7). An
+// output's default stack and transitions, Area 14's, are edited on the
+// outputs' shelf since Area 17 (LibraryEditor+Outputs.swift).
 
 import Foundation
 
@@ -93,32 +94,5 @@ extension Editor {
         default:
             throw reject(.badValue, "\(action.verb) does not apply to a slot" + (action.verb == "delete" ? "; remove it" : ""))
         }
-    }
-
-    // MARK: - An output's default stack and transitions (Spec 11 §6)
-
-    /// Spec 11 §6 — "Editable here: its default stack (`edit output N
-    /// defaultStack M`), and its switch and blackout transitions (`edit
-    /// output N transitions.switch T`, `… transitions.blackout T`)". The
-    /// rest of an output is edited in Settings, Area 17's (Spec 10 §16).
-    mutating func editOutput(_ number: Int?, _ action: EditAction) throws -> (EditCommand, EditCommand?) {
-        guard case .set(let text, _) = action else {
-            throw reject(.notInV1, "an output's \(action.verb) comes with Area 17; edit mode edits its default stack and transitions")
-        }
-        if let first = EditPath(text)?.components.first, EditFields.outputLater.contains(first) {
-            throw reject(.notInV1, "an output's \(first) is edited in Settings, which comes with Area 17")
-        }
-        guard let number, let index = machine.outputs.firstIndex(where: { $0.number == number }) else {
-            throw reject(.unknownObject, "output \(number.map(String.init) ?? "") does not exist")
-        }
-        let address = EditAddress.numbered(.output, number)
-        let logged = EditCommand(address, action)
-        let part = try editPart(action, table: EditFields.output, tree: encode(machine.outputs[index]), of: "output \(number)", owner: .output)
-        guard let inverse = part.inverse else { return (logged, nil) }
-        let updated: Output = try read(part.tree, "output \(number)")
-        guard updated != machine.outputs[index] else { return (logged, nil) }
-        machine.outputs[index] = updated
-        changes.append(Editor.changed(.output, number, [part.path]))
-        return (logged, EditCommand(address, inverse))
     }
 }
