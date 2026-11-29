@@ -198,10 +198,16 @@ extension ControlLoop {
             timers.resize(to: new.timers)
             log.info("frame \(frame): \(new.timers) timer slot\(new.timers == 1 ? "" : "s")")
         }
+        // Spec 10 §11 — the fallback font reaches the text cache at once; the thumbnail job's follows (`engineSettingsChanged`).
+        if new.fallbackFont != old.fallbackFont {
+            (text as? TextCache)?.fallbackFontChanged(to: new.fallbackFont)
+            log.info("frame \(frame): the fallback font is \(new.fallbackFont)")
+        }
         if new.popups != old.popups {
             variables.update(settings: new)
             log.info("frame \(frame): \(new.popups) popup slot\(new.popups == 1 ? "" : "s")")
         }
+        engineSettingsChanged?(old, new)
         settingsChanged?(old, new)
     }
 }

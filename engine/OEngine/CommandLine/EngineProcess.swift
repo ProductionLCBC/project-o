@@ -401,7 +401,8 @@ public final class EngineProcess: @unchecked Sendable {
     /// targets; a new API port or campus name reopens the LAN listener, which
     /// closes the LAN connections, and registers Bonjour again under the new
     /// name. On the settings queue. A new media root takes effect at the next
-    /// start (Area 17's stop 1: not swapped live yet), and says so.
+    /// start (Area 17's stop 1: not swapped live yet), and says so. The
+    /// fallback font is the control loop's (`applySettings`).
     func apply(settings new: MachineSettings, from old: MachineSettings) {
         if let osc, new.network.oscInPort != old.network.oscInPort || new.network.oscOutTargets != old.network.oscOutTargets {
             let port = options.oscPort ?? new.network.oscInPort
@@ -420,9 +421,6 @@ public final class EngineProcess: @unchecked Sendable {
         }
         if new.mediaRoot != old.mediaRoot {
             log.warning("the media root is now \(new.mediaRoot); the engine reads media from it at its next start")
-        }
-        if new.fallbackFont != old.fallbackFont {
-            log.warning("the fallback font is now \(new.fallbackFont); text drawn with it changes at the engine's next start")
         }
     }
 

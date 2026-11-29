@@ -118,6 +118,8 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 10 §11 — told of the settings an edit changed that take effect at once outside the control loop: OSC,
     /// the LAN listener and Bonjour, the media root. The process sets it.
     public var settingsChanged: ((MachineSettings, MachineSettings) -> Void)?
+    /// The same, for what the engine owns beside the control loop (the thumbnail job's text cache).
+    var engineSettingsChanged: ((MachineSettings, MachineSettings) -> Void)?
     /// Spec 4 §5 — the sizes the textures below have, as the last rebuild left them (`rebuildResources`).
     public internal(set) var geometry: MachineGeometry
     let backend: any RenderBackend

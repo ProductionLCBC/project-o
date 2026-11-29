@@ -203,6 +203,28 @@ public final class TextCache: TextProvider, ShrinkableCache, @unchecked Sendable
         release(key, afterTick: releaseAfterTick)
     }
 
+    /// Spec 10 §11 — the fallback font an edit changes "applies at once
+    /// (S12)", and Spec 5 §2 — "Text on air keeps its old raster until the
+    /// new one is ready": the rasterizer falls back to `name` from now on, and
+    /// every raster drawn with a stand-in font goes, its textures freed once
+    /// no plan can name them, so it is drawn again with the new font while
+    /// the box keeps its previous lines (Spec 4 §8 as corrected 2026-11-18).
+    /// The rasters drawn in their own font stay. The keys let go, for the tests.
+    @discardableResult
+    public func fallbackFontChanged(to name: String) -> [TextKey] {
+        renderer.setFallbackFont(name)
+        lock.lock()
+        defer { lock.unlock() }
+        let stale = entries.filter { $0.value.substitutedFont != nil }.map(\.key)
+        for key in stale {
+            guard let entry = entries.removeValue(forKey: key) else { continue }
+            stats.bytes -= entry.bytes
+            for line in entry.lines { backend.resources.release(line.texture, afterTick: releaseAfterTick) }
+        }
+        stats.entries = entries.count
+        return stale
+    }
+
     // MARK: - ShrinkableCache (Spec 4 §12)
 
     /// Spec 4 §12 — "memory pressure ... shrinks the text and thumbnail

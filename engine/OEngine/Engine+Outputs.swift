@@ -9,6 +9,11 @@ extension Engine {
     /// changes to the sinks: once, at construction.
     func attachOutputChanges() {
         control.outputsChanged = { [weak self] change in self?.outputsChanged(change) }
+        // Spec 10 §11 — the thumbnail job draws with the same fallback font as the outputs.
+        control.engineSettingsChanged = { [weak self] old, new in
+            guard let self, new.fallbackFont != old.fallbackFont else { return }
+            self.thumbnails?.textCache.fallbackFontChanged(to: new.fallbackFont)
+        }
         control.sinksRetired = { [weak self] sinks in
             guard let self else { return }
             for sink in sinks { self.sinkFactory?.retire(sink) }

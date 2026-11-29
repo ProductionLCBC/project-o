@@ -18,13 +18,26 @@ import OCore
 /// recording the substitution for pre-flight."
 public final class CoreTextLineRasterizer: TextRenderer, @unchecked Sendable {
     public let name = "coretext-lines"
-    public let fallbackFont: String
+    /// Spec 6 §4 — the machine's `fallbackFont`, which an edit changes at once (Spec 10 §11, Area 17).
+    public var fallbackFont: String {
+        fallbackLock.lock()
+        defer { fallbackLock.unlock() }
+        return fallback
+    }
+    private var fallback: String
+    private let fallbackLock = NSLock()
     /// Spec 6 §4 — where a PostScript name finds its face.
     public let fonts: FontLibrary
 
     public init(fallbackFont: String, fonts: FontLibrary = .shared) {
-        self.fallbackFont = fallbackFont
+        fallback = fallbackFont
         self.fonts = fonts
+    }
+
+    public func setFallbackFont(_ name: String) {
+        fallbackLock.lock()
+        fallback = name
+        fallbackLock.unlock()
     }
 
     // MARK: - Fonts
