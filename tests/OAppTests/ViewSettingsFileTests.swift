@@ -50,6 +50,7 @@ final class ViewSettingsFileTests: XCTestCase {
         settings.lastBrowsedPlaylist = Recorded.sundayNight
         settings.lastBrowsedList = Recorded.list42
         settings.dismissedRestoreRun = "51e2"
+        settings.keptOutputs = ["0d7d0000-0000-4000-8000-000000000002"]
         // Spec 11 §2 — edit mode's place.
         settings.editPage = .presets
         settings.editPlaylist = Recorded.sunday
@@ -225,6 +226,7 @@ final class ViewSettingsFileTests: XCTestCase {
         expected.lastBrowsedPlaylist = Recorded.sundayNight
         expected.lastBrowsedList = Recorded.list42
         expected.dismissedRestoreRun = "51e2"
+        expected.keptOutputs = ["0d7d0000-0000-4000-8000-000000000002"]
         XCTAssertEqual(rig.model.settings, expected)
         XCTAssertEqual(rig.model.poolFilter.sort, .name)
         XCTAssertNil(rig.model.poolFilter.folder)
