@@ -398,13 +398,23 @@ public final class Engine: @unchecked Sendable {
 
     /// Spec 10 §3, the `devices` topic — sent "On subscribe and when a screen, a card or an audio device comes or
     /// goes": the list is read again, off the caller's thread, and kept as the topic's current value.
+    /// Spec 10 §11 — the same list is what an edit of the outputs and audio outputs is checked against (Area 18).
     public func devicesChanged() {
         guard let deviceLister else { return }
         let publisher = self.publisher
         let control = self.control
         api.workers.async {
-            publisher.publish(current: ApiEvents.event("devices", ApiQueries.devices(deviceLister), seq: control.commandLog.lastSeq))
+            let devices = deviceLister.devices()
+            control.devicesRead(devices)
+            publisher.publish(current: ApiEvents.event("devices", ApiQueries.devices(devices), seq: control.commandLog.lastSeq))
         }
+    }
+
+    /// Spec 6 §4 and Spec 10 §11 — the fonts the engine resolves, read again off the caller's thread: the names the
+    /// `fallbackFont` edit is checked against. The process calls it at launch; each `fonts` query reads them too.
+    public func fontsChanged() {
+        let control = self.control
+        api.workers.async { control.fontsRead(Set(ApiQueries.fontNames())) }
     }
 
     /// Spec 10 §3, the `outputs` topic — each output's state, by number:

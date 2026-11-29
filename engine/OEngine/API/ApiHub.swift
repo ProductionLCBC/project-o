@@ -498,15 +498,25 @@ public final class ApiHub: @unchecked Sendable {
         let machineRoot = engine.machineRoot
         let lister = engine.deviceLister
         let thumbnails = engine.thumbnails
+        let control = engine.control
         workers.async {
             let outcome: Result<[String: JSONValue], Rejection>?
             switch what {
             case _ where ApiQueries.fromSnapshot.contains(what):
                 outcome = ApiQueries.answer(what, members, in: snapshot, machineRoot: machineRoot)
             case "devices":
-                outcome = lister.map { .success(ApiQueries.devices($0)) } ?? .failure(Rejection(reason: .conflict, message: "this engine lists no devices"))
+                // Spec 10 §11 — the list answered is the one an edit is checked against next (Area 18).
+                outcome = lister.map { lister in
+                    let devices = lister.devices()
+                    control.devicesRead(devices)
+                    return .success(ApiQueries.devices(devices))
+                } ?? .failure(Rejection(reason: .conflict, message: "this engine lists no devices"))
             case "fonts":
-                outcome = .success(ApiQueries.fonts())
+                // Spec 10 §11 — the fonts the app's picker shows are the ones `fallbackFont` may name (Area 18).
+                let fonts = ApiQueries.fonts()
+                let names = fonts["fonts"]?.arrayValue?.compactMap { $0.objectValue?["name"]?.stringValue } ?? []
+                control.fontsRead(Set(names))
+                outcome = .success(fonts)
             case "thumbnails":
                 outcome = ApiQueries.thumbnails(members, in: snapshot, service: thumbnails, machineRoot: machineRoot)
             default:

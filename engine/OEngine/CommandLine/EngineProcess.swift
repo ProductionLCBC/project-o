@@ -314,6 +314,8 @@ public final class EngineProcess: @unchecked Sendable {
         }
         devices.watchAudio { listed.devicesChanged() }
         listed.devicesChanged()
+        // Spec 10 §11 — the fonts `fallbackFont` may name, read once now and again at each `fonts` query (Area 18).
+        listed.fontsChanged()
         // Spec 10 §2 — "The engine registers a Mach service in the user's bootstrap namespace under the name `hello`
         // gives". "If the Mach channel fails, the preview tiles and the strip's pictures say so, and everything else works."
         do { try engine.openMachChannel() } catch { log.error("the Mach channel did not open: \(error)") }

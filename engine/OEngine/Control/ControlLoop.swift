@@ -139,6 +139,14 @@ public final class ControlLoop: @unchecked Sendable {
     var pendingMedia: MediaFolders?
     /// Spec 4 §10 — the DeckLink sinks by SDI output number after one was made again, for the embedded audio.
     var pendingAudioDestinations: [Int: any StreamAudioDestination]?
+    /// Spec 10 §11 — the devices and the fonts of this Mac as the process last read them, which an edit of the
+    /// outputs, the audio outputs or the machine settings is checked against (`machineChecks`); nil until read,
+    /// and the check is then left out. Under `screenLock`: any thread hands them in.
+    var knownDevices: DetectedDevices?
+    var knownFonts: Set<String>?
+    /// The machine root's path, which `mediaRoot` is relative to (Spec 10 §11 as corrected 2026-11-28); nil
+    /// until the documents are attached.
+    var machineRootPath: String?
     /// Spec 3 §6 — "the set of media ids the resolver cannot find", as
     /// Spec 8 §2 works it out per location: "again after every walk and
     /// whenever either index reloads, not once at launch".
@@ -478,6 +486,7 @@ public final class ControlLoop: @unchecked Sendable {
         let writer = DocumentWriter(libraryRoot: libraryRoot, machineRoot: machineRoot, librarySnapshot: librarySnapshot,
                                     machineSnapshot: machineSnapshot, disk: disk, fileStamp: { variables.fileStamp() })
         let reload = ReloadState.loaded(library: library, machine: machine, librarySnapshot: librarySnapshot, machineSnapshot: machineSnapshot)
+        machineRootPath = machineRoot.standardizedFileURL.path
         documents = DocumentStore(writer: writer, library: library, machine: machine, kept: KeptVersions.reading(librarySnapshot.versions),
                                   reload: reload, log: log, wallMilliseconds: { variables.wallMilliseconds })
     }
@@ -845,9 +854,43 @@ public final class ControlLoop: @unchecked Sendable {
         runNow(group, frame: frame, now: now, moved: nil)
     }
 
-    /// Spec 8 §6 — the edit context: the day, and the time a delete applies.
+    /// Spec 8 §6 — the edit context: the day, and the time a delete applies. Spec 10 §11 — with the facts of this
+    /// Mac an edit of the outputs, the audio outputs and the machine settings is checked against (Area 17 built
+    /// the checks; Area 18 fills them, on Adam's answer to its plan).
     var editingContext: EditContext {
-        EditContext(today: variables.today(), timestamp: variables.timestamp())
+        EditContext(today: variables.today(), timestamp: variables.timestamp(), checks: machineChecks)
+    }
+
+    /// Spec 10 §11 and Spec 5 §6 as corrected 2026-11-28 — "what the engine knows of this Mac": the devices and the
+    /// fonts as the process last read them, where media may live (Spec 8 §2, the process's `MediaPlaces`), the
+    /// machine root `mediaRoot` is relative to, and the time zones this Mac knows. Each is nil while unknown, and
+    /// its check is then left out, as the harness has it unless a test says otherwise.
+    var machineChecks: MachineChecks {
+        screenLock.lock()
+        let devices = knownDevices
+        let fonts = knownFonts
+        screenLock.unlock()
+        return MachineChecks(devices: devices, places: media.places, machineRoot: machineRootPath, fonts: fonts,
+                             timeZones: Self.timeZones)
+    }
+
+    /// The time zones this Mac knows, by identifier: what `timeZone` may name.
+    static let timeZones = Set(TimeZone.knownTimeZoneIdentifiers)
+
+    /// Spec 10 §3 and §11 — the devices of this Mac as the process read them for the `devices` topic: an edit of the
+    /// outputs and audio outputs is checked against them from the next group. Any thread.
+    public func devicesRead(_ devices: DetectedDevices) {
+        screenLock.lock()
+        knownDevices = devices
+        screenLock.unlock()
+    }
+
+    /// Spec 6 §4 and Spec 10 §3 — the PostScript names of the fonts the engine resolves, installed and bundled, as
+    /// the `fonts` query lists them: what `fallbackFont` may name from the next group. Any thread.
+    public func fontsRead(_ names: Set<String>) {
+        screenLock.lock()
+        knownFonts = names
+        screenLock.unlock()
     }
 
     /// Runs a group now. `moved` is what the worker did for its deletes and
