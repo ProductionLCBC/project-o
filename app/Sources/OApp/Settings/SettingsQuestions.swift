@@ -27,40 +27,40 @@ public enum SettingsQuestion: Equatable, Sendable {
     /// "changing the API port, or New Token…, while LAN clients are connected ("2 clients will be disconnected")".
     case lanClients(Int)
 
-    /// The words of the sheet: its title and its line.
-    public var words: (title: String, body: String) {
+    /// The words of the sheet: its title and its line, from the app's catalog (Spec 10 §15).
+    @MainActor public var words: (title: String, body: String) {
         switch self {
         case .outputPresenting(let output, let removing):
-            return removing ? ("Remove output \(output)?", "It is presenting. Its screen or card stops showing it at once.")
-                : ("Change output \(output)?", "It is presenting. It goes black for a moment while it is set up again.")
+            return removing ? (Strings.text(.settingsQRemoveOutput, output), Strings.text(.settingsQRemoveOutputBody))
+                : (Strings.text(.settingsQChangeOutput, output), Strings.text(.settingsQChangeOutputBody))
         case .needsRestart(let rate):
-            return ("This takes effect when the engine restarts.",
-                    "The outputs need a \(OutputPacing.words(rate)) tick. The screens go black for a moment, and what is live comes back.")
+            return (Strings.text(.settingsQRestart), Strings.text(.settingsQRestartBody, OutputPacing.words(rate)))
         case .audioOutputInUse(let number, let removing):
-            return (removing ? "Remove audio output \(number)?" : "Change audio output \(number)?", "A channel's sound plays on it now.")
+            return (Strings.text(removing ? .settingsQRemoveAudio : .settingsQChangeAudio, number), Strings.text(.settingsQAudioBody))
         case .replaceKeys(let count):
-            return ("Replace the key bindings?", "The keyboard's bindings are replaced with the \(count) in the file. Undo puts them back.")
+            return (Strings.text(.settingsQReplaceKeys), Strings.counted(.settingsQReplaceKeysBody, count, count))
         case .mediaRoot:
-            return ("Change the media root?", "Media not found there will show missing.")
+            return (Strings.text(.settingsQMediaRoot), Strings.text(.settingsQMediaRootBody))
         case .libraryMode:
-            return ("Change the library mode?", "Read-only masters refuse edits of the library on this machine.")
+            return (Strings.text(.settingsQLibraryMode), Strings.text(.settingsQLibraryModeBody))
         case .lowerCount(let timers, let losing):
-            let what = timers ? "timer" : "popup"
-            return ("Lower the \(what) count?", "\(what.capitalized) \(losing.map(String.init).joined(separator: ", ")) \(timers ? "runs" : "is set") and goes with it.")
+            let numbers = ListFormatter.localizedString(byJoining: losing.map(String.init))
+            return timers ? (Strings.text(.settingsQLowerTimers), Strings.text(.settingsQLowerTimersBody, numbers))
+                : (Strings.text(.settingsQLowerPopups), Strings.text(.settingsQLowerPopupsBody, numbers))
         case .oscInUse:
-            return ("Change OSC now?", "OSC commands arrived in the last ten minutes.")
+            return (Strings.text(.settingsQOsc), Strings.text(.settingsQOscBody))
         case .lanClients(let count):
-            return ("Change the API port?", "\(count) client\(count == 1 ? "" : "s") will be disconnected.")
+            return (Strings.text(.settingsQLan), Strings.counted(.settingsQLanBody, count, count))
         }
     }
 
     /// The button that goes ahead; Cancel is the other, and the default.
-    public var goAhead: String {
+    @MainActor public var goAhead: String {
         switch self {
-        case .needsRestart: return "Save and Restart"
-        case .outputPresenting(_, let removing), .audioOutputInUse(_, let removing): return removing ? "Remove" : "Change"
-        case .replaceKeys: return "Replace"
-        default: return "Change"
+        case .needsRestart: return Strings.text(.settingsQSaveRestart)
+        case .outputPresenting(_, let removing), .audioOutputInUse(_, let removing): return Strings.text(removing ? .settingsQRemove : .settingsQChange)
+        case .replaceKeys: return Strings.text(.settingsQReplace)
+        default: return Strings.text(.settingsQChange)
         }
     }
 }
@@ -150,10 +150,29 @@ public struct KeyRecorder: Equatable, Sendable {
         case timedOut
     }
 
+    /// What the recorder says now: why a key wasn't taken, or what the recorded key already does.
+    public enum Note: Equatable, Sendable {
+        case commandKey
+        case cantBind
+        case navigation(String)
+        case reserved(String)
+        case taken(key: String, command: String)
+
+        /// Spec 10 §15 — from the app's catalog.
+        @MainActor public var words: String {
+            switch self {
+            case .commandKey: return Strings.text(.settingsRecCommand)
+            case .cantBind: return Strings.text(.settingsRecCantBind)
+            case .navigation(let key): return Strings.text(.settingsRecNavigation, key)
+            case .reserved(let key): return Strings.text(.settingsRecReserved, key)
+            case .taken(let key, let command): return Strings.text(.settingsRecTaken, key, command)
+            }
+        }
+    }
+
     public static let seconds: TimeInterval = 10
     public private(set) var state: State
-    /// What the recorder says now: why a key wasn't taken, or what the recorded key already does.
-    public private(set) var message: String?
+    public private(set) var message: Note?
 
     public init(now: TimeInterval) {
         state = .listening(until: now + Self.seconds)
@@ -167,11 +186,11 @@ public struct KeyRecorder: Equatable, Sendable {
             return
         }
         if command {
-            message = "⌘-keys belong to the menus"
+            message = .commandKey
             return
         }
         guard let name else {
-            message = "That key can't be bound"
+            message = .cantBind
             return
         }
         if name.text == "escape" {
@@ -180,12 +199,12 @@ public struct KeyRecorder: Equatable, Sendable {
             return
         }
         if name.isReserved {
-            message = name.isArrow || name.key == "space" || name.key == "return" ? "\(name.text) moves the focus and presses buttons" : "\(name.text) is reserved"
+            message = name.isArrow || name.key == "space" || name.key == "return" ? .navigation(name.text) : .reserved(name.text)
             return
         }
         state = .recorded(name)
         if let taken = bindings.first(where: { $0.device == "keyboard" && $0.key == name.text }) {
-            message = "\(name.text) is \(CommandText.print(taken.command) ?? taken.command.cmd)"
+            message = .taken(key: name.text, command: CommandText.print(taken.command) ?? taken.command.cmd)
         } else {
             message = nil
         }

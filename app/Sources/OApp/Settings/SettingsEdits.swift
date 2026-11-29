@@ -9,19 +9,20 @@ import OCore
 public enum SettingsPage: String, CaseIterable, Sendable {
     case outputs, audioOutputs, keyBindings, media, startup, rolesAndLock, variables, tracking, thumbnailsAndEngine, network, commandBar
 
-    public var title: String {
+    /// Spec 10 §15 — every string from the app's catalog.
+    @MainActor public var title: String {
         switch self {
-        case .outputs: return "Outputs"
-        case .audioOutputs: return "Audio outputs"
-        case .keyBindings: return "Key bindings"
-        case .media: return "Media"
-        case .startup: return "Startup and backup"
-        case .rolesAndLock: return "Roles and lock"
-        case .variables: return "Variables"
-        case .tracking: return "Tracking"
-        case .thumbnailsAndEngine: return "Thumbnails and engine"
-        case .network: return "Network"
-        case .commandBar: return "Command bar"
+        case .outputs: return Strings.text(.settingsPageOutputs)
+        case .audioOutputs: return Strings.text(.settingsPageAudioOutputs)
+        case .keyBindings: return Strings.text(.settingsPageKeyBindings)
+        case .media: return Strings.text(.settingsPageMedia)
+        case .startup: return Strings.text(.settingsPageStartup)
+        case .rolesAndLock: return Strings.text(.settingsPageRolesAndLock)
+        case .variables: return Strings.text(.settingsPageVariables)
+        case .tracking: return Strings.text(.settingsPageTracking)
+        case .thumbnailsAndEngine: return Strings.text(.settingsPageThumbnailsAndEngine)
+        case .network: return Strings.text(.settingsPageNetwork)
+        case .commandBar: return Strings.text(.settingsPageCommandBar)
         }
     }
 }

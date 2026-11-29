@@ -39,7 +39,7 @@ final class SettingsObserver: ObservableObject {
             self.refusals[key] = nil
             self.model.settingsEdit(sending) { outcome in
                 if outcome.kind == .rejected {
-                    self.refusals[key] = outcome.rejection.map { EditWording.rejection($0) } ?? "Not changed"
+                    self.refusals[key] = outcome.rejection.map { EditWording.rejection($0) } ?? Strings.text(.settingsNotChanged)
                     self.revision += 1
                 }
             }
@@ -127,52 +127,52 @@ struct SettingsPageView: View {
         case .audioOutputs: AudioOutputsPage(observer: observer)
         case .keyBindings: KeysPage(observer: observer)
         case .media:
-            field("Default import folder", key: "defaultImportFolder", text: settings.defaultImportFolder) { .string($0) }
-            field("Fallback font", key: "fallbackFont", text: settings.fallbackFont) { .string($0) }
-            field("Media root", key: "mediaRoot", text: settings.mediaRoot, asking: { _ in .mediaRoot }) { .string($0) }
+            field(Strings.text(.settingsDefaultImportFolder), key: "defaultImportFolder", text: settings.defaultImportFolder) { .string($0) }
+            field(Strings.text(.settingsFallbackFont), key: "fallbackFont", text: settings.fallbackFont) { .string($0) }
+            field(Strings.text(.settingsMediaRoot), key: "mediaRoot", text: settings.mediaRoot, asking: { _ in .mediaRoot }) { .string($0) }
         case .startup:
-            toggle("Restore last state", key: "restoreLastState", on: settings.restoreLastState)
-            row("Snapshots") { Text("At launch and each service, kept by the fixed rule").foregroundColor(Color(nsColor: Palette.dimText)) }
+            toggle(Strings.text(.settingsRestoreLastState), key: "restoreLastState", on: settings.restoreLastState)
+            row(Strings.text(.settingsSnapshots)) { Text(Strings.text(.settingsSnapshotsFixed)).foregroundColor(Color(nsColor: Palette.dimText)) }
         case .rolesAndLock:
-            row("Operator lock") {
-                HStack { Button("Lock Now") {}.disabled(true); Button("Set Passcode…") {}.disabled(true); Button("Forgot Passcode…") {}.disabled(true) }
+            row(Strings.text(.settingsOperatorLock)) {
+                HStack { Button(Strings.text(.settingsLockNow)) {}.disabled(true); Button(Strings.text(.settingsSetPasscode)) {}.disabled(true); Button(Strings.text(.settingsForgotPasscode)) {}.disabled(true) }
             }
-            Text("The operator lock comes in a later build.").foregroundColor(Color(nsColor: Palette.faintText))
-            row("Library mode") {
+            Text(Strings.text(.settingsLockLater)).foregroundColor(Color(nsColor: Palette.faintText))
+            row(Strings.text(.settingsLibraryMode)) {
                 Picker("", selection: Binding(get: { settings.libraryMode.rawValue }, set: { new in
                     observer.commit("libraryMode", SettingsEdits.machine("libraryMode", .string(new)), asking: .libraryMode)
-                })) { Text("Writable").tag("writable"); Text("Read-only").tag("readOnlyMasters") }
+                })) { Text(Strings.text(.settingsWritable)).tag("writable"); Text(Strings.text(.settingsReadOnly)).tag("readOnlyMasters") }
                 .pickerStyle(.segmented).frame(width: 220)
                 .disabled(observer.readOnly != nil)
             }
         case .variables:
-            row("Time format") {
+            row(Strings.text(.settingsTimeFormat)) {
                 Picker("", selection: Binding(get: { settings.timeFormat }, set: { new in
                     observer.commit("timeFormat", SettingsEdits.machine("timeFormat", .string(new)))
                 })) { ForEach(VariableFormat.times, id: \.self) { Text($0).tag($0) } }.pickerStyle(.segmented).frame(width: 300)
             }
-            field("Time zone", key: "timeZone", text: settings.timeZone) { .string($0) }
-            count("Timer slots", key: "timers", value: settings.timers)
-            count("Popup slots", key: "popups", value: settings.popups)
+            field(Strings.text(.settingsTimeZone), key: "timeZone", text: settings.timeZone) { .string($0) }
+            count(Strings.text(.settingsTimers), key: "timers", value: settings.timers)
+            count(Strings.text(.settingsPopups), key: "popups", value: settings.popups)
         case .tracking:
-            toggle("Grade", key: "tracking.grade", on: settings.tracking.grade)
-            toggle("Transition", key: "tracking.transition", on: settings.tracking.transition)
-            toggle("Audio transition", key: "tracking.audioTransition", on: settings.tracking.audioTransition)
-            toggle("Gain", key: "tracking.gain", on: settings.tracking.gain)
-            Text("Chase waits for timecode.").foregroundColor(Color(nsColor: Palette.faintText))
+            toggle(Strings.text(.settingsGrade), key: "tracking.grade", on: settings.tracking.grade)
+            toggle(Strings.text(.settingsTransition), key: "tracking.transition", on: settings.tracking.transition)
+            toggle(Strings.text(.settingsAudioTransition), key: "tracking.audioTransition", on: settings.tracking.audioTransition)
+            toggle(Strings.text(.settingsGain), key: "tracking.gain", on: settings.tracking.gain)
+            Text(Strings.text(.settingsChaseLater)).foregroundColor(Color(nsColor: Palette.faintText))
         case .thumbnailsAndEngine:
-            count("Thumbnail stack", key: "thumbnailStack", value: settings.thumbnailStack, range: 1...99)
-            row("Decoder cap for new channels") {
+            count(Strings.text(.settingsThumbnailStack), key: "thumbnailStack", value: settings.thumbnailStack, range: 1...99)
+            row(Strings.text(.settingsDecoderCap)) {
                 Picker("", selection: Binding(get: { settings.decoderCapDefault }, set: { new in
                     observer.commit("decoderCapDefault", SettingsEdits.machine("decoderCapDefault", .number(Double(new))))
                 })) { Text("2").tag(2); Text("3").tag(3) }.pickerStyle(.segmented).frame(width: 120)
             }
         case .network:
-            field("Campus name", key: "campusName", text: settings.campusName) { .string($0) }
-            field("OSC in port", key: "network.oscInPort", text: String(settings.network.oscInPort)) { Int($0).map { .number(Double($0)) } ?? .string($0) }
-            field("API port", key: "network.apiPort", text: String(settings.network.apiPort)) { Int($0).map { .number(Double($0)) } ?? .string($0) }
+            field(Strings.text(.settingsCampusName), key: "campusName", text: settings.campusName) { .string($0) }
+            field(Strings.text(.settingsOscInPort), key: "network.oscInPort", text: String(settings.network.oscInPort)) { Int($0).map { .number(Double($0)) } ?? .string($0) }
+            field(Strings.text(.settingsApiPort), key: "network.apiPort", text: String(settings.network.apiPort)) { Int($0).map { .number(Double($0)) } ?? .string($0) }
         case .commandBar:
-            toggle("Command bar", key: "commandBar", on: settings.commandBar)
+            toggle(Strings.text(.settingsCommandBar), key: "commandBar", on: settings.commandBar)
         }
     }
 
@@ -255,7 +255,7 @@ struct OutputsPage: View {
         let outputs = observer.catalog?.outputs ?? []
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Menu("Add Output") {
+                Menu(Strings.text(.settingsAddOutput)) {
                     ForEach(observer.model.store.devices?.screens ?? [], id: \.device) { screen in
                         Button(screen.name) { observer.commit("add", SettingsEdits.addOutput(screen: screen)) }
                     }
@@ -271,7 +271,7 @@ struct OutputsPage: View {
             ForEach(outputs, id: \.uuid) { output in
                 OutputRow(observer: observer, output: output, outputs: outputs)
             }
-            if outputs.isEmpty { Text("No outputs").foregroundColor(Color(nsColor: Palette.dimText)) }
+            if outputs.isEmpty { Text(Strings.text(.settingsNoOutputs)).foregroundColor(Color(nsColor: Palette.dimText)) }
         }
     }
 }
@@ -288,13 +288,13 @@ struct OutputRow: View {
                 Text("\(output.number)").font(.system(size: 13, weight: .semibold))
                 SettingsField(text: output.label) { observer.commit(key, SettingsEdits.output(output.number, "label", .string($0))) }
                 Spacer()
-                Button("Remove…") {
+                Button(Strings.text(.settingsRemove)) {
                     observer.commit(key, SettingsEdits.remove(.output, output.number),
                                     asking: SettingsAskFirst.removeOutput(output.number, facts: observer.facts) ?? .outputPresenting(output: output.number, removing: true))
                 }
             }
             HStack {
-                Text("Device").foregroundColor(Color(nsColor: Palette.dimText)).frame(width: 90, alignment: .leading)
+                Text(Strings.text(.settingsDevice)).foregroundColor(Color(nsColor: Palette.dimText)).frame(width: 90, alignment: .leading)
                 Picker("", selection: Binding(get: { output.device }, set: { device in
                     let question = observer.facts.presenting.contains(output.number) ? SettingsQuestion.outputPresenting(output: output.number, removing: false) : nil
                     observer.commit(key, SettingsEdits.device(of: output, to: device), asking: question)
@@ -303,13 +303,13 @@ struct OutputRow: View {
                 }.frame(width: 320)
             }
             HStack {
-                Text("Color range").foregroundColor(Color(nsColor: Palette.dimText)).frame(width: 90, alignment: .leading)
+                Text(Strings.text(.settingsColorRange)).foregroundColor(Color(nsColor: Palette.dimText)).frame(width: 90, alignment: .leading)
                 Picker("", selection: Binding(get: { output.colorRange.rawValue }, set: { range in
                     let question = SettingsAskFirst.output(output, path: "colorRange", outputs: outputs, value: .string(range), facts: observer.facts)
                     observer.commit(key, SettingsEdits.output(output.number, "colorRange", .string(range)), asking: question)
-                })) { Text("Full").tag("full"); Text("Limited").tag("limited") }.pickerStyle(.segmented).frame(width: 180)
+                })) { Text(Strings.text(.settingsRangeFull)).tag("full"); Text(Strings.text(.settingsRangeLimited)).tag("limited") }.pickerStyle(.segmented).frame(width: 180)
             }
-            Text("Format \(output.format.width)×\(output.format.height) at \(OutputPacing.words(output.format.rate))\(output.format.interlaced ? ", interlaced" : "") · default stack \(output.defaultStack) · switch \(output.transitions.switch), blackout \(output.transitions.blackout)")
+            Text(Strings.text(.settingsOutputLine, formatWords(output.format), output.defaultStack, output.transitions.switch, output.transitions.blackout))
                 .font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.faintText))
             if let refusal = observer.refusals[key] { Text(refusal).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.live)) }
         }
@@ -335,11 +335,11 @@ struct AudioOutputsPage: View {
                 HStack {
                     Text("\(audio.number)").frame(width: 24)
                     SettingsField(text: audio.label) { observer.commit(key, SettingsEdits.audioOutput(audio.number, "label", .string($0))) }
-                    Text("Delay")
+                    Text(Strings.text(.settingsDelay))
                     SettingsField(text: String(audio.delayMs)) { typed in
                         observer.commit(key, SettingsEdits.audioOutput(audio.number, "delayMs", Int(typed).map { .number(Double($0)) } ?? .string(typed)))
                     }.frame(width: 70)
-                    Text("ms")
+                    Text(Strings.text(.settingsMs))
                     if let refusal = observer.refusals[key] { Text(refusal).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.live)) }
                 }
             }
@@ -360,13 +360,13 @@ struct KeysPage: View {
                     Text(CommandText.print(binding.command) ?? binding.command.cmd)
                     Spacer()
                     if binding.device == "keyboard", let key = binding.key {
-                        Button("Remove") { observer.commit("keys", SettingsEdits.removeBinding(key: key)) }
+                        Button(Strings.text(.settingsRemoveBinding)) { observer.commit("keys", SettingsEdits.removeBinding(key: key)) }
                     }
                 }
             }
             let others = keys.filter { $0.device != "keyboard" }.count
             if others > 0 {
-                Text("\(others) binding\(others == 1 ? "" : "s") of other devices kept as they are until v1.5.").foregroundColor(Color(nsColor: Palette.faintText))
+                Text(Strings.counted(.settingsOthersKept, others, others)).foregroundColor(Color(nsColor: Palette.faintText))
             }
             if let refusal = observer.refusals["keys"] { Text(refusal).foregroundColor(Color(nsColor: Palette.live)) }
         }
@@ -391,7 +391,7 @@ struct QuestionSheet: View {
                     observer.question = nil
                     go?()
                 }
-                Button("Cancel") {
+                Button(Strings.text(.settingsCancel)) {
                     observer.pending = nil
                     observer.question = nil
                     observer.revision += 1
@@ -413,7 +413,7 @@ final class SettingsWindowController: NSWindowController {
     init(model: ShowModel) {
         observer = SettingsObserver(model: model)
         let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(observer: observer)))
-        window.title = "Settings"
+        window.title = Strings.text(.settingsTitle)
         window.styleMask = [.titled, .closable, .resizable]
         window.setContentSize(NSSize(width: 920, height: 640))
         window.appearance = NSAppearance(named: .darkAqua)
@@ -433,4 +433,10 @@ final class SettingsWindowController: NSWindowController {
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
     }
+}
+
+/// A format as a person reads it: "1920×1080 at 59.94 Hz, interlaced" (numbers and units, no words to translate).
+@MainActor
+func formatWords(_ format: VideoFormat) -> String {
+    "\(format.width)×\(format.height) \(OutputPacing.words(format.rate))\(format.interlaced ? "i" : "p")"
 }

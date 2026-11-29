@@ -74,6 +74,7 @@ final class SettingsModelTests: XCTestCase {
 
     // MARK: - Asks first
 
+    @MainActor
     func test_whatAsksFirst() {
         var facts = SettingsFacts()
         facts.presenting = [1]
@@ -110,12 +111,12 @@ final class SettingsModelTests: XCTestCase {
         var recorder = KeyRecorder(now: 0)
         let bindings = [KeyBinding(device: "keyboard", key: "shift+escape", command: .systemClearAll)]
         recorder.press(KeyName("k"), command: true, now: 1, bindings: bindings)
-        XCTAssertEqual(recorder.message, "⌘-keys belong to the menus")
+        XCTAssertEqual(recorder.message, .commandKey)
         recorder.press(KeyName("alt+right"), command: false, now: 2, bindings: bindings)
         XCTAssertEqual(recorder.state, .listening(until: 10), "still listening")
         recorder.press(KeyName("shift+escape"), command: false, now: 3, bindings: bindings)
         XCTAssertEqual(recorder.state, .recorded(try XCTUnwrap(KeyName("shift+escape"))))
-        XCTAssertEqual(recorder.message, "shift+escape is system clearall")
+        XCTAssertEqual(recorder.message, .taken(key: "shift+escape", command: "system clearall"))
 
         var cancelled = KeyRecorder(now: 0)
         cancelled.press(KeyName("escape"), command: false, now: 1, bindings: [])
