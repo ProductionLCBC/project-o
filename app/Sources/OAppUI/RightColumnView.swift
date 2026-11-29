@@ -316,7 +316,14 @@ final class TabsView: Surface {
     var onEditMacro: ((Int) -> Void)?
     private var durations: [Int: String] = [:]
     private var counting: [Int: Bool] = [:]
+    /// The popup and timer rows' draft fields, kept from one drawing to the next by row ("popup 2", "timer 1"), so
+    /// the one being typed in keeps the caret while the engine talks: "a text field that no event changes" (Spec 10
+    /// §7; Adam's try of 2026-11-29 found it lost every second while a timer ran).
+    private var draftFields: [String: DraftField] = [:]
+    private var draftsDrawn: Set<String> = []
     static let barHeight: CGFloat = 34
+    /// Folded to its bar, or open. Set on every change the right column hears, which draws the tab again: the
+    /// Transport tab follows the selection that way, and the draft fields stay (`draftField`).
     var isCollapsed = false { didSet { refresh() } }
 
     init(model: ShowModel) {
@@ -369,18 +376,38 @@ final class TabsView: Surface {
         for (index, button) in tabButtons.enumerated() { button.isOn = index == tab.rawValue && !isCollapsed }
         collapse.title = isCollapsed ? "+" : "–"
         collapse.setAccessibilityLabel(Strings.text(isCollapsed ? .tabExpand : .tabCollapse))
-        for view in content.subviews { view.removeFromSuperview() }
+        // The draft fields stay where they are: taking one off the window would end its typing.
+        for view in content.subviews where !(view is DraftField) { view.removeFromSuperview() }
         controls = []
         labels = []
+        draftsDrawn = []
         content.isHidden = isCollapsed
-        guard !isCollapsed else { return needsLayout = true }
-        switch tab {
-        case .transport: buildTransport()
-        case .clears: buildClears()
-        case .macros: buildMacros()
-        case .popups: buildPopups()
+        if !isCollapsed {
+            switch tab {
+            case .transport: buildTransport()
+            case .clears: buildClears()
+            case .macros: buildMacros()
+            case .popups: buildPopups()
+            }
+        }
+        // A row no longer drawn (another tab, or a slot removed) takes its field away.
+        for (key, field) in draftFields where !draftsDrawn.contains(key) {
+            field.removeFromSuperview()
+            draftFields[key] = nil
         }
         needsLayout = true
+    }
+
+    /// Row `key`'s draft field: the one already there, else a new one, on the panel at `frame`.
+    private func draftField(_ key: String, text: String, label: String, frame: NSRect, changed: @escaping (String) -> Void) -> DraftField {
+        draftsDrawn.insert(key)
+        let field = draftFields[key] ?? DraftField(text: text, label: label, changed: changed)
+        draftFields[key] = field
+        field.placeholderString = label
+        field.setAccessibilityLabel(label)
+        field.frame = frame
+        if field.superview !== content { content.addSubview(field) }
+        return field
     }
 
     private func button(_ title: String, style: FlatButton.Style = .plain, frame: NSRect, _ sending: @escaping () -> Sending?) -> FlatButton {
@@ -550,11 +577,10 @@ final class TabsView: Surface {
             let shown = text(current, frame: NSRect(x: 16, y: y + 5, width: w * 0.26, height: 15), color: status?.isSet == true ? Palette.text : Palette.faintText)
             shown.setAccessibilityLabel(SlotWording.popup(slot, settings: settings) + ": " + current)
             // "then the operator's draft in a text field that no event changes".
-            let field = DraftField(text: drafts[slot] ?? "", label: Strings.text(.popupDraft, slot)) { [weak self] in self?.drafts[slot] = $0 }
             let fieldX = 16 + w * 0.26 + 4
             let buttons: CGFloat = 54 + 50 + 64 + 12
-            field.frame = NSRect(x: fieldX, y: y + 1, width: max(40, w - fieldX - buttons), height: 24)
-            content.addSubview(field)
+            let field = draftField("popup \(slot)", text: drafts[slot] ?? "", label: Strings.text(.popupDraft, slot),
+                                   frame: NSRect(x: fieldX, y: y + 1, width: max(40, w - fieldX - buttons), height: 24)) { [weak self] in self?.drafts[slot] = $0 }
             let after = NSPopUpButton(frame: NSRect(x: field.frame.maxX + 4, y: y, width: 64, height: 26), pullsDown: false)
             after.font = .systemFont(ofSize: 11)
             after.isBordered = false
@@ -588,9 +614,8 @@ final class TabsView: Surface {
             let value = text(status?.text ?? "", frame: NSRect(x: 16, y: y + 5, width: 60, height: 15), color: Palette.text, mono: true)
             value.setAccessibilityLabel(SlotWording.timer(slot, settings: settings) + ": " + (status?.text ?? ""))
             // "a duration field that no event changes".
-            let field = DraftField(text: durations[slot] ?? "", label: Strings.text(.timerDuration, slot)) { [weak self] in self?.durations[slot] = $0 }
-            field.frame = NSRect(x: 80, y: y + 1, width: max(40, w - 80 - 62 - 44 - 56 - 54 - 16), height: 24)
-            content.addSubview(field)
+            let field = draftField("timer \(slot)", text: durations[slot] ?? "", label: Strings.text(.timerDuration, slot),
+                                   frame: NSRect(x: 80, y: y + 1, width: max(40, w - 80 - 62 - 44 - 56 - 54 - 16), height: 24)) { [weak self] in self?.durations[slot] = $0 }
             let up = counting[slot] ?? (status?.direction == "up")
             let direction = button(Strings.text(up ? .timerUp : .timerDown), style: .bare, frame: NSRect(x: field.frame.maxX + 4, y: y, width: 58, height: 26)) { nil }
             direction.onPress = { [weak self] in
