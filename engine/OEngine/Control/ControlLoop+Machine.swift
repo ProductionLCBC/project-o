@@ -63,6 +63,19 @@ extension ControlLoop {
         guard lastRootsChanged || modes != nil else { return }
         applySettings(frame: frame)
         applyOutputs(frame: frame)
+        applyAudioOutputs(frame: frame)
+    }
+
+    /// Spec 5 §2 — "An edit to an output, an audio output or a stack the
+    /// engine is using takes effect between ticks". Area 17's stop 1: the
+    /// audio system is not yet re-slotted while it plays, so an edit of the
+    /// audio outputs is saved and takes effect at the next start, and the log
+    /// says so; re-slotting at a buffer boundary, with a playing instance
+    /// re-attached at its media time, is still to come.
+    func applyAudioOutputs(frame: Int64) {
+        guard machine.audioOutputs != appliedAudioOutputs else { return }
+        appliedAudioOutputs = machine.audioOutputs
+        log.warning("frame \(frame): the audio outputs changed; saved, and the sound follows them at the engine's next start")
     }
 
     /// The outputs as they run: the documents' outputs with each display at

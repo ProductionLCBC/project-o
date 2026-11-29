@@ -111,6 +111,8 @@ public final class ControlLoop: @unchecked Sendable {
     var screenModes: [String: VideoFormat] = [:]
     /// Spec 4 §5 — the running outputs changed since the textures were last sized (`applyOutputs`).
     var outputsResized = false
+    /// The audio outputs the audio system was built with (`applyMachine`).
+    var appliedAudioOutputs: [AudioOutput]
     /// The machine settings the engine last applied (`applyMachine`).
     var appliedSettings: MachineSettings
     /// Spec 10 §11 — told of the settings an edit changed that take effect at once outside the control loop: OSC,
@@ -320,6 +322,7 @@ public final class ControlLoop: @unchecked Sendable {
         self.pacing = pacing
         self.runningOutputs = machine.outputs.filter { pacing.outputs.contains($0.number) }
         self.appliedSettings = machine.settings
+        self.appliedAudioOutputs = machine.audioOutputs
         self.geometry = MachineGeometry(library: library, machine: machine)
         self.backend = backend
         self.sources = sources
