@@ -19,12 +19,14 @@ extension Editor {
             throw reject(.unknownPath, "\(action.partPath ?? "") isn't a path: field names joined by dots")
         }
         try refuseNotInV1(parsed)
+        try checkLockPath(parsed, action)
         let old = machine.settings
         let part = try editPart(try slotsAsList(action, old: old), table: EditFields.machine, tree: slotsAsList(encode(old), old),
                                 of: "the machine", owner: nil)
         guard let inverse = part.inverse else { return (logged, nil) }
         let updated: MachineSettings = try read(part.tree, "the machine settings")
         guard updated != old else { return (logged, nil) }
+        try checkLocking(old: old, updated)
         try checkMachine(old: old, updated)
         machine.settings = updated
         changes.append(LibraryChange(object: "machine", address: [:], paths: [part.path]))
@@ -33,16 +35,39 @@ extension Editor {
 
     /// Spec 10 §11 as corrected 2026-11-28 — "What v1 doesn't edit ...: the
     /// machine's `defaultRole` (roles, v1.5), `tracking.chase` (timecode,
-    /// v2) and `snapshots` (fixed in v1, Spec 9 §3); and
-    /// `operatorLock.enabled` until Area 18 builds the lock (§12)."
+    /// v2) and `snapshots` (fixed in v1, Spec 9 §3)."
     func refuseNotInV1(_ path: EditPath) throws {
         switch path.components.first {
         case "defaultRole": throw reject(.notInV1, "roles come after v1; the operator lock is v1's")
         case "snapshots": throw reject(.notInV1, "the snapshot cadence and retention are fixed in v1")
-        case "operatorLock": throw reject(.notInV1, "the operator lock comes with Area 18")
         case "tracking" where path.components.count > 1 && path.components[1] == "chase":
             throw reject(.notInV1, "chase waits for timecode, after v1")
         default: return
+        }
+    }
+
+    /// Spec 10 §11 as corrected 2026-11-29 — "`operatorLock` as a whole is
+    /// `readOnlyField`: only `operatorLock.enabled` is edited, to lock the
+    /// station (§12)". Turning it off is `unlock`, a request (Spec 5 §7).
+    func checkLockPath(_ path: EditPath, _ action: EditAction) throws {
+        guard path.components.first == "operatorLock" else { return }
+        guard path.components == ["operatorLock", "enabled"], case .set = action else {
+            throw reject(.readOnlyField, "only operatorLock.enabled is edited, to lock the station; the unlock request turns it off")
+        }
+    }
+
+    /// Spec 10 §12 — "Locking is an edit, `edit machine operatorLock.enabled
+    /// true`, from any source (choice U-6), refused with `noPasscode` until a
+    /// passcode is set and with `keychain` while the passcode can't be read,
+    /// so a station never locks without a way to unlock it." A held edit's
+    /// dry run leaves the passcode to when the edit runs (Spec 5 §6, check 8;
+    /// Area 18 reading).
+    func checkLocking(old: MachineSettings, _ new: MachineSettings) throws {
+        guard new.operatorLock.enabled, !old.operatorLock.enabled, !context.dryRun else { return }
+        switch context.passcode {
+        case .set: return
+        case .notSet: throw reject(.noPasscode, "the station can't be locked until a passcode is set")
+        case .unknown(let why): throw reject(.keychain, "the station can't be locked while its passcode can't be read: \(why)")
         }
     }
 
