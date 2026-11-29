@@ -207,6 +207,8 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     public var lastBrowsedList: String?
     /// "the run whose restore banner was dismissed (§14)".
     public var dismissedRestoreRun: String?
+    /// Spec 10 §2 — "an output kept with §11's Keep, which the app remembers in `view.json`": by the output's uuid.
+    public var keptOutputs: [String] = []
     /// Spec 11 §2 — "`view.json` (Spec 10 §4) also keeps the last page, each
     /// page's selection, the Browser's tab and its media view, and the cue
     /// grid's zoom and folded rows (§4), so edit mode reopens where it was left."
@@ -296,6 +298,7 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.lastBrowsedPlaylist, into: &lastBrowsedPlaylist)
         read(.lastBrowsedList, into: &lastBrowsedList)
         read(.dismissedRestoreRun, into: &dismissedRestoreRun)
+        read(.keptOutputs, into: &keptOutputs)
         read(.editPage, into: &editPage)
         read(.editPlaylist, into: &editPlaylist)
         read(.editItem, into: &editItem)

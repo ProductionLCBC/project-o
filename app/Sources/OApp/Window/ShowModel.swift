@@ -699,6 +699,7 @@ public final class ShowModel {
         fresh.lastBrowsedPlaylist = settings.lastBrowsedPlaylist
         fresh.lastBrowsedList = settings.lastBrowsedList
         fresh.dismissedRestoreRun = settings.dismissedRestoreRun
+        fresh.keptOutputs = settings.keptOutputs
         settings = fresh
         poolFilter.sort = settings.poolSort
         poolFilter.kind = settings.poolKind

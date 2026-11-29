@@ -449,6 +449,11 @@ final class AppController {
                                             screen: screen, clock: clock) { [weak self] how, revert, note in
             guard let self else { return }
             self.confirmation = nil
+            // Spec 10 §2 — Keep is remembered in `view.json`, by the output's uuid, so the note above it stays away.
+            if how == .keep, let uuid = self.store.catalog?.outputs.first(where: { $0.number == placed.output })?.uuid.uuidString.lowercased(),
+               !self.model.settings.keptOutputs.contains(uuid) {
+                self.model.change { $0.keptOutputs.append(uuid) }
+            }
             if let revert {
                 self.model.settingsEdit(revert) { outcome in
                     if outcome.kind == .rejected { self.releaseThisScreen() }
@@ -597,6 +602,9 @@ final class AppController {
     /// this screen.""
     private func showBehindNote(output: Int) {
         guard let screen = windowController.window.screen else { return }
+        // Spec 10 §2 — "except for an output kept with §11's Keep, which the app remembers in `view.json`".
+        if let uuid = store.catalog?.outputs.first(where: { $0.number == output })?.uuid.uuidString.lowercased(),
+           model.settings.keptOutputs.contains(uuid) { return }
         notePanel?.close()
         noteTask?.cancel()
         let label = NSTextField(labelWithString: Strings.text(.engineBehindOutput, output))
