@@ -33,7 +33,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 15 | Macros, basic: command lists without guards, the clears tab | `specs/2-commands.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief; `area/macros` merged into `main` with `--no-ff` (8ae03ef), with its Spec 2 §3, §5, §6, §9 and Spec 1 §2 corrections (1894f17); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 16 | Audio, basic: routing to numbered outputs, gain | `specs/4-render-pipeline.md` §11 | merged | Adam's `approved` on 2026-11-04 with every reading as built; `area/audio` merged into `main` with `--no-ff` (89641e9), branch and worktree removed, task `shipped`. The hardware path (a real device unplugged, a card) waits for the bench. |
 | 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Owed: the soak, in a graphics fix session Adam is planning; the black box's launch-only sinks, with Area 7. |
-| 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | not started | Spec 10 accepted 2026-11-08, its prompt block in `docs/build-order.md`, to start after the bench run unless Adam lifts the gate for it; Area 17, which it follows, merged on 2026-11-29. Keeping the edit that turns the lock on off the undo stack (Spec 5 §8) is its work: Area 12's stack takes every applied edit. Area 19 keeps only the token's Keychain item, behind its seam (`SecretStore`), and answers `passcode`, `unlock`, `resetPasscode`, `token` and `newToken` with `notInV1` until then; `newToken` has to close every LAN connection. Area 17 refuses `operatorLock.enabled` with `notInV1` and shows the lock's controls and the Network page's token row disabled until this area. |
+| 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | in progress | In progress on `area/lock` since 2026-11-29, on Adam's answers to its plan, given in one form: the bench-run gate lifted for it (2081a74), the edit checks Area 17 built and the engine never fills fixed here first, only the running engine guarded against a hand edit of `machine.json`, a new passcode answered once it is in the Keychain, another 60 seconds for each wrong passcode after the lockout, New and Confirm fields, and every reading in the plan taken. The engine side first, with a stop for review; then the app. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution conventions | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
@@ -50,10 +50,14 @@ popup slots; and fields that keep the caret while the engine talks, held so by a
 every field in the app (`TypingSweepTests`). The session's renders and scripts are in the
 main checkout's `.build/area-settings-scratch/`; his try-out app is rebuilt from `main`.
 Owed: the soak, in a graphics fix session Adam is planning; the black box's launch-only
-sinks, with Area 7. **No area is in progress but Area 7, paused on `area/sinks`** (fb607d1)
-since 2026-11-22 while Adam moves the card's chassis; faults 5 and 6 and the runs at
-1080p60, 1080i60 and 2160p30 wait for the card. Area 18, the operator lock, is next, after
-the bench run or his word to start without it.
+sinks, with Area 7. **Area 18, the operator lock, is in progress on `area/lock`** since
+2026-11-29, on Adam's word lifting the bench-run gate for it (2081a74) and his answers to
+its plan: the engine side first (the Keychain's passcode and token behind one keeper, the
+five local requests, the lock edit's rules, the hand edit of `machine.json`, and first the
+edit checks Area 17 built, which the engine never filled), then a stop for review, then
+the app. Area 7 stays paused on `area/sinks` (fb607d1) since 2026-11-22 while Adam moves
+the card's chassis; faults 5 and 6 and the runs at 1080p60, 1080i60 and 2160p30 wait for
+the card.
 
 ## Needs Adam
 
@@ -300,10 +304,10 @@ Adam's word: Spec 1 §3, Spec 4 §2 and §10, Spec 5 §1, §2, §3 and §6, Spec
 
 ## Next
 
-**Area 18 — Operator lock** (branch `area/lock`) is next, in its own session: Area 17 merged on
-2026-11-29, and it starts after the bench run unless Adam lifts the gate for it as he did
-for Areas 13, 14, 10 and 17. It runs from the common preamble in `docs/build-order.md` and its own block
-there, verbatim:
+**Area 18 — Operator lock** (branch `area/lock`) is in progress, in its own session since
+2026-11-29; Adam lifted the bench-run gate for it that day, as he did for Areas 13, 14, 10
+and 17. It runs from the common preamble in `docs/build-order.md` and its own block there,
+verbatim:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
