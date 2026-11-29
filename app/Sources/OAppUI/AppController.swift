@@ -420,6 +420,16 @@ final class AppController {
 
     // MARK: - About (Spec 10 §2, "Versions")
 
+    /// Spec 10 §11 — "Settings (⌘,) is its own window in SwiftUI"; Spec 10 §4 — "Settings opens on the main
+    /// window's screen and moves the same way". One window, made on first use.
+    private var settingsWindow: SettingsWindowController?
+
+    func showSettings(page: SettingsPage? = nil) {
+        let controller = settingsWindow ?? SettingsWindowController(model: model)
+        settingsWindow = controller
+        controller.show(on: windowController.window, page: page)
+    }
+
     /// "An app and an engine of different versions work together while `api` matches; About shows both."
     func showAbout() {
         let versions = store.isConnected ? Strings.text(.aboutVersions, OCore.appVersion, store.hello?.engine ?? "") : Strings.text(.aboutEngineAway, OCore.appVersion)

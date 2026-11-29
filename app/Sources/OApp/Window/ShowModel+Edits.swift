@@ -64,6 +64,20 @@ extension ShowModel {
         return true
     }
 
+    /// Spec 10 §11 — "Fields commit on Return or when they lose focus, and a
+    /// rejected value springs back with the reason under it": a Settings
+    /// control's edit, its outcome handed back whether applied or refused, so
+    /// the control says why beside itself. False when nothing could be sent.
+    @discardableResult
+    public func settingsEdit(_ sending: Sending, then done: @escaping @MainActor (CommandOutcome) -> Void) -> Bool {
+        guard store.cannotSend == nil, let transmit, let request = sending.request else { return false }
+        transmit(request) { reply in
+            guard let outcome = reply?.outcome else { return }
+            done(outcome)
+        }
+        return true
+    }
+
     /// A field commits (Spec 10 §10, "Text fields"): "each send one edit
     /// when they commit, never while typing ... A commit that can't be sent,
     /// because the lock came on or the engine went away, leaves the field

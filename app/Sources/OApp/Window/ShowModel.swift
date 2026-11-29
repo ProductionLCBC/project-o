@@ -46,6 +46,8 @@ public final class ShowModel {
     public var doubleClickInterval: () -> TimeInterval = { 0.5 }
     /// Called after a change, with the regions it touches.
     public var onChange: ((Set<Change>) -> Void)?
+    /// Spec 10 §11 — the Settings window reads what the window reads, and redraws after any change (Area 17).
+    public var onSettingsChange: (() -> Void)?
     /// Called when the grid should bring the live cue into view (Spec 10 §6, "Following the live cue").
     public var onFollowLive: (() -> Void)?
     /// How the window asks before a delete or a restore: a sheet with
@@ -126,6 +128,7 @@ public final class ShowModel {
 
     func changed(_ changes: Set<Change>) {
         onChange?(changes)
+        onSettingsChange?()
     }
 
     /// The app's clock, for a view that times something of its own.
