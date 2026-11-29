@@ -145,6 +145,10 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         // The digits waiting, the command bar's lines and the table the overlay lists.
         keys.onChange = { [weak self] in self?.keysChanged() }
         topBar.onKeys = { [weak self] in self?.toggleKeys() }
+        // Spec 10 §8 — "the lock tag while the lock is on, which opens the unlock sheet (§12)"; Spec 10 §10 — "⌘Q, ⌘2
+        // and Lock Station commit an open field first" (Area 18).
+        topBar.onLockTag = { [weak self] in self?.model.lock.station(from: .window) }
+        model.lock.commitOpenField = { [weak self] in _ = self?.commitOpenField() }
         // "Popup 1" while a slot is set, which opens the Popups tab (Spec 10 §8).
         topBar.onPopupTag = { [weak self] in
             guard let self else { return }
@@ -937,25 +941,24 @@ final class MenuBar: NSObject, NSMenuDelegate {
         menu.addItem(top)
     }
 
-    /// An entry a later area or stage builds: there, and disabled with the reason.
-    private func later(_ title: StringKey, key: String = "", modifiers: NSEvent.ModifierFlags = [.command]) -> NSMenuItem {
-        let item = NSMenuItem(title: Strings.text(title), action: nil, keyEquivalent: key)
-        item.keyEquivalentModifierMask = modifiers
-        item.isEnabled = false
-        item.toolTip = Strings.text(.unavailableLater)
-        return item
-    }
-
+    /// `reason` says why a disabled item is (Spec 10 §1, "shows disabled with the reason"): its tooltip while disabled.
     private func item(_ title: StringKey, key: String = "", modifiers: NSEvent.ModifierFlags = [.command], state: (() -> Bool)? = nil,
-                      enabled: (() -> Bool)? = nil, named: (() -> String)? = nil, _ run: @escaping @MainActor () -> Void) -> NSMenuItem {
+                      enabled: (() -> Bool)? = nil, named: (() -> String)? = nil, reason: (() -> String?)? = nil,
+                      _ run: @escaping @MainActor () -> Void) -> NSMenuItem {
         let item = ClosureMenuItem(title: Strings.text(title), key: key, modifiers: modifiers, run)
         if let enabled { item.isAllowed = { enabled() } }
         updates.append { [weak item] in
             if let state { item?.state = state() ? .on : .off }
             if let enabled { item?.isEnabled = enabled() }
             if let named { item?.title = named() }
+            if let reason { item?.toolTip = item?.isEnabled == false ? reason() : nil }
         }
         return item
+    }
+
+    /// Why an edit can't be made now, in words: the lock, the engine away, read-only masters.
+    private func why(_ reason: Unavailable?) -> String? {
+        reason.map { UnavailableWording.sentence(for: $0) }
     }
 
     /// Spec 11 §2 — "The pages are picked in the top bar's page picker, and
@@ -1045,23 +1048,39 @@ final class MenuBar: NSObject, NSMenuDelegate {
             .separator(),
             // Spec 10 §11 — "Settings (⌘,)" (Area 17).
             item(.menuSettings, key: ",") { [weak self] in self?.controller?.showSettings() },
-            later(.menuLock, key: "l", modifiers: [.control, .command]),
+            // Spec 10 §4 — "Lock Station ⌃⌘L, which reads Unlock Station… while the lock is on (§12)" (Area 18).
+            item(.menuLock, key: "l", modifiers: [.control, .command],
+                 enabled: { [weak self] in self?.model?.lock.cannotUseStation == nil },
+                 named: { [weak self] in self?.model?.lock.stationTitle ?? Strings.text(.menuLock) },
+                 reason: { [weak self] in self?.model?.lock.cannotUseStation.map { LockWording.cannot($0) } }) { [weak self] in
+                self?.model?.lock.station(from: .window)
+            },
             .separator(),
             quit,
         ])
-        add(.menuFile, to: [
-            // Spec 10 §5 — "New playlist: the window's + button or ⌘N"; "New List (⇧⌘N, or New List Here)".
-            item(.menuNewPlaylist, key: "n", enabled: { [weak self] in self?.model?.cannotEditMachine == nil }) { [weak self] in self?.view?.left.beginNewPlaylist() },
-            item(.menuNewList, key: "n", modifiers: [.shift, .command], enabled: { [weak self] in self?.model?.cannotEditMasters == nil }) { [weak self] in
-                self?.view?.left.newList()
-            },
-            // Spec 10 §6, "The header" — "Import… (⌘I, a file dialog)".
-            item(.menuImportMedia, key: "i", enabled: { [weak self] in self?.model?.cannotImport == nil }) { [weak self] in self?.view?.importMedia() },
-            .separator(),
-            // Spec 10 §12 — Take Snapshot works under the lock; the restore pickers don't.
-            item(.menuTakeSnapshot, enabled: { [weak self] in self?.model?.store.cannotSend == nil }) { [weak self] in self?.model?.takeSnapshot() },
-            item(.menuRestoreSnapshot, enabled: { [weak self] in self?.model?.cannotRestore == nil }) { [weak self] in self?.view?.restoreSnapshot() },
-        ])
+        // Spec 10 §5 — "New playlist: the window's + button or ⌘N"; "New List (⇧⌘N, or New List Here)".
+        let newPlaylist = item(.menuNewPlaylist, key: "n", enabled: { [weak self] in self?.model?.cannotEditMachine == nil },
+                               reason: { [weak self] () -> String? in self?.why(self?.model?.cannotEditMachine) }) { [weak self] in
+            self?.view?.left.beginNewPlaylist()
+        }
+        let newList = item(.menuNewList, key: "n", modifiers: [.shift, .command], enabled: { [weak self] in self?.model?.cannotEditMasters == nil },
+                           reason: { [weak self] () -> String? in self?.why(self?.model?.cannotEditMasters) }) { [weak self] in
+            self?.view?.left.newList()
+        }
+        // Spec 10 §6, "The header" — "Import… (⌘I, a file dialog)".
+        let importMedia = item(.menuImportMedia, key: "i", enabled: { [weak self] in self?.model?.cannotImport == nil },
+                               reason: { [weak self] () -> String? in self?.model?.cannotImport.map { EditWording.reason($0) } }) { [weak self] in
+            self?.view?.importMedia()
+        }
+        // Spec 10 §12 — Take Snapshot works under the lock; the restore pickers don't.
+        let takeSnapshot = item(.menuTakeSnapshot, enabled: { [weak self] in self?.model?.store.cannotSend == nil }) { [weak self] in
+            self?.model?.takeSnapshot()
+        }
+        let restoreSnapshot = item(.menuRestoreSnapshot, enabled: { [weak self] in self?.model?.cannotRestore == nil },
+                                   reason: { [weak self] () -> String? in self?.why(self?.model?.cannotEditMachine) }) { [weak self] in
+            self?.view?.restoreSnapshot()
+        }
+        add(.menuFile, to: [newPlaylist, newList, importMedia, .separator(), takeSnapshot, restoreSnapshot])
         let edit: [NSMenuItem] = [
             history(undo: true), history(undo: false), .separator(),
             standard(.menuCut, #selector(NSText.cut(_:)), key: "x"), standard(.menuCopy, #selector(NSText.copy(_:)), key: "c"),
@@ -1112,7 +1131,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         add(.menuMode, to: [
             item(.menuShow, key: "1", state: { [weak self] in self?.model?.mode != .edit }) { [weak self] in self?.view?.leaveEdit() },
             item(.menuEditMode, key: "2", state: { [weak self] in self?.model?.mode == .edit },
-                 enabled: { [weak self] in self?.model?.editing.cannotOpen == nil }) { [weak self] in self?.view?.enterEdit() },
+                 enabled: { [weak self] in self?.model?.editing.cannotOpen == nil },
+                 reason: { [weak self] in self?.why(self?.model?.editing.cannotOpen) }) { [weak self] in self?.view?.enterEdit() },
         ])
         add(.menuHelp, to: [
             // "The keys overlay (Help ▸ Keys, ⌘/, or ? in the top bar)".

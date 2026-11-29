@@ -11905,6 +11905,270 @@
         }
       }
     },
+    "lock.authorize.prompt" : {
+      "comment" : "The line in macOS's administrator dialog that Forgot Passcode… opens.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project O wants to remove the station’s passcode and unlock it."
+          }
+        }
+      }
+    },
+    "lock.change.title" : {
+      "comment" : "The title of the sheet that changes the operator lock's passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the passcode"
+          }
+        }
+      }
+    },
+    "lock.confirm" : {
+      "comment" : "A field of the passcode sheet: the new passcode a second time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type it again"
+          }
+        }
+      }
+    },
+    "lock.current" : {
+      "comment" : "A field of the change-passcode sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current passcode"
+          }
+        }
+      }
+    },
+    "lock.currentMissing" : {
+      "comment" : "Under the change-passcode sheet's fields when the current one is left empty.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type the current passcode."
+          }
+        }
+      }
+    },
+    "lock.mismatch" : {
+      "comment" : "Under the passcode sheet's fields.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The two passcodes don’t match."
+          }
+        }
+      }
+    },
+    "lock.new" : {
+      "comment" : "A field of the passcode sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New passcode"
+          }
+        }
+      }
+    },
+    "lock.passcode.field" : {
+      "comment" : "The unlock sheet's field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passcode"
+          }
+        }
+      }
+    },
+    "lock.reset.title" : {
+      "comment" : "The title of what the app says after an administrator removed a forgotten passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passcode removed"
+          }
+        }
+      }
+    },
+    "lock.resetDone" : {
+      "comment" : "What the app says after an administrator removed a forgotten passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The passcode was removed and the station is unlocked. Locking it needs a new passcode."
+          }
+        }
+      }
+    },
+    "lock.save" : {
+      "comment" : "The passcode sheet's button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
+    "lock.saveAndLock" : {
+      "comment" : "The passcode sheet's button when Lock Station opened it: the station locks once the passcode is set.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save and Lock"
+          }
+        }
+      }
+    },
+    "lock.set.title" : {
+      "comment" : "The title of the sheet that sets the operator lock's first passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a passcode"
+          }
+        }
+      }
+    },
+    "lock.tag" : {
+      "comment" : "A tag in the top bar while the operator lock is on. Clicking it opens the unlock sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        }
+      }
+    },
+    "lock.tag.spoken" : {
+      "comment" : "VoiceOver's label for the lock tag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The station is locked. Unlock Station…"
+          }
+        }
+      }
+    },
+    "lock.thenLock" : {
+      "comment" : "A line on the passcode sheet when Lock Station opened it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locking the station needs a passcode first."
+          }
+        }
+      }
+    },
+    "lock.tooMany" : {
+      "comment" : "Under the unlock field after five wrong passcodes in a row. %@ counts down, as 0:42.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many wrong passcodes. Try again in %@."
+          }
+        }
+      }
+    },
+    "lock.tooShort" : {
+      "comment" : "Under the passcode sheet's fields. %lld is the least, four.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A passcode has at least %lld characters."
+          }
+        }
+      }
+    },
+    "lock.unlock" : {
+      "comment" : "The unlock sheet's button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock"
+          }
+        }
+      }
+    },
+    "lock.unlock.title" : {
+      "comment" : "The title of the unlock sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock the station"
+          }
+        }
+      }
+    },
+    "lock.wrongCurrent" : {
+      "comment" : "Under the change-passcode sheet's fields.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The current passcode is wrong."
+          }
+        }
+      }
+    },
+    "lock.wrongPasscode" : {
+      "comment" : "Under the unlock field after a wrong passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The passcode is wrong."
+          }
+        }
+      }
+    },
     "macros.none" : {
       "comment" : "In the Macros tab of a library with none.",
       "extractionState" : "manual",
@@ -12789,6 +13053,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo"
+          }
+        }
+      }
+    },
+    "menu.unlock" : {
+      "comment" : "App menu, while the operator lock is on: opens the unlock sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlock Station…"
           }
         }
       }
@@ -13897,6 +14173,18 @@
         }
       }
     },
+    "rejected.badPasscode" : {
+      "comment" : "The engine refused an unlock or a change of passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The passcode is wrong."
+          }
+        }
+      }
+    },
     "rejected.badValue" : {
       "comment" : "The engine refused an edit: a wrong or out-of-range value.",
       "extractionState" : "manual",
@@ -14017,6 +14305,18 @@
         }
       }
     },
+    "rejected.notAdmin" : {
+      "comment" : "The engine refused to remove a forgotten passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That isn’t an administrator’s name and password."
+          }
+        }
+      }
+    },
     "rejected.notEmpty" : {
       "comment" : "The engine refused to delete a folder.",
       "extractionState" : "manual",
@@ -14121,6 +14421,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The library is read-only on this Mac."
+          }
+        }
+      }
+    },
+    "rejected.tooManyAttempts" : {
+      "comment" : "The engine refused after five wrong passcodes in a row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many wrong passcodes. Wait a minute and try again."
           }
         }
       }
@@ -14665,6 +14977,18 @@
         }
       }
     },
+    "settings.changePasscode" : {
+      "comment" : "A button that changes the operator lock’s passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Passcode…"
+          }
+        }
+      }
+    },
     "settings.channelChoice" : {
       "comment" : "A channel in a picker: its number and label.",
       "extractionState" : "manual",
@@ -14918,7 +15242,7 @@
       }
     },
     "settings.forgotPasscode" : {
-      "comment" : "A button, disabled until the operator lock comes.",
+      "comment" : "A button that asks for an administrator’s name and password to remove a forgotten passcode.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14997,6 +15321,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grade"
+          }
+        }
+      }
+    },
+    "settings.hide" : {
+      "comment" : "Hides the API token again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide"
           }
         }
       }
@@ -15133,26 +15469,26 @@
         }
       }
     },
-    "settings.lockLater" : {
-      "comment" : "Why the lock's buttons are disabled.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The operator lock comes in a later build."
-          }
-        }
-      }
-    },
     "settings.lockNow" : {
-      "comment" : "A button, disabled until the operator lock comes.",
+      "comment" : "A button that turns the operator lock on.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lock Now"
+          }
+        }
+      }
+    },
+    "settings.locked" : {
+      "comment" : "The station, with the operator lock on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
           }
         }
       }
@@ -15206,7 +15542,7 @@
       }
     },
     "settings.newToken" : {
-      "comment" : "Makes a new API token.",
+      "comment" : "Makes a new API token, which signs every LAN client out.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -15501,6 +15837,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Variables"
+          }
+        }
+      }
+    },
+    "settings.passcodeNone" : {
+      "comment" : "Beside the station’s state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No passcode is set"
+          }
+        }
+      }
+    },
+    "settings.passcodeSet" : {
+      "comment" : "Beside the station’s state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A passcode is set"
+          }
+        }
+      }
+    },
+    "settings.passcodeUnread" : {
+      "comment" : "Beside the station’s state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The passcode can’t be read from the Keychain"
           }
         }
       }
@@ -16166,7 +16538,7 @@
       }
     },
     "settings.setPasscode" : {
-      "comment" : "A button, disabled until the operator lock comes.",
+      "comment" : "A button that sets the operator lock’s passcode while none is set.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -16245,6 +16617,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Startup macro"
+          }
+        }
+      }
+    },
+    "settings.station" : {
+      "comment" : "A field label: whether the operator lock is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Station"
           }
         }
       }
@@ -16333,18 +16717,6 @@
         }
       }
     },
-    "settings.tokenLater" : {
-      "comment" : "Why the token's buttons are disabled.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The API token’s controls come with the operator lock, in a later build."
-          }
-        }
-      }
-    },
     "settings.transition" : {
       "comment" : "A tracking switch.",
       "extractionState" : "manual",
@@ -16365,6 +16737,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch · Blackout"
+          }
+        }
+      }
+    },
+    "settings.unlocked" : {
+      "comment" : "The station, with the operator lock off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked"
           }
         }
       }
@@ -18501,6 +18885,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The station is locked."
+          }
+        }
+      }
+    },
+    "unavailable.noPasscode" : {
+      "comment" : "Why Forgot Passcode… is disabled: there is nothing to forget.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No passcode is set."
+          }
+        }
+      }
+    },
+    "unavailable.passcodeUnread" : {
+      "comment" : "Why Lock Station is disabled while the engine can't read the passcode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The passcode can’t be read from the Keychain."
           }
         }
       }

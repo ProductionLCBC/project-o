@@ -449,7 +449,9 @@ public struct EngineStatus: Equatable, Sendable {
 
     public var run: String
     public var lock: Bool
-    public var passcode: Bool
+    /// Spec 10 §3 as corrected 2026-11-29 — "`passcode` being true or false, or null while its Keychain item hasn't
+    /// been read or can't be read".
+    public var passcode: Bool?
     public var lanState: String
     public var lanClients: Int
     public var lastState: LastState?
@@ -460,7 +462,7 @@ public struct EngineStatus: Equatable, Sendable {
     public var restart = false
     public var oscAt: String?
 
-    public init(run: String = "", lock: Bool = false, passcode: Bool = false, lanState: String = "closed", lanClients: Int = 0,
+    public init(run: String = "", lock: Bool = false, passcode: Bool? = nil, lanState: String = "closed", lanClients: Int = 0,
                 lastState: LastState? = nil, badges: [Badge] = []) {
         self.run = run
         self.lock = lock
@@ -483,7 +485,7 @@ public struct EngineStatus: Equatable, Sendable {
                 lastState = .skipped(reason: last.text("reason") ?? "", writtenAt: last.text("writtenAt"))
             }
         }
-        self.init(run: run, lock: event.flag("lock") ?? false, passcode: event.flag("passcode") ?? false,
+        self.init(run: run, lock: event.flag("lock") ?? false, passcode: event.flag("passcode"),
                   lanState: lan?.text("state") ?? "closed", lanClients: lan?.integer("clients") ?? 0, lastState: lastState,
                   badges: (event.items("badges") ?? []).compactMap { badge in
                       guard let members = badge.objectValue, let kind = members.text("kind") else { return nil }

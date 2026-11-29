@@ -35,13 +35,17 @@ final class AppController {
     var releasedScreens: [String] { releaser.released }
     /// Which engine the window drives (Spec 10 §2).
     private let wiring: SessionWiring
+    /// Spec 10 §12 — the lock's sheets on the main window, and macOS's administrator dialog behind its seam (Area 18).
+    private(set) var lockSheets: LockSheetPresenter?
+    let adminAuthorizer: any AdminAuthorizer
     /// Spec 10 §4 — what writes `machine/view.json` "a second after the last change".
     private var saver: ViewSettingsSaver?
 
     init(rootsStore: any RootsStore = DefaultsRootsStore(), launcher: any EngineLauncher = PosixEngineLauncher(),
          connector: any EngineConnector = UnixEngineConnector(), clock: any AppClock = SystemAppClock(),
          executable: URL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/oengine"),
-         releaseKey: any ReleaseKey = SystemReleaseKey()) {
+         releaseKey: any ReleaseKey = SystemReleaseKey(), adminAuthorizer: (any AdminAuthorizer)? = nil) {
+        self.adminAuthorizer = adminAuthorizer ?? SystemAdminAuthorizer()
         self.rootsStore = rootsStore
         self.launcher = launcher
         self.connector = connector
@@ -69,6 +73,15 @@ final class AppController {
         SettingsEntry.bind = { [weak self] command in
             self?.showSettings(page: .keyBindings)
             self?.settingsWindow?.observer.bind(command)
+        }
+        // Spec 10 §12 — the operator lock: its sheets on the main window, macOS's administrator dialog for Forgot
+        // Passcode…, and Copy for the token (Area 18).
+        let model = self.model
+        lockSheets = LockSheetPresenter(lock: model.lock, parent: windowController.window, reducesMotion: { [weak model] in model?.reducesMotion ?? false })
+        model.lock.authorizer = adminAuthorizer
+        model.lock.copy = { token in
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(token, forType: .string)
         }
         // Spec 10 §4 — "every confirmation and file dialog is a sheet on the main window".
         model.confirm = { [weak self] confirmation, answer in self?.ask(confirmation, answer) }

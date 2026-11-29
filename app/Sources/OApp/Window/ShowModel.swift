@@ -30,6 +30,8 @@ public final class ShowModel {
     public internal(set) var mode = WindowMode.show
     /// Spec 11 — edit mode, beside this model.
     public private(set) lazy var editing = EditModel(model: self)
+    /// Spec 10 §12 — the operator lock: Lock Station, its sheets, the passcode and the token (Area 18).
+    public private(set) lazy var lock = LockModel(model: self)
     /// Leaving edit mode: "the grid browses where its list came from ... and
     /// scrolls to it, firing nothing" (Spec 11 §2). The playlist's item, or
     /// nil from the Library window; the list; the cue.
@@ -200,6 +202,8 @@ public final class ShowModel {
         // The lock comes on or off: the buttons that edit show enabled or disabled with the reason (Spec 10 §10); and
         // the engine says what became of the last state, which the banner over the grid shows (§14).
         if changes.contains(.engine) { out.formUnion([.left, .pool, .grid]) }
+        // Spec 10 §12 — the lock's sheets follow the lock (Area 18).
+        lock.storeChanged(changes)
         if out.contains(.grid) { rebuildGrid() }
         if changes.contains(.live), grid.liveCell != nil { followLiveSoon() }
         // Spec 11 §2 — edit mode follows the store too, and the lock closes it.

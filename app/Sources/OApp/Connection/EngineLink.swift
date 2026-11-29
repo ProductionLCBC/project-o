@@ -80,6 +80,32 @@ public struct EngineRequest: Equatable, Sendable {
         EngineRequest(type: "retakeScreen", fields: ["screen": .string(screen)])
     }
 
+    /// Spec 10 §12 — `{"type": "passcode", "new": "…", "old": "…"}`: "Sets
+    /// the passcode, or changes it; `old` is needed when one is set".
+    public static func passcode(new: String, old: String?) -> EngineRequest {
+        var fields: [String: JSONValue] = ["new": .string(new), "source": .string(AppSource.ui.rawValue)]
+        if let old { fields["old"] = .string(old) }
+        return EngineRequest(type: "passcode", fields: fields)
+    }
+
+    /// Spec 10 §12 — `{"type": "unlock", "passcode": "…"}`: "Turns the lock off and writes `machine.json`".
+    public static func unlock(passcode: String) -> EngineRequest {
+        EngineRequest(type: "unlock", fields: ["passcode": .string(passcode), "source": .string(AppSource.ui.rawValue)])
+    }
+
+    /// Spec 10 §12 — `{"type": "resetPasscode", "authorization": "…"}`, "given an administrator's authorization,
+    /// the base64 of its external form".
+    public static func resetPasscode(authorization: Data) -> EngineRequest {
+        EngineRequest(type: "resetPasscode", fields: ["authorization": .string(authorization.base64EncodedString()),
+                                                       "source": .string(AppSource.ui.rawValue)])
+    }
+
+    /// Spec 10 §12 — `{"type": "token"}`: "Answers the API token".
+    public static let token = EngineRequest(type: "token")
+
+    /// Spec 10 §12 — `{"type": "newToken"}`: "Makes a new token, closes every LAN connection ... and answers it".
+    public static let newToken = EngineRequest(type: "newToken", fields: ["source": .string(AppSource.ui.rawValue)])
+
     private static func encoded(_ command: Command) -> JSONValue {
         // A command is plain data and always encodes; null would be refused by the engine as malformed, never run.
         (try? JSONCoding.encode(command)) ?? .null

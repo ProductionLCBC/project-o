@@ -89,9 +89,11 @@ public enum EditWording {
         "conflict": .rejectedConflict, "notInV1": .rejectedNotInV1, "noTrash": .rejectedNoTrash, "diskFull": .rejectedDiskFull,
         "noPasscode": .rejectedNoPasscode, "keychain": .rejectedKeychain, "unreadable": .rejectedUnreadable, "unsupported": .rejectedUnsupported,
         "changed": .rejectedChanged, "notListed": .rejectedNotListed,
+        // Spec 10 §12 — the lock's requests (Area 18).
+        "badPasscode": .rejectedBadPasscode, "tooManyAttempts": .rejectedTooManyAttempts, "notAdmin": .rejectedNotAdmin,
     ]
 
-    /// The codes the app has a sentence for: every one of Spec 5 §6 and Spec 8 §7.
+    /// The codes the app has a sentence for: every one of Spec 5 §6, Spec 8 §7 and Spec 10 §12.
     public static var rejectionCodes: [String] { rejections.keys.sorted() }
 
     /// "Rejections come back as a short message in plain words beside what
