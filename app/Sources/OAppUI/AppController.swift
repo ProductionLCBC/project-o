@@ -58,6 +58,11 @@ final class AppController {
         // Spec 10 §11 — the ways into Settings beside the app menu (Area 17).
         windowController.regions.topBar.onRestartTag = { [weak self] in self?.showSettings(page: .outputs) }
         SettingsEntry.open = { [weak self] page in self?.showSettings(page: page) }
+        SettingsEntry.restoreSnapshot = { [weak self] in self?.windowController.regions.restoreSnapshot() }
+        SettingsEntry.revealSnapshots = { [weak self] in
+            guard let machine = self?.windowController.regions.machineRoot else { return }
+            NSWorkspace.shared.activateFileViewerSelecting([machine.appendingPathComponent("snapshots")])
+        }
         SettingsEntry.confirm = { [weak self] applied in self?.confirmOutput(applied) }
         windowController.regions.keys.onApplied = { [weak self] applied in self?.confirmOutput(applied) }
         SettingsEntry.bind = { [weak self] command in

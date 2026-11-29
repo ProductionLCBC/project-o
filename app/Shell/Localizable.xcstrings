@@ -14521,6 +14521,30 @@
         }
       }
     },
+    "settings.apiToken" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API token"
+          }
+        }
+      }
+    },
+    "settings.ask" : {
+      "comment" : "A drop channel: the pool asks each time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask"
+          }
+        }
+      }
+    },
     "settings.audioTransition" : {
       "comment" : "A tracking switch.",
       "extractionState" : "manual",
@@ -14553,6 +14577,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "settings.channelChoice" : {
+      "comment" : "A channel in a picker: its number and label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %@"
+          }
+        }
+      }
+    },
+    "settings.channels" : {
+      "comment" : "A field label: the device channels an audio output plays on, from 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channels"
           }
         }
       }
@@ -14593,6 +14641,18 @@
         }
       }
     },
+    "settings.copy" : {
+      "comment" : "Copies the API token.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
     "settings.decoderCap" : {
       "comment" : "A field label.",
       "extractionState" : "manual",
@@ -14613,6 +14673,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Default import folder"
+          }
+        }
+      }
+    },
+    "settings.defaultStack" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default stack"
           }
         }
       }
@@ -14641,6 +14713,54 @@
         }
       }
     },
+    "settings.displayMode" : {
+      "comment" : "Under a display output's format.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The screen’s current mode; macOS Displays settings change it."
+          }
+        }
+      }
+    },
+    "settings.dropAudio" : {
+      "comment" : "A drop channel's kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        }
+      }
+    },
+    "settings.dropImage" : {
+      "comment" : "A drop channel's kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        }
+      }
+    },
+    "settings.dropVideo" : {
+      "comment" : "A drop channel's kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        }
+      }
+    },
     "settings.editInStackEditor" : {
       "comment" : "Opens edit mode’s stack editor on this output, where its default stack and transitions are edited.",
       "extractionState" : "manual",
@@ -14649,6 +14769,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit in Stack Editor"
+          }
+        }
+      }
+    },
+    "settings.export" : {
+      "comment" : "Writes the key bindings to a file.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export…"
+          }
+        }
+      }
+    },
+    "settings.fallback" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallback device"
           }
         }
       }
@@ -14677,6 +14821,18 @@
         }
       }
     },
+    "settings.format" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format"
+          }
+        }
+      }
+    },
     "settings.gain" : {
       "comment" : "A tracking switch.",
       "extractionState" : "manual",
@@ -14689,6 +14845,42 @@
         }
       }
     },
+    "settings.genlock" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genlock"
+          }
+        }
+      }
+    },
+    "settings.genlockFreeRun" : {
+      "comment" : "Genlock off: the card's own clock.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free run"
+          }
+        }
+      }
+    },
+    "settings.genlockReference" : {
+      "comment" : "Genlock to the house reference.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reference"
+          }
+        }
+      }
+    },
     "settings.grade" : {
       "comment" : "A tracking switch.",
       "extractionState" : "manual",
@@ -14697,6 +14889,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grade"
+          }
+        }
+      }
+    },
+    "settings.import" : {
+      "comment" : "Replaces the key bindings with a file's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import…"
+          }
+        }
+      }
+    },
+    "settings.kind" : {
+      "comment" : "A field label: an audio output's kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind"
+          }
+        }
+      }
+    },
+    "settings.kindDevice" : {
+      "comment" : "An audio output that plays to an audio device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
+          }
+        }
+      }
+    },
+    "settings.kindEmbedded" : {
+      "comment" : "An audio output that is an SDI output's embedded audio.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDI output’s audio"
+          }
+        }
+      }
+    },
+    "settings.lan" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LAN listener"
+          }
+        }
+      }
+    },
+    "settings.lanState" : {
+      "comment" : "The LAN listener's state (open, closed or waiting) and its clients.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld client connected · %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clients connected · %@"
+                }
+              }
+            }
           }
         }
       }
@@ -14737,6 +15013,18 @@
         }
       }
     },
+    "settings.loginItems" : {
+      "comment" : "Opens System Settings' Login Items.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login Items in System Settings…"
+          }
+        }
+      }
+    },
     "settings.mediaRoot" : {
       "comment" : "A field label.",
       "extractionState" : "manual",
@@ -14761,6 +15049,30 @@
         }
       }
     },
+    "settings.newBinding" : {
+      "comment" : "Adds a key binding row, its key recorded next.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Binding"
+          }
+        }
+      }
+    },
+    "settings.newToken" : {
+      "comment" : "Makes a new API token.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Token…"
+          }
+        }
+      }
+    },
     "settings.noOutputs" : {
       "comment" : "The Outputs page when the machine has none.",
       "extractionState" : "manual",
@@ -14773,6 +15085,18 @@
         }
       }
     },
+    "settings.none" : {
+      "comment" : "No macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
     "settings.notChanged" : {
       "comment" : "Beside a control whose edit the engine refused without a reason.",
       "extractionState" : "manual",
@@ -14781,6 +15105,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not changed"
+          }
+        }
+      }
+    },
+    "settings.off" : {
+      "comment" : "One of a switch's two options.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "settings.on" : {
+      "comment" : "One of a switch's two options.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
+    "settings.openAtLogin" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open at login"
           }
         }
       }
@@ -14805,6 +15165,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSC in port"
+          }
+        }
+      }
+    },
+    "settings.oscTargets" : {
+      "comment" : "A field label: where OSC feedback goes, as host:port, one per line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSC out targets"
           }
         }
       }
@@ -14985,6 +15357,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Popup slots"
+          }
+        }
+      }
+    },
+    "settings.pressKey" : {
+      "comment" : "The key recorder listening, with the seconds left.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press a key… %lld"
           }
         }
       }
@@ -15457,6 +15841,30 @@
         }
       }
     },
+    "settings.renumber" : {
+      "comment" : "A button that gives an output or an audio output another number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renumber…"
+          }
+        }
+      }
+    },
+    "settings.renumberTo" : {
+      "comment" : "The field of the renumber popover.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New number"
+          }
+        }
+      }
+    },
     "settings.restoreLastState" : {
       "comment" : "A switch.",
       "extractionState" : "manual",
@@ -15469,6 +15877,54 @@
         }
       }
     },
+    "settings.restoreSnapshot" : {
+      "comment" : "A button on the Startup and backup page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore a Snapshot…"
+          }
+        }
+      }
+    },
+    "settings.revealSnapshots" : {
+      "comment" : "A button on the Startup and backup page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reveal Snapshots in Finder"
+          }
+        }
+      }
+    },
+    "settings.section.dropChannels" : {
+      "comment" : "A section of the Media page: the channel a pool item goes to, per kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop channels"
+          }
+        }
+      }
+    },
+    "settings.section.stackEditor" : {
+      "comment" : "A section of an output: its default stack and transitions, read-only here.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the stack editor"
+          }
+        }
+      }
+    },
     "settings.setPasscode" : {
       "comment" : "A button, disabled until the operator lock comes.",
       "extractionState" : "manual",
@@ -15477,6 +15933,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set Passcode…"
+          }
+        }
+      }
+    },
+    "settings.show" : {
+      "comment" : "Shows the API token.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show"
+          }
+        }
+      }
+    },
+    "settings.shutdownMacro" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shutdown macro"
           }
         }
       }
@@ -15501,6 +15981,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "At launch and each service, kept by the fixed rule"
+          }
+        }
+      }
+    },
+    "settings.startupMacro" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startup macro"
+          }
+        }
+      }
+    },
+    "settings.takeSnapshot" : {
+      "comment" : "A button on the Startup and backup page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a Snapshot Now"
           }
         }
       }
@@ -15565,6 +16069,18 @@
         }
       }
     },
+    "settings.tokenLater" : {
+      "comment" : "Why the token's buttons are disabled.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The API token’s controls come with the operator lock, in a later build."
+          }
+        }
+      }
+    },
     "settings.transition" : {
       "comment" : "A tracking switch.",
       "extractionState" : "manual",
@@ -15573,6 +16089,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transition"
+          }
+        }
+      }
+    },
+    "settings.transitions" : {
+      "comment" : "A field label: the output's switch and blackout transitions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch · Blackout"
           }
         }
       }
