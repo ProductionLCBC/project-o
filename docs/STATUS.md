@@ -22,81 +22,55 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 4 | Engine spike (`engine/`): headless OEngine over OSC, two channels, two stacks, three hours clean | `specs/4-render-pipeline.md` §15 | merged | Adam's `approved` on 2026-10-31; `area/spike` merged (e735052); the soak fixes (2074bd6) and the §13 memory breakdown (87011b2) merged on his `approved`. Every display-side criterion of §15 held at the soak of 2026-11-02; the DeckLink criteria wait for the bench run with a card, which Adam has deferred to a window he sets aside. The display-only soak of 2026-11-16, the first of everything merged since, holds the display, GPU, audio and watchdog lines and fails late text and the two memory lines, both fixed on `main` since Area 14. |
 | 5 | Render pipeline, the rest: 1080i weave, text cache, thumbnails, multiviewer, measurement | `specs/4-render-pipeline.md` | merged | Adam's `approved` on 2026-11-03 with every recommendation taken; Spec 4 §2, §10, §13, Spec 2 §6 and Spec 1 §5 corrected (e8e1e3f); `area/render` merged into `main` with `--no-ff` (5b3f6ed), branch and worktree removed, task `shipped`. The weave's capture-rig check (§16) joins the bench run. |
 | 6 | Stacks and presets: slots, boxes, text styles, resolution order, blackout and mute, offset +1 | `specs/6-presets-and-text.md` | merged | Adam's `approved` on 2026-11-11 as built, with every reading in the brief and its recommended answers; the Spec 3 §6 correction and ADR 0008's acceptance on the branch (85b4e88), `area/presets` merged into `main` with `--no-ff` (af3c948), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Spec 1 §2's `weight` went into Area 11's block. |
-| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | in progress | In progress on `area/sinks` since 2026-11-22, as bench verification and fixes (Adam's answer of 2026-11-04). That day a DeckLink SDI 4K went into the bench Mac with its SDI output cabled to its input, and a loopback test passed in every mode tried; its block in `docs/build-order.md` was written from that test and Adam said go the same day, taking every recommendation. **Paused on 2026-11-22** while Adam moves the card's chassis; it resumes when he has reconnected it. On the branch (fb607d1, pushed): three of the loopback's faults fixed with tests, the frame stamp, `oengine capture`, the bench machine root and `soak.sh --capture`. The first ten-minute run with capture, at 1080p60, passed A/V and failed frame accuracy, and found a fifth and a sixth fault in the engine, not yet fixed. The sinks, the encode pass and the switch and blackout mixes are on `main` since Area 4, the weave since Area 5, the embedded audio feed since Area 16. Area 17's branch touches the same files (the encode pass, the DeckLink sink, the frame plan, the engine process), additively; whichever merges second rebases. |
+| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | in progress | In progress on `area/sinks` since 2026-11-22, as bench verification and fixes (Adam's answer of 2026-11-04). That day a DeckLink SDI 4K went into the bench Mac with its SDI output cabled to its input, and a loopback test passed in every mode tried; its block in `docs/build-order.md` was written from that test and Adam said go the same day, taking every recommendation. **Paused on 2026-11-22** while Adam moves the card's chassis; it resumes when he has reconnected it. On the branch (fb607d1, pushed): three of the loopback's faults fixed with tests, the frame stamp, `oengine capture`, the bench machine root and `soak.sh --capture`. The first ten-minute run with capture, at 1080p60, passed A/V and failed frame accuracy, and found a fifth and a sixth fault in the engine, not yet fixed. The sinks, the encode pass and the switch and blackout mixes are on `main` since Area 4, the weave since Area 5, the embedded audio feed since Area 16. Area 17, merged on 2026-11-29, touched the same files (the encode pass, the DeckLink sink, the frame plan, the engine process), additively, so `area/sinks` rebases on `main` when it resumes. |
 | 8 | Media pool: hash IDs, index, import by copy, poster frames, missing state | `specs/8-media-pool.md` | merged | Adam's `approved` on 2026-11-14 as built, with every reading in the brief and its recommended answers, and no spec correction proposed; `area/media` merged into `main` with `--no-ff` (2c1b3d6), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 9 | Cues, lists and playlists: write/clear/hold, Go and Time triggers, sections, linked items, live pointer, next | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief and its recommended answers; `area/playlists` merged into `main` with `--no-ff` (af2209e), with its Spec 1 §4, §5 and Spec 5 §2, §4 corrections (e538f2b); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. The gaps it named are accepted: a folder operation that fails on disk is only logged, and Area 12 takes the kept copies when it restores the last state. |
 | 10 | Text editor: whole-list text document with cue breaks | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, given once pasted cues were named by their text (G-53), with the brief's recommended answers (its readings as built, Find in the text editor waiting for v1.5, G-54); every spec correction (G-46 to G-54, with Spec 10 §4 and §8) went on the branch before its code; `area/text` merged into `main` with `--no-ff` (6a47cc8), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 11 | Variables: Time, Date, Timer and Popup slots, captions over OSC | `specs/6-presets-and-text.md` | merged | Adam's `approved` on 2026-11-11 as built, with every reading in the brief and its recommended answers, and no spec correction proposed; `area/variables` merged into `main` with `--no-ff` (d4333fa), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Labeled slots, which Adam asked for at Area 17's second stop, are a proposed spec change (Needs Adam). |
+| 11 | Variables: Time, Date, Timer and Popup slots, captions over OSC | `specs/6-presets-and-text.md` | merged | Adam's `approved` on 2026-11-11 as built, with every reading in the brief and its recommended answers, and no spec correction proposed; `area/variables` merged into `main` with `--no-ff` (d4333fa), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Labeled slots came with Area 17 (Spec 1 §3, Spec 6 §6–§7, as corrected 2026-11-29). |
 | 12 | Log and saving: command log with sources, continuous save, launch snapshots | `specs/9-log-and-saving.md` | merged | Adam's `approved` on 2026-11-15 as built, with every reading in the brief and its recommended answers; the Spec 9 §6 and §10 correction applied on the branch (7dbdf7d), `area/saving` merged into `main` with `--no-ff` (327454f), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 13 | Show-mode UI (`app/`): three columns, grid, strip, preview and multiviewer, tabs, top bar, keyboard | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-18 as built, with every reading in the brief and its recommended answers; the Spec 10 §14, §15 and §18 corrections applied on the branch (51abfca), `area/show` merged into `main` with `--no-ff` (02bff6f), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. He went over the app himself that day and found it generally ok, with problems pausing and seeking to track down later (Needs Adam, Decisions). The last stage's checks on a screen and the system's accessibility audit are still owed; Adam lifted his pause on display tests on 2026-11-18, in the Area 14 session, and neither has been run yet. Settings… and Bind a Key… are built on `area/settings` (Area 17); Lock Station and the lock tag wait for Area 18, each there and disabled. |
+| 13 | Show-mode UI (`app/`): three columns, grid, strip, preview and multiviewer, tabs, top bar, keyboard | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-18 as built, with every reading in the brief and its recommended answers; the Spec 10 §14, §15 and §18 corrections applied on the branch (51abfca), `area/show` merged into `main` with `--no-ff` (02bff6f), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. He went over the app himself that day and found it generally ok, with problems pausing and seeking to track down later (Needs Adam, Decisions). The last stage's checks on a screen and the system's accessibility audit are still owed; Adam lifted his pause on display tests on 2026-11-18, in the Area 14 session, and neither has been run yet. Settings… and Bind a Key… are on `main` since Area 17; Lock Station and the lock tag wait for Area 18, each there and disabled. |
 | 14 | Edit mode, minimal: the Cues page with the inspector and palette, stack editor, channel sheet, preset editor with text styles, small editors for grades, transitions, audio transitions and macros; the render and uses queries | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, with a twenty-minute soak of ef279ac accepted in place of a green three-hour run; every spec correction (G-8 to G-45, Specs 3, 4 and 9, American spelling) went on the branch before its code; `area/edit` merged into `main` with `--no-ff` (a08c5d2), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 15 | Macros, basic: command lists without guards, the clears tab | `specs/2-commands.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief; `area/macros` merged into `main` with `--no-ff` (8ae03ef), with its Spec 2 §3, §5, §6, §9 and Spec 1 §2 corrections (1894f17); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 16 | Audio, basic: routing to numbered outputs, gain | `specs/4-render-pipeline.md` §11 | merged | Adam's `approved` on 2026-11-04 with every reading as built; `area/audio` merged into `main` with `--no-ff` (89641e9), branch and worktree removed, task `shipped`. The hardware path (a real device unplugged, a card) waits for the bench. |
-| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | brief waiting for approval | In review on `area/settings` (e8fc7a5, pushed; `swift test` green there, CI green) since 2026-11-28, built tests first in two stages with a stop for review after each, both answered by Adam, the specs corrected on his answers before the code (0a4456d). After his try of 2026-11-29 the Settings window was fixed (a584637) and a binding's command is picked in the command browser (00a6ad0); his answers to the brief that day are built: labeled timer and popup slots, the windows moving only on Keep, the master clock in Spec 4 §2 (795f591 to e8fc7a5). It waits for his `approved`; the soak is owed in a graphics fix session he is planning, after the merge on his answer. |
-| 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | not started | Spec 10 accepted 2026-11-08, its prompt block in `docs/build-order.md`, to start after Area 17 is merged and after the bench run unless Adam lifts the gate for it. Keeping the edit that turns the lock on off the undo stack (Spec 5 §8) is its work: Area 12's stack takes every applied edit. Area 19 keeps only the token's Keychain item, behind its seam (`SecretStore`), and answers `passcode`, `unlock`, `resetPasscode`, `token` and `newToken` with `notInV1` until then; `newToken` has to close every LAN connection. Area 17 refuses `operatorLock.enabled` with `notInV1` and shows the lock's controls and the Network page's token row disabled until this area. |
-| 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) are built on `area/settings`. |
+| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Owed: the soak, in a graphics fix session Adam is planning; the black box's launch-only sinks, with Area 7. |
+| 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | not started | Spec 10 accepted 2026-11-08, its prompt block in `docs/build-order.md`, to start after the bench run unless Adam lifts the gate for it; Area 17, which it follows, merged on 2026-11-29. Keeping the edit that turns the lock on off the undo stack (Spec 5 §8) is its work: Area 12's stack takes every applied edit. Area 19 keeps only the token's Keychain item, behind its seam (`SecretStore`), and answers `passcode`, `unlock`, `resetPasscode`, `token` and `newToken` with `notInV1` until then; `newToken` has to close every LAN connection. Area 17 refuses `operatorLock.enabled` with `notInV1` and shows the lock's controls and the Network page's token row disabled until this area. |
+| 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution conventions | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**Area 17, settings, is in review on `area/settings`** (e8fc7a5, pushed; `swift test` green
-there, CI green): its brief is the final message of its session and waits for Adam's
-`approved`. Adam lifted the bench-run gate for it on 2026-11-28 (207f338), and the specs
-were corrected on his answers to its plan before any code (0a4456d: Spec 1 §3, Spec 4 §2
-and §10, Spec 5 §1, §2 and §6, Spec 10 §3, §4, §7, §8, §9 and §11, the machine schema).
-The engine side: the edits of outputs, audio outputs, key bindings and the machine
-settings, with their checks and inverses; outputs added, remade, renumbered and removed
-between ticks; an edit that needs another tick saved and reported as a restart waiting;
-no outputs ticking at 60 Hz; a display sized from its screen's mode; the color range for
-both kinds of output; audio outputs re-slotted while they play; every setting taken at
-once, the LAN listener, Bonjour, the media root and the fallback font included; the
-DeckLink master clock taken back after a remake. A hands-on check on the external screen
-and the DeckLink loop, on Adam's go, passed after one fix it found. The app side: the
-Settings window and its pages, drawn to the mockup he took
-(`nimbalyst-local/mockups/settings-window.mockup.html`) and brought up to it after his
-look at the second stop (every switch an Off/On pair, the missing controls added); §11's
-questions as sheets on that window; "Restart waiting" and Save and Restart; the 15-second
-confirmation of an output on the app's screen; Bind a Key… with the key recorder; every
-way in. His try of 2026-11-29 found the fields losing their focus and a new key binding
-removed every time: the page was drawn afresh after every change the show model reported,
-several times a second while a show runs. Fixed with tests (a584637): the page keeps its
-fields, Settings redraws only for what it shows, the recorder counts down and stops on its
-own, and on his word audio channels became a menu of the device's pairs and channels; the
-fallback font, the time zone and the OSC targets were brought to the mockup too. At his
-look that followed he asked for the macro editor's command browser in place of typing a
-binding's command, and for room for the menus to come: Spec 10 §11 corrected on his word
-(f9b264d), then New Binding… and a row's Change Command… open the browser as a sheet on
-Settings, one browser for cues, macros and keys with a scope each, and the page has a
-Keyboard section and an Other devices section for v1.5's rows (00a6ad0). His answers to the
-brief that day took every recommendation, and are built: the specs corrected first
-(795f591: labeled slots in Spec 1 §3, Spec 5 §3, Spec 6 §6–§7 and Spec 10 §7, §8 and §11;
-the master clock chosen at launch in Spec 4 §2); a timer or popup slot's label, kept in
-`machine.json` and shown beside its number, with slots added and removed at the end
-(9dc0850, a780d86), which also fixed `[Timer N]` not following a change of the timer count
-alone; the main window moving only on Keep, and Settings moving off an output's screen as
-it does (e8fc7a5). His try-out app is the worktree's build, rebuilt from e8fc7a5
-(`.claude/worktrees/area-settings/.build/xcode`), and the page renders are in the
-worktree's `.build/a17-scratch/renders/`. None of Area 17's code or spec corrections is on
-`main`. **Area 7 stays paused on `area/sinks`** (fb607d1) since 2026-11-22 while Adam moves
-the card's chassis; faults 5 and 6 and the runs at 1080p60, 1080i60 and 2160p30 wait for
-the card.
+**Area 17, settings, shipped on 2026-11-29** (94a3ffe, on `main` and pushed), on Adam's
+`approved`, given after his answers to its brief took every recommendation and what they
+asked for was built on the branch first. `main` now has the Settings window and its pages,
+with the edits of outputs, audio outputs, key bindings and the machine settings, applied
+between ticks; the confirmation of an output on the app's own screen, the windows moving
+only on Keep; Bind a Key… with the recorder and the command browser; labeled timer and
+popup slots; and fields that keep the caret while the engine talks, held so by a sweep of
+every field in the app (`TypingSweepTests`). The session's renders and scripts are in the
+main checkout's `.build/area-settings-scratch/`; his try-out app is rebuilt from `main`.
+Owed: the soak, in a graphics fix session Adam is planning; the black box's launch-only
+sinks, with Area 7. **No area is in progress but Area 7, paused on `area/sinks`** (fb607d1)
+since 2026-11-22 while Adam moves the card's chassis; faults 5 and 6 and the runs at
+1080p60, 1080i60 and 2160p30 wait for the card. Area 18, the operator lock, is next, after
+the bench run or his word to start without it.
 
 ## Needs Adam
 
 ### Briefs waiting for approval
 
-- **Area 17, settings.** The brief is the final message of the Area 17 session; the code is
-  on `area/settings` at e8fc7a5 (`swift test` and CI green). Adam answered every ask on
-  2026-11-29 with the recommendation, and what the answers asked for is built: the readings
-  as built (the table below); the main window moving only on Keep and Settings moving off
-  an output's screen as it does (e8fc7a5); labeled timer and popup slots, the specs
-  corrected first (795f591, 9dc0850, a780d86); Spec 4 §2 saying the master clock is chosen
-  at launch (795f591); the black box's launch-only sinks left for Area 7; and the merge not
-  waiting for the soak, which is owed in the graphics fix session he is planning. It waits
-  for his `approved`.
+None. Area 17's was answered with `approved` on 2026-11-29.
 
 ### Decisions
+
+- **The soak Area 17 owes.** It touched the frame path (the encode pass, the sinks, the
+  frame plan), so the definition of done wants a green soak; Adam delayed it to a graphics
+  fix session he is planning and had the merge not wait for it (2026-11-29). It runs only
+  on his word.
+
+- **The black box's sinks.** It reads the presents of the sinks made at launch, so a run
+  that remakes or adds an output doesn't count that output's frames there (the run's end
+  summary reads the current sinks). Adam's answer: fixed when Area 7 resumes on the sinks.
 
 - **Pausing and seeking in the app** (Adam's try of 2026-11-18, on `/tmp/o-try`). He had
   problems with both and said they can be tracked down later.
@@ -129,7 +103,7 @@ the card.
   alternative later: a media root anywhere, with access granted again after each update,
   or kept once builds are signed. It belongs with ADR 0007's revisit when the pilot is
   scheduled. Area 8 built the check (`MediaPlaces`, on `main`), and Area 17's
-  `edit machine mediaRoot` refuses such a root with it (on its branch).
+  `edit machine mediaRoot` refuses such a root with it.
 
 - **When the bench run happens.** Deferred by Adam on 2026-11-03 ("later") to a window he
   sets aside: the bench machine root (a copy of `tests/fixtures/spike/machine/` with the
@@ -174,7 +148,7 @@ the card.
   snapshots and logs retention no longer keeps, and a list restore writes a kept version
   under `library/versions/`. With Area 19 it also keeps `machine/.engine.lock` and
   `machine/engine.sock`, and a launch on a root without `library.json` or `machine.json`
-  writes the first-run documents there. With Area 17 (on its branch) an edit of the audio
+  writes the first-run documents there. With Area 17 an edit of the audio
   outputs writes `machine/audio-outputs.json`. Running `oengine` against
   `tests/fixtures/library-v1` therefore changes the fixture in the repository; the tests run
   on temporary copies (the harness refuses a media worker on `tests/fixtures/`), and the
@@ -202,8 +176,8 @@ the card.
   recovery, as the soak of 2026-11-02 did. The first run's stays one unexplained
   occurrence. The hand-check scripts of the Area 19 session are kept, uncommitted, in the
   main checkout's `.build/area-api-scratch/` (`onscreen-audio.sh`, `onscreen-relaunch.sh`,
-  `onscreen-released.sh`, `onscreen-soak-smoke.sh`); Area 17's are in its worktree's
-  `.build/a17-scratch/`.
+  `onscreen-released.sh`, `onscreen-soak-smoke.sh`); Area 17's are in the main
+  checkout's `.build/area-settings-scratch/`.
 - **GPU time on the dev Mac while it is in use.** On the evening of 2026-11-16 every
   on-screen run read a GPU time several times that morning's on the same scenario, near a
   whole tick at its worst, and so did runs with no window on a screen (`--released`). The
@@ -240,8 +214,7 @@ the card.
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Debug -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (Area 10's on 2026-11-28); while Area 17 is in review, his
-  try-out of Settings is the same build in its worktree's `.build/xcode`. A debug engine
+  rebuilt after each merge (Area 17's on 2026-11-29). A debug engine
   misses frames under his 1080p backgrounds, so the app carries the release engine and no
   performance reading is taken from a debug one.
 - **UI tests on this Mac** need two commands only Adam can give, once:
@@ -265,7 +238,7 @@ the card.
 - **The Build tracker mirrors `docs/build-order.md`** (5291cef, 2026-11-08): every task
   whose area has a block holds the common preamble and that block verbatim, with its
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
-  2026-11-28, each with its merge commit linked; Area 17's is `in review` and Area 7's
+  2026-11-28 and Area 17 since 2026-11-29, each with its merge commit linked; Area 7's is
   `in progress`.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
@@ -294,43 +267,42 @@ the card.
 
 ### Spec interpretations made so far
 
-Area 17's are below: those in its brief Adam took as built on 2026-11-29; the last three, from the changes his answers asked for, wait for him with its `approved`. Its plan's readings were answered
-in his form of 2026-11-28 and are in the specs' text since 0a4456d, on its branch. Area 10's,
-approved on 2026-11-28 with its brief's recommended answers, are on this page as it stood
-at 0576844, and its stops' and its review's answers in Spec 11 §14 (G-46 to G-54). Area
-14's, approved on 2026-11-28, are on this page as it stood at 2f926fb, and Area 13's at
-6fb5205. Earlier areas' readings were approved with their briefs and are in the specs'
-text, the briefs, or this page as it stood before: Area 19's at 8a82ec6, Area 12's at
-f60a952, Area 8's at a8e741b, Area 11's at 4096ede, Area 6's at a77bf69, Area 9's at
-f4b43ac, Area 15's on 2026-11-10, Area 16's on 2026-11-04, Area 5's on 2026-11-03, and
-Area 4's in 7032182.
+None wait for Adam. Area 17's were answered with its `approved` on 2026-11-29; they are
+below. Its plan's readings, answered in his form of 2026-11-28, and his answers at its
+review are in the specs' text (0a4456d, f9b264d, 795f591). Area 10's, approved on
+2026-11-28, are on this page as it stood at 0576844, and its answers in Spec 11 §14 (G-46
+to G-54); Area 14's at 2f926fb, and Area 13's at 6fb5205. Earlier areas' readings were
+approved with their briefs and are in the specs' text, the briefs, or this page as it
+stood before: Area 19's at 8a82ec6, Area 12's at f60a952, Area 8's at a8e741b, Area 11's
+at 4096ede, Area 6's at a77bf69, Area 9's at f4b43ac, Area 15's on 2026-11-10, Area 16's on
+2026-11-04, Area 5's on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
-| Spec 5 §4, Spec 1 §3, an output moved to the other kind of device | How a screen output becomes a card output, or back | One group of edits: the device emptied, the kind set, the new device named; each step passes the checks, and the output keeps its number and live stack (Area 17) | A verb of its own that sets the kind from the device it names |
-| Spec 5 §6, Spec 4 §2, "never leaves the outputs as no tick could pace them" | Which edits are checked | Only an edit that changes a rate: a format, a new output, a deletion. On a machine already in two families, as the fixture library is, a label still changes, but a new output is refused (Area 17) | Every output edit, which would freeze such a machine's outputs until fixed by hand in `outputs.json` |
-| Spec 5 §6, an audio output | A device channel named twice in one audio output | Refused as `duplicate` (Area 17) | `badValue` |
-| Spec 10 §11, an import of the key table | Other devices' rows (MIDI, Stream Deck) and the scheduler's | Taken as data, unchecked, so an exported table comes back whole; written into §11's correction on the branch (Area 17) | Checked, the whole import refused if one fails |
-| Spec 10 §3, the `engine` topic's `oscAt` | How finely it tells the time | The wall-clock time of the last OSC command, to the minute, sent at most once a minute while OSC keeps arriving (Area 17) | To the second |
-| Spec 4 §10, the color range | The codes a full-range DeckLink output writes; what limited does to a display | Full writes 4 to 1019 in v210, clear of the codes SDI reserves; limited writes 64 to 940 on both kinds, so a limited display looks washed out unless what it feeds expects video levels (Area 17) | Full as 0 to 1023 |
-| Spec 4 §11, a sound moved to a new mix graph | Its sync offset (the output's delay) | Taken up at its media time on a 20 ms ramp, without the delay applied a second time; a device whose outputs didn't change keeps its graph and its sound (Area 17) | The delay applied again, which repeats that much sound |
-| Spec 10 §4, Reset Layout | The outputs kept with Keep (`keptOutputs` in `view.json`) | Kept, as the dismissed restore banner is (Area 17) | Cleared, so each such screen asks again |
-| Spec 4 §2, the master clock | A DeckLink output added while running | It runs on the display's clock until the next start, since the clock is chosen at launch; a remade DeckLink sink takes the card's clock back at the same rate (Area 17; Spec 4 §2 now says so, 795f591) | The card's clock adopted when the first DeckLink output arrives |
-| Spec 1 §3 as corrected 2026-11-29, how slots are written | Whether unlabeled slots are written as the list | As the count while no slot has a label, so an older machine root and first run's file round-trip unchanged; as the list, each `{label}`, once one has (Area 17) | Always the list |
-| Spec 10 §7 as corrected 2026-11-29, a slot's label in the Popups tab | Where it shows | On a line of its own above the slot's row, the row as it was (Area 17) | Beside the number in the row, narrowing the text and the draft field |
-| Spec 10 §4 and §11, the windows and an edit's result | Whether a window may move before the result of an edit the app sent comes back | Neither window moves while an edit sent from Settings or the command bar waits for its result, so the catalog's news of an output on the app's screen can't move the window before the confirmation shows (Area 17) | Moving at once, which can leave the confirmation unshown |
+| Spec 5 §4, Spec 1 §3, an output moved to the other kind of device | How a screen output becomes a card output, or back | One group of edits: the device emptied, the kind set, the new device named; each step passes the checks, and the output keeps its number and live stack (Area 17, approved 2026-11-29) | A verb of its own that sets the kind from the device it names |
+| Spec 5 §6, Spec 4 §2, "never leaves the outputs as no tick could pace them" | Which edits are checked | Only an edit that changes a rate: a format, a new output, a deletion. On a machine already in two families, as the fixture library is, a label still changes, but a new output is refused (Area 17, approved 2026-11-29) | Every output edit, which would freeze such a machine's outputs until fixed by hand in `outputs.json` |
+| Spec 5 §6, an audio output | A device channel named twice in one audio output | Refused as `duplicate` (Area 17, approved 2026-11-29) | `badValue` |
+| Spec 10 §11, an import of the key table | Other devices' rows (MIDI, Stream Deck) and the scheduler's | Taken as data, unchecked, so an exported table comes back whole; written into §11's correction (Area 17, approved 2026-11-29) | Checked, the whole import refused if one fails |
+| Spec 10 §3, the `engine` topic's `oscAt` | How finely it tells the time | The wall-clock time of the last OSC command, to the minute, sent at most once a minute while OSC keeps arriving (Area 17, approved 2026-11-29) | To the second |
+| Spec 4 §10, the color range | The codes a full-range DeckLink output writes; what limited does to a display | Full writes 4 to 1019 in v210, clear of the codes SDI reserves; limited writes 64 to 940 on both kinds, so a limited display looks washed out unless what it feeds expects video levels (Area 17, approved 2026-11-29) | Full as 0 to 1023 |
+| Spec 4 §11, a sound moved to a new mix graph | Its sync offset (the output's delay) | Taken up at its media time on a 20 ms ramp, without the delay applied a second time; a device whose outputs didn't change keeps its graph and its sound (Area 17, approved 2026-11-29) | The delay applied again, which repeats that much sound |
+| Spec 10 §4, Reset Layout | The outputs kept with Keep (`keptOutputs` in `view.json`) | Kept, as the dismissed restore banner is (Area 17, approved 2026-11-29) | Cleared, so each such screen asks again |
+| Spec 4 §2, the master clock | A DeckLink output added while running | It runs on the display's clock until the next start, since the clock is chosen at launch; a remade DeckLink sink takes the card's clock back at the same rate (Area 17, approved 2026-11-29; Spec 4 §2 says so, 795f591) | The card's clock adopted when the first DeckLink output arrives |
+| Spec 1 §3 as corrected 2026-11-29, how slots are written | Whether unlabeled slots are written as the list | As the count while no slot has a label, so an older machine root and first run's file round-trip unchanged; as the list, each `{label}`, once one has (Area 17, approved 2026-11-29) | Always the list |
+| Spec 10 §7 as corrected 2026-11-29, a slot's label in the Popups tab | Where it shows | On a line of its own above the slot's row, the row as it was (Area 17, approved 2026-11-29) | Beside the number in the row, narrowing the text and the draft field |
+| Spec 10 §4 and §11, the windows and an edit's result | Whether a window may move before the result of an edit the app sent comes back | Neither window moves while an edit sent from Settings or the command bar waits for its result, so the catalog's news of an output on the app's screen can't move the window before the confirmation shows (Area 17, approved 2026-11-29) | Moving at once, which can leave the confirmation unshown |
 
 ### Spec corrections proposed
 
-None. Both that Area 17 proposed were made on its branch on Adam's answers of 2026-11-29
-(795f591): the master clock chosen at launch (Spec 4 §2), and labeled timer and popup
-slots (Spec 1 §3, Spec 5 §3, Spec 6 §6–§7, Spec 10 §7, §8 and §11).
+None. Area 17's corrections were each made on its branch before the code they govern, on
+Adam's word: Spec 1 §3, Spec 4 §2 and §10, Spec 5 §1, §2, §3 and §6, Spec 6 §6–§7, Spec 10
+§3, §4, §7, §8, §9 and §11, and the machine schema.
 
 ## Next
 
-**Area 18 — Operator lock** (branch `area/lock`) starts after Area 17 is merged, in its own
-session, and after the bench run unless Adam lifts the gate for it as he did for Areas 13,
-14, 10 and 17. It runs from the common preamble in `docs/build-order.md` and its own block
+**Area 18 — Operator lock** (branch `area/lock`) is next, in its own session: Area 17 merged on
+2026-11-29, and it starts after the bench run unless Adam lifts the gate for it as he did
+for Areas 13, 14, 10 and 17. It runs from the common preamble in `docs/build-order.md` and its own block
 there, verbatim:
 
 ```
@@ -364,10 +336,8 @@ tag, the lock's controls on Roles and lock, and everything §12 disables. Tests 
 
 **After Area 17:**
 
-- **Area 17's merge** comes first, on Adam's `approved`, in the Area 17 session, after
-  whatever he asks built on the branch before it.
 - **Area 7** resumes on `area/sinks` in its own session when the card is reconnected; it
-  rebases on whichever of it and Area 17 merges first.
+  rebases on `main`, which holds Area 17's changes to the same files.
 - **The bench run with the card** happens whenever Adam sets a window, with the bench
   machine root copied again from the spike fixtures first. It must pass before Area 18
   starts, unless he lifts the gate for it, and before Area 7's bench verification; its
@@ -376,4 +346,4 @@ tag, the lock's controls on Roles and lock, and everything §12 disables. Tests 
   writer and changes on disk), Area 8 (the media edits and the defaults edits), Area 12
   (edit undo and redo, and the restores), Area 14 (the edits of the library's and the
   machine's objects) and Area 17 (outputs, audio outputs, key bindings and the machine
-  settings, on its branch).
+  settings).
