@@ -425,6 +425,15 @@ struct QuestionSheet: View {
     }
 }
 
+/// Spec 10 §11 — the ways into Settings beside its menu item: the top bar's
+/// "No outputs", which "opens Settings ▸ Outputs" (§8), the first window's
+/// Settings ▸ Outputs (§13), and "Restart waiting" (§8). The app controller
+/// sets it once.
+@MainActor
+enum SettingsEntry {
+    static var open: ((SettingsPage?) -> Void)?
+}
+
 /// Spec 10 §4 — "Settings opens on the main window's screen and moves the same way".
 @MainActor
 final class SettingsWindowController: NSWindowController {

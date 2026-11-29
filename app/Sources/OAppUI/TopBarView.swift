@@ -109,6 +109,8 @@ final class TopBarView: Surface {
         countdown.textColor = Palette.browsing
         countdown.alignment = .center
         note.textColor = Palette.dimText
+        // Spec 10 §8 — "With no outputs the dots' place says "No outputs" and opens Settings ▸ Outputs".
+        note.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(noteClicked)))
         remote.color = Palette.selection
         remote.setAccessibilityElement(true)
         remote.setAccessibilityRole(.image)
@@ -489,3 +491,11 @@ final class TopBarView: Surface {
     var shownOutputs: [String] { outputs.map { $0.button.accessibilityLabel() ?? "" } }
     var shownTags: [String] { tags.map { ($0 as? TagView)?.text ?? ($0 as? FlatButton)?.title ?? "" } }
 }
+extension TopBarView {
+    /// Spec 10 §8 — "No outputs ... opens Settings ▸ Outputs"; the mirrored screens' note is only said.
+    @objc func noteClicked() {
+        guard OutputsNote.make(outputs: model.store.catalog?.outputs ?? [], screensAreMirrored: Self.screensAreMirrored) == .noOutputs else { return }
+        SettingsEntry.open?(.outputs)
+    }
+}
+
