@@ -58,6 +58,7 @@ final class AppController {
         // Spec 10 §11 — the ways into Settings beside the app menu (Area 17).
         windowController.regions.topBar.onRestartTag = { [weak self] in self?.showSettings(page: .outputs) }
         SettingsEntry.open = { [weak self] page in self?.showSettings(page: page) }
+        SettingsEntry.confirm = { [weak self] applied in self?.confirmOutput(applied) }
         SettingsEntry.bind = { [weak self] command in
             self?.showSettings(page: .keyBindings)
             self?.settingsWindow?.observer.bind(command)
@@ -430,6 +431,33 @@ final class AppController {
     /// Spec 10 §11 — "Settings (⌘,) is its own window in SwiftUI"; Spec 10 §4 — "Settings opens on the main
     /// window's screen and moves the same way". One window, made on first use.
     private var settingsWindow: SettingsWindowController?
+
+    /// Spec 10 §11 — "An output on the app's own screen (S3)": an applied edit
+    /// that put an output on the screen holding the main window gets the
+    /// confirmation above the outputs there. "Without Keep within 15 seconds,
+    /// the app sends the inverses its edit's result named (§3), and the screen
+    /// comes back; if the revert is refused, because the lock came on
+    /// meanwhile, it sends `releaseScreen` instead (§9). Either way it notes
+    /// `outputConfirm` (§3)."
+    private var confirmation: OutputConfirmationPanel?
+
+    func confirmOutput(_ applied: [AppliedEdit]) {
+        guard let placed = OutputConfirmation.placed(in: applied), let screen = windowController.window.screen,
+              screen.deviceName == placed.device else { return }
+        let panel = OutputConfirmationPanel(confirmation: OutputConfirmation(output: placed.output, applied: applied, now: clock.now),
+                                            screen: screen, clock: clock) { [weak self] how, revert, note in
+            guard let self else { return }
+            self.confirmation = nil
+            if let revert {
+                self.model.settingsEdit(revert) { outcome in
+                    if outcome.kind == .rejected { self.releaseThisScreen() }
+                }
+            }
+            self.model.transmit?(.note(note, text: how == .keep ? "Output \(placed.output) kept on this screen" : "Output \(placed.output) reverted"), { _ in })
+        }
+        confirmation = panel
+        panel.show()
+    }
 
     func showSettings(page: SettingsPage? = nil) {
         let controller = settingsWindow ?? SettingsWindowController(model: model)

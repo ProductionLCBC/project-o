@@ -1480,6 +1480,9 @@ ENTRIES = [
 
     # The Settings window (Spec 10 §11, Area 17)
     ('clears.bindOneCommand', 'A key sends one command, and this clears each popup with its own', 'Why Bind a Key… is disabled on the Clear Popups tile.'),
+    ('confirm.keepScreen', 'Keep this screen as output %lld? Reverting in %lld s. Press ⌃⌥⌘⎋ at any time to take outputs off this screen.', 'The confirmation above an output put on the app’s own screen. The output, then the seconds left.'),
+    ('confirm.keep', 'Keep', 'Keeps an output on the app’s own screen.'),
+    ('confirm.revert', 'Revert', 'Puts the screen back; the default, on Return and Escape.'),
     ('top.restartWaiting', 'Restart waiting', 'A tag in the top bar while a saved output change waits for the engine to restart; it opens Settings ▸ Outputs.'),
     ('settings.title', 'Settings', "The Settings window's title."),
     ('settings.page.outputs', 'Outputs', "A page of the Settings window's sidebar."),

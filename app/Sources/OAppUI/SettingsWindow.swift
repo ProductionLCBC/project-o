@@ -88,6 +88,9 @@ final class SettingsObserver: ObservableObject {
                 } else if case .needsRestart? = question {
                     self.restartAfterSave = true
                     self.changed()
+                } else {
+                    // Spec 10 §11 — "An output on the app's own screen": the app confirms it there.
+                    SettingsEntry.confirm?(outcome.applied)
                 }
             }
         }
@@ -476,6 +479,8 @@ enum SettingsEntry {
     static var open: ((SettingsPage?) -> Void)?
     /// Spec 10 §7 — "Bind a Key… (Settings ▸ Key bindings with a new row for it)".
     static var bind: ((Command) -> Void)?
+    /// Spec 10 §11 — an applied edit from this window that may have put an output on the app's own screen.
+    static var confirm: (([AppliedEdit]) -> Void)?
 }
 
 /// Spec 10 §4 — "Settings opens on the main window's screen and moves the same way".

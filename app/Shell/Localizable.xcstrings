@@ -1597,6 +1597,30 @@
         }
       }
     },
+    "confirm.keep" : {
+      "comment" : "Keeps an output on the app’s own screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep"
+          }
+        }
+      }
+    },
+    "confirm.keepScreen" : {
+      "comment" : "The confirmation above an output put on the app’s own screen. The output, then the seconds left.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep this screen as output %lld? Reverting in %lld s. Press ⌃⌥⌘⎋ at any time to take outputs off this screen."
+          }
+        }
+      }
+    },
     "confirm.remove" : {
       "comment" : "A confirmation's button that removes an item from a playlist.",
       "extractionState" : "manual",
@@ -1713,6 +1737,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore version %1$lld of “%2$@”, kept %3$@, with %4$@?"
+          }
+        }
+      }
+    },
+    "confirm.revert" : {
+      "comment" : "Puts the screen back; the default, on Return and Escape.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revert"
           }
         }
       }

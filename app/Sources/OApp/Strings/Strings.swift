@@ -1413,6 +1413,9 @@ public enum StringKey: String, CaseIterable, Sendable {
 
     // The Settings window (Spec 10 §11, Area 17).
     case clearsBindOneCommand = "clears.bindOneCommand"
+    case confirmKeepScreen = "confirm.keepScreen"
+    case confirmKeep = "confirm.keep"
+    case confirmRevert = "confirm.revert"
     case topRestartWaiting = "top.restartWaiting"
     case settingsTitle = "settings.title"
     case settingsPageOutputs = "settings.page.outputs"
