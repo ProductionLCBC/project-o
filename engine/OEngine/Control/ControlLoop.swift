@@ -84,7 +84,38 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 5 §2 — writing, when the engine runs over roots on disk; nil for
     /// roots built in memory, whose edits are never written.
     internal(set) var documents: DocumentStore?
-    public let pacing: Pacing
+    /// Spec 4 §2 as corrected 2026-11-28 — "The tick is fixed for a run":
+    /// what each running output consumes of it, recomputed at the running
+    /// tick when an edit changes the outputs (`applyMachine`, Area 17).
+    public internal(set) var pacing: Pacing
+    /// Spec 5 §2 as corrected 2026-11-28 — the outputs the engine runs: the
+    /// documents' outputs, but for an output whose edit needs another tick,
+    /// which keeps running as it was (or, new, waits) until the next start.
+    public internal(set) var runningOutputs: [Output]
+    /// Spec 10 §3 as corrected 2026-11-28 — `restart`: "true while a saved
+    /// output edit waits for the next start because the running tick can't pace it".
+    public internal(set) var restartWaiting = false
+    /// Spec 4 §10 — the sinks as they stand, which the engine owns; nil runs no sinks (a test of the control loop alone).
+    var outputSinks: OutputSinks?
+    /// Spec 5 §2 as corrected 2026-11-28 — asked for the sinks of the outputs an edit adds or remakes, and told of
+    /// the ones it retires; the engine sets it from its `SinkFactory`.
+    var outputsChanged: ((OutputChange) -> Void)?
+    /// Told of the sinks whose grace has passed, which nothing presents through any more.
+    var sinksRetired: (([any OutputSink]) -> Void)?
+    /// What the last build changed of the running outputs, or nil.
+    public internal(set) var lastOutputChange: OutputChange?
+    /// Spec 4 §10 as corrected 2026-11-28 — "A display output's render size follows its screen's current mode": the
+    /// current mode of each screen, by device, which the process hands over when the screens change.
+    let screenLock = NSLock()
+    var pendingScreenModes: [String: VideoFormat]?
+    var screenModes: [String: VideoFormat] = [:]
+    /// Spec 4 §5 — the running outputs changed since the textures were last sized (`applyOutputs`).
+    var outputsResized = false
+    /// The machine settings the engine last applied (`applyMachine`).
+    var appliedSettings: MachineSettings
+    /// Spec 10 §11 — told of the settings an edit changed that take effect at once outside the control loop: OSC,
+    /// the LAN listener and Bonjour, the media root. The process sets it.
+    public var settingsChanged: ((MachineSettings, MachineSettings) -> Void)?
     /// Spec 4 §5 — the sizes the textures below have, as the last rebuild left them (`rebuildResources`).
     public internal(set) var geometry: MachineGeometry
     let backend: any RenderBackend
@@ -216,7 +247,7 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 6 §6 — "Timers live in the engine, outside ShowState (Spec 3 §2),
     /// and run on its monotonic clock ... Nothing about them is saved": one
     /// slot per the machine's `timers`, counting the master tick's frames.
-    public private(set) var timers: TimerBank
+    public internal(set) var timers: TimerBank
     /// Spec 6 §7 — each popup slot's pending `clearafter`: the frame it is
     /// due. Engine memory, like the timers.
     public private(set) var pendingClears: [Int: Int64] = [:]
@@ -287,6 +318,8 @@ public final class ControlLoop: @unchecked Sendable {
         self.library = library
         self.machine = machine
         self.pacing = pacing
+        self.runningOutputs = machine.outputs.filter { pacing.outputs.contains($0.number) }
+        self.appliedSettings = machine.settings
         self.geometry = MachineGeometry(library: library, machine: machine)
         self.backend = backend
         self.sources = sources
@@ -528,6 +561,13 @@ public final class ControlLoop: @unchecked Sendable {
         if let documents, documents.writeDue(library: &library, machine: &machine, now: now) {
             lastRootsChanged = true
             kept = kept.refreshed(for: model.state.pointer, library: library, machine: machine)
+        }
+        // Spec 5 §2 and Spec 4 §2 as corrected 2026-11-28 — the outputs and settings an edit changed, applied
+        // between ticks at the running tick, before the textures are sized from the outputs (Area 17).
+        applyMachine(frame: frame)
+        if let outputSinks {
+            let due = outputSinks.sweep(frame: frame)
+            if !due.isEmpty { sinksRetired?(due) }
         }
         // Spec 4 §5 and Spec 5 §2 — "A new channel or stack gets its textures before the tick that first draws
         // it": whatever this build's commands changed, the plan below names textures that exist, at their sizes.
@@ -967,7 +1007,7 @@ public final class ControlLoop: @unchecked Sendable {
         let effects = StateReplacement.effects(from: model.state, to: new)
         model.state = new
         for effect in effects { apply(effect, frame: frame) }
-        for output in machine.outputs {
+        for output in runningOutputs {
             var runtime = model.outputs[output.number] ?? OutputRuntime()
             runtime.switchRun = nil
             runtime.blackout = nil
@@ -1020,7 +1060,7 @@ public final class ControlLoop: @unchecked Sendable {
         case .blackout(let stack, _, let new, let transition):
             let object = transition.flatMap { library.transition($0) }
             let frames = object.map { pacing.frames(forMs: $0.ms) } ?? 0
-            for output in machine.outputs where (model.state.outputs[output.number] ?? output.defaultStack) == stack {
+            for output in runningOutputs where (model.state.outputs[output.number] ?? output.defaultStack) == stack {
                 var ort = model.outputs[output.number] ?? OutputRuntime()
                 let from = ort.blackout.map { $0.mix(at: frame) } ?? ort.blackoutMix
                 if frames > 0 {
@@ -1428,7 +1468,7 @@ public final class ControlLoop: @unchecked Sendable {
         // Due outputs and the stacks they consume, including the old stack of a running switch.
         var dueStacks: Set<Int> = []
         var assignedStacks: Set<Int> = []
-        for output in machine.outputs {
+        for output in runningOutputs {
             let live = model.state.outputs[output.number] ?? output.defaultStack
             assignedStacks.insert(live)
             var switching: Int?
@@ -1506,7 +1546,7 @@ public final class ControlLoop: @unchecked Sendable {
             return pass
         }
         plan.textJobs = scratch.jobs
-        for output in machine.outputs where pacing.isSinkDue(output: output.number, tick: frame) {
+        for output in runningOutputs where pacing.isSinkDue(output: output.number, tick: frame) {
             if let pass = sinkPass(output, frame: frame) { plan.sinkPasses.append(pass) }
         }
         // Spec 4 §10 — previews "at most 30 times a second": this tick's stack texture into the stack's preview texture.
@@ -2110,7 +2150,8 @@ public final class ControlLoop: @unchecked Sendable {
             mix = black
         }
         let interlaced = pacing.isInterlaced(output: output.number)
-        var encode = encodeKinds[output.number] ?? (output.kind == .sdi ? .v210 : .display10Bit)
+        // Spec 4 §10 — the encode the output's sink wants; a sink an edit made since launch is the table's (Area 17).
+        var encode = outputSinks?[output.number]?.encode ?? encodeKinds[output.number] ?? (output.kind == .sdi ? .v210 : .display10Bit)
         if interlaced, encode == .v210 { encode = .v210Interlaced }
         let firstField = interlaced && frame > 0 ? FieldSources(stack: before(live, ring)[previousSlot], second: firstFieldSecond) : nil
         return SinkPass(output: output.number, stack: ring[slot], second: second, mix: mix, encode: encode, destination: slot, firstField: firstField)

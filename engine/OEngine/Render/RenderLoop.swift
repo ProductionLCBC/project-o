@@ -38,8 +38,9 @@ public final class RenderLoop: @unchecked Sendable {
     public let sources: SourceTable
     public let metrics: MetricsRing
     public let pacing: Pacing
-    let sinks: [Int: any OutputSink]
     let picks: PickedFrames
+    /// Spec 5 §2 as corrected 2026-11-28 — the rings of the plan rendered last, handed over with it (Area 17).
+    private var currentSinks = SinkSet.empty
 
     public private(set) var lastPlan: FramePlan?
     public private(set) var pressure = PressureState()
@@ -61,12 +62,11 @@ public final class RenderLoop: @unchecked Sendable {
     /// Set while a client holds the Mach channel; with nobody listening no notice is written.
     public let auxListening = Atomic<Bool>(false)
 
-    public init(backend: any RenderBackend, planRing: PlanRing, sources: SourceTable, sinks: [Int: any OutputSink],
+    public init(backend: any RenderBackend, planRing: PlanRing, sources: SourceTable,
                 metrics: MetricsRing, pacing: Pacing, maxChannelPasses: Int = 32) {
         self.backend = backend
         self.planRing = planRing
         self.sources = sources
-        self.sinks = sinks
         self.metrics = metrics
         self.pacing = pacing
         picks = PickedFrames(capacity: maxChannelPasses * 2)
@@ -117,6 +117,7 @@ public final class RenderLoop: @unchecked Sendable {
         var plan: FramePlan
         if let fresh = planRing.take() {
             plan = fresh
+            currentSinks = planRing.currentSinks
             takenPlanFrame.store(fresh.frame, ordering: .releasing)
         } else if var previous = lastPlan {
             previous.frame = time.tick
@@ -170,7 +171,7 @@ public final class RenderLoop: @unchecked Sendable {
 
         // 4. Publish each due output's frame into its ring; the sink presents on its own cadence.
         for sink in plan.sinkPasses {
-            sinks[sink.output]?.ring.publish(CompletedFrame(tick: time.tick, stack: sink.stack, second: sink.second, mix: sink.mix,
+            currentSinks.rings[sink.output]?.publish(CompletedFrame(tick: time.tick, stack: sink.stack, second: sink.second, mix: sink.mix,
                                                              destination: sink.destination, receipt: receipt, referenceNs: time.reference.nanoseconds))
         }
 

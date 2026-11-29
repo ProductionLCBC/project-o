@@ -32,6 +32,14 @@ final class ApiStatus {
     private var remoteAt: Int64 = .min
     private var tiles: Set<String>?
     private var metricsSecond: Int64 = -1
+    /// Spec 10 §3 as corrected 2026-11-28 — `oscAt`, "when the last OSC command arrived, as an ISO 8601 time", "at
+    /// most once a minute while OSC keeps arriving": the minute it is of.
+    private var oscAt: String?
+    private let minuteFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
 
     func publish(engine: Engine, snapshot: ApiSnapshot, now: MonotonicTime) {
         let control = engine.control
@@ -76,7 +84,20 @@ final class ApiStatus {
             lastState = .null
         }
 
+        // Spec 10 §3 as corrected 2026-11-28 — `oscAt`, to the minute, so a stream of OSC changes it once a minute.
+        let oscArrived = control.lastResults.contains { $0.lines.first?.executed.source.kind == .osc }
+            || control.lastRejected.contains { $0.source.kind == .osc }
+        if oscArrived {
+            let wall = control.variables.now()
+            let minute = Date(timeIntervalSince1970: (wall.timeIntervalSince1970 / 60).rounded(.down) * 60)
+            oscAt = minuteFormatter.string(from: minute)
+        }
+        let rate = control.pacing.masterRate
         let fields: [String: JSONValue] = [
+            // Spec 10 §3 as corrected 2026-11-28 — "the tick the engine runs at, `tick` as `{num, den}`", "`restart`", "`oscAt`".
+            "tick": .object(["num": .number(Double(rate.num)), "den": .number(Double(rate.den))]),
+            "restart": .bool(control.restartWaiting),
+            "oscAt": oscAt.map(JSONValue.string) ?? .null,
             "run": .string(engine.run.uuidString.lowercased()),
             "lock": .bool(snapshot.machine.settings.operatorLock.enabled),
             // Spec 10 §12 — the passcode's Keychain item is Area 18's; until then none is set.

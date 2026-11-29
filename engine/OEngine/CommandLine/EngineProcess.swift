@@ -122,6 +122,8 @@ public final class EngineProcess: @unchecked Sendable {
     public private(set) var socket: LocalSocket?
     /// Spec 10 §2 — the LAN API's listener, when this run has one.
     public private(set) var lan: LanListener?
+    /// Spec 10 §11 — where the settings an edit changed are applied, off the control thread.
+    private let settingsQueue = DispatchQueue(label: "o.engine.settings", qos: .userInitiated)
     /// Spec 1 §8 — documents that change on disk under the engine are reloaded.
     public let watcher: DiskWatcher
     private let startedAt = MonotonicClock.now()
@@ -279,7 +281,30 @@ public final class EngineProcess: @unchecked Sendable {
         listed.deviceLister = devices
         listed.metricsSource = { [weak self] in self?.metricsSnapshot() ?? MetricsSnapshot(tickNanoseconds: listed.pacing.tickNanoseconds) }
         let outputs = displayOutputs
-        DispatchQueue.main.async { MainActor.assumeIsolated { outputs.onChange = { listed.devicesChanged() } } }
+        // Spec 4 §10 as corrected 2026-11-28 — "A display output's render size follows its screen's current mode, at
+        // launch and whenever the mode changes".
+        let control = engine.control
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                control.screensChanged(outputs.screenModes)
+                outputs.onChange = {
+                    control.screensChanged(outputs.screenModes)
+                    listed.devicesChanged()
+                }
+            }
+        }
+        // Spec 5 §2 as corrected 2026-11-28 — the outputs an edit adds, remakes or removes, made between ticks (Area 17).
+        listed.sinkFactory = ProcessSinkFactory(backend: backend, displays: displayOutputs, log: log)
+        listed.sinksInline = false
+        listed.outputsDidChange = { change, running in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { outputs.update(outputs: running, renumbered: change.renumbered, removed: change.removed) }
+            }
+        }
+        // Spec 10 §11 — the settings that take effect outside the control loop, "at once (S12)".
+        control.settingsChanged = { [weak self] old, new in
+            self?.settingsQueue.async { self?.apply(settings: new, from: old) }
+        }
         devices.watchAudio { listed.devicesChanged() }
         listed.devicesChanged()
         // Spec 10 §2 — "The engine registers a Mach service in the user's bootstrap namespace under the name `hello`
@@ -357,16 +382,47 @@ public final class EngineProcess: @unchecked Sendable {
     /// Spec 10 §2 — "opens its local socket and its LAN listener at that list's step 5": the listener starts here
     /// and opens once the token has been read, on a thread of its own, so a Keychain prompt "never holds back the
     /// outputs".
-    private func openLan() {
+    private func openLan(_ given: MachineSettings? = nil) {
         guard let wire = options.lan else {
             log.info("the LAN API is off for this run")
             return
         }
-        let settings = roots.machine.settings
+        let settings = given ?? roots.machine.settings
         let listener = LanListener(hub: engine.api, server: wire.server, secrets: wire.secrets, machine: settings.uuid,
                                    port: settings.network.apiPort, campus: settings.campusName, log: log)
         listener.start()
         lan = listener
+    }
+
+    /// Spec 10 §11 — "Each change is an edit of a machine object or the
+    /// machine settings (C1), sent when the control commits, and applies at
+    /// once (S12)": OSC rebinds its in-port and sends its feedback to the new
+    /// targets; a new API port or campus name reopens the LAN listener, which
+    /// closes the LAN connections, and registers Bonjour again under the new
+    /// name. On the settings queue. A new media root takes effect at the next
+    /// start (Area 17's stop 1: not swapped live yet), and says so.
+    func apply(settings new: MachineSettings, from old: MachineSettings) {
+        if let osc, new.network.oscInPort != old.network.oscInPort || new.network.oscOutTargets != old.network.oscOutTargets {
+            let port = options.oscPort ?? new.network.oscInPort
+            do {
+                try osc.rebind(port: UInt16(clamping: port), targets: new.network.oscOutTargets)
+                log.info("OSC: in-port \(osc.boundPort), \(new.network.oscOutTargets.count) target(s)")
+            } catch {
+                log.error("OSC could not listen on port \(port): \(error)")
+            }
+        }
+        if new.network.apiPort != old.network.apiPort || new.campusName != old.campusName, let old = lan {
+            old.stop()
+            lan = nil
+            openLan(new)
+            log.info("the LAN listener reopened on port \(new.network.apiPort) as \(new.campusName)")
+        }
+        if new.mediaRoot != old.mediaRoot {
+            log.warning("the media root is now \(new.mediaRoot); the engine reads media from it at its next start")
+        }
+        if new.fallbackFont != old.fallbackFont {
+            log.warning("the fallback font is now \(new.fallbackFont); text drawn with it changes at the engine's next start")
+        }
     }
 
     /// Spec 4 §13 — the live summary, now; empty before the black box starts.

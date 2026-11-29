@@ -38,7 +38,21 @@ public final class Engine: @unchecked Sendable {
     public let backend: any RenderBackend
     public let clock: any MasterClock
     public let fallbackClocks: [any MasterClock]
-    public let sinks: [Int: any OutputSink]
+    /// Spec 4 §10 and Spec 5 §2 as corrected 2026-11-28 — the sinks as they
+    /// stand, which an edit of the outputs changes between ticks (Area 17).
+    public let outputSinks: OutputSinks
+    /// The sinks by output number now.
+    public var sinks: [Int: any OutputSink] { outputSinks.all }
+    /// Spec 5 §2 as corrected 2026-11-28 — what makes the sink of an output an
+    /// edit adds or remakes; without one, such an output waits for the next start.
+    public var sinkFactory: (any SinkFactory)?
+    /// Whether the sinks an edit wants are made on the control thread, as the
+    /// harness's capturing sinks are; the process makes its own on `sinkQueue`.
+    public var sinksInline = true
+    /// Spec 5 §2 as corrected 2026-11-28 — told, on the control thread, of each change to the running outputs with
+    /// the outputs as they now run: the process places its display windows by it.
+    public var outputsDidChange: ((ControlLoop.OutputChange, [Output]) -> Void)?
+    let sinkQueue = DispatchQueue(label: "o.engine.sinks", qos: .userInitiated)
     public let control: ControlLoop
     public let render: RenderLoop
     public let planRing = PlanRing()
@@ -133,6 +147,7 @@ public final class Engine: @unchecked Sendable {
         self.fallbackClocks = fallbackClocks
         self.log = log
         var byOutput: [Int: any OutputSink] = [:]
+        outputSinks = OutputSinks(sinks)
         for sink in sinks {
             byOutput[sink.output] = sink
             // Spec 4 §10 — a display sink refreshes one frame behind the master tick it can name.
@@ -142,7 +157,6 @@ public final class Engine: @unchecked Sendable {
                 deckLink.referenceIsStreamTime = true
             }
         }
-        self.sinks = byOutput
         // Spec 4 §5 — "from pools sized for the current show", and an edit can add a channel to the show (Spec 5
         // §2): the tables the render thread reads without a lock are sized once, for every channel the texture table
         // could hold (five textures a channel), so a new channel never asks them to grow.
@@ -157,7 +171,8 @@ public final class Engine: @unchecked Sendable {
         control = ControlLoop(library: library, machine: machine, pacing: pacing, media: media, backend: backend,
                               sources: sources, sourceFactory: sourceFactory, posters: posters, text: text, variables: variables,
                               encodeKinds: byOutput.mapValues(\.encode), audio: audio, mediaCache: mediaCache, log: log)
-        render = RenderLoop(backend: backend, planRing: planRing, sources: sources, sinks: byOutput, metrics: metrics, pacing: pacing,
+        control.outputSinks = outputSinks
+        render = RenderLoop(backend: backend, planRing: planRing, sources: sources, metrics: metrics, pacing: pacing,
                             maxChannelPasses: channelLimit)
         // Spec 4 §3 — what the render thread has taken decides when a released source's slot is used again.
         control.planTaken = { [render] in render.lastTakenPlanFrame }
@@ -171,6 +186,7 @@ public final class Engine: @unchecked Sendable {
         // Spec 9 §7 — and the `saving` topic, "sent when a client subscribes and whenever a value changes".
         publisher.publish(current: SavingStatus().event(seq: 0))
         api.engine = self
+        attachOutputChanges()
     }
 
     /// Spec 9 §6, "Picking one" — the `versions` and `snapshots` queries,
@@ -277,7 +293,7 @@ public final class Engine: @unchecked Sendable {
 
     /// Spec 4 §3 — the finished plan handed to the render thread, and the control side's work after it.
     func publish(_ plan: FramePlan) {
-        planRing.publish(plan)
+        planRing.publish(plan, sinks: outputSinks.set)
         finishBuild()
     }
 
@@ -467,7 +483,7 @@ public final class Engine: @unchecked Sendable {
         // The first plan, so the first tick has something to render; what it
         // ran gets its feedback and its errors like any other build.
         api.buildWillStart()
-        planRing.publish(control.build(for: 0, now: clock.now()))
+        planRing.publish(control.build(for: 0, now: clock.now()), sinks: outputSinks.set)
         finishBuild()
         nextFrameToBuild.store(1, ordering: .releasing)
 
@@ -481,7 +497,7 @@ public final class Engine: @unchecked Sendable {
                     recoverIfNeeded()
                     let started = MonotonicClock.now()
                     api.buildWillStart()
-                    planRing.publish(control.build(for: frame, now: clock.now()))
+                    planRing.publish(control.build(for: frame, now: clock.now()), sinks: outputSinks.set)
                     finishBuild()
                     let took = MonotonicClock.now() - started
                     if took > pacing.tickNanoseconds {
@@ -590,7 +606,7 @@ public final class Engine: @unchecked Sendable {
             if let macro = control.machine.settings.shutdownMacro {
                 control.enqueue(CommandGroup(id: GroupID.random(), source: CommandSource(kind: .shutdown), commands: [Command.macro(macro)]))
                 api.buildWillStart()
-                planRing.publish(control.build(for: control.model.frame + 1, now: clock.now()))
+                planRing.publish(control.build(for: control.model.frame + 1, now: clock.now()), sinks: outputSinks.set)
                 finishBuild()
             }
             control.flushDocuments(now: clock.now())
