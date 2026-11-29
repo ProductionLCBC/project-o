@@ -87,6 +87,9 @@ struct LockSheetView: View {
         }
         .padding(22)
         .frame(width: 420, alignment: .leading)
+        // Spec 10 §4 — the approved palette: a panel's fill, as Settings draws its pages.
+        .background(Color(nsColor: Palette.panel))
+        .environment(\.colorScheme, .dark)
         .onAppear { DispatchQueue.main.async { focus = lock.sheet == .unlock ? .passcode : (lock.passcodeIsSet == true ? .current : .new) } }
     }
 

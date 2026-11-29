@@ -105,6 +105,12 @@ public final class StockEngine: @unchecked Sendable {
             return [result(["result": .string("ok"), "unsaved": .array([])])]
         case "releaseScreen", "retakeScreen":
             return [result(["result": .string("ok"), "outputs": .array([])])]
+        // Spec 10 §12 — the lock's requests, taken as the engine takes them when nothing refuses (Area 18); a test that
+        // wants a refusal answers it with `before`.
+        case "passcode", "unlock", "resetPasscode":
+            return [result(["result": .string("ok")])]
+        case "token", "newToken":
+            return [result(["result": .string("ok"), "token": .string("stock-engine-token")])]
         default:
             return [result(["result": .string("rejected"), "reason": .string("badValue: there is no \(type) request")])]
         }

@@ -138,20 +138,22 @@ final class EntryTests: XCTestCase {
         XCTAssertEqual(entries("Mode"), ["Show 1", "Edit 2"])
         XCTAssertEqual(entries("Help"), ["Keys /", "Release Output from This Screen \u{1B}"])
         XCTAssertEqual(bar.entries(of: "Mode").first { $0.title == "Edit" }?.isEnabled, true, "Mode ▸ Edit opens edit mode (Spec 11 §2)")
-        // Spec 10 §11 — Settings… opens the Settings window since Area 17; Lock Station waits for Area 18.
+        // Spec 10 §11 — Settings… opens the Settings window since Area 17; Spec 10 §12 — Lock Station ⌃⌘L since Area 18,
+        // disabled with the reason while no engine answers.
         XCTAssertNil(bar.entries(of: "Project O").first { $0.title == "Settings…" }?.toolTip, "Settings… is the app's own now")
-        let later = ["Lock Station"]
+        let lock = try XCTUnwrap(bar.entries(of: "Project O").first { $0.title == "Lock Station" })
+        XCTAssertEqual(lock.keyEquivalentModifierMask, [.control, .command])
+        XCTAssertFalse(lock.isEnabled)
+        XCTAssertEqual(lock.toolTip, "The engine is away.")
         for menu in bar.titles {
-            for item in bar.entries(of: menu) where later.contains(item.title) && item.submenu == nil {
-                XCTAssertFalse(item.isEnabled, "\(item.title) waits for its area")
-                XCTAssertEqual(item.toolTip, "Not in this build yet.")
-            }
+            for item in bar.entries(of: menu) { XCTAssertNotEqual(item.toolTip, "Not in this build yet.", "\(item.title) is built") }
         }
-        // Spec 10 §5, §6, §10, §14 — New Playlist, New List, Import Media…, the snapshot entries, Undo and Redo are the app's own now, and say nothing of a later build.
+        // Spec 10 §5, §6, §10, §14 — New Playlist, New List, Import Media…, the snapshot entries, Undo and Redo are the app's
+        // own now, and say nothing of a later build; Spec 10 §1 — a disabled one says why (Area 18): no engine answers here.
         for title in ["New Playlist", "New List", "Import Media…", "Take Snapshot", "Restore a Snapshot…", "Undo", "Redo"] {
             let item = (bar.entries(of: "File") + bar.entries(of: "Edit")).first { $0.title == title }
             XCTAssertNotNil(item, title)
-            XCTAssertNil(item?.toolTip, title)
+            XCTAssertTrue(item?.toolTip == nil || item?.toolTip == "The engine is away.", "\(title): \(item?.toolTip ?? "")")
         }
         // Spec 10 §9 — the keys overlay and ⌃⌥⌘⎋ are there from the keys' build; the command bar's entry follows the machine's setting.
         for item in bar.entries(of: "Help") { XCTAssertTrue(item.isEnabled, item.title) }
