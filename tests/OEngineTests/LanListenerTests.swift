@@ -173,6 +173,42 @@ final class LanListenerTests: XCTestCase {
         XCTAssertEqual(store.reads, 1)
     }
 
+    /// Spec 10 §12 — `newToken`, and Area 19's reading that "replacing it is New Token…'s job": a listener that stayed
+    /// closed because the token's item couldn't be read opens once a new token is in the Keychain, and a LAN client
+    /// signs in with it (Area 18). The listener takes its token from the engine's keeper.
+    func test_aNewTokenOpensAListenerTheKeychainKeptClosed() throws {
+        api = try ApiFixture()
+        server = FakeLanServer()
+        let settings = api.engine.engine.machine.settings
+        store = MemorySecretStore()
+        store.unreadable = "the user denied access"
+        let keeper = SecretKeeper(store: store, machine: settings.uuid, administrator: FakeAdministratorCheck(), log: api.engine.log,
+                                  iterations: HeadlessEngine.quickIterations)
+        api.engine.engine.attachSecrets(keeper)
+        keeper.start()
+        keeper.settle()
+        listener = LanListener(hub: api.hub, server: server, keeper: keeper, port: settings.network.apiPort, campus: settings.campusName,
+                               log: api.engine.log, retrySeconds: 0.1)
+        let opened = listener!
+        let renewed: @Sendable () -> Void = { opened.tokenRenewed() }
+        api.hub.tokenRenewed = renewed
+        listener.start()
+        XCTAssertTrue(waitUntil(5) { self.standing.keychainUnreadable })
+        XCTAssertEqual(server.starts, [], "no token, no listener")
+        store.unreadable = nil
+        let client = api.local()
+        let id = client.send("newToken")
+        api.tick()
+        keeper.settle()
+        api.tick()
+        let token = try XCTUnwrap(client.answer(to: id)?["token"]?.stringValue)
+        XCTAssertTrue(waitUntil(5) { self.standing.state == .open }, "the listener opens with the new token")
+        XCTAssertFalse(standing.keychainUnreadable)
+        let peer = try XCTUnwrap(server.connect())
+        peer.send(.object(["id": .number(1), "type": .string("auth"), "token": .string(token)]))
+        XCTAssertTrue(waitUntil(5) { self.standing.clients == 1 }, "and a client signs in with it")
+    }
+
     /// "a Bonjour registration ... refused while the system asks is retried",
     /// "and the `engine` topic shows the LAN as waiting meanwhile".
     func test_aRefusedRegistrationIsRetriedAndTheLanShowsWaitingMeanwhile() throws {

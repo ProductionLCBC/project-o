@@ -357,6 +357,65 @@ final class LockRequestTests: XCTestCase {
         return (object["operatorLock"] as? [String: Any])?["enabled"] as? Bool
     }
 
+    /// `machine.json` edited by hand, as a person with a text editor would: `change` gets the file's JSON.
+    func editByHand(_ change: (inout [String: Any]) -> Void) throws {
+        let url = api.disk.machineRoot.appendingPathComponent("machine.json")
+        var object = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        change(&object)
+        try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted]).write(to: url)
+    }
+
+    /// The writer's second passes and what is due is written.
+    func letTheWriterWrite() {
+        api.tick(70)
+        api.engine.waitForWrites()
+        api.tick()
+    }
+
+    // MARK: - On disk (Spec 10 §12 as corrected 2026-11-29)
+
+    /// "a hand edit of `machine.json` doesn't unlock": "the reload keeps the engine's value and writes it back, with a
+    /// log line"; and the other way, a hand edit doesn't lock a station without a passcode.
+    func test_aHandEditOfMachineJsonDoesntUnlock() throws {
+        XCTAssertEqual(setPasscode("1234"), "ok")
+        XCTAssertEqual(code(try lock()), "ok")
+        letTheWriterWrite()
+        XCTAssertEqual(try lockOnDisk(), true)
+        try editByHand { $0["operatorLock"] = ["enabled": false] }
+        api.engine.scanDisk()
+        XCTAssertTrue(isLocked, "the engine's lock stands")
+        XCTAssertTrue(api.engine.log.contains("written back"), "with a log line")
+        letTheWriterWrite()
+        XCTAssertEqual(try lockOnDisk(), true, "and is written back")
+        // A file that doesn't read while the station is locked is written over too.
+        try Data("{ \"operatorLock\": ".utf8).write(to: api.disk.machineRoot.appendingPathComponent("machine.json"))
+        api.engine.scanDisk()
+        letTheWriterWrite()
+        XCTAssertEqual(try lockOnDisk(), true)
+
+        XCTAssertEqual(code(unlock("1234")), "ok")
+        letTheWriterWrite()
+        XCTAssertEqual(try lockOnDisk(), false)
+        try editByHand { $0["operatorLock"] = ["enabled": true] }
+        api.engine.scanDisk()
+        XCTAssertFalse(isLocked, "a hand edit doesn't lock either")
+        letTheWriterWrite()
+        XCTAssertEqual(try lockOnDisk(), false)
+    }
+
+    /// Nothing else of a hand-edited `machine.json` is read while the engine runs, and the engine doesn't write over a
+    /// change that leaves the lock alone: it is read at the next launch, as before (Area 18 reading).
+    func test_aHandEditThatLeavesTheLockAloneIsLeftForTheNextLaunch() throws {
+        let campus = control.machine.settings.campusName
+        try editByHand { $0["campusName"] = "Edited by hand" }
+        api.engine.scanDisk()
+        letTheWriterWrite()
+        XCTAssertEqual(control.machine.settings.campusName, campus)
+        let data = try Data(contentsOf: api.disk.machineRoot.appendingPathComponent("machine.json"))
+        XCTAssertEqual((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["campusName"] as? String, "Edited by hand")
+        XCTAssertFalse(api.engine.log.contains("written back"))
+    }
+
     // MARK: - The token (Spec 10 §12)
 
     /// "`newToken` closes every LAN connection"; the local socket's stay, and the next LAN client signs in with the new one.

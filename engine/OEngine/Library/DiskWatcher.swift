@@ -42,7 +42,8 @@ public final class DiskWatcher: @unchecked Sendable {
         }
         self.roots = roots
         folders = [library + "/lists", machine + "/playlists", machine + "/lists-local"]
-        files = [library + "/media-index.json", machine + "/media-local.json"]
+        // Spec 10 §12 as corrected 2026-11-29 — "The engine watches `machine.json` for this while it runs".
+        files = [library + "/media-index.json", machine + "/media-local.json", machine + "/machine.json"]
         self.mediaFolders = mediaFolders
         self.onChange = onChange
         self.onMedia = onMedia
