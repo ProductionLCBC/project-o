@@ -259,6 +259,8 @@ extension ControlLoop {
         // them, and raising one adds empty slots".
         if new.timers != old.timers {
             timers.resize(to: new.timers)
+            // `[Timer N]` resolves for the slots there are now, as `[Popup N]` does below.
+            variables.update(settings: new)
             log.info("frame \(frame): \(new.timers) timer slot\(new.timers == 1 ? "" : "s")")
         }
         // Spec 10 §11 — the fallback font reaches the text cache at once; the thumbnail job's follows (`engineSettingsChanged`).

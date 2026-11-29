@@ -20,7 +20,8 @@ extension Editor {
         }
         try refuseNotInV1(parsed)
         let old = machine.settings
-        let part = try editPart(action, table: EditFields.machine, tree: encode(old), of: "the machine", owner: nil)
+        let part = try editPart(try slotsAsList(action, old: old), table: EditFields.machine, tree: slotsAsList(encode(old), old),
+                                of: "the machine", owner: nil)
         guard let inverse = part.inverse else { return (logged, nil) }
         let updated: MachineSettings = try read(part.tree, "the machine settings")
         guard updated != old else { return (logged, nil) }
@@ -45,10 +46,33 @@ extension Editor {
         }
     }
 
+    /// Spec 5 §3 as corrected 2026-11-29 — "`edit machine timers 3` keeps the
+    /// first three slots with their labels, adding empty ones to reach a
+    /// higher count": a count set on the slots, as the slots it leaves.
+    func slotsAsList(_ action: EditAction, old: MachineSettings) throws -> EditAction {
+        guard case .set(let path, let value) = action, path == "timers" || path == "popups", let count = value.intValue else { return action }
+        guard (1...16).contains(count) else { throw reject(.badValue, "\(path) is 1 to 16 slots") }
+        let slots = VariableSlot.resized(path == "timers" ? old.timerSlots : old.popupSlots, to: count)
+        return .set(path: path, value: encode(slots))
+    }
+
+    /// The settings' tree with the slots as a list, even where `machine.json` writes a count (Spec 1 §3 as corrected
+    /// 2026-11-29), so a path names a slot's label by its position.
+    func slotsAsList(_ tree: JSONValue, _ settings: MachineSettings) -> JSONValue {
+        guard var object = tree.objectValue else { return tree }
+        object["timers"] = encode(settings.timerSlots)
+        object["popups"] = encode(settings.popupSlots)
+        return .object(object)
+    }
+
     /// The settings as an edit leaves them, checked for what the table alone
     /// can't say: what this Mac allows (`MachineChecks`), and the parts that
     /// a whole record's value would otherwise change behind its path.
     func checkMachine(old: MachineSettings, _ new: MachineSettings) throws {
+        // Spec 5 §3 as corrected 2026-11-29 — "1 to 16 slots of each, else `badValue`".
+        for (name, count) in [("timer", new.timers), ("popup", new.popups)] where !(1...16).contains(count) {
+            throw reject(.badValue, "a machine has 1 to 16 \(name) slots")
+        }
         if new.network.apiToken != old.network.apiToken {
             throw reject(.readOnlyField, "the machine's network.apiToken names where the token lives and is never edited")
         }

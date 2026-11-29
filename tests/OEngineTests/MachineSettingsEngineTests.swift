@@ -70,6 +70,20 @@ final class MachineSettingsEngineTests: XCTestCase {
         XCTAssertEqual(control.timers.slots[5], .unset, "a new slot is empty")
     }
 
+    /// Spec 1 §3 as corrected 2026-11-29 — "the label only names it in the app": labeling a slot leaves a running
+    /// timer and a set popup as they are, and a slot added at the end is a slot like any other.
+    func test_aSlotsLabelLeavesItRunning() {
+        apply("timer 1 set 5:00", "timer 1 start", "popup 1 set \"Welcome\"")
+        let running = control.timers.slots[0]
+        apply("edit machine timers.0.label \"Walk-in\"", "edit machine popups.0.label \"Lobby\"")
+        XCTAssertEqual(control.timers.slots[0], running, "the timer runs on")
+        XCTAssertEqual(control.model.state.popups, [1: "Welcome"])
+        XCTAssertEqual(control.appliedSettings.timerSlots.first?.label, "Walk-in")
+        apply("edit machine insert timers 4 {\"label\": \"Offering\"}")
+        XCTAssertEqual(control.timers.count, 5)
+        XCTAssertEqual(control.variables.timerSlots, 5)
+    }
+
     /// Spec 10 §3 as corrected 2026-11-28 — the `engine` topic carries "the tick the engine runs at, `tick` as
     /// `{num, den}`; `restart`, true while a saved output edit waits for the next start ...; and `oscAt`".
     func test_theEngineTopicSaysTheTickAndARestartWaiting() throws {

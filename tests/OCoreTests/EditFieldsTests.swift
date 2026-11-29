@@ -165,9 +165,11 @@ final class EditFieldsTests: XCTestCase {
                        object(binding, in: keys).replacingOccurrences(of: "key?: string|null", with: "key: string|null")
                         .replacingOccurrences(of: "when?:", with: "when:"), "binding")
 
-        // The machine settings, a single document.
+        // The machine settings, a single document. Spec 1 §3 as corrected 2026-11-29 — "an older file's count reads as
+        // that many slots with empty labels", which the schema writes as a second type and an edit takes as Spec 5 §3 says.
         let machine = try schema("machine.schema.json")
-        XCTAssertEqual(describe(EditFields.machine), object(machine, in: machine), "machine")
+        XCTAssertEqual(describe(EditFields.machine),
+                       object(machine, in: machine).replacingOccurrences(of: "([{label: string}] | int[1,16])", with: "[{label: string}]"), "machine")
     }
 
     // MARK: - Paths

@@ -590,6 +590,9 @@ enum EditFields {
         "device": .text, "key": .optional(.text), "when": schedule, "command": .command,
     ], optional: ["key", "when"])
 
+    /// Spec 1 §3 as corrected 2026-11-29 — a timer or popup slot, "each `{label}`".
+    static let variableSlot: EditField = .record(["label": .text])
+
     /// Spec 1 §3 — the key bindings document's array.
     static let keys: EditField = .record(["bindings": .list(binding)])
 
@@ -613,8 +616,9 @@ enum EditFields {
         "thumbnailStack": .reference(.stack),
         "decoderCapDefault": .wholeChoice([2, 3]),
         "tracking": .record(["grade": .flag, "transition": .flag, "audioTransition": .flag, "gain": .flag, "chase": .flag]),
-        "timers": .whole(min: 1, max: 16),
-        "popups": .whole(min: 1, max: 16),
+        // Spec 1 §3 as corrected 2026-11-29 — the slots, each `{label}`; a count is taken as Spec 5 §3 says.
+        "timers": .list(variableSlot),
+        "popups": .list(variableSlot),
         "timeFormat": .choice(VariableFormat.times),
         "timeZone": .text,
         "startupMacro": .optional(.reference(.macro)),

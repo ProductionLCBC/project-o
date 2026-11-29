@@ -38,6 +38,12 @@ final class EditMachineTests: XCTestCase {
         assertRoundTrip(["edit machine timeZone \"America/Chicago\""])
         assertRoundTrip(["edit machine timers 8"])
         assertRoundTrip(["edit machine popups 1"])
+        // Spec 5 §3 as corrected 2026-11-29 — a slot's label, and a slot added or removed at the end.
+        assertRoundTrip(["edit machine timers.0.label \"Walk-in\""])
+        assertRoundTrip(["edit machine popups.1.label \"Captions\""])
+        assertRoundTrip(["edit machine insert timers 4 {\"label\": \"Offering\"}"])
+        assertRoundTrip(["edit machine remove timers 3"])
+        assertRoundTrip(["edit machine timers.0.label \"Walk-in\"", "edit machine timers 2", "edit machine timers 6"])
         // Tracking.
         assertRoundTrip(["edit machine tracking.grade false"])
         assertRoundTrip(["edit machine tracking.gain false"])
@@ -79,6 +85,10 @@ final class EditMachineTests: XCTestCase {
             // Spec 1 §3 and Spec 10 §11 — ranges and sets.
             ("edit machine timers 0", .badValue),
             ("edit machine popups 17", .badValue),
+            // Spec 5 §3 as corrected 2026-11-29 — "1 to 16 slots of each, else `badValue`"; a label is a string.
+            ("edit machine timers []", .badValue),
+            ("edit machine timers.0.label 5", .badValue),
+            ("edit machine timers [{\"label\": \"a\"}, {\"label\": \"b\"}, {\"label\": \"c\"}, {\"label\": \"d\"}, {\"label\": \"e\"}, {\"label\": \"f\"}, {\"label\": \"g\"}, {\"label\": \"h\"}, {\"label\": \"i\"}, {\"label\": \"j\"}, {\"label\": \"k\"}, {\"label\": \"l\"}, {\"label\": \"m\"}, {\"label\": \"n\"}, {\"label\": \"o\"}, {\"label\": \"p\"}, {\"label\": \"q\"}]", .badValue),
             ("edit machine timeFormat \"hh:mm\"", .badValue),
             ("edit machine decoderCapDefault 4", .badValue),
             ("edit machine network.oscInPort 70000", .badValue),
@@ -102,6 +112,41 @@ final class EditMachineTests: XCTestCase {
         for (text, code) in rows {
             XCTAssertEqual(edits.refuse(text)?.reason, code, text)
         }
+    }
+
+    /// Spec 1 §3 and Spec 5 §3 as corrected 2026-11-29 — labeled slots: a label names a slot in the app, a count
+    /// keeps the slots there are with their labels, and the last slot can't go.
+    func test_slotsAreLabeledAndACountKeepsTheirLabels() throws {
+        var edits = checked()
+        _ = edits.apply("edit machine timers.0.label \"Walk-in\"")
+        _ = edits.apply("edit machine timers.2.label \"Offering\"")
+        XCTAssertEqual(edits.machine.settings.timerSlots.map(\.label), ["Walk-in", "", "Offering", ""])
+        XCTAssertEqual(edits.machine.settings.timers, 4, "the count is the slots")
+        _ = edits.apply("edit machine timers 3")
+        XCTAssertEqual(edits.machine.settings.timerSlots.map(\.label), ["Walk-in", "", "Offering"], "the first three kept")
+        _ = edits.apply("edit machine timers 5")
+        XCTAssertEqual(edits.machine.settings.timerSlots.map(\.label), ["Walk-in", "", "Offering", "", ""], "empty ones added")
+        _ = edits.apply("edit machine insert popups 4 {\"label\": \"Lyrics\"}")
+        XCTAssertEqual(edits.machine.settings.popups, 5)
+        XCTAssertEqual(edits.machine.settings.popupSlots.last?.label, "Lyrics")
+        _ = edits.apply("edit machine popups 1")
+        XCTAssertEqual(edits.refuse("edit machine remove popups 0")?.reason, .badValue, "one slot at least")
+    }
+
+    /// Spec 1 §3 as corrected 2026-11-29 — "an older file's count reads as that many slots with empty labels"; slots
+    /// with no labels are written as the count, so an older machine root round-trips unchanged, and labeled ones as
+    /// the slots, each `{label}`, other keys kept.
+    func test_slotsReadAndWriteAsACountOrALabeledList() throws {
+        let uuid = JSONValue.string("7a7a0000-0000-4000-8000-000000000001")
+        let count = try JSONCoding.decode(MachineSettings.self, from: .object(["uuid": uuid, "timers": .number(3)]))
+        XCTAssertEqual(count.timerSlots, [VariableSlot(), VariableSlot(), VariableSlot()])
+        XCTAssertEqual(try JSONCoding.encode(count)["timers"], .number(3))
+        let list: JSONValue = .array([.object(["label": .string("Walk-in"), "colour": .string("red")]), .object(["label": .string("")])])
+        let labeled = try JSONCoding.decode(MachineSettings.self, from: .object(["uuid": uuid, "timers": list]))
+        XCTAssertEqual(labeled.timers, 2)
+        XCTAssertEqual(labeled.timerSlots.first?.label, "Walk-in")
+        XCTAssertEqual(try JSONCoding.encode(labeled)["timers"], list, "the slots as written, an unknown key kept")
+        XCTAssertEqual(try JSONCoding.encode(MachineSettings())["popups"], .number(4), "first run writes the count")
     }
 
     /// Spec 10 §11 as corrected 2026-11-28 — "The media root is sent as the path from the machine root, as first
