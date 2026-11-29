@@ -120,7 +120,9 @@ public final class KeysModel {
         guard let command = bar.submit() else { return }
         barRequests += 1
         let request = barRequests
+        model.editsAwaitingResult += 1
         transmit(.command(command, source: .commandbar)) { [weak self] reply in
+            self?.model.editsAwaitingResult -= 1
             if let applied = reply?.outcome?.applied, !applied.isEmpty, reply?.outcome?.kind != .rejected { self?.onApplied?(applied) }
             // Only the last command's answer is the one shown beside the bar.
             guard let self, request == self.barRequests else { return }

@@ -54,6 +54,25 @@ final class WindowPlacementTests: XCTestCase {
         XCTAssertEqual(WindowPlacement.target(window: "display:SIDE", screens: [side, builtIn, wall], outputs: ["display:SIDE", "display:WALL"]), "display:BUILTIN")
     }
 
+    /// Spec 10 §11 — "the main window moves there (§4) only on Keep, so Revert leaves it where it was", and §4 —
+    /// "Settings opens on the main window's screen and moves the same way".
+    func test_neitherWindowMovesWhileTheConfirmationWaitsAndSettingsMovesAsTheMainWindowDoes() {
+        let screens = [builtIn, side]
+        let held = WindowPlacement.moves(main: "display:SIDE", settings: "display:SIDE", screens: screens, outputs: ["display:SIDE"], holding: true)
+        XCTAssertNil(held.main, "the confirmation waits, or an edit's result does")
+        XCTAssertNil(held.settings)
+        let kept = WindowPlacement.moves(main: "display:SIDE", settings: "display:SIDE", screens: screens, outputs: ["display:SIDE"], holding: false)
+        XCTAssertEqual(kept.main, "display:BUILTIN", "Keep: the output stays, so the window goes to the free screen")
+        XCTAssertEqual(kept.settings, "display:BUILTIN")
+        let reverted = WindowPlacement.moves(main: "display:SIDE", settings: "display:SIDE", screens: screens, outputs: [], holding: false)
+        XCTAssertNil(reverted.main, "Revert: no output there, so it stays where it was")
+        let settingsOnly = WindowPlacement.moves(main: "display:BUILTIN", settings: "display:SIDE", screens: screens, outputs: ["display:SIDE"], holding: false)
+        XCTAssertNil(settingsOnly.main)
+        XCTAssertEqual(settingsOnly.settings, "display:BUILTIN", "Settings moved by hand onto an output's screen")
+        XCTAssertNil(WindowPlacement.moves(main: "display:SIDE", settings: nil, screens: screens, outputs: ["display:SIDE"], holding: false).settings,
+                     "with Settings closed, nothing of it moves")
+    }
+
     func test_whenEveryScreenIsAnOutputsItStays() {
         XCTAssertNil(WindowPlacement.target(window: "display:SIDE", screens: [builtIn, side], outputs: ["display:SIDE", "display:BUILTIN"]),
                      "if such a screen exists")

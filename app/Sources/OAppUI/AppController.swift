@@ -466,6 +466,8 @@ final class AppController {
                 }
             }
             self.model.transmit?(.note(note, text: how == .keep ? "Output \(placed.output) kept on this screen" : "Output \(placed.output) reverted"), { _ in })
+            // "the main window moves there (§4) only on Keep": now it may, and Settings with it.
+            self.placeWindowSoon()
         }
         confirmation = panel
         panel.show()
@@ -475,6 +477,12 @@ final class AppController {
         let controller = settingsWindow ?? SettingsWindowController(model: model, clock: clock)
         // Spec 10 §11 as corrected 2026-11-28 — Save and Restart "restarts the engine as Restart the engine does (§2)".
         controller.observer.restartEngine = { [weak self] in self?.supervisor?.restartEngine() }
+        if settingsWindow == nil, let window = controller.window {
+            // Spec 10 §4 — Settings "moves the same way": moved by hand onto an output's screen, it moves off it.
+            NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.placeWindowSoon() }
+            }
+        }
         settingsWindow = controller
         controller.show(on: windowController.window, page: page)
     }
@@ -523,10 +531,14 @@ final class AppController {
     /// Spec 10 §4, "One main window" — "The app opens it on a screen no
     /// output uses, and moves it to one when it ends up on an output's
     /// screen, moved by hand or by a change of screens, if such a screen
-    /// exists." A window being dragged is left alone until it is let go.
+    /// exists. Settings opens on the main window's screen and moves the same
+    /// way"; and §11 — "the main window moves there (§4) only on Keep, so
+    /// Revert leaves it where it was". A window being dragged is left alone
+    /// until it is let go; while an edit sent from Settings or the command bar
+    /// waits for its result, nothing moves, so the confirmation can show first.
     func placeWindowSoon() {
         placeTask?.cancel()
-        guard NSEvent.pressedMouseButtons == 0 else {
+        guard NSEvent.pressedMouseButtons == 0, model.editsAwaitingResult == 0 else {
             placeTask = clock.after(0.25) { [weak self] in self?.placeWindowSoon() }
             return
         }
@@ -536,8 +548,14 @@ final class AppController {
             screen.deviceName.map { WindowPlacement.Screen(name: $0, area: Double(screen.frame.width * screen.frame.height)) }
         }
         let outputs = WindowPlacement.outputScreens(store.catalog?.outputs ?? [], released: Set(releasedScreens))
-        guard let name = WindowPlacement.target(window: window.screen?.deviceName, screens: screens, outputs: outputs),
-              let screen = NSScreen.named(name) else { return }
+        let settings = settingsWindow?.window.flatMap { $0.isVisible ? $0 : nil }
+        let moves = WindowPlacement.moves(main: window.screen?.deviceName, settings: settings?.screen?.deviceName, screens: screens,
+                                          outputs: outputs, holding: confirmation != nil)
+        if let name = moves.main, let screen = NSScreen.named(name) { Self.center(window, on: screen) }
+        if let settings, let name = moves.settings, let screen = NSScreen.named(name) { Self.center(settings, on: screen) }
+    }
+
+    private static func center(_ window: NSWindow, on screen: NSScreen) {
         let room = screen.visibleFrame
         let size = NSSize(width: min(window.frame.width, room.width), height: min(window.frame.height, room.height))
         window.setFrame(NSRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2, width: size.width, height: size.height), display: true)

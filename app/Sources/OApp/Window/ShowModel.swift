@@ -40,6 +40,9 @@ public final class ShowModel {
 
     /// How a request reaches the engine: the session's `send`. Nil while no engine is connected.
     public var transmit: ((EngineRequest, @escaping (Reply?) -> Void) -> Void)?
+    /// Spec 10 §11 — edits sent from Settings or the command bar whose result hasn't come back: while any waits,
+    /// the windows aren't moved, so the confirmation of an output put on the app's own screen can show first.
+    public internal(set) var editsAwaitingResult = 0
     /// Which lists the session should hold whole (Spec 10 §3).
     public var hold: ((Set<String>) -> Void)?
     /// The system's double-click interval (Spec 10 §6).

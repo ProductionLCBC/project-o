@@ -70,6 +70,16 @@ public enum WindowPlacement {
         for screen in free where screen.area > (best?.area ?? 0) { best = screen }
         return best?.name
     }
+
+    /// Spec 10 §4 and §11 as corrected 2026-11-28 — where the main window and Settings go: "Settings opens on the
+    /// main window's screen and moves the same way", and while the confirmation of an output on the app's own screen
+    /// waits, or an edit's result that may bring one (`holding`), neither moves: "the main window moves there (§4)
+    /// only on Keep, so Revert leaves it where it was". `settings` is nil while Settings is closed.
+    public static func moves(main: String?, settings: String?, screens: [Screen], outputs: Set<String>,
+                             holding: Bool) -> (main: String?, settings: String?) {
+        guard !holding else { return (nil, nil) }
+        return (target(window: main, screens: screens, outputs: outputs), target(window: settings, screens: screens, outputs: outputs))
+    }
 }
 
 /// Spec 10 §8 — an output's details: "its device, format, reference, state,

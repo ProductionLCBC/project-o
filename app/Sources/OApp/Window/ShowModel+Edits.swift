@@ -71,7 +71,9 @@ extension ShowModel {
     @discardableResult
     public func settingsEdit(_ sending: Sending, then done: @escaping @MainActor (CommandOutcome) -> Void) -> Bool {
         guard store.cannotSend == nil, let transmit, let request = sending.request else { return false }
-        transmit(request) { reply in
+        editsAwaitingResult += 1
+        transmit(request) { [weak self] reply in
+            self?.editsAwaitingResult -= 1
             guard let outcome = reply?.outcome else { return }
             done(outcome)
         }
