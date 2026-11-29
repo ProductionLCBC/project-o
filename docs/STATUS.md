@@ -32,7 +32,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 14 | Edit mode, minimal: the Cues page with the inspector and palette, stack editor, channel sheet, preset editor with text styles, small editors for grades, transitions, audio transitions and macros; the render and uses queries | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, with a twenty-minute soak of ef279ac accepted in place of a green three-hour run; every spec correction (G-8 to G-45, Specs 3, 4 and 9, American spelling) went on the branch before its code; `area/edit` merged into `main` with `--no-ff` (a08c5d2), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 15 | Macros, basic: command lists without guards, the clears tab | `specs/2-commands.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief; `area/macros` merged into `main` with `--no-ff` (8ae03ef), with its Spec 2 §3, §5, §6, §9 and Spec 1 §2 corrections (1894f17); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 16 | Audio, basic: routing to numbered outputs, gain | `specs/4-render-pipeline.md` §11 | merged | Adam's `approved` on 2026-11-04 with every reading as built; `area/audio` merged into `main` with `--no-ff` (89641e9), branch and worktree removed, task `shipped`. The hardware path (a real device unplugged, a card) waits for the bench. |
-| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | brief waiting for approval | In review on `area/settings` (4ebce68, pushed; `swift test` green there, CI green) since 2026-11-28, built tests first in two stages with a stop for review after each, both answered by Adam the same day, the specs corrected on his answers to its plan before the code (0a4456d). Its brief, the final message of its session, asks for the readings as built, two things Spec 10 §4 and §11 say that the app doesn't do yet, the labeled timer and popup slots he asked for at the second stop, the master clock chosen at launch recorded in Spec 4 §2, and his go for a soak of the branch. |
+| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | brief waiting for approval | In review on `area/settings` (a584637, pushed; `swift test` green there, CI green) since 2026-11-28, built tests first in two stages with a stop for review after each, both answered by Adam the same day, the specs corrected on his answers to its plan before the code (0a4456d). On his try of 2026-11-29 the Settings window was fixed (a584637): fields keep their focus while the engine talks, a new key binding is no longer removed, the recorder counts down and stops on its own, audio channels, the fallback font and the time zone are menus, the OSC targets a row each. Its brief, the final message of its session, asks for the readings as built, two things Spec 10 §4 and §11 say that the app doesn't do yet, the labeled timer and popup slots he asked for at the second stop, the master clock chosen at launch recorded in Spec 4 §2, and his go for a soak of the branch. |
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | not started | Spec 10 accepted 2026-11-08, its prompt block in `docs/build-order.md`, to start after Area 17 is merged and after the bench run unless Adam lifts the gate for it. Keeping the edit that turns the lock on off the undo stack (Spec 5 §8) is its work: Area 12's stack takes every applied edit. Area 19 keeps only the token's Keychain item, behind its seam (`SecretStore`), and answers `passcode`, `unlock`, `resetPasscode`, `token` and `newToken` with `notInV1` until then; `newToken` has to close every LAN connection. Area 17 refuses `operatorLock.enabled` with `notInV1` and shows the lock's controls and the Network page's token row disabled until this area. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) are built on `area/settings`. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution conventions | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker. |
@@ -40,7 +40,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 17, settings, is in review on `area/settings`** (4ebce68, pushed; `swift test` green
+**Area 17, settings, is in review on `area/settings`** (a584637, pushed; `swift test` green
 there, CI green): its brief is the final message of its session and waits for Adam's
 `approved`. Adam lifted the bench-run gate for it on 2026-11-28 (207f338), and the specs
 were corrected on his answers to its plan before any code (0a4456d: Spec 1 §3, Spec 4 §2
@@ -58,7 +58,13 @@ Settings window and its pages, drawn to the mockup he took
 look at the second stop (every switch an Off/On pair, the missing controls added); §11's
 questions as sheets on that window; "Restart waiting" and Save and Restart; the 15-second
 confirmation of an output on the app's screen; Bind a Key… with the key recorder; every
-way in. His try-out app is the worktree's build
+way in. His try of 2026-11-29 found the fields losing their focus and a new key binding
+removed every time: the page was drawn afresh after every change the show model reported,
+several times a second while a show runs. Fixed with tests (a584637): the page keeps its
+fields, Settings redraws only for what it shows, the recorder counts down and stops on its
+own, and on his word audio channels became a menu of the device's pairs and channels; the
+fallback font, the time zone and the OSC targets were brought to the mockup too. His
+try-out app is the worktree's build, rebuilt from a584637
 (`.claude/worktrees/area-settings/.build/xcode`), and the page renders are in the
 worktree's `.build/a17-scratch/renders/`. None of Area 17's code or spec corrections is on
 `main`. **Area 7 stays paused on `area/sinks`** (fb607d1) since 2026-11-22 while Adam moves
@@ -70,7 +76,7 @@ the card.
 ### Briefs waiting for approval
 
 - **Area 17, settings.** The brief is the final message of the Area 17 session; the code is
-  on `area/settings` at 4ebce68. It asks:
+  on `area/settings` at a584637, with the fixes from his try of 2026-11-29. It asks:
   - *The readings* in the table below. Recommended: as built.
   - *Two things Spec 10 says that the app doesn't do yet.* The main window moves to a
     screen no output uses only on Keep (§11, his answer to the plan), but today it still
