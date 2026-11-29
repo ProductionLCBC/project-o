@@ -1479,6 +1479,7 @@ ENTRIES = [
     ("text.redo.elsewhere", "The change to redo was to %@", "Said when ⇧⌘Z in the text editor meets a change it didn't make, which it leaves alone; %@ is what changed, such as stack 1. Edit ▸ Redo still redoes it."),
 
     # The Settings window (Spec 10 §11, Area 17)
+    ('top.restartWaiting', 'Restart waiting', 'A tag in the top bar while a saved output change waits for the engine to restart; it opens Settings ▸ Outputs.'),
     ('settings.title', 'Settings', "The Settings window's title."),
     ('settings.page.outputs', 'Outputs', "A page of the Settings window's sidebar."),
     ('settings.page.audioOutputs', 'Audio outputs', "A page of the Settings window's sidebar."),

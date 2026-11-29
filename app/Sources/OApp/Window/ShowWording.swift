@@ -39,6 +39,7 @@ public enum ShowWording {
         case .popup(let slot): return Strings.text(.topTagPopup, slot)
         case .engine(let badges): return Strings.counted(.topTagEngine, badges)
         case .saving(let tag): return StateWording.tag(tag)
+        case .restartWaiting: return Strings.text(.topRestartWaiting)
         }
     }
 

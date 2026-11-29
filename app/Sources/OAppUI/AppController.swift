@@ -55,6 +55,8 @@ final class AppController {
         windowController = MainWindowController(model: model, mach: mach, clock: clock)
         model.doubleClickInterval = { NSEvent.doubleClickInterval }
         windowController.banner.onRestart = { [weak self] in self?.askToRestart() }
+        // Spec 10 §11 — the ways into Settings beside the app menu (Area 17).
+        windowController.regions.topBar.onRestartTag = { [weak self] in self?.showSettings(page: .outputs) }
         // Spec 10 §4 — "every confirmation and file dialog is a sheet on the main window".
         model.confirm = { [weak self] confirmation, answer in self?.ask(confirmation, answer) }
         model.askBreaks = { [weak self] lines, answer in self?.askBreaks(lines: lines, answer) }
@@ -426,6 +428,8 @@ final class AppController {
 
     func showSettings(page: SettingsPage? = nil) {
         let controller = settingsWindow ?? SettingsWindowController(model: model)
+        // Spec 10 §11 as corrected 2026-11-28 — Save and Restart "restarts the engine as Restart the engine does (§2)".
+        controller.observer.restartEngine = { [weak self] in self?.supervisor?.restartEngine() }
         settingsWindow = controller
         controller.show(on: windowController.window, page: page)
     }

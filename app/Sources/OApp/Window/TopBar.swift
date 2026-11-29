@@ -77,6 +77,9 @@ public enum TopBarTag: Equatable, Sendable {
     case engine(badges: Int)
     /// "the saving tag (§14)".
     case saving(SavingTag)
+    /// Spec 10 §8 as corrected 2026-11-28 — ""Restart waiting" while the `engine` topic's `restart` is set, after an
+    /// output edit from elsewhere that needs another tick (Spec 4 §2), which opens Settings ▸ Outputs".
+    case restartWaiting
 
     /// The tags that apply, in the spec's order.
     ///
@@ -94,6 +97,7 @@ public enum TopBarTag: Equatable, Sendable {
         for slot in popups.keys.sorted() where popups[slot]?.isSet == true { tags.append(.popup(slot)) }
         if !engine.badges.isEmpty { tags.append(.engine(badges: engine.badges.count)) }
         if let saving { tags.append(.saving(saving)) }
+        if engine.restart { tags.append(.restartWaiting) }
         return tags
     }
 }

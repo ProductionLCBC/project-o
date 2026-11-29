@@ -20,9 +20,22 @@ final class SettingsObserver: ObservableObject {
     /// Spec 10 §11 — "a rejected value springs back with the reason under it": the reason, by the control's key.
     @Published var refusals: [String: String] = [:]
 
+    /// Spec 10 §11 as corrected 2026-11-28 — "Save and Restart sends the edit, waits until the `saving` topic
+    /// counts nothing unsaved, then restarts the engine as Restart the engine does (§2)".
+    var restartEngine: (() -> Void)?
+    private var restartAfterSave = false
+
     init(model: ShowModel) {
         self.model = model
-        model.onSettingsChange = { [weak self] in self?.revision += 1 }
+        model.onSettingsChange = { [weak self] in self?.changed() }
+    }
+
+    private func changed() {
+        revision += 1
+        if restartAfterSave, model.store.saving.unsaved == 0 {
+            restartAfterSave = false
+            restartEngine?()
+        }
     }
 
     var catalog: Catalog? { model.store.catalog }
@@ -41,6 +54,9 @@ final class SettingsObserver: ObservableObject {
                 if outcome.kind == .rejected {
                     self.refusals[key] = outcome.rejection.map { EditWording.rejection($0) } ?? Strings.text(.settingsNotChanged)
                     self.revision += 1
+                } else if case .needsRestart? = question {
+                    self.restartAfterSave = true
+                    self.changed()
                 }
             }
         }
@@ -55,6 +71,10 @@ final class SettingsObserver: ObservableObject {
     var facts: SettingsFacts {
         var facts = SettingsFacts()
         facts.presenting = Set(model.outputDots.filter { $0.state == .presenting }.map(\.number))
+        let engine = model.store.engine
+        facts.tick = engine.tick
+        facts.lanClients = engine.lanClients
+        if let at = engine.oscAt, let when = ISO8601DateFormatter().date(from: at) { facts.oscAgo = Date().timeIntervalSince(when) }
         return facts
     }
 }

@@ -37,6 +37,8 @@ final class TopBarView: Surface {
     /// Opens an output's details, with its Stack ▸ menu.
     var onOutput: ((OutputDot, NSView) -> Void)?
     var onPopupTag: (() -> Void)?
+    /// Spec 10 §8 as corrected 2026-11-28 — "Restart waiting" opens Settings ▸ Outputs.
+    var onRestartTag: (() -> Void)?
     /// "?, which opens the keys overlay (§9)".
     var onKeys: (() -> Void)?
     /// Spec 10 §8 — "while a text field has the focus, what its keys do (§9)"; nil while none has it.
@@ -233,6 +235,7 @@ final class TopBarView: Surface {
             case .popup: view = tagButton(words, .quiet) { [weak self] _ in self?.onPopupTag?() }
             case .engine: view = tagButton(words, .amber) { [weak self] button in self?.popUp(self?.engineMenu, at: button) }
             case .saving(let saving): view = tagButton(words, saving.isRed ? .red : .amber) { [weak self] button in self?.popUp(self?.savingMenu, at: button) }
+            case .restartWaiting: view = tagButton(words, .amber) { [weak self] _ in self?.onRestartTag?() }
             }
             view.isHidden = inactive
             addSubview(view)

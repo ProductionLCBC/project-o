@@ -454,6 +454,11 @@ public struct EngineStatus: Equatable, Sendable {
     public var lanClients: Int
     public var lastState: LastState?
     public var badges: [Badge]
+    /// Spec 10 §3 as corrected 2026-11-28 — "the tick the engine runs at, `tick` as `{num, den}`; `restart`, true
+    /// while a saved output edit waits for the next start ...; and `oscAt`, when the last OSC command arrived".
+    public var tick: FrameRate = OutputPacing.idleRate
+    public var restart = false
+    public var oscAt: String?
 
     public init(run: String = "", lock: Bool = false, passcode: Bool = false, lanState: String = "closed", lanClients: Int = 0,
                 lastState: LastState? = nil, badges: [Badge] = []) {
@@ -484,6 +489,11 @@ public struct EngineStatus: Equatable, Sendable {
                       guard let members = badge.objectValue, let kind = members.text("kind") else { return nil }
                       return Badge(kind: kind, level: members.text("level"))
                   })
+        if let tick = event.members("tick"), let num = tick.integer("num"), let den = tick.integer("den"), num > 0, den > 0 {
+            self.tick = FrameRate(num: num, den: den)
+        }
+        restart = event.flag("restart") ?? false
+        oscAt = event.text("oscAt")
     }
 
     /// Spec 10 §3 — "`remote` lists the sources of the commands that arrived

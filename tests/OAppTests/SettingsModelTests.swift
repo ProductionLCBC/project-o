@@ -9,6 +9,10 @@ import OCore
 /// with the result's inverses after 15 seconds without Keep, and notes the
 /// outcome".
 final class SettingsModelTests: XCTestCase {
+    override func setUp() async throws {
+        try await MainActor.run { try CatalogFile.install() }
+    }
+
     private func text(_ sending: Sending?) -> [String] { sending?.text ?? [] }
 
     /// Each control's edit, as a table: what it sends in canonical text.

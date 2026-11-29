@@ -17305,6 +17305,18 @@
         }
       }
     },
+    "top.restartWaiting" : {
+      "comment" : "A tag in the top bar while a saved output change waits for the engine to restart; it opens Settings ▸ Outputs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restart waiting"
+          }
+        }
+      }
+    },
     "top.tag.audioLost" : {
       "comment" : "A tag in the top bar: an audio output has gone silent.",
       "extractionState" : "manual",
