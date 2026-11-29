@@ -39,9 +39,9 @@
         "chase": { "type": "boolean" }
       }
     },
-    "timers": { "type": "integer", "minimum": 0 },
-    "popups": { "type": "integer", "minimum": 0 },
-    "timeFormat": { "type": "string" },
+    "timers": { "type": "integer", "minimum": 1, "maximum": 16 },
+    "popups": { "type": "integer", "minimum": 1, "maximum": 16 },
+    "timeFormat": { "enum": ["h:mm a", "HH:mm", "h:mm:ss a"] },
     "timeZone": { "type": "string" },
     "startupMacro": { "type": ["integer", "null"] },
     "shutdownMacro": { "type": ["integer", "null"] },
