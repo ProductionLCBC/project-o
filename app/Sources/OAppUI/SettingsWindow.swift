@@ -394,8 +394,8 @@ struct SettingsPageView: View {
                 ForEach(SettingsEdits.timeZoneChoices(current: settings.timeZone), id: \.self) { Text($0).tag($0) }
             }.labelsHidden().frame(width: 320)
         }
-        count(Strings.text(.settingsTimers), key: "timers", value: settings.timers)
-        count(Strings.text(.settingsPopups), key: "popups", value: settings.popups)
+        slots(.timers)
+        slots(.popups)
     }
 
     @ViewBuilder private var tracking: some View {
@@ -509,12 +509,35 @@ struct SettingsPageView: View {
         }
     }
 
-    func count(_ label: String, key: String, value: Int) -> some View {
-        SettingsRow(label, refusal: observer.refusals[key]) {
-            Stepper(String(value), value: Binding(get: { value }, set: { new in
-                let question = SettingsAskFirst.machine(key, value: .number(Double(new)), settings: settings, facts: observer.facts)
-                observer.commit(key, SettingsEdits.machine(key, .number(Double(new))), asking: question)
-            }), in: 1...16)
+    /// Spec 10 §11 as corrected 2026-11-29 — "the timer and popup slots, 1 to 16 of each, a row per slot with its
+    /// number and its label, + to add one at the end and Remove on the last", asked first when the one removed runs
+    /// or is set.
+    @ViewBuilder func slots(_ kind: SettingsEdits.SlotKind) -> some View {
+        let key = kind.rawValue
+        let slots = kind == .timers ? settings.timerSlots : settings.popupSlots
+        SettingsSection(Strings.text(kind == .timers ? .settingsSectionTimers : .settingsSectionPopups))
+        ForEach(Array(slots.enumerated()), id: \.offset) { index, slot in
+            SettingsRow(kind == .timers ? Strings.text(.timerSlot, index + 1) : Strings.text(.popupSlot, index + 1),
+                        refusal: index == slots.count - 1 ? observer.refusals[key] : nil) {
+                HStack(spacing: 6) {
+                    SettingsField(text: slot.label, width: 260, placeholder: Strings.text(.settingsSlotLabel), reset: observer.resets) { typed in
+                        observer.commit(key, SettingsEdits.slotLabel(kind, index, typed))
+                    }
+                    if index == slots.count - 1, slots.count > 1 {
+                        Button(Strings.text(.settingsRemoveSlot)) {
+                            let question = SettingsAskFirst.machine(key, value: .number(Double(slots.count - 1)), settings: settings, facts: observer.facts)
+                            observer.commit(key, SettingsEdits.removeLastSlot(kind, count: slots.count), asking: question)
+                        }
+                    }
+                }
+            }
+        }
+        if slots.count < 16 {
+            SettingsRow("") {
+                Button(Strings.text(kind == .timers ? .settingsAddTimer : .settingsAddPopup)) {
+                    observer.commit(key, SettingsEdits.addSlot(kind, count: slots.count))
+                }
+            }
         }
     }
 
@@ -601,6 +624,7 @@ struct SettingsSection: View {
 struct SettingsField: View {
     let text: String
     var width: CGFloat = 320
+    var placeholder: String = ""
     /// The observer's `resets`: a change puts back the document's value.
     var reset: Int = 0
     let commit: (String) -> Void
@@ -609,7 +633,7 @@ struct SettingsField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("", text: Binding(get: { draft ?? sent ?? text }, set: { draft = $0 }))
+        TextField(placeholder, text: Binding(get: { draft ?? sent ?? text }, set: { draft = $0 }))
             .textFieldStyle(.roundedBorder)
             .frame(maxWidth: width)
             .focused($focused)

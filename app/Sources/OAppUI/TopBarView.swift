@@ -228,7 +228,7 @@ final class TopBarView: Surface {
         tags.forEach { $0.removeFromSuperview() }
         tagButtons = []
         tags = (status?.tags ?? model.tags).map { tag in
-            let words = ShowWording.tag(tag)
+            let words = ShowWording.tag(tag, settings: model.store.catalog?.settings)
             let view: NSView
             switch tag {
             case .audioLost: view = TagView(words, style: .red)

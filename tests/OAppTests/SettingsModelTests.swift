@@ -193,6 +193,36 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(SettingsEdits.oscTargets([]), .array([]), "the last one removed")
     }
 
+    // MARK: - Labeled slots (Spec 1 §3, Spec 5 §3, Spec 10 §11 as corrected 2026-11-29)
+
+    /// Variables — "a row per slot with its number and its label, + to add one at the end and Remove on the last".
+    func test_aSlotsLabelAndTheSlotsAtTheEndAreEdits() {
+        XCTAssertEqual(text(SettingsEdits.slotLabel(.timers, 0, "Walk-in")), ["edit machine timers.0.label \"Walk-in\""])
+        XCTAssertEqual(text(SettingsEdits.removeLastSlot(.popups, count: 4)), ["edit machine remove popups 3"])
+        let add = text(SettingsEdits.addSlot(.timers, count: 4)).first ?? ""
+        XCTAssertTrue(add.hasPrefix("edit machine insert timers 4 "), add)
+        XCTAssertTrue(add.contains("\"label\": \"\""), add)
+    }
+
+    /// "the label only names it in the app": beside its number wherever a slot shows, and the number alone without one.
+    @MainActor
+    func test_aSlotIsNamedByItsNumberAndItsLabel() {
+        var settings = MachineSettings()
+        settings.timerSlots[0].label = "Walk-in"
+        settings.popupSlots[1].label = "Lobby"
+        XCTAssertEqual(SlotWording.timer(1, settings: settings), "Timer 1 · Walk-in")
+        XCTAssertEqual(SlotWording.timer(2, settings: settings), "Timer 2")
+        XCTAssertEqual(SlotWording.popup(2, settings: settings), "Popup 2 · Lobby")
+        XCTAssertEqual(SlotWording.popup(9, settings: settings), "Popup 9", "a slot past the list reads by its number")
+        // Spec 10 §8 as corrected — "'Popup 1' while a slot is set, with its label when it has one".
+        XCTAssertEqual(ShowWording.tag(.popup(2), settings: settings), "Popup 2 · Lobby")
+        XCTAssertEqual(ShowWording.tag(.popup(1), settings: settings), "Popup 1")
+        // The command browser's picks (Spec 11 §4).
+        var catalog = Catalog()
+        catalog.settings = settings
+        XCTAssertEqual(CommandCatalog.choices(.timer, catalog: catalog, media: []).map(\.title).prefix(2), ["1 Walk-in", "2"])
+    }
+
     /// A new audio output on a device with one channel takes that channel; on any other, its first two.
     func test_anAddedAudioOutputTakesChannelsItsDeviceHas() throws {
         for (count, expected) in [(1, [0]), (2, [0, 1]), (16, [0, 1])] {

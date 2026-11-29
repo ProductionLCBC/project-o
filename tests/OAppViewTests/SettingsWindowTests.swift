@@ -52,6 +52,28 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
+    /// Spec 10 §11 as corrected 2026-11-29 — Variables: "a row per slot with its number and its label", the labels
+    /// read from the catalog's settings as the engine sends them (Spec 1 §3).
+    func test_theVariablesPageShowsEachSlotWithItsLabel() throws {
+        let rig = try ShowWindowTests.Rig()
+        var catalog = try ShowWindowTests.Rig.load("catalog")
+        var machine = try XCTUnwrap(catalog["machine"]?.objectValue)
+        var settings = try XCTUnwrap(machine["settings"]?.objectValue)
+        settings["timers"] = .array([.object(["label": .string("Walk-in")]), .object(["label": .string("")]), .object(["label": .string("Offering")])])
+        settings["popups"] = .array([.object(["label": .string("Lobby")]), .object(["label": .string("Captions")])])
+        machine["settings"] = .object(settings)
+        catalog["machine"] = .object(machine)
+        rig.store.apply(catalog: catalog)
+        let observer = SettingsObserver(model: rig.model, clock: SystemAppClock())
+        XCTAssertEqual(observer.settings?.timerSlots.map(\.label), ["Walk-in", "", "Offering"])
+        XCTAssertEqual(observer.settings?.popups, 2)
+        let png = try render(observer, page: .variables)
+        XCTAssertGreaterThan(png.count, 10_000)
+        if let folder = ProcessInfo.processInfo.environment["O_RENDER_DIR"] {
+            try png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("settings-variables-labeled.png"))
+        }
+    }
+
     /// Spec 10 §11 — a control's edit goes when it commits, as the table's text form.
     func test_aControlSendsItsEditWhenItCommits() throws {
         let rig = try ShowWindowTests.Rig()

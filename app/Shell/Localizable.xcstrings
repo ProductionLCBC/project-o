@@ -13513,6 +13513,18 @@
         }
       }
     },
+    "popup.slotLabeled" : {
+      "comment" : "A popup slot with a label: its number, then its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popup %lld · %@"
+          }
+        }
+      }
+    },
     "popup.stays" : {
       "comment" : "A popup that stays up until cleared.",
       "extractionState" : "manual",
@@ -14509,6 +14521,18 @@
         }
       }
     },
+    "settings.addPopup" : {
+      "comment" : "Variables: adds a popup slot at the end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Popup"
+          }
+        }
+      }
+    },
     "settings.addTarget" : {
       "comment" : "The + under the OSC out targets, for VoiceOver.",
       "extractionState" : "manual",
@@ -14517,6 +14541,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add Target"
+          }
+        }
+      }
+    },
+    "settings.addTimer" : {
+      "comment" : "Variables: adds a timer slot at the end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Timer"
           }
         }
       }
@@ -15961,6 +15997,18 @@
         }
       }
     },
+    "settings.removeSlot" : {
+      "comment" : "Variables: removes the last timer or popup slot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
     "settings.removeTarget" : {
       "comment" : "The − beside an OSC out target, for VoiceOver.",
       "extractionState" : "manual",
@@ -16093,6 +16141,30 @@
         }
       }
     },
+    "settings.sectionPopups" : {
+      "comment" : "Variables: the section of popup slots.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popups"
+          }
+        }
+      }
+    },
+    "settings.sectionTimers" : {
+      "comment" : "Variables: the section of timer slots.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timers"
+          }
+        }
+      }
+    },
     "settings.setPasscode" : {
       "comment" : "A button, disabled until the operator lock comes.",
       "extractionState" : "manual",
@@ -16125,6 +16197,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Shutdown macro"
+          }
+        }
+      }
+    },
+    "settings.slotLabel" : {
+      "comment" : "The placeholder of a timer or popup slot’s label field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label"
           }
         }
       }
@@ -17893,6 +17977,18 @@
         }
       }
     },
+    "timer.slotLabeled" : {
+      "comment" : "A timer slot with a label: its number, then its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer %lld · %@"
+          }
+        }
+      }
+    },
     "timer.start" : {
       "comment" : "A button.",
       "extractionState" : "manual",
@@ -18153,6 +18249,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Popup %lld"
+          }
+        }
+      }
+    },
+    "top.tag.popupLabeled" : {
+      "comment" : "The top bar's popup tag for a slot with a label: its number, then its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popup %lld · %@"
           }
         }
       }

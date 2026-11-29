@@ -200,8 +200,9 @@ public enum CommandCatalog {
         case .stack: return numbered(catalog.stacks.map { ($0.number, $0.label) })
         case .output: return numbered(catalog.outputs.map { ($0.number, $0.label) })
         case .audioOutput: return numbered(catalog.audioOutputs.map { ($0.number, $0.label) })
-        case .timer: return settings.timers > 0 ? (1...settings.timers).map { (.int($0), String($0)) } : []
-        case .popup: return settings.popups > 0 ? (1...settings.popups).map { (.int($0), String($0)) } : []
+        // Spec 1 §3 as corrected 2026-11-29 — a slot by its number, its label beside it.
+        case .timer: return settings.timerSlots.enumerated().map { (.int($0.offset + 1), EditModeWording.numbered($0.offset + 1, $0.element.label)) }
+        case .popup: return settings.popupSlots.enumerated().map { (.int($0.offset + 1), EditModeWording.numbered($0.offset + 1, $0.element.label)) }
         case .list: return numbered(catalog.lists.filter { !$0.local }.map { ($0.number, $0.title) })
         case .playlist: return catalog.playlists.map { (.text($0.playlist.title), $0.playlist.title) }
         case .media:

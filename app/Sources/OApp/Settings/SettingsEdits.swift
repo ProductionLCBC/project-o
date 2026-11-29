@@ -113,6 +113,24 @@ public enum SettingsEdits {
         send([EditCommand(.numbered(.audioOutput, number), .set(path: path, value: value))])
     }
 
+    /// Spec 1 §3 as corrected 2026-11-29 — the machine's timer or popup slots.
+    public enum SlotKind: String, Sendable { case timers, popups }
+
+    /// Spec 5 §3 as corrected 2026-11-29 — "A timer or popup slot's label is a part of its own, at its position from 0".
+    public static func slotLabel(_ kind: SlotKind, _ index: Int, _ label: String) -> Sending {
+        machine("\(kind.rawValue).\(index).label", .string(label))
+    }
+
+    /// "a slot is added or removed at the end": one more, unlabeled.
+    public static func addSlot(_ kind: SlotKind, count: Int) -> Sending {
+        send([EditCommand(.machine, .insert(path: kind.rawValue, at: count, value: .object(["label": .string("")])))])
+    }
+
+    /// The last slot taken away.
+    public static func removeLastSlot(_ kind: SlotKind, count: Int) -> Sending {
+        send([EditCommand(.machine, .remove(path: kind.rawValue, at: count - 1))])
+    }
+
     /// Spec 10 §11 — "add" an audio output on a device: on its first two channels, or its one channel when it has
     /// one (as first run takes the default device's, Spec 10 §13).
     public static func addAudioOutput(device uid: String, label: String, channels count: Int) -> Sending {

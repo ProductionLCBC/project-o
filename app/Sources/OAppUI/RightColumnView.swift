@@ -354,7 +354,9 @@ final class TabsView: Surface {
         case .macros: return Self.barHeight + 110
         case .popups:
             let settings = model.store.catalog?.settings
-            return Self.barHeight + CGFloat((settings?.popups ?? 0) + (settings?.timers ?? 0)) * 34 + 16
+            // A labeled slot's label takes a line of its own above its row.
+            let labeled = ((settings?.popupSlots ?? []) + (settings?.timerSlots ?? [])).filter { !$0.label.isEmpty }.count
+            return Self.barHeight + CGFloat((settings?.popups ?? 0) + (settings?.timers ?? 0)) * 34 + CGFloat(labeled) * 16 + 16
         }
     }
 
@@ -537,6 +539,8 @@ final class TabsView: Surface {
         var y: CGFloat = 4
         for slot in stride(from: 1, through: settings?.popups ?? 0, by: 1) {
             let status = model.store.popups[slot]
+            // Spec 10 §7 as corrected 2026-11-29 — "its number and its label".
+            y = labelLine(SlotWording.label(settings?.popupSlots, slot), at: y, width: w)
             _ = text("\(slot)", frame: NSRect(x: 0, y: y + 5, width: 14, height: 15), mono: true)
             // "the slot's current text, read-only on one line with the time left on its clear-after".
             var current = status?.isSet == true ? (status?.text ?? "") : Strings.text(.popupEmpty)
@@ -544,7 +548,7 @@ final class TabsView: Surface {
                 current += "  " + TimeText.clock(ms: max(0, left - Int((model.now - at) * 1000)), roundUp: true)
             }
             let shown = text(current, frame: NSRect(x: 16, y: y + 5, width: w * 0.26, height: 15), color: status?.isSet == true ? Palette.text : Palette.faintText)
-            shown.setAccessibilityLabel(Strings.text(.popupSlot, slot) + ": " + current)
+            shown.setAccessibilityLabel(SlotWording.popup(slot, settings: settings) + ": " + current)
             // "then the operator's draft in a text field that no event changes".
             let field = DraftField(text: drafts[slot] ?? "", label: Strings.text(.popupDraft, slot)) { [weak self] in self?.drafts[slot] = $0 }
             let fieldX = 16 + w * 0.26 + 4
@@ -579,9 +583,10 @@ final class TabsView: Surface {
         }
         for slot in stride(from: 1, through: settings?.timers ?? 0, by: 1) {
             let status = model.store.timers[slot]
+            y = labelLine(SlotWording.label(settings?.timerSlots, slot), at: y, width: w)
             _ = text("\(slot)", frame: NSRect(x: 0, y: y + 5, width: 14, height: 15), mono: true)
             let value = text(status?.text ?? "", frame: NSRect(x: 16, y: y + 5, width: 60, height: 15), color: Palette.text, mono: true)
-            value.setAccessibilityLabel(Strings.text(.timerSlot, slot) + ": " + (status?.text ?? ""))
+            value.setAccessibilityLabel(SlotWording.timer(slot, settings: settings) + ": " + (status?.text ?? ""))
             // "a duration field that no event changes".
             let field = DraftField(text: durations[slot] ?? "", label: Strings.text(.timerDuration, slot)) { [weak self] in self?.durations[slot] = $0 }
             field.frame = NSRect(x: 80, y: y + 1, width: max(40, w - 80 - 62 - 44 - 56 - 54 - 16), height: 24)
@@ -609,6 +614,14 @@ final class TabsView: Surface {
             _ = button(Strings.text(.timerReset), frame: NSRect(x: start.frame.maxX + 4, y: y, width: 50, height: 26)) { Actions.timerReset(slot: slot) }
             y += 34
         }
+    }
+
+    /// A slot's label on a line above its row, when it has one; the row's place below it.
+    private func labelLine(_ label: String, at y: CGFloat, width: CGFloat) -> CGFloat {
+        guard !label.isEmpty else { return y }
+        let line = text(label, frame: NSRect(x: 0, y: y, width: width, height: 15), color: Palette.dimText)
+        line.font = .systemFont(ofSize: 11, weight: .medium)
+        return y + 16
     }
 
     private var targets: [ClosureTarget] = []

@@ -32,11 +32,14 @@ public enum ShowWording {
         return dot.isBlackedOut ? Strings.text(.topOutputBlackout, text) : text
     }
 
-    public static func tag(_ tag: TopBarTag) -> String {
+    /// Spec 10 §8 — a tag's words; a popup's "with its label when it has one" (corrected 2026-11-29).
+    public static func tag(_ tag: TopBarTag, settings: MachineSettings? = nil) -> String {
         switch tag {
         case .audioMuted: return Strings.text(.topTagAudioMuted)
         case .audioLost: return Strings.text(.topTagAudioLost)
-        case .popup(let slot): return Strings.text(.topTagPopup, slot)
+        case .popup(let slot):
+            let label = SlotWording.label(settings?.popupSlots, slot)
+            return label.isEmpty ? Strings.text(.topTagPopup, slot) : Strings.text(.topTagPopupLabeled, slot, label)
         case .engine(let badges): return Strings.counted(.topTagEngine, badges)
         case .saving(let tag): return StateWording.tag(tag)
         case .restartWaiting: return Strings.text(.topRestartWaiting)
@@ -285,5 +288,26 @@ public enum ShowWording {
         rows.append((Strings.text(.outputLate), frames(details.late, locale: locale)))
         rows.append((Strings.text(.outputDropped), frames(details.dropped, locale: locale)))
         return rows
+    }
+}
+
+/// Spec 1 §3 as corrected 2026-11-29 — "the label only names it in the app": a timer or popup slot by its number,
+/// and its label beside it when it has one ("Timer 1 · Walk-in").
+@MainActor
+public enum SlotWording {
+    public static func timer(_ slot: Int, settings: MachineSettings?) -> String {
+        let label = label(settings?.timerSlots, slot)
+        return label.isEmpty ? Strings.text(.timerSlot, slot) : Strings.text(.timerSlotLabeled, slot, label)
+    }
+
+    public static func popup(_ slot: Int, settings: MachineSettings?) -> String {
+        let label = label(settings?.popupSlots, slot)
+        return label.isEmpty ? Strings.text(.popupSlot, slot) : Strings.text(.popupSlotLabeled, slot, label)
+    }
+
+    /// Slot `slot`'s label, counted from 1; empty for a slot past the list.
+    public nonisolated static func label(_ slots: [VariableSlot]?, _ slot: Int) -> String {
+        guard let slots, slot >= 1, slot <= slots.count else { return "" }
+        return slots[slot - 1].label
     }
 }
