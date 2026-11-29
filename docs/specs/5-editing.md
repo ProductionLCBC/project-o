@@ -1,6 +1,6 @@
 # Spec 5: Editing
 
-2026-11-04 · @Adam Granby · Status: accepted 2026-11-04, with Adam's answers in §12; corrected 2026-11-18 on Adam's answers to the Area 14 plan (§1, §2 and §9, the ShowState entries of channels and stacks that are made or deleted; §6, a channel sounding on an audio output is on air), and 2026-11-28 on Adam's answers to the Area 17 plan (§1 and §2, the outputs and the timer and popup slots follow the documents; §6, an output's or audio output's `kind`, two outputs on one device, and outputs the engine couldn't start with) · Builds on Spec 1 (objects and format) and Spec 2 (commands); written from the scope gaps doc's answers (C1, C2, L1, L3, L5, L7, E2, S7, S13, G6, M1)
+2026-11-04 · @Adam Granby · Status: accepted 2026-11-04, with Adam's answers in §12; corrected 2026-11-18 on Adam's answers to the Area 14 plan (§1, §2 and §9, the ShowState entries of channels and stacks that are made or deleted; §6, a channel sounding on an audio output is on air), and 2026-11-28 on Adam's answers to the Area 17 plan (§1 and §2, the outputs and the timer and popup slots follow the documents; §6, an output's or audio output's `kind`, two outputs on one device, and outputs the engine couldn't start with), and 2026-11-29 on his answer at Area 17's review (§3, a timer or popup slot's label and the slots added and removed) · Builds on Spec 1 (objects and format) and Spec 2 (commands); written from the scope gaps doc's answers (C1, C2, L1, L3, L5, L7, E2, S7, S13, G6, M1)
 
 It defines the `edit` family Spec 2 §3 reserves, and it is the first of the specs the scope gaps doc puts in order.
 
@@ -84,7 +84,7 @@ The command bar accepts `list 42 cue 3`, `playlist "Sunday"` and `playlist "Sund
 
 Boxes in a layout and scheduler entries have no identity of their own and are named by position.
 
-**Single documents** are named by kind: `machine` for the machine settings (`edit machine network.oscInPort 8001`) and `keys` for the key bindings.
+**Single documents** are named by kind: `machine` for the machine settings (`edit machine network.oscInPort 8001`) and `keys` for the key bindings. A timer or popup slot's label is a part of its own, at its position from 0 (`edit machine timers.0.label "Walk-in"` labels timer 1), a slot is added or removed at the end (with four slots, `edit machine insert timers 4 {"label": ""}` and `edit machine remove timers 3`), and `edit machine timers 3` keeps the first three slots with their labels, adding empty ones to reach a higher count; 1 to 16 slots of each, else `badValue` (Spec 1 §3, corrected 2026-11-29 on Adam's answer at Area 17's review).
 
 **Media index entries** are named by id (`media sha256:…`). Only their `defaults` can be edited; the rest is read from the file (Spec 1 §7). An edit writes whichever index tier holds the entry: the library index, or the machine index for media that exists only on this machine (M11).
 
