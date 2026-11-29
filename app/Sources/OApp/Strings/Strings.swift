@@ -1412,6 +1412,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case menuPasteTwoLines = "menu.pasteTwoLines"
 
     // The Settings window (Spec 10 §11, Area 17).
+    case clearsBindOneCommand = "clears.bindOneCommand"
     case topRestartWaiting = "top.restartWaiting"
     case settingsTitle = "settings.title"
     case settingsPageOutputs = "settings.page.outputs"

@@ -541,6 +541,18 @@
         }
       }
     },
+    "clears.bindOneCommand" : {
+      "comment" : "Why Bind a Key… is disabled on the Clear Popups tile.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A key sends one command, and this clears each popup with its own"
+          }
+        }
+      }
+    },
     "clears.blackoutAll" : {
       "comment" : "A tile.",
       "extractionState" : "manual",

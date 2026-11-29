@@ -460,7 +460,27 @@ final class TabsView: Surface {
                 made.reason = ShowWording.unavailable(model.store.cannotSend)
             }
             made.setAccessibilityValue(tile.lit == .all ? "on" : (tile.lit == .some ? "mixed" : "off"))
+            made.menu = clearsMenu(tile)
         }
+    }
+
+    /// Spec 10 §7 as corrected 2026-11-28 — "A tile's menu offers Bind a Key…, which opens Settings ▸ Key bindings
+    /// with a new row for the tile's command; on Clear Popups it is disabled with the reason, "A key sends one
+    /// command, and this clears each popup with its own", since a binding holds one command."
+    func clearsMenu(_ tile: ClearsTile) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let command = tile.kind == .clearPopups ? nil : tile.sending.commands.first
+        let bind = ClosureMenuItem(title: Strings.text(.editMacroBindKey)) { if let command { SettingsEntry.bind?(command) } }
+        if command == nil {
+            bind.isEnabled = false
+            bind.toolTip = Strings.text(.clearsBindOneCommand)
+        } else if let cannot = model.cannotEditMachine {
+            bind.isEnabled = false
+            bind.toolTip = UnavailableWording.sentence(for: cannot)
+        }
+        menu.addItem(bind)
+        return menu
     }
 
     // "Macros: the macros of both roots by number, each a tile with its label and color".
