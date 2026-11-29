@@ -70,7 +70,17 @@ BlackHole, `--no-lan`) passed after one fix it found: a remade DeckLink sink now
 old one release the port first. Two things it showed stay as they are for now: the master
 clock is chosen at launch, so a DeckLink output added while running runs on the display's
 clock until the next start, and the black box reads the presents of the sinks made at
-launch. Next: stage 2, the Settings window and its pages, and a second stop.
+launch. **Stage 2, the Settings window, is under way** (bc55442, pushed): Settings… (⌘,)
+opens a SwiftUI window with the eleven pages, each control sending one edit through
+§11's ask-first rules, its questions as sheets on that window, a refused value springing
+back with the reason; every string in the catalog; the app reads the `engine` topic's
+`tick`, `restart` and `oscAt`, shows "Restart waiting", and Save and Restart restarts the
+engine once nothing is unsaved; "No outputs", the first window's Settings ▸ Outputs and
+Bind a Key… on the macro and Clears tiles (Clear Popups disabled with its reason) open it,
+the last with the key recorder listening. Still to come before the second stop: the
+confirmation of an output on the app's screen, Change in Settings… and Edit in Stack
+Editor, the command bar's result, Keep remembered in `view.json`, the offscreen renders
+and view tests, and the try-out app rebuilt.
 
 ## Needs Adam
 
