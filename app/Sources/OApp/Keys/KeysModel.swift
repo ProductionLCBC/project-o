@@ -22,6 +22,9 @@ public final class KeysModel {
 
     /// Called when the digits waiting or the command bar changed.
     public var onChange: (() -> Void)?
+    /// Spec 10 §11 — "When the app sends an edit, from this window or the command bar, that puts an output on the
+    /// screen holding its window ... the app then shows a confirmation": the command bar's applied edits (Area 17).
+    public var onApplied: (([AppliedEdit]) -> Void)?
 
     public init(model: ShowModel, clock: any AppClock) {
         self.model = model
@@ -118,6 +121,7 @@ public final class KeysModel {
         barRequests += 1
         let request = barRequests
         transmit(.command(command, source: .commandbar)) { [weak self] reply in
+            if let applied = reply?.outcome?.applied, !applied.isEmpty, reply?.outcome?.kind != .rejected { self?.onApplied?(applied) }
             // Only the last command's answer is the one shown beside the bar.
             guard let self, request == self.barRequests else { return }
             self.bar.answered(reply)

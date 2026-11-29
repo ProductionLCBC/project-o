@@ -59,6 +59,7 @@ final class AppController {
         windowController.regions.topBar.onRestartTag = { [weak self] in self?.showSettings(page: .outputs) }
         SettingsEntry.open = { [weak self] page in self?.showSettings(page: page) }
         SettingsEntry.confirm = { [weak self] applied in self?.confirmOutput(applied) }
+        windowController.regions.keys.onApplied = { [weak self] applied in self?.confirmOutput(applied) }
         SettingsEntry.bind = { [weak self] command in
             self?.showSettings(page: .keyBindings)
             self?.settingsWindow?.observer.bind(command)
