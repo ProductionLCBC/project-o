@@ -32,7 +32,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 14 | Edit mode, minimal: the Cues page with the inspector and palette, stack editor, channel sheet, preset editor with text styles, small editors for grades, transitions, audio transitions and macros; the render and uses queries | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, with a twenty-minute soak of ef279ac accepted in place of a green three-hour run; every spec correction (G-8 to G-45, Specs 3, 4 and 9, American spelling) went on the branch before its code; `area/edit` merged into `main` with `--no-ff` (a08c5d2), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 15 | Macros, basic: command lists without guards, the clears tab | `specs/2-commands.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief; `area/macros` merged into `main` with `--no-ff` (8ae03ef), with its Spec 2 §3, §5, §6, §9 and Spec 1 §2 corrections (1894f17); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 16 | Audio, basic: routing to numbered outputs, gain | `specs/4-render-pipeline.md` §11 | merged | Adam's `approved` on 2026-11-04 with every reading as built; `area/audio` merged into `main` with `--no-ff` (89641e9), branch and worktree removed, task `shipped`. The hardware path (a real device unplugged, a card) waits for the bench. |
-| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | brief waiting for approval | In review on `area/settings` (00a6ad0, pushed; `swift test` green there, CI green) since 2026-11-28, built tests first in two stages with a stop for review after each, both answered by Adam the same day, the specs corrected on his answers to its plan before the code (0a4456d). On his try of 2026-11-29 the Settings window was fixed (a584637): fields keep their focus while the engine talks, a new key binding is no longer removed, the recorder counts down and stops on its own, audio channels, the fallback font and the time zone are menus, the OSC targets a row each. Then, on his word at the review, a binding's command is picked in the macro editor's command browser and the Key bindings page has a section per device (Spec 10 §11 corrected first, f9b264d; 00a6ad0). Its brief, the final message of its session, asks for the readings as built, two things Spec 10 §4 and §11 say that the app doesn't do yet, the labeled timer and popup slots he asked for at the second stop, the master clock chosen at launch recorded in Spec 4 §2, and a soak of the branch, which he has delayed to a graphics fix session he is planning (2026-11-29). |
+| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | brief waiting for approval | In review on `area/settings` (e8fc7a5, pushed; `swift test` green there, CI green) since 2026-11-28, built tests first in two stages with a stop for review after each, both answered by Adam, the specs corrected on his answers before the code (0a4456d). After his try of 2026-11-29 the Settings window was fixed (a584637) and a binding's command is picked in the command browser (00a6ad0); his answers to the brief that day are built: labeled timer and popup slots, the windows moving only on Keep, the master clock in Spec 4 §2 (795f591 to e8fc7a5). It waits for his `approved`; the soak is owed in a graphics fix session he is planning, after the merge on his answer. |
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | not started | Spec 10 accepted 2026-11-08, its prompt block in `docs/build-order.md`, to start after Area 17 is merged and after the bench run unless Adam lifts the gate for it. Keeping the edit that turns the lock on off the undo stack (Spec 5 §8) is its work: Area 12's stack takes every applied edit. Area 19 keeps only the token's Keychain item, behind its seam (`SecretStore`), and answers `passcode`, `unlock`, `resetPasscode`, `token` and `newToken` with `notInV1` until then; `newToken` has to close every LAN connection. Area 17 refuses `operatorLock.enabled` with `notInV1` and shows the lock's controls and the Network page's token row disabled until this area. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) are built on `area/settings`. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution conventions | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker. |
@@ -40,7 +40,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 17, settings, is in review on `area/settings`** (00a6ad0, pushed; `swift test` green
+**Area 17, settings, is in review on `area/settings`** (e8fc7a5, pushed; `swift test` green
 there, CI green): its brief is the final message of its session and waits for Adam's
 `approved`. Adam lifted the bench-run gate for it on 2026-11-28 (207f338), and the specs
 were corrected on his answers to its plan before any code (0a4456d: Spec 1 §3, Spec 4 §2
@@ -68,8 +68,14 @@ look that followed he asked for the macro editor's command browser in place of t
 binding's command, and for room for the menus to come: Spec 10 §11 corrected on his word
 (f9b264d), then New Binding… and a row's Change Command… open the browser as a sheet on
 Settings, one browser for cues, macros and keys with a scope each, and the page has a
-Keyboard section and an Other devices section for v1.5's rows (00a6ad0). His try-out app
-is the worktree's build, rebuilt from 00a6ad0
+Keyboard section and an Other devices section for v1.5's rows (00a6ad0). His answers to the
+brief that day took every recommendation, and are built: the specs corrected first
+(795f591: labeled slots in Spec 1 §3, Spec 5 §3, Spec 6 §6–§7 and Spec 10 §7, §8 and §11;
+the master clock chosen at launch in Spec 4 §2); a timer or popup slot's label, kept in
+`machine.json` and shown beside its number, with slots added and removed at the end
+(9dc0850, a780d86), which also fixed `[Timer N]` not following a change of the timer count
+alone; the main window moving only on Keep, and Settings moving off an output's screen as
+it does (e8fc7a5). His try-out app is the worktree's build, rebuilt from e8fc7a5
 (`.claude/worktrees/area-settings/.build/xcode`), and the page renders are in the
 worktree's `.build/a17-scratch/renders/`. None of Area 17's code or spec corrections is on
 `main`. **Area 7 stays paused on `area/sinks`** (fb607d1) since 2026-11-22 while Adam moves
@@ -81,28 +87,14 @@ the card.
 ### Briefs waiting for approval
 
 - **Area 17, settings.** The brief is the final message of the Area 17 session; the code is
-  on `area/settings` at 00a6ad0, with the fixes from his try of 2026-11-29 and the command
-  browser for key bindings he asked for after it. It asks:
-  - *The readings* in the table below. Recommended: as built.
-  - *Two things Spec 10 says that the app doesn't do yet.* The main window moves to a
-    screen no output uses only on Keep (§11, his answer to the plan), but today it still
-    moves by §4's rule before the confirmation is answered. Settings moves off an output's
-    screen as the main window does (§4), but today it only opens on the main window's
-    screen and doesn't move. Recommended: both built on the branch before the merge
-    ("approved once those are made").
-  - *Labeled timer and popup slots*, his ask at the second stop: the spec change under
-    *Spec corrections proposed*. Recommended: the spec change first, then built on this
-    branch before the merge, since the Variables page is this area's. The alternative is
-    a session of its own after the merge.
-  - *The master clock chosen at launch*: the correction to Spec 4 §2 below. Recommended:
-    the engine kept as built and the spec made to say so.
-  - *The black box reads the presents of the sinks made at launch*, so a run that remakes
-    or adds an output doesn't count that output's frames there; the run's end summary
-    already reads the current sinks. Recommended: fixed when Area 7 resumes on the sinks.
-  - *A soak of the branch.* The area touches the frame path (the encode pass, the sinks,
-    the frame plan), so the definition of done wants a green soak, and none has run: a
-    soak runs only on his word. Adam, 2026-11-29: delayed; he will run it in a graphics fix
-    session he is planning. Still open: whether the merge waits for it.
+  on `area/settings` at e8fc7a5 (`swift test` and CI green). Adam answered every ask on
+  2026-11-29 with the recommendation, and what the answers asked for is built: the readings
+  as built (the table below); the main window moving only on Keep and Settings moving off
+  an output's screen as it does (e8fc7a5); labeled timer and popup slots, the specs
+  corrected first (795f591, 9dc0850, a780d86); Spec 4 §2 saying the master clock is chosen
+  at launch (795f591); the black box's launch-only sinks left for Area 7; and the merge not
+  waiting for the soak, which is owed in the graphics fix session he is planning. It waits
+  for his `approved`.
 
 ### Decisions
 
@@ -302,7 +294,7 @@ the card.
 
 ### Spec interpretations made so far
 
-Area 17's wait for Adam, with its brief; they are below. Its plan's readings were answered
+Area 17's are below: those in its brief Adam took as built on 2026-11-29; the last three, from the changes his answers asked for, wait for him with its `approved`. Its plan's readings were answered
 in his form of 2026-11-28 and are in the specs' text since 0a4456d, on its branch. Area 10's,
 approved on 2026-11-28 with its brief's recommended answers, are on this page as it stood
 at 0576844, and its stops' and its review's answers in Spec 11 §14 (G-46 to G-54). Area
@@ -323,27 +315,16 @@ Area 4's in 7032182.
 | Spec 4 §10, the color range | The codes a full-range DeckLink output writes; what limited does to a display | Full writes 4 to 1019 in v210, clear of the codes SDI reserves; limited writes 64 to 940 on both kinds, so a limited display looks washed out unless what it feeds expects video levels (Area 17) | Full as 0 to 1023 |
 | Spec 4 §11, a sound moved to a new mix graph | Its sync offset (the output's delay) | Taken up at its media time on a 20 ms ramp, without the delay applied a second time; a device whose outputs didn't change keeps its graph and its sound (Area 17) | The delay applied again, which repeats that much sound |
 | Spec 10 §4, Reset Layout | The outputs kept with Keep (`keptOutputs` in `view.json`) | Kept, as the dismissed restore banner is (Area 17) | Cleared, so each such screen asks again |
-| Spec 4 §2, the master clock | A DeckLink output added while running | It runs on the display's clock until the next start, since the clock is chosen at launch; a remade DeckLink sink takes the card's clock back at the same rate (Area 17; the spec correction below) | The card's clock adopted when the first DeckLink output arrives |
+| Spec 4 §2, the master clock | A DeckLink output added while running | It runs on the display's clock until the next start, since the clock is chosen at launch; a remade DeckLink sink takes the card's clock back at the same rate (Area 17; Spec 4 §2 now says so, 795f591) | The card's clock adopted when the first DeckLink output arrives |
+| Spec 1 §3 as corrected 2026-11-29, how slots are written | Whether unlabeled slots are written as the list | As the count while no slot has a label, so an older machine root and first run's file round-trip unchanged; as the list, each `{label}`, once one has (Area 17) | Always the list |
+| Spec 10 §7 as corrected 2026-11-29, a slot's label in the Popups tab | Where it shows | On a line of its own above the slot's row, the row as it was (Area 17) | Beside the number in the row, narrowing the text and the draft field |
+| Spec 10 §4 and §11, the windows and an edit's result | Whether a window may move before the result of an edit the app sent comes back | Neither window moves while an edit sent from Settings or the command bar waits for its result, so the catalog's news of an output on the app's screen can't move the window before the confirmation shows (Area 17) | Moving at once, which can leave the confirmation unshown |
 
 ### Spec corrections proposed
 
-- **Spec 4 §2, the master clock** (Area 17). The table says a DeckLink output makes the
-  card's clock the master. The engine chooses its clock at launch, so a DeckLink output
-  added while it runs stays on the display's clock until the next start; a remade one
-  takes the card's clock back. The fix: a sentence beside "The tick is fixed for a run"
-  saying the clock is chosen at launch too, as the engine does.
-- **Spec 1 §3, Spec 6 §6 and §7, Spec 10 §7 and §11, labeled timer and popup slots**
-  (Adam at Area 17's second stop, 2026-11-28: "variables should be able to be customized
-  more; i.e. labeling rather than just having a defined number of them"). The specs give
-  the machine `timers` and `popups` as counts, 1 to 16, and the slots are known only by
-  number; the code builds exactly that. The proposal: each becomes a list of slots, each
-  slot with a `label`, the count its length and a slot's number its place, which stays
-  the address in commands (`timer 2 start`) and in text (`[Timer 2]`), so renaming a slot
-  never breaks a preset; a count in an older file reads as that many unlabeled slots; the
-  Variables page shows a row per slot with its label, + to add one at the end and Remove
-  on the last, asked first while it runs or is shown; and the Popups tab, its timers
-  included, and the top bar's popup tag show the label beside the number. The
-  alternative is labels kept in the app's `view.json`, with no change to the format.
+None. Both that Area 17 proposed were made on its branch on Adam's answers of 2026-11-29
+(795f591): the master clock chosen at launch (Spec 4 §2), and labeled timer and popup
+slots (Spec 1 §3, Spec 5 §3, Spec 6 §6–§7, Spec 10 §7, §8 and §11).
 
 ## Next
 
