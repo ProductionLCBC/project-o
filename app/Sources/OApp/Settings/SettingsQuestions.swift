@@ -215,8 +215,9 @@ public struct KeyRecorder: Equatable, Sendable {
         if case .listening(let until) = state, now >= until { state = .timedOut }
     }
 
-    public var secondsLeft: Int {
-        if case .listening(let until) = state { return max(0, Int(until.rounded(.up))) }
+    /// "Press a key…" with the seconds it still listens, from `now` on the app's clock.
+    public func secondsLeft(now: TimeInterval) -> Int {
+        if case .listening(let until) = state { return max(0, Int((until - now).rounded(.up))) }
         return 0
     }
 }

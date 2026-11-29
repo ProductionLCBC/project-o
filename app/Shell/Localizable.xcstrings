@@ -14509,6 +14509,18 @@
         }
       }
     },
+    "settings.addTarget" : {
+      "comment" : "The + under the OSC out targets, for VoiceOver.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Target"
+          }
+        }
+      }
+    },
     "settings.apiPort" : {
       "comment" : "A field label.",
       "extractionState" : "manual",
@@ -14581,6 +14593,18 @@
         }
       }
     },
+    "settings.changeKey" : {
+      "comment" : "A button on a key binding row: records the row’s key again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Key…"
+          }
+        }
+      }
+    },
     "settings.channelChoice" : {
       "comment" : "A channel in a picker: its number and label.",
       "extractionState" : "manual",
@@ -14589,6 +14613,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld %@"
+          }
+        }
+      }
+    },
+    "settings.channelMono" : {
+      "comment" : "A choice of an audio output’s channels: one channel, which a stereo sound reaches summed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld (mono)"
+          }
+        }
+      }
+    },
+    "settings.channelPair" : {
+      "comment" : "A choice of an audio output’s channels: a stereo pair, counted from 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld–%lld"
           }
         }
       }
@@ -14637,6 +14685,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Command bar"
+          }
+        }
+      }
+    },
+    "settings.commandPlaceholder" : {
+      "comment" : "The placeholder of New Binding’s field: its command is typed, then its key is pressed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A command, then Return"
           }
         }
       }
@@ -14953,8 +15013,32 @@
         }
       }
     },
+    "settings.lanClosed" : {
+      "comment" : "The LAN listener is closed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed"
+          }
+        }
+      }
+    },
+    "settings.lanOpen" : {
+      "comment" : "The LAN listener is open (the engine topic’s lan state).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        }
+      }
+    },
     "settings.lanState" : {
-      "comment" : "The LAN listener's state (open, closed or waiting) and its clients.",
+      "comment" : "The LAN listener's clients, beside its state.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -14963,16 +15047,28 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld client connected · %@"
+                  "value" : "%lld client connected"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld clients connected · %@"
+                  "value" : "%lld clients connected"
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "settings.lanWaiting" : {
+      "comment" : "The LAN listener waits for the network or its port.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting"
           }
         }
       }
@@ -15841,6 +15937,18 @@
         }
       }
     },
+    "settings.removeTarget" : {
+      "comment" : "The − beside an OSC out target, for VoiceOver.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Target"
+          }
+        }
+      }
+    },
     "settings.renumber" : {
       "comment" : "A button that gives an output or an audio output another number.",
       "extractionState" : "manual",
@@ -16005,6 +16113,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take a Snapshot Now"
+          }
+        }
+      }
+    },
+    "settings.targetForm" : {
+      "comment" : "Under the OSC out targets, when a row typed is not a host and a port.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A target is a host and a port, as 10.20.0.15:9000"
           }
         }
       }

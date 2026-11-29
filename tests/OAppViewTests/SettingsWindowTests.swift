@@ -25,7 +25,7 @@ final class SettingsWindowTests: XCTestCase {
 
     func test_eachPageDrawsIntoAPicture() throws {
         let rig = try ShowWindowTests.Rig()
-        let observer = SettingsObserver(model: rig.model)
+        let observer = SettingsObserver(model: rig.model, clock: SystemAppClock())
         for page in SettingsPage.allCases {
             let png = try render(observer, page: page)
             XCTAssertGreaterThan(png.count, 10_000, page.rawValue)
@@ -38,7 +38,7 @@ final class SettingsWindowTests: XCTestCase {
     /// Spec 10 §11 — "Under the lock every page is read-only, apart from the lock's own controls on Roles and lock".
     func test_everyPageIsReadOnlyUnderTheLock() throws {
         let rig = try ShowWindowTests.Rig()
-        let observer = SettingsObserver(model: rig.model)
+        let observer = SettingsObserver(model: rig.model, clock: SystemAppClock())
         XCTAssertNil(observer.readOnly, "connected and unlocked")
         var engine = try XCTUnwrap(try ShowWindowTests.Rig.load("events")["engine"]?.objectValue)
         engine["lock"] = .bool(true)
@@ -55,7 +55,7 @@ final class SettingsWindowTests: XCTestCase {
     /// Spec 10 §11 — a control's edit goes when it commits, as the table's text form.
     func test_aControlSendsItsEditWhenItCommits() throws {
         let rig = try ShowWindowTests.Rig()
-        let observer = SettingsObserver(model: rig.model)
+        let observer = SettingsObserver(model: rig.model, clock: SystemAppClock())
         observer.commit("commandBar", SettingsEdits.machine("commandBar", .bool(true)))
         XCTAssertEqual(rig.commands.last, ["edit machine commandBar true"])
         // A question first: nothing goes until it is answered.

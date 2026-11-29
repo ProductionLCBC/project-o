@@ -128,8 +128,13 @@ public final class ShowModel {
 
     func changed(_ changes: Set<Change>) {
         onChange?(changes)
-        onSettingsChange?()
     }
+
+    /// Spec 10 §11 — what the Settings window shows: the catalog's outputs, audio outputs, keys and settings, the
+    /// devices, the `engine` topic (the lock, the tick, the LAN), saving, the outputs' states and the connection. A
+    /// channel's position, the meters, timers, popups and the pointer leave it alone, so it isn't drawn again many
+    /// times a second while a show runs (Adam's try of 2026-11-29).
+    static let settingsChanges: Set<StoreChange> = [.connection, .catalog, .devices, .engine, .saving, .outputs]
 
     /// The app's clock, for a view that times something of its own.
     public var now: TimeInterval { clock.now }
@@ -200,6 +205,7 @@ public final class ShowModel {
             out.insert(.edit)
         }
         changed(out)
+        if !changes.isDisjoint(with: Self.settingsChanges) { onSettingsChange?() }
     }
 
     private func happened(_ moment: StoreMoment) {

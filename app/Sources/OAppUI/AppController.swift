@@ -471,7 +471,7 @@ final class AppController {
     }
 
     func showSettings(page: SettingsPage? = nil) {
-        let controller = settingsWindow ?? SettingsWindowController(model: model)
+        let controller = settingsWindow ?? SettingsWindowController(model: model, clock: clock)
         // Spec 10 §11 as corrected 2026-11-28 — Save and Restart "restarts the engine as Restart the engine does (§2)".
         controller.observer.restartEngine = { [weak self] in self?.supervisor?.restartEngine() }
         settingsWindow = controller

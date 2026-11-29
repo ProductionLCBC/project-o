@@ -113,9 +113,67 @@ public enum SettingsEdits {
         send([EditCommand(.numbered(.audioOutput, number), .set(path: path, value: value))])
     }
 
-    public static func addAudioOutput(device uid: String, label: String) -> Sending {
-        let body: JSONValue = .object(["device": .string(uid), "label": .string(label)])
+    /// Spec 10 §11 — "add" an audio output on a device: on its first two channels, or its one channel when it has
+    /// one (as first run takes the default device's, Spec 10 §13).
+    public static func addAudioOutput(device uid: String, label: String, channels count: Int) -> Sending {
+        let channels: [JSONValue] = count == 1 ? [.number(0)] : [.number(0), .number(1)]
+        let body: JSONValue = .object(["device": .string(uid), "label": .string(label), "channels": .array(channels)])
         return send([EditCommand(.numbered(.audioOutput, nil), .create(body: body, folder: nil, title: nil))])
+    }
+
+    /// Spec 1 §3 — an audio output's `channels`, "array of device channel indices", offered as the device has
+    /// them: each pair of channels for stereo, then each channel alone, which a stereo sound reaches summed (Spec 4
+    /// §11). A value the document holds that is neither comes first, as written, so the menu always shows what is so.
+    public static func channelChoices(deviceChannels count: Int, current: [Int]) -> [[Int]] {
+        let pairs = stride(from: 0, to: count - 1, by: 2).map { [$0, $0 + 1] }
+        let singles = (0..<max(0, count)).map { [$0] }
+        let choices = pairs + singles
+        return choices.contains(current) ? choices : [current] + choices
+    }
+
+    /// Spec 10 §11, Media — "Fallback font", a menu as the mockup draws it: the engine's faces (the `fonts` query,
+    /// Spec 10 §3) by family, then name; one `fallbackFont` names that isn't among them comes first, as written.
+    public static func fontChoices(_ faces: [FontFace], current: String) -> [FontFace] {
+        let sorted = faces.sorted { ($0.family, $0.name) < ($1.family, $1.name) }
+        guard !current.isEmpty, !sorted.contains(where: { $0.name == current }) else { return sorted }
+        return [FontFace(name: current, family: current, bundled: false)] + sorted
+    }
+
+    /// A face as a person reads it: its family, then the style its PostScript name ends with ("Helvetica Neue Bold").
+    public static func fontWords(_ face: FontFace) -> String {
+        guard face.family != face.name, let dash = face.name.lastIndex(of: "-") else { return face.family }
+        let style = face.name[face.name.index(after: dash)...]
+        return style.isEmpty ? face.family : "\(face.family) \(style)"
+    }
+
+    /// Spec 10 §11, Variables — "Time zone", a menu as the mockup draws it: the zones this Mac knows, which the
+    /// engine checks `timeZone` against; one it doesn't know comes first, as written.
+    public static func timeZoneChoices(current: String) -> [String] {
+        let known = TimeZone.knownTimeZoneIdentifiers.sorted()
+        guard !current.isEmpty, !known.contains(current) else { return known }
+        return [current] + known
+    }
+
+    /// Spec 10 §11, Network — "OSC out targets", a row each as the mockup draws them, each typed as a host and a
+    /// port: the whole list for `network.oscOutTargets`, or nil when a row isn't a host and a port.
+    public static func oscTargets(_ rows: [String]) -> JSONValue? {
+        var targets: [JSONValue] = []
+        for row in rows {
+            let parts = row.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2, !parts[0].isEmpty, let port = Int(parts[1]) else { return nil }
+            targets.append(.object(["host": .string(String(parts[0])), "port": .number(Double(port))]))
+        }
+        return .array(targets)
+    }
+
+    /// A choice's words, channels counted from 1: "1–2" for a pair, "5 (mono)" for one, "1, 4" otherwise.
+    @MainActor
+    public static func channelWords(_ channels: [Int]) -> String {
+        if channels.count == 2, channels[0] % 2 == 0, channels[1] == channels[0] + 1 {
+            return Strings.text(.settingsChannelPair, channels[0] + 1, channels[1] + 1)
+        }
+        if channels.count == 1 { return Strings.text(.settingsChannelMono, channels[0] + 1) }
+        return channels.map { String($0 + 1) }.joined(separator: ", ")
     }
 
     // MARK: - Key bindings (Spec 10 §11)

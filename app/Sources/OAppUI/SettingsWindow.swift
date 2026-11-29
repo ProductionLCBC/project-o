@@ -7,11 +7,16 @@ import OApp
 import OCore
 import SwiftUI
 
-/// What the Settings view reads from the show model, redrawn after every
-/// change the model reports (`onSettingsChange`).
+/// What the Settings view reads from the show model, redrawn after each
+/// change the model reports to Settings (`onSettingsChange`, `ShowModel.settingsChanges`).
+///
+/// Everything that must outlast a redraw lives here, not in the page's views: the page, a question, a refusal, the
+/// new binding's row and the recorder. The page keeps its identity across redraws, so a field keeps its focus and
+/// what is being typed while the engine talks (Adam's try of 2026-11-29).
 @MainActor
 final class SettingsObserver: ObservableObject {
     let model: ShowModel
+    let clock: any AppClock
     @Published var revision = 0
     @Published var page: SettingsPage = .outputs
     /// A question waiting on a sheet, and what goes when it is answered.
@@ -19,17 +24,36 @@ final class SettingsObserver: ObservableObject {
     var pending: (() -> Void)?
     /// Spec 10 §11 — "a rejected value springs back with the reason under it": the reason, by the control's key.
     @Published var refusals: [String: String] = [:]
+    /// Counts each refusal and each cancelled question: a field showing a value it sent puts back the document's.
+    @Published private(set) var resets = 0
     /// Spec 10 §7 — "Bind a Key… (Settings ▸ Key bindings with a new row for it)": the command the new row binds,
     /// and the key recorder listening for its key (Spec 10 §9).
     @Published var newBinding: Command?
     @Published var recorder: KeyRecorder?
+    /// Spec 10 §11, Key bindings — New Binding's row while its command is typed, "with the parser's feedback (§9)".
+    @Published var drafting = false
+    @Published var draftCommand = ""
+    private var recorderTick: (any ClockTask)?
+    /// Spec 10 §11, Network — the + under the OSC out targets: an empty row to type one in.
+    @Published var addingTarget = false
+    /// Spec 10 §11, Media — the faces the fallback font is chosen from, the `fonts` query's (Spec 10 §3).
+    @Published private(set) var fonts: [FontFace] = []
+
+    /// Asks the engine for its fonts when the Media page shows, so a font installed since is there.
+    func loadFonts() {
+        model.settingsFonts { [weak self] faces in
+            guard !faces.isEmpty else { return }
+            self?.fonts = faces
+        }
+    }
 
     /// Opens a new row for `command`, its recorder listening.
     func bind(_ command: Command) {
         page = .keyBindings
         rekeying = nil
+        drafting = false
         newBinding = command
-        recorder = KeyRecorder(now: ProcessInfo.processInfo.systemUptime)
+        listen()
     }
 
     /// Spec 10 §11 — "a changed key `… key "f6"`": the row's key recorded again.
@@ -38,7 +62,64 @@ final class SettingsObserver: ObservableObject {
     func rekey(_ key: String) {
         newBinding = nil
         rekeying = key
-        recorder = KeyRecorder(now: ProcessInfo.processInfo.systemUptime)
+        listen()
+    }
+
+    /// New Binding: a row for the command, typed first.
+    func newBindingRow() {
+        stopListening()
+        drafting = true
+        draftCommand = ""
+    }
+
+    /// The typed command, when it parses: its key is recorded next.
+    func submitDraft() {
+        guard case .success(let entry) = CommandText.parse(draftCommand) else { return }
+        draftCommand = ""
+        bind(entry.command)
+    }
+
+    /// Spec 10 §9 — "for up to ten seconds ("Press a key…")": the seconds left, and the recorder stopped when
+    /// they run out, a tick a second on the app's clock.
+    var secondsLeft: Int { recorder?.secondsLeft(now: clock.now) ?? 0 }
+
+    private func listen() {
+        recorder = KeyRecorder(now: clock.now)
+        tick()
+    }
+
+    private func tick() {
+        recorderTick?.cancel()
+        guard var recording = recorder, case .listening = recording.state else { return }
+        recording.tick(now: clock.now)
+        if case .timedOut = recording.state {
+            stopListening()
+            return
+        }
+        recorder = recording
+        revision += 1
+        recorderTick = clock.after(1) { [weak self] in self?.tick() }
+    }
+
+    private func stopListening() {
+        recorderTick?.cancel()
+        recorderTick = nil
+        newBinding = nil
+        rekeying = nil
+        recorder = nil
+    }
+
+    /// A value refused before it is sent (it doesn't parse): the reason under the control, which springs back.
+    func refuse(_ key: String, _ reason: String?) {
+        refusals[key] = reason
+        resets += 1
+    }
+
+    /// Cancel on a question's sheet: nothing is sent, and the control shows what the document holds.
+    func cancelQuestion() {
+        pending = nil
+        question = nil
+        resets += 1
     }
 
     /// Spec 10 §11 — "an import `edit keys bindings [...]`, the whole table as one edit", asked first ("Replacing
@@ -74,21 +155,20 @@ final class SettingsObserver: ObservableObject {
         let key = KeyPositions.name(code: event.keyCode)
         let flags = event.modifierFlags
         let name = key.flatMap { KeyName(key: $0, ctrl: flags.contains(.control), alt: flags.contains(.option), shift: flags.contains(.shift)) }
-        recording.press(name, command: flags.contains(.command), now: ProcessInfo.processInfo.systemUptime, bindings: catalog?.keys ?? [])
+        recording.press(name, command: flags.contains(.command), now: clock.now, bindings: catalog?.keys ?? [])
         recorder = recording
         switch recording.state {
         case .recorded(let recorded):
-            if let command = newBinding {
+            let command = newBinding
+            let old = rekeying
+            stopListening()
+            if let command {
                 commit("keys", SettingsEdits.insertBinding(key: recorded.text, command: command, at: catalog?.keys.count ?? 0))
-            } else if let old = rekeying, old != recorded.text {
+            } else if let old, old != recorded.text {
                 commit("keys", SettingsEdits.bindingKey(key: old, to: recorded.text))
             }
-            newBinding = nil
-            rekeying = nil
         case .cancelled, .timedOut:
-            newBinding = nil
-            rekeying = nil
-            recorder = nil
+            stopListening()
         case .listening:
             break
         }
@@ -99,8 +179,9 @@ final class SettingsObserver: ObservableObject {
     var restartEngine: (() -> Void)?
     private var restartAfterSave = false
 
-    init(model: ShowModel) {
+    init(model: ShowModel, clock: any AppClock) {
         self.model = model
+        self.clock = clock
         model.onSettingsChange = { [weak self] in self?.changed() }
     }
 
@@ -127,7 +208,7 @@ final class SettingsObserver: ObservableObject {
             self.model.settingsEdit(sending) { outcome in
                 if outcome.kind == .rejected {
                     self.refusals[key] = outcome.rejection.map { EditWording.rejection($0) } ?? Strings.text(.settingsNotChanged)
-                    self.revision += 1
+                    self.resets += 1
                 } else if case .needsRestart? = question {
                     self.restartAfterSave = true
                     self.changed()
@@ -211,7 +292,6 @@ struct SettingsView: View {
         }
         .background(Color(nsColor: Palette.panel))
         .cornerRadius(6)
-        .id(observer.revision)
     }
 }
 
@@ -248,7 +328,16 @@ struct SettingsPageView: View {
     @ViewBuilder private var media: some View {
         field(Strings.text(.settingsMediaRoot), key: "mediaRoot", text: settings.mediaRoot, asking: { _ in .mediaRoot }) { .string($0) }
         field(Strings.text(.settingsDefaultImportFolder), key: "defaultImportFolder", text: settings.defaultImportFolder) { .string($0) }
-        field(Strings.text(.settingsFallbackFont), key: "fallbackFont", text: settings.fallbackFont) { .string($0) }
+        SettingsRow(Strings.text(.settingsFallbackFont), refusal: observer.refusals["fallbackFont"]) {
+            Picker("", selection: Binding(get: { settings.fallbackFont }, set: { name in
+                observer.commit("fallbackFont", SettingsEdits.machine("fallbackFont", .string(name)))
+            })) {
+                ForEach(SettingsEdits.fontChoices(observer.fonts, current: settings.fallbackFont), id: \.name) {
+                    Text(SettingsEdits.fontWords($0)).tag($0.name)
+                }
+            }.labelsHidden().frame(width: 320)
+        }
+        .onAppear { observer.loadFonts() }
         SettingsSection(Strings.text(.settingsSectionDropChannels))
         dropChannel(Strings.text(.settingsDropVideo), key: "dropChannels.video", value: settings.dropChannels?.video)
         dropChannel(Strings.text(.settingsDropImage), key: "dropChannels.image", value: settings.dropChannels?.image)
@@ -299,7 +388,13 @@ struct SettingsPageView: View {
                 observer.commit("timeFormat", SettingsEdits.machine("timeFormat", .string(new)))
             })) { ForEach(VariableFormat.times, id: \.self) { Text($0).tag($0) } }.pickerStyle(.segmented).labelsHidden().frame(width: 300)
         }
-        field(Strings.text(.settingsTimeZone), key: "timeZone", text: settings.timeZone) { .string($0) }
+        SettingsRow(Strings.text(.settingsTimeZone), refusal: observer.refusals["timeZone"]) {
+            Picker("", selection: Binding(get: { settings.timeZone }, set: { zone in
+                observer.commit("timeZone", SettingsEdits.machine("timeZone", .string(zone)))
+            })) {
+                ForEach(SettingsEdits.timeZoneChoices(current: settings.timeZone), id: \.self) { Text($0).tag($0) }
+            }.labelsHidden().frame(width: 320)
+        }
         count(Strings.text(.settingsTimers), key: "timers", value: settings.timers)
         count(Strings.text(.settingsPopups), key: "popups", value: settings.popups)
     }
@@ -329,16 +424,9 @@ struct SettingsPageView: View {
 
     @ViewBuilder private var network: some View {
         field(Strings.text(.settingsCampusName), key: "campusName", text: settings.campusName) { .string($0) }
-        field(Strings.text(.settingsOscInPort), key: "network.oscInPort", text: String(settings.network.oscInPort)) { Int($0).map { .number(Double($0)) } ?? .string($0) }
-        field(Strings.text(.settingsOscTargets), key: "network.oscOutTargets",
-              text: settings.network.oscOutTargets.map { "\($0.host):\($0.port)" }.joined(separator: ", ")) { typed in
-            .array(typed.split(whereSeparator: { $0 == "," || $0 == "\n" }).compactMap { part -> JSONValue? in
-                let pieces = part.trimmingCharacters(in: .whitespaces).split(separator: ":")
-                guard pieces.count == 2, let port = Int(pieces[1]) else { return nil }
-                return .object(["host": .string(String(pieces[0])), "port": .number(Double(port))])
-            })
-        }
-        field(Strings.text(.settingsApiPort), key: "network.apiPort", text: String(settings.network.apiPort)) { Int($0).map { .number(Double($0)) } ?? .string($0) }
+        field(Strings.text(.settingsOscInPort), key: "network.oscInPort", text: String(settings.network.oscInPort), width: 90) { Int($0).map { .number(Double($0)) } ?? .string($0) }
+        oscTargets
+        field(Strings.text(.settingsApiPort), key: "network.apiPort", text: String(settings.network.apiPort), width: 90) { Int($0).map { .number(Double($0)) } ?? .string($0) }
         SettingsRow(Strings.text(.settingsApiToken)) {
             HStack(spacing: 6) {
                 faint("••••••••••••")
@@ -349,8 +437,48 @@ struct SettingsPageView: View {
             .help(Strings.text(.settingsTokenLater))
         }
         SettingsRow(Strings.text(.settingsLan)) {
+            // Spec 10 §3 — "the LAN listener's state (`open`, `closed` or `waiting`) and client count".
             let engine = observer.model.store.engine
-            faint(Strings.counted(.settingsLanState, engine.lanClients, engine.lanClients, engine.lanState))
+            let state: StringKey = engine.lanState == "open" ? .settingsLanOpen : engine.lanState == "waiting" ? .settingsLanWaiting : .settingsLanClosed
+            HStack(spacing: 16) {
+                faint(Strings.text(state))
+                if engine.lanState == "open" { faint(Strings.counted(.settingsLanState, engine.lanClients)) }
+            }
+        }
+    }
+
+    /// Spec 10 §11, Network — "OSC out targets", a row each with + to add one, as the mockup draws them; each row
+    /// typed as a host and a port, the whole list sent as one edit.
+    private var oscTargets: some View {
+        let key = "network.oscOutTargets"
+        let rows = settings.network.oscOutTargets.map { "\($0.host):\($0.port)" }
+        let send = { (new: [String]) in
+            guard let value = SettingsEdits.oscTargets(new) else { return observer.refuse(key, Strings.text(.settingsTargetForm)) }
+            let question = SettingsAskFirst.machine(key, value: value, settings: settings, facts: observer.facts)
+            observer.commit(key, SettingsEdits.machine(key, value), asking: question)
+        }
+        return SettingsRow(Strings.text(.settingsOscTargets), refusal: observer.refusals[key]) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                    HStack(spacing: 6) {
+                        SettingsField(text: row, width: 220, reset: observer.resets) { typed in
+                            var new = rows
+                            new[index] = typed
+                            send(new)
+                        }
+                        Button { send(rows.enumerated().filter { $0.offset != index }.map(\.element)) } label: { Image(systemName: "minus") }
+                            .accessibilityLabel(Strings.text(.settingsRemoveTarget))
+                    }
+                }
+                if observer.addingTarget {
+                    SettingsField(text: "", width: 220, reset: observer.resets) { typed in
+                        observer.addingTarget = false
+                        send(rows + [typed])
+                    }
+                }
+                Button { observer.addingTarget = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel(Strings.text(.settingsAddTarget))
+            }
         }
     }
 
@@ -364,10 +492,10 @@ struct SettingsPageView: View {
 
     /// Spec 10 §11 — "Fields commit on Return or when they lose focus, and a rejected value springs back with the
     /// reason under it."
-    func field(_ label: String, key: String, text: String, asking: ((JSONValue) -> SettingsQuestion?)? = nil,
+    func field(_ label: String, key: String, text: String, width: CGFloat = 320, asking: ((JSONValue) -> SettingsQuestion?)? = nil,
                value: @escaping (String) -> JSONValue) -> some View {
         SettingsRow(label, refusal: observer.refusals[key]) {
-            SettingsField(text: text) { typed in
+            SettingsField(text: text, width: width, reset: observer.resets) { typed in
                 let new = value(typed)
                 let question = asking?(new) ?? SettingsAskFirst.machine(key, value: new, settings: settings, facts: observer.facts)
                 observer.commit(key, SettingsEdits.machine(key, new), asking: question)
@@ -467,30 +595,38 @@ struct SettingsSection: View {
     }
 }
 
-/// A text field that commits on Return or when it loses focus, and shows the document's value otherwise.
+/// Spec 10 §11 — "Fields commit on Return or when they lose focus, and a rejected value springs back with the
+/// reason under it." What is typed stays the field's own while the engine talks; a value sent shows until the
+/// document holds it, and goes back to the document's on a refusal or a cancelled question (`reset`). Leaving the
+/// page or closing the window is losing the focus too.
 struct SettingsField: View {
     let text: String
     var width: CGFloat = 320
+    /// The observer's `resets`: a change puts back the document's value.
+    var reset: Int = 0
     let commit: (String) -> Void
     @State private var draft: String?
+    @State private var sent: String?
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("", text: Binding(get: { draft ?? text }, set: { draft = $0 }))
+        TextField("", text: Binding(get: { draft ?? sent ?? text }, set: { draft = $0 }))
             .textFieldStyle(.roundedBorder)
             .frame(maxWidth: width)
             .focused($focused)
             .onSubmit { send() }
             .onChange(of: focused) { _, now in if !now { send() } }
+            .onChange(of: text) { _, _ in sent = nil }
+            .onChange(of: reset) { _, _ in sent = nil }
             .onExitCommand { draft = nil }
+            .onDisappear { send() }
     }
 
     private func send() {
-        guard let typed = draft, typed != text else {
-            draft = nil
-            return
-        }
+        guard let typed = draft else { return }
         draft = nil
+        guard typed != text else { return }
+        sent = typed
         commit(typed)
     }
 }
@@ -562,7 +698,7 @@ struct OutputRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("\(output.number)").font(.system(size: 13, weight: .semibold)).frame(width: 24, alignment: .leading)
-                SettingsField(text: output.label, width: 260) { observer.commit(key, SettingsEdits.output(output.number, "label", .string($0))) }
+                SettingsField(text: output.label, width: 260, reset: observer.resets) { observer.commit(key, SettingsEdits.output(output.number, "label", .string($0))) }
                 Spacer()
                 RenumberButton { to in observer.commit(key, SettingsEdits.renumber(.output, output.number, to: to)) }
                 Button(Strings.text(.settingsRemove)) {
@@ -661,7 +797,9 @@ struct AudioOutputsPage: View {
         VStack(alignment: .leading, spacing: 12) {
             Menu(Strings.text(.settingsAddAudioOutput)) {
                 ForEach(observer.model.store.devices?.audio ?? [], id: \.uid) { device in
-                    Button(device.name) { observer.commit("addAudio", SettingsEdits.addAudioOutput(device: device.uid, label: device.name)) }
+                    Button(device.name) {
+                        observer.commit("addAudio", SettingsEdits.addAudioOutput(device: device.uid, label: device.name, channels: device.channels))
+                    }
                 }
             }
             .frame(width: 170)
@@ -682,7 +820,7 @@ struct AudioOutputRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("\(audio.number)").font(.system(size: 13, weight: .semibold)).frame(width: 24, alignment: .leading)
-                SettingsField(text: audio.label, width: 260) { observer.commit(key, SettingsEdits.audioOutput(audio.number, "label", .string($0))) }
+                SettingsField(text: audio.label, width: 260, reset: observer.resets) { observer.commit(key, SettingsEdits.audioOutput(audio.number, "label", .string($0))) }
                 Spacer()
                 RenumberButton { to in observer.commit(key, SettingsEdits.renumber(.audioOutput, audio.number, to: to)) }
                 Button(Strings.text(.settingsRemove)) {
@@ -695,16 +833,20 @@ struct AudioOutputRow: View {
                 Text(audio.kind == .device ? Strings.text(.settingsKindDevice) : Strings.text(.settingsKindEmbedded)).foregroundColor(Color(nsColor: Palette.dimText))
             }
             SettingsRow(Strings.text(.settingsDevice)) { device(key) }
-            SettingsRow(Strings.text(.settingsChannels), refusal: nil) {
-                SettingsField(text: audio.channels.map { String($0 + 1) }.joined(separator: ", "), width: 120) { typed in
-                    let channels = typed.split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Int($0) }.map { JSONValue.number(Double($0 - 1)) }
-                    observer.commit(key, SettingsEdits.audioOutput(audio.number, "channels", .array(channels)),
+            SettingsRow(Strings.text(.settingsChannels)) {
+                // Spec 1 §3 — "array of device channel indices", chosen from the device's (Adam's try of 2026-11-29).
+                Picker("", selection: Binding(get: { audio.channels }, set: { channels in
+                    observer.commit(key, SettingsEdits.audioOutput(audio.number, "channels", .array(channels.map { .number(Double($0)) })),
                                     asking: SettingsAskFirst.audioOutput(audio.number, path: "channels", facts: observer.facts))
-                }
+                })) {
+                    ForEach(SettingsEdits.channelChoices(deviceChannels: deviceChannels, current: audio.channels), id: \.self) {
+                        Text(SettingsEdits.channelWords($0)).tag($0)
+                    }
+                }.labelsHidden().frame(width: 160)
             }
             SettingsRow(Strings.text(.settingsDelay)) {
                 HStack(spacing: 6) {
-                    SettingsField(text: String(audio.delayMs), width: 70) { typed in
+                    SettingsField(text: String(audio.delayMs), width: 70, reset: observer.resets) { typed in
                         observer.commit(key, SettingsEdits.audioOutput(audio.number, "delayMs", Int(typed).map { .number(Double($0)) } ?? .string(typed)))
                     }
                     Text(Strings.text(.settingsMs)).foregroundColor(Color(nsColor: Palette.dimText))
@@ -715,7 +857,9 @@ struct AudioOutputRow: View {
                     observer.commit(key, SettingsEdits.audioOutput(audio.number, "fallbackDevice", uid.isEmpty ? .null : .string(uid)))
                 })) {
                     Text(Strings.text(.settingsNone)).tag("")
-                    ForEach(audioDevices, id: \.self) { Text(name($0)).tag($0) }
+                    // A fallback device that isn't here now shows as written, so the menu is never blank.
+                    let fallback = audio.fallbackDevice ?? ""
+                    ForEach(fallback.isEmpty || audioDevices.contains(fallback) ? audioDevices : [fallback] + audioDevices, id: \.self) { Text(name($0)).tag($0) }
                 }.labelsHidden().frame(width: 260)
             }
             if let refusal = observer.refusals[key] { Text(refusal).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.live)).padding(.top, 6) }
@@ -739,8 +883,24 @@ struct AudioOutputRow: View {
                 observer.commit(key, SettingsEdits.audioOutput(audio.number, "device", .number(Double(new))),
                                 asking: SettingsAskFirst.audioOutput(audio.number, path: "device", facts: observer.facts))
             })) {
+                // An output the document names that isn't an SDI output now shows as written, so the menu is never blank.
+                if !sdiOutputs.contains(where: { $0.number == number }) {
+                    Text(Strings.text(.settingsChannelChoice, number, observer.catalog?.outputs.first { $0.number == number }?.label ?? "")).tag(number)
+                }
                 ForEach(sdiOutputs, id: \.number) { Text(Strings.text(.settingsChannelChoice, $0.number, $0.label)).tag($0.number) }
             }.labelsHidden().frame(width: 260)
+        }
+    }
+
+    /// The channels the output's device has: an audio device's count as the engine reports it (Spec 10 §3); an SDI
+    /// output's embedded audio, the card's sixteen (Spec 4 §10); a device that isn't here, enough for what is named.
+    private var deviceChannels: Int {
+        switch audio.device {
+        case .uid(let uid):
+            if let device = observer.model.store.devices?.audio.first(where: { $0.uid == uid }) { return device.channels }
+            return max(2, (audio.channels.max() ?? 0) + 1)
+        case .sdiOutput:
+            return 16
         }
     }
 
@@ -753,49 +913,48 @@ struct AudioOutputRow: View {
 /// recorded by pressing it (§9) and the command typed with the parser's feedback (§9)".
 struct KeysPage: View {
     @ObservedObject var observer: SettingsObserver
-    @State private var drafting = false
-    @State private var draft = ""
+    @FocusState private var draftFocused: Bool
 
     var body: some View {
         let keys = observer.catalog?.keys ?? []
+        // A row is known by its key, so what is typed in one stays with it when another is added or removed.
+        let keyboard = keys.compactMap { binding in binding.device == "keyboard" ? binding.key.map { (key: $0, command: binding.command) } : nil }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Button(Strings.text(.settingsNewBinding)) { drafting = true }
+                Button(Strings.text(.settingsNewBinding)) { observer.newBindingRow() }
                 Button(Strings.text(.settingsImport)) { observer.importKeys() }
                 Button(Strings.text(.settingsExport)) { observer.exportKeys() }
             }
             .padding(.bottom, 8)
-            if drafting {
-                SettingsRow(Strings.text(.settingsNewBinding), refusal: parsed(draft).failure) {
-                    TextField("", text: $draft).textFieldStyle(.roundedBorder).frame(maxWidth: 320).onSubmit {
-                        if case .success(let entry) = CommandText.parse(draft) {
-                            observer.bind(entry.command)
-                            drafting = false
-                            draft = ""
-                        }
-                    }
+            if observer.drafting {
+                SettingsRow(Strings.text(.settingsNewBinding), refusal: parsed(observer.draftCommand).failure) {
+                    TextField(Strings.text(.settingsCommandPlaceholder), text: $observer.draftCommand)
+                        .textFieldStyle(.roundedBorder).frame(maxWidth: 320)
+                        .focused($draftFocused)
+                        .onAppear { draftFocused = true }
+                        .onSubmit { observer.submitDraft() }
+                        .onExitCommand { observer.drafting = false }
                 }
             }
             if let command = observer.newBinding {
                 recorderRow(CommandText.print(command) ?? command.cmd)
             }
-            ForEach(Array(keys.enumerated()), id: \.offset) { _, binding in
-                if binding.device == "keyboard", let key = binding.key {
-                    if observer.rekeying == key {
-                        recorderRow(CommandText.print(binding.command) ?? binding.command.cmd)
-                    } else {
-                        SettingsRow(key) {
-                            HStack(spacing: 6) {
-                                SettingsField(text: CommandText.print(binding.command) ?? binding.command.cmd, width: 300) { typed in
-                                    if case .success(let entry) = CommandText.parse(typed) {
-                                        observer.commit("keys", SettingsEdits.bindingCommand(key: key, entry.command))
-                                    } else {
-                                        observer.refusals["keys"] = parsed(typed).failure
-                                    }
+            ForEach(keyboard, id: \.key) { row in
+                if observer.rekeying == row.key {
+                    recorderRow(CommandText.print(row.command) ?? row.command.cmd)
+                } else {
+                    // Spec 10 §9 — "Keys are drawn as the current keyboard layout labels them" (§15), as the keys overlay draws them.
+                    SettingsRow(KeyName(row.key).map { KeyWording.key($0) { KeyboardLayout.label(code: $0) } } ?? row.key) {
+                        HStack(spacing: 6) {
+                            SettingsField(text: CommandText.print(row.command) ?? row.command.cmd, width: 300, reset: observer.resets) { typed in
+                                if case .success(let entry) = CommandText.parse(typed) {
+                                    observer.commit("keys", SettingsEdits.bindingCommand(key: row.key, entry.command))
+                                } else {
+                                    observer.refuse("keys", parsed(typed).failure)
                                 }
-                                Button(Strings.text(.settingsPressKey, KeyRecorder.seconds)) { observer.rekey(key) }
-                                Button(Strings.text(.settingsRemoveBinding)) { observer.commit("keys", SettingsEdits.removeBinding(key: key)) }
                             }
+                            Button(Strings.text(.settingsChangeKey)) { observer.rekey(row.key) }
+                            Button(Strings.text(.settingsRemoveBinding)) { observer.commit("keys", SettingsEdits.removeBinding(key: row.key)) }
                         }
                     }
                 }
@@ -807,7 +966,7 @@ struct KeysPage: View {
     }
 
     private func recorderRow(_ command: String) -> some View {
-        SettingsRow(Strings.text(.settingsPressKey, observer.recorder?.secondsLeft ?? 0)) {
+        SettingsRow(Strings.text(.settingsPressKey, observer.secondsLeft)) {
             HStack {
                 Text(command)
                 if let note = observer.recorder?.message { Text(note.words).foregroundColor(Color(nsColor: Palette.browsing)) }
@@ -844,11 +1003,7 @@ struct QuestionSheet: View {
                     observer.question = nil
                     go?()
                 }
-                Button(Strings.text(.settingsCancel)) {
-                    observer.pending = nil
-                    observer.question = nil
-                    observer.revision += 1
-                }
+                Button(Strings.text(.settingsCancel)) { observer.cancelQuestion() }
                 .keyboardShortcut(.defaultAction)
                 .keyboardShortcut(.cancelAction)
             }
@@ -879,8 +1034,8 @@ enum SettingsEntry {
 final class SettingsWindowController: NSWindowController {
     let observer: SettingsObserver
 
-    init(model: ShowModel) {
-        observer = SettingsObserver(model: model)
+    init(model: ShowModel, clock: any AppClock) {
+        observer = SettingsObserver(model: model, clock: clock)
         let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(observer: observer)))
         window.title = Strings.text(.settingsTitle)
         window.styleMask = [.titled, .closable, .resizable]

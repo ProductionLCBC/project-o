@@ -130,6 +130,79 @@ final class SettingsModelTests: XCTestCase {
         XCTAssertEqual(late.state, .timedOut)
     }
 
+    /// Spec 10 §9 — "it records the next press, for up to ten seconds ("Press a key…")": the seconds left, counted
+    /// from when it started on the app's clock (Adam's try of 2026-11-29 showed the clock's own reading instead).
+    func test_theRecorderCountsDownItsTenSeconds() throws {
+        var recorder = KeyRecorder(now: 5_000)
+        XCTAssertEqual(recorder.secondsLeft(now: 5_000), 10)
+        XCTAssertEqual(recorder.secondsLeft(now: 5_003.5), 7)
+        XCTAssertEqual(recorder.secondsLeft(now: 5_012), 0)
+        recorder.press(KeyName("f6"), command: false, now: 5_001, bindings: [])
+        XCTAssertEqual(recorder.secondsLeft(now: 5_001), 0, "recorded, it listens no more")
+    }
+
+    // MARK: - Audio outputs (Spec 10 §11, Spec 1 §3)
+
+    /// Spec 1 §3 — `channels`, "array of device channel indices": offered as a menu of the device's channels, each
+    /// pair for stereo, then each channel alone, which a stereo sound reaches summed (Spec 4 §11); a value the
+    /// document holds that is neither comes first, as written (Adam's try of 2026-11-29: "audio channels should
+    /// probably just be a dropdown").
+    @MainActor
+    func test_audioChannelsAreChosenFromTheDevicesChannels() {
+        XCTAssertEqual(SettingsEdits.channelChoices(deviceChannels: 2, current: [0, 1]), [[0, 1], [0], [1]])
+        XCTAssertEqual(SettingsEdits.channelChoices(deviceChannels: 1, current: [0]), [[0]])
+        XCTAssertEqual(SettingsEdits.channelChoices(deviceChannels: 5, current: [2, 3]), [[0, 1], [2, 3], [0], [1], [2], [3], [4]])
+        XCTAssertEqual(SettingsEdits.channelChoices(deviceChannels: 2, current: [0, 3]), [[0, 3], [0, 1], [0], [1]], "kept as written")
+        XCTAssertEqual(SettingsEdits.channelChoices(deviceChannels: 2, current: []), [[], [0, 1], [0], [1]])
+        XCTAssertEqual(SettingsEdits.channelWords([0, 1]), "1–2")
+        XCTAssertEqual(SettingsEdits.channelWords([4]), "5 (mono)")
+        XCTAssertEqual(SettingsEdits.channelWords([0, 3]), "1, 4")
+        XCTAssertEqual(SettingsEdits.channelWords([1, 0]), "2, 1", "a pair out of order is not stereo's pair")
+        XCTAssertEqual(SettingsEdits.audioOutput(1, "channels", .array([.number(2), .number(3)])).text, ["edit audiooutput 1 channels [2, 3]"])
+    }
+
+    // MARK: - Menus where the mockup draws menus (Spec 10 §11; Adam's try of 2026-11-29)
+
+    /// Media — the fallback font from the engine's fonts by PostScript name (Spec 6 §4), its family then its style.
+    @MainActor
+    func test_theFallbackFontIsChosenFromTheEnginesFonts() {
+        let faces = [FontFace(name: "HelveticaNeue-Bold", family: "Helvetica Neue", bundled: false),
+                     FontFace(name: "DMSans-Regular", family: "DM Sans", bundled: true),
+                     FontFace(name: "HelveticaNeue", family: "Helvetica Neue", bundled: false)]
+        XCTAssertEqual(SettingsEdits.fontChoices(faces, current: "HelveticaNeue").map(\.name), ["DMSans-Regular", "HelveticaNeue", "HelveticaNeue-Bold"])
+        XCTAssertEqual(SettingsEdits.fontChoices(faces, current: "Gone-Font").first?.name, "Gone-Font", "a font that isn't here shows as written")
+        XCTAssertEqual(SettingsEdits.fontWords(faces[0]), "Helvetica Neue Bold")
+        XCTAssertEqual(SettingsEdits.fontWords(faces[2]), "Helvetica Neue")
+        XCTAssertEqual(SettingsEdits.fontWords(FontFace(name: "Gone-Font", family: "Gone-Font", bundled: false)), "Gone-Font")
+    }
+
+    /// Variables — the time zone from the ones this Mac knows, which is what the engine checks it against.
+    func test_theTimeZoneIsChosenFromTheZonesThisMacKnows() {
+        let zones = SettingsEdits.timeZoneChoices(current: "America/New_York")
+        XCTAssertTrue(zones.contains("America/New_York"))
+        XCTAssertEqual(zones, zones.sorted())
+        XCTAssertEqual(SettingsEdits.timeZoneChoices(current: "Mars/Olympus").first, "Mars/Olympus", "kept as written")
+    }
+
+    /// Network — "OSC out targets", a row each, typed as host and port; a row that isn't one sends nothing.
+    func test_oscTargetsAreRowsOfHostAndPort() {
+        XCTAssertEqual(SettingsEdits.oscTargets(["10.20.0.15:9000", "lights.local:53000"]).map { SettingsEdits.machine("network.oscOutTargets", $0).text },
+                       ["edit machine network.oscOutTargets [{ \"host\": \"10.20.0.15\", \"port\": 9000 }, { \"host\": \"lights.local\", \"port\": 53000 }]"])
+        XCTAssertNil(SettingsEdits.oscTargets(["10.20.0.15"]), "no port")
+        XCTAssertNil(SettingsEdits.oscTargets(["10.20.0.15:port"]))
+        XCTAssertEqual(SettingsEdits.oscTargets([]), .array([]), "the last one removed")
+    }
+
+    /// A new audio output on a device with one channel takes that channel; on any other, its first two.
+    func test_anAddedAudioOutputTakesChannelsItsDeviceHas() throws {
+        for (count, expected) in [(1, [0]), (2, [0, 1]), (16, [0, 1])] {
+            let sending = SettingsEdits.addAudioOutput(device: "BlackHole2ch_UID", label: "BlackHole 2ch", channels: count)
+            guard case .edit(let edit)? = sending.commands.first, case .create(let body?, _, _) = edit.action else { return XCTFail("a create") }
+            XCTAssertEqual(body["channels"], .array(expected.map { .number(Double($0)) }))
+            XCTAssertEqual(body["device"], .string("BlackHole2ch_UID"))
+        }
+    }
+
     // MARK: - The confirmation of an output on the app's screen (Spec 10 §11)
 
     func test_theConfirmationRevertsWithTheInversesLastFirst() throws {
