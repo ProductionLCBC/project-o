@@ -25,7 +25,7 @@ To start an area: open its task in the Build tracker and start a new Nimbalyst w
 | 15 | Macros, basic: command lists without guards, the clears tab | `specs/2-commands.md` | shipped |
 | 16 | Audio, basic: routing to numbered outputs, gain | `specs/4-render-pipeline.md` §11 | shipped |
 | 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | shipped |
-| 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | in review |
+| 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | shipped |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | shipped |
 
 Gate between 4 and 5: nothing in `app/` starts until the spike passes every criterion in Spec 4 §15. Lifted for Area 13 on Adam's word, 2026-11-17, for Area 14 on his word, 2026-11-18, for Area 10 on his word, 2026-11-28, for Area 17 on his word the same day, and for Area 18 on his word, 2026-11-29 (Spec 4 §15); Area 7's bench verification still waits for the bench run.
