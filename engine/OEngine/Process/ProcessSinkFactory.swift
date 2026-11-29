@@ -31,7 +31,8 @@ public final class ProcessSinkFactory: SinkFactory, @unchecked Sendable {
             let displays = self.displays
             return DispatchQueue.main.sync {
                 MainActor.assumeIsolated {
-                    let sink = DisplaySink(output: output.number, device: output.device, backend: backend, log: log)
+                    let sink = DisplaySink(output: output.number, device: output.device, backend: backend, log: log,
+                                           limited: output.colorRange == .limited)
                     displays.add(sink)
                     return sink
                 }

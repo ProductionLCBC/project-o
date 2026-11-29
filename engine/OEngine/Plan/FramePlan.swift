@@ -357,9 +357,12 @@ public struct SinkPass: Equatable, Codable, Sendable {
     /// The slot in the output's ring of three (Spec 4 §2).
     public var destination: Int
     public var firstField: FieldSources?
+    /// Spec 4 §10 as corrected 2026-11-28 — the output's color range, limited or full; nil is the kind's default
+    /// (Spec 1 §3, "full for displays, limited for SDI"), as a plan saved before Area 17 reads.
+    public var limited: Bool?
 
     public init(output: Int, stack: TextureHandle, second: SecondTexture, mix: Float, encode: EncodeKind, destination: Int,
-                firstField: FieldSources? = nil) {
+                firstField: FieldSources? = nil, limited: Bool? = nil) {
         self.output = output
         self.stack = stack
         self.second = second
@@ -367,6 +370,7 @@ public struct SinkPass: Equatable, Codable, Sendable {
         self.encode = encode
         self.destination = destination
         self.firstField = firstField
+        self.limited = limited
     }
 
     /// Spec 4 §10 — whether this pass weaves two stack frames into one.

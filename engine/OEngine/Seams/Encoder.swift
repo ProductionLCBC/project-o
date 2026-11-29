@@ -18,6 +18,14 @@ public enum EncodeKind: String, Codable, Sendable {
     case v210Interlaced
     /// Spec 4 §14 — the harness's capturing sink: linear RGBA16Float, no encode.
     case capture
+
+    /// Spec 1 §3 — `colorRange`, "Default full for displays, limited for SDI".
+    public var limitedByDefault: Bool {
+        switch self {
+        case .v210, .v210Interlaced: return true
+        case .display10Bit, .capture: return false
+        }
+    }
 }
 
 /// Spec 4 §14 — a sink encoder: the output's transfer function and pixel

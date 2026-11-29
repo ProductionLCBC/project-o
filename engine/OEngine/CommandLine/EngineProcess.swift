@@ -152,7 +152,8 @@ public final class EngineProcess: @unchecked Sendable {
         for output in machine.outputs.sorted(by: { $0.number < $1.number }) {
             switch output.kind {
             case .display:
-                let sink = DisplaySink(output: output.number, device: output.device, backend: backend, log: log)
+                let sink = DisplaySink(output: output.number, device: output.device, backend: backend, log: log,
+                                       limited: output.colorRange == .limited)
                 displays.append(sink)
                 sinks.append(sink)
             case .sdi:

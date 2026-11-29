@@ -57,7 +57,7 @@ final class PipelineCache: @unchecked Sendable {
     private var downscale: MTLRenderPipelineState?
     private var picture: MTLRenderPipelineState?
     /// Spec 4 §10 — the v210 kernel, plain and with the weave.
-    private var v210: [Bool: MTLComputePipelineState] = [:]
+    private var v210: [V210Variant: MTLComputePipelineState] = [:]
     private let lock = NSLock()
     private(set) var compiled = 0
 
@@ -91,10 +91,10 @@ final class PipelineCache: @unchecked Sendable {
         blur[vertical ? 1 : 0]
     }
 
-    func encodePipeline(_ kind: EncodeKind, weave: Bool = false) -> MTLRenderPipelineState? {
+    func encodePipeline(_ kind: EncodeKind, weave: Bool = false, limited: Bool? = nil) -> MTLRenderPipelineState? {
         lock.lock()
         defer { lock.unlock() }
-        return encode[EncodeVariant(kind: kind, weave: weave)]
+        return encode[EncodeVariant(kind: kind, weave: weave, limited: limited ?? kind.limitedByDefault)]
     }
 
     var linearizePipeline: MTLRenderPipelineState? {
@@ -117,10 +117,10 @@ final class PipelineCache: @unchecked Sendable {
         return picture
     }
 
-    func v210Pipeline(weave: Bool) -> MTLComputePipelineState? {
+    func v210Pipeline(weave: Bool, limited: Bool = true) -> MTLComputePipelineState? {
         lock.lock()
         defer { lock.unlock() }
-        return v210[weave]
+        return v210[V210Variant(weave: weave, limited: limited)]
     }
 
     // MARK: - Control side compiles
@@ -267,33 +267,38 @@ final class PipelineCache: @unchecked Sendable {
     /// Spec 4 §10 — the encode pass for one sink kind, plain or with the
     /// weave ("v210 with or without weave"; the harness's capture weaves too,
     /// so a woven frame can be compared as pixels).
-    func ensureEncode(_ kind: EncodeKind, weave: Bool = false) throws {
+    func ensureEncode(_ kind: EncodeKind, weave: Bool = false, limited given: Bool? = nil) throws {
         lock.lock()
         defer { lock.unlock() }
         let constants = MTLFunctionConstantValues()
+        // Spec 4 §10 as corrected 2026-11-28 — the color range, a function constant of the pass; the capture keeps
+        // linear light whatever the output's.
+        var limited = kind == .capture ? false : (given ?? kind.limitedByDefault)
+        constants.setConstantValue(&limited, type: .bool, index: 2)
         switch kind {
         case .display10Bit, .capture:
-            let variant = EncodeVariant(kind: kind, weave: weave)
+            let variant = EncodeVariant(kind: kind, weave: weave, limited: limited)
             guard encode[variant] == nil else { return }
             var toDisplay = kind == .display10Bit
             var weaving = weave
             constants.setConstantValue(&toDisplay, type: .bool, index: 0)
             constants.setConstantValue(&weaving, type: .bool, index: 1)
             let descriptor = MTLRenderPipelineDescriptor()
-            descriptor.label = "encode \(kind.rawValue)\(weave ? " weave" : "")"
+            descriptor.label = "encode \(kind.rawValue)\(weave ? " weave" : "")\(limited ? " limited" : "")"
             descriptor.vertexFunction = try library.makeFunction(name: "encodeVertex", constantValues: constants)
             descriptor.fragmentFunction = try library.makeFunction(name: "encodeFragment", constantValues: constants)
             descriptor.colorAttachments[0].pixelFormat = kind == .display10Bit ? .bgr10a2Unorm : .rgba16Float
             encode[variant] = try device.makeRenderPipelineState(descriptor: descriptor)
         case .v210, .v210Interlaced:
             let weaving = kind == .v210Interlaced || weave
-            guard v210[weaving] == nil else { return }
+            let variant = V210Variant(weave: weaving, limited: limited)
+            guard v210[variant] == nil else { return }
             var toDisplay = false
             var weaveConstant = weaving
             constants.setConstantValue(&toDisplay, type: .bool, index: 0)
             constants.setConstantValue(&weaveConstant, type: .bool, index: 1)
             let function = try library.makeFunction(name: "encodeV210", constantValues: constants)
-            v210[weaving] = try device.makeComputePipelineState(function: function)
+            v210[variant] = try device.makeComputePipelineState(function: function)
         }
         compiled += 1
     }
@@ -303,4 +308,11 @@ final class PipelineCache: @unchecked Sendable {
 struct EncodeVariant: Hashable, Sendable {
     var kind: EncodeKind
     var weave: Bool
+    var limited: Bool = false
+}
+
+/// Spec 4 §10 — the v210 kernel's variants: woven or not, limited or full range.
+struct V210Variant: Hashable, Sendable {
+    var weave: Bool
+    var limited: Bool
 }

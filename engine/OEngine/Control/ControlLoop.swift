@@ -2154,6 +2154,7 @@ public final class ControlLoop: @unchecked Sendable {
         var encode = outputSinks?[output.number]?.encode ?? encodeKinds[output.number] ?? (output.kind == .sdi ? .v210 : .display10Bit)
         if interlaced, encode == .v210 { encode = .v210Interlaced }
         let firstField = interlaced && frame > 0 ? FieldSources(stack: before(live, ring)[previousSlot], second: firstFieldSecond) : nil
-        return SinkPass(output: output.number, stack: ring[slot], second: second, mix: mix, encode: encode, destination: slot, firstField: firstField)
+        return SinkPass(output: output.number, stack: ring[slot], second: second, mix: mix, encode: encode, destination: slot, firstField: firstField,
+                        limited: output.colorRange == .limited)
     }
 }
