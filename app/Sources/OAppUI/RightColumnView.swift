@@ -488,18 +488,19 @@ final class TabsView: Surface {
     }
 
     /// Spec 10 §7 — "A tile's menu: Run; Bind a Key… (Settings ▸ Key bindings
-    /// with a new row for it); Edit (edit mode's macro editor ...)". Key
-    /// bindings are Area 17's, so Bind a Key… waits; Edit is disabled under
-    /// the lock with the reason (Spec 11 §2).
+    /// with a new row for it); Edit (edit mode's macro editor ...)". Bind a
+    /// Key… is Area 17's, refused under the lock as every edit is (Spec 10
+    /// §12); Edit is disabled under the lock with the reason (Spec 11 §2).
     func macroMenu(_ number: Int) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let run = ClosureMenuItem(title: Strings.text(.editMacroRun)) { [weak model] in model?.send(Actions.macro(number)) }
         run.isEnabled = model.store.cannotSend == nil
         menu.addItem(run)
-        let bind = ClosureMenuItem(title: Strings.text(.editMacroBindKey)) {}
-        bind.isEnabled = false
-        bind.toolTip = Strings.text(.unavailableLater)
+        let bind = ClosureMenuItem(title: Strings.text(.editMacroBindKey)) { SettingsEntry.bind?(.macro(number)) }
+        let cannotBind = model.cannotEditMachine
+        bind.isEnabled = cannotBind == nil
+        bind.toolTip = cannotBind.map(UnavailableWording.sentence)
         menu.addItem(bind)
         let edit = ClosureMenuItem(title: Strings.text(.editMacroEdit)) { [weak self] in self?.onEditMacro?(number) }
         let cannot = model.editing.cannotOpen

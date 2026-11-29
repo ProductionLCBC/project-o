@@ -58,6 +58,10 @@ final class AppController {
         // Spec 10 §11 — the ways into Settings beside the app menu (Area 17).
         windowController.regions.topBar.onRestartTag = { [weak self] in self?.showSettings(page: .outputs) }
         SettingsEntry.open = { [weak self] page in self?.showSettings(page: page) }
+        SettingsEntry.bind = { [weak self] command in
+            self?.showSettings(page: .keyBindings)
+            self?.settingsWindow?.observer.bind(command)
+        }
         // Spec 10 §4 — "every confirmation and file dialog is a sheet on the main window".
         model.confirm = { [weak self] confirmation, answer in self?.ask(confirmation, answer) }
         model.askBreaks = { [weak self] lines, answer in self?.askBreaks(lines: lines, answer) }

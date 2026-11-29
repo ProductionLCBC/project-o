@@ -19,6 +19,37 @@ final class SettingsObserver: ObservableObject {
     var pending: (() -> Void)?
     /// Spec 10 §11 — "a rejected value springs back with the reason under it": the reason, by the control's key.
     @Published var refusals: [String: String] = [:]
+    /// Spec 10 §7 — "Bind a Key… (Settings ▸ Key bindings with a new row for it)": the command the new row binds,
+    /// and the key recorder listening for its key (Spec 10 §9).
+    @Published var newBinding: Command?
+    @Published var recorder: KeyRecorder?
+
+    /// Opens a new row for `command`, its recorder listening.
+    func bind(_ command: Command) {
+        page = .keyBindings
+        newBinding = command
+        recorder = KeyRecorder(now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// One key press while the recorder listens: recorded, the row is sent as an edit.
+    func press(_ event: NSEvent) {
+        guard var recording = recorder, let command = newBinding else { return }
+        let key = KeyPositions.name(code: event.keyCode)
+        let flags = event.modifierFlags
+        let name = key.flatMap { KeyName(key: $0, ctrl: flags.contains(.control), alt: flags.contains(.option), shift: flags.contains(.shift)) }
+        recording.press(name, command: flags.contains(.command), now: ProcessInfo.processInfo.systemUptime, bindings: catalog?.keys ?? [])
+        recorder = recording
+        switch recording.state {
+        case .recorded(let recorded):
+            commit("keys", SettingsEdits.insertBinding(key: recorded.text, command: command, at: catalog?.keys.count ?? 0))
+            newBinding = nil
+        case .cancelled, .timedOut:
+            newBinding = nil
+            recorder = nil
+        case .listening:
+            break
+        }
+    }
 
     /// Spec 10 §11 as corrected 2026-11-28 — "Save and Restart sends the edit, waits until the `saving` topic
     /// counts nothing unsaved, then restarts the engine as Restart the engine does (§2)".
@@ -384,6 +415,17 @@ struct KeysPage: View {
                     }
                 }
             }
+            if let command = observer.newBinding {
+                HStack {
+                    Text("\(observer.recorder?.secondsLeft ?? 0)").font(.system(size: 12, design: .monospaced)).frame(width: 140, alignment: .leading)
+                    Text(CommandText.print(command) ?? command.cmd)
+                    Spacer()
+                    if let note = observer.recorder?.message { Text(note.words).foregroundColor(Color(nsColor: Palette.browsing)) }
+                }
+                .padding(6)
+                .background(Color(nsColor: Palette.selection).opacity(0.16))
+                .cornerRadius(4)
+            }
             let others = keys.filter { $0.device != "keyboard" }.count
             if others > 0 {
                 Text(Strings.counted(.settingsOthersKept, others, others)).foregroundColor(Color(nsColor: Palette.faintText))
@@ -432,6 +474,8 @@ struct QuestionSheet: View {
 @MainActor
 enum SettingsEntry {
     static var open: ((SettingsPage?) -> Void)?
+    /// Spec 10 §7 — "Bind a Key… (Settings ▸ Key bindings with a new row for it)".
+    static var bind: ((Command) -> Void)?
 }
 
 /// Spec 10 §4 — "Settings opens on the main window's screen and moves the same way".
@@ -452,6 +496,19 @@ final class SettingsWindowController: NSWindowController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    /// Spec 10 §9 — "The key recorder (§11) takes every key": while it listens, the window's key presses go to it
+    /// and nowhere else; ⌃⌥⌘⎋, a system hot key, still works.
+    private var keyMonitor: Any?
+
+    func listenForKeys() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, event.window === self.window, self.observer.recorder != nil, self.observer.newBinding != nil else { return event }
+            self.observer.press(event)
+            return nil
+        }
+    }
+
     /// Opens on the screen holding `main`, centered there, on `page` when given.
     func show(on main: NSWindow?, page: SettingsPage? = nil) {
         if let page { observer.page = page }
@@ -461,6 +518,7 @@ final class SettingsWindowController: NSWindowController {
         }
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
+        listenForKeys()
     }
 }
 

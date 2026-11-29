@@ -759,7 +759,7 @@ final class EditModeViewTests: XCTestCase {
         // "A tile's menu: Run; Bind a Key… ...; Edit (edit mode's macro editor ...)" (Spec 10 §7).
         let menu = rig.view.tabs.macroMenu(1)
         XCTAssertEqual(menu.titles, ["Run", "Bind a Key…", "Edit"])
-        XCTAssertEqual(menu.items.map(\.isEnabled), [true, false, true], "key bindings are a later area's")
+        XCTAssertEqual(menu.items.map(\.isEnabled), [true, true, true], "Bind a Key… opens Settings ▸ Key bindings since Area 17")
         try XCTUnwrap(menu.entry("Run")).choose()
         XCTAssertEqual(last(rig), ["macro 1"])
         try XCTUnwrap(menu.entry("Edit")).choose()
