@@ -99,7 +99,8 @@ public final class DeckLinkClock: MasterClock, @unchecked Sendable {
 }
 
 /// Spec 4 §10 — "DeckLink sink. The output is enabled in the configured mode
-/// with 10-bit YUV (v210) frames, limited range, Rec.709. ... Frames are
+/// with 10-bit YUV (v210) frames, in the output's color range (limited by
+/// default, Spec 1 §3), Rec.709. ... Frames are
 /// scheduled two to three ahead on the card's stream time; the completion
 /// callback reports completed, displayedLate, dropped or flushed per frame
 /// and those feed the metrics. If the render thread misses a tick, the sink

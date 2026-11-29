@@ -1,6 +1,7 @@
 // OEngine — Spec 4 §14, "a texture-capturing sink".
 
 import Foundation
+import OCore
 import Synchronization
 
 /// Spec 4 §14 — the harness's sink: presents on the software clock's cadence
@@ -70,5 +71,43 @@ public final class CapturingSink: OutputSink, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return captured
+    }
+}
+
+/// Spec 5 §2 and Spec 4 §10 as corrected 2026-11-28 — the harness's
+/// `SinkFactory`: a capturing sink for each display or SDI output, at launch
+/// and for every output an edit adds or remakes, set up as the harness's own
+/// (`configure`); and a count of the ones it retired.
+public final class CapturingSinkFactory: SinkFactory, @unchecked Sendable {
+    private let lock = NSLock()
+    private var configureSink: @Sendable (CapturingSink) -> Void
+    private var retiredOutputs: [Int] = []
+    private var madeOutputs: [Int] = []
+
+    public init(configure: @escaping @Sendable (CapturingSink) -> Void = { _ in }) {
+        configureSink = configure
+    }
+
+    /// How each new sink is set up.
+    public var configure: @Sendable (CapturingSink) -> Void {
+        get { lock.withLock { configureSink } }
+        set { lock.withLock { configureSink = newValue } }
+    }
+
+    /// The outputs a sink was made for, in order, launch's included.
+    public var made: [Int] { lock.withLock { madeOutputs } }
+    /// The outputs whose retired sinks were let go, in order.
+    public var retired: [Int] { lock.withLock { retiredOutputs } }
+
+    public func makeSink(for output: Output, machine: Machine) -> (any OutputSink)? {
+        guard output.kind == .display || output.kind == .sdi else { return nil }
+        let sink = CapturingSink(output: output.number)
+        configure(sink)
+        lock.withLock { madeOutputs.append(output.number) }
+        return sink
+    }
+
+    public func retire(_ sink: any OutputSink) {
+        lock.withLock { retiredOutputs.append(sink.output) }
     }
 }

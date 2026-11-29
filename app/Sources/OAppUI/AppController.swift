@@ -55,6 +55,21 @@ final class AppController {
         windowController = MainWindowController(model: model, mach: mach, clock: clock)
         model.doubleClickInterval = { NSEvent.doubleClickInterval }
         windowController.banner.onRestart = { [weak self] in self?.askToRestart() }
+        // Spec 10 §11 — the ways into Settings beside the app menu (Area 17).
+        windowController.regions.topBar.onRestartTag = { [weak self] in self?.showSettings(page: .outputs) }
+        SettingsEntry.open = { [weak self] page in self?.showSettings(page: page) }
+        SettingsEntry.restoreSnapshot = { [weak self] in self?.windowController.regions.restoreSnapshot() }
+        SettingsEntry.revealSnapshots = { [weak self] in
+            guard let machine = self?.windowController.regions.machineRoot else { return }
+            NSWorkspace.shared.activateFileViewerSelecting([machine.appendingPathComponent("snapshots")])
+        }
+        SettingsEntry.machineRoot = { [weak self] in self?.windowController.regions.machineRoot }
+        SettingsEntry.confirm = { [weak self] applied in self?.confirmOutput(applied) }
+        windowController.regions.keys.onApplied = { [weak self] applied in self?.confirmOutput(applied) }
+        SettingsEntry.bind = { [weak self] command in
+            self?.showSettings(page: .keyBindings)
+            self?.settingsWindow?.observer.bind(command)
+        }
         // Spec 10 §4 — "every confirmation and file dialog is a sheet on the main window".
         model.confirm = { [weak self] confirmation, answer in self?.ask(confirmation, answer) }
         model.askBreaks = { [weak self] lines, answer in self?.askBreaks(lines: lines, answer) }
@@ -420,6 +435,58 @@ final class AppController {
 
     // MARK: - About (Spec 10 §2, "Versions")
 
+    /// Spec 10 §11 — "Settings (⌘,) is its own window in SwiftUI"; Spec 10 §4 — "Settings opens on the main
+    /// window's screen and moves the same way". One window, made on first use.
+    private var settingsWindow: SettingsWindowController?
+
+    /// Spec 10 §11 — "An output on the app's own screen (S3)": an applied edit
+    /// that put an output on the screen holding the main window gets the
+    /// confirmation above the outputs there. "Without Keep within 15 seconds,
+    /// the app sends the inverses its edit's result named (§3), and the screen
+    /// comes back; if the revert is refused, because the lock came on
+    /// meanwhile, it sends `releaseScreen` instead (§9). Either way it notes
+    /// `outputConfirm` (§3)."
+    private var confirmation: OutputConfirmationPanel?
+
+    func confirmOutput(_ applied: [AppliedEdit]) {
+        guard let placed = OutputConfirmation.placed(in: applied), let screen = windowController.window.screen,
+              screen.deviceName == placed.device else { return }
+        let panel = OutputConfirmationPanel(confirmation: OutputConfirmation(output: placed.output, applied: applied, now: clock.now),
+                                            screen: screen, clock: clock) { [weak self] how, revert, note in
+            guard let self else { return }
+            self.confirmation = nil
+            // Spec 10 §2 — Keep is remembered in `view.json`, by the output's uuid, so the note above it stays away.
+            if how == .keep, let uuid = self.store.catalog?.outputs.first(where: { $0.number == placed.output })?.uuid.uuidString.lowercased(),
+               !self.model.settings.keptOutputs.contains(uuid) {
+                self.model.change { $0.keptOutputs.append(uuid) }
+            }
+            if let revert {
+                self.model.settingsEdit(revert) { outcome in
+                    if outcome.kind == .rejected { self.releaseThisScreen() }
+                }
+            }
+            self.model.transmit?(.note(note, text: how == .keep ? "Output \(placed.output) kept on this screen" : "Output \(placed.output) reverted"), { _ in })
+            // "the main window moves there (§4) only on Keep": now it may, and Settings with it.
+            self.placeWindowSoon()
+        }
+        confirmation = panel
+        panel.show()
+    }
+
+    func showSettings(page: SettingsPage? = nil) {
+        let controller = settingsWindow ?? SettingsWindowController(model: model, clock: clock)
+        // Spec 10 §11 as corrected 2026-11-28 — Save and Restart "restarts the engine as Restart the engine does (§2)".
+        controller.observer.restartEngine = { [weak self] in self?.supervisor?.restartEngine() }
+        if settingsWindow == nil, let window = controller.window {
+            // Spec 10 §4 — Settings "moves the same way": moved by hand onto an output's screen, it moves off it.
+            NotificationCenter.default.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.placeWindowSoon() }
+            }
+        }
+        settingsWindow = controller
+        controller.show(on: windowController.window, page: page)
+    }
+
     /// "An app and an engine of different versions work together while `api` matches; About shows both."
     func showAbout() {
         let versions = store.isConnected ? Strings.text(.aboutVersions, OCore.appVersion, store.hello?.engine ?? "") : Strings.text(.aboutEngineAway, OCore.appVersion)
@@ -464,10 +531,14 @@ final class AppController {
     /// Spec 10 §4, "One main window" — "The app opens it on a screen no
     /// output uses, and moves it to one when it ends up on an output's
     /// screen, moved by hand or by a change of screens, if such a screen
-    /// exists." A window being dragged is left alone until it is let go.
+    /// exists. Settings opens on the main window's screen and moves the same
+    /// way"; and §11 — "the main window moves there (§4) only on Keep, so
+    /// Revert leaves it where it was". A window being dragged is left alone
+    /// until it is let go; while an edit sent from Settings or the command bar
+    /// waits for its result, nothing moves, so the confirmation can show first.
     func placeWindowSoon() {
         placeTask?.cancel()
-        guard NSEvent.pressedMouseButtons == 0 else {
+        guard NSEvent.pressedMouseButtons == 0, model.editsAwaitingResult == 0 else {
             placeTask = clock.after(0.25) { [weak self] in self?.placeWindowSoon() }
             return
         }
@@ -477,8 +548,14 @@ final class AppController {
             screen.deviceName.map { WindowPlacement.Screen(name: $0, area: Double(screen.frame.width * screen.frame.height)) }
         }
         let outputs = WindowPlacement.outputScreens(store.catalog?.outputs ?? [], released: Set(releasedScreens))
-        guard let name = WindowPlacement.target(window: window.screen?.deviceName, screens: screens, outputs: outputs),
-              let screen = NSScreen.named(name) else { return }
+        let settings = settingsWindow?.window.flatMap { $0.isVisible ? $0 : nil }
+        let moves = WindowPlacement.moves(main: window.screen?.deviceName, settings: settings?.screen?.deviceName, screens: screens,
+                                          outputs: outputs, holding: confirmation != nil)
+        if let name = moves.main, let screen = NSScreen.named(name) { Self.center(window, on: screen) }
+        if let settings, let name = moves.settings, let screen = NSScreen.named(name) { Self.center(settings, on: screen) }
+    }
+
+    private static func center(_ window: NSWindow, on screen: NSScreen) {
         let room = screen.visibleFrame
         let size = NSSize(width: min(window.frame.width, room.width), height: min(window.frame.height, room.height))
         window.setFrame(NSRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2, width: size.width, height: size.height), display: true)
@@ -549,6 +626,9 @@ final class AppController {
     /// this screen.""
     private func showBehindNote(output: Int) {
         guard let screen = windowController.window.screen else { return }
+        // Spec 10 §2 — "except for an output kept with §11's Keep, which the app remembers in `view.json`".
+        if let uuid = store.catalog?.outputs.first(where: { $0.number == output })?.uuid.uuidString.lowercased(),
+           model.settings.keptOutputs.contains(uuid) { return }
         notePanel?.close()
         noteTask?.cancel()
         let label = NSTextField(labelWithString: Strings.text(.engineBehindOutput, output))

@@ -122,8 +122,13 @@ public final class EngineProcess: @unchecked Sendable {
     public private(set) var socket: LocalSocket?
     /// Spec 10 §2 — the LAN API's listener, when this run has one.
     public private(set) var lan: LanListener?
+    /// Spec 10 §11 — where the settings an edit changed are applied, off the control thread.
+    private let settingsQueue = DispatchQueue(label: "o.engine.settings", qos: .userInitiated)
     /// Spec 1 §8 — documents that change on disk under the engine are reloaded.
-    public let watcher: DiskWatcher
+    public private(set) var watcher: DiskWatcher
+    /// Spec 8 §2 — the media worker and the poster loader, which a new media root reaches (Spec 10 §11).
+    public private(set) var mediaWorker: MediaWorker?
+    private var posters: ImagePosterProvider?
     private let startedAt = MonotonicClock.now()
 
     @MainActor
@@ -150,7 +155,8 @@ public final class EngineProcess: @unchecked Sendable {
         for output in machine.outputs.sorted(by: { $0.number < $1.number }) {
             switch output.kind {
             case .display:
-                let sink = DisplaySink(output: output.number, device: output.device, backend: backend, log: log)
+                let sink = DisplaySink(output: output.number, device: output.device, backend: backend, log: log,
+                                       limited: output.colorRange == .limited)
                 displays.append(sink)
                 sinks.append(sink)
             case .sdi:
@@ -192,7 +198,8 @@ public final class EngineProcess: @unchecked Sendable {
         if DeckLinkSink.sdkAvailable, let first = deckLinks.first {
             try first.start()
             if let clock = first.clock {
-                master = clock
+                // Spec 4 §2 — through a stand-in, so a remade sink's card clock is adopted again (Area 17).
+                master = AdoptableClock(clock, output: machine.outputs.first { $0.number == first.output }?.uuid)
                 fallbacks = displayLink.map { [$0 as any MasterClock, timer] } ?? [timer]
             }
         }
@@ -204,6 +211,7 @@ public final class EngineProcess: @unchecked Sendable {
         let geometry = MachineGeometry(library: library, machine: machine)
         let posters = ImagePosterProvider(backend: backend, media: roots.media,
                                           fit: ImagePosterProvider.fit(channels: library.channels.map { geometry.channelSize($0.number) }), log: log)
+        self.posters = posters
         FontLibrary.shared.register(log: log)
         textCache = TextCache(renderer: CoreTextLineRasterizer(fallbackFont: machine.settings.fallbackFont), backend: backend, log: log)
         let variables = VariableProvider(settings: machine.settings)
@@ -233,6 +241,7 @@ public final class EngineProcess: @unchecked Sendable {
         let render = engine.render
         let worker = MediaWorker(folders: roots.media, machineRoot: roots.machineRoot, staging: staging,
                                  seams: .live(blocked: { render.isSkippingAux }), log: log)
+        mediaWorker = worker
         control.attachMedia(worker)
         let mediaFolders = [roots.media.mediaRoot, roots.media.machineMedia].compactMap { $0 }
         watcher = DiskWatcher(libraryRoot: roots.libraryRoot, machineRoot: roots.machineRoot, media: mediaFolders,
@@ -279,7 +288,30 @@ public final class EngineProcess: @unchecked Sendable {
         listed.deviceLister = devices
         listed.metricsSource = { [weak self] in self?.metricsSnapshot() ?? MetricsSnapshot(tickNanoseconds: listed.pacing.tickNanoseconds) }
         let outputs = displayOutputs
-        DispatchQueue.main.async { MainActor.assumeIsolated { outputs.onChange = { listed.devicesChanged() } } }
+        // Spec 4 §10 as corrected 2026-11-28 — "A display output's render size follows its screen's current mode, at
+        // launch and whenever the mode changes".
+        let control = engine.control
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                control.screensChanged(outputs.screenModes)
+                outputs.onChange = {
+                    control.screensChanged(outputs.screenModes)
+                    listed.devicesChanged()
+                }
+            }
+        }
+        // Spec 5 §2 as corrected 2026-11-28 — the outputs an edit adds, remakes or removes, made between ticks (Area 17).
+        listed.sinkFactory = ProcessSinkFactory(backend: backend, displays: displayOutputs, log: log)
+        listed.sinksInline = false
+        listed.outputsDidChange = { change, running in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { outputs.update(outputs: running, renumbered: change.renumbered, removed: change.removed) }
+            }
+        }
+        // Spec 10 §11 — the settings that take effect outside the control loop, "at once (S12)".
+        control.settingsChanged = { [weak self] old, new in
+            self?.settingsQueue.async { self?.apply(settings: new, from: old) }
+        }
         devices.watchAudio { listed.devicesChanged() }
         listed.devicesChanged()
         // Spec 10 §2 — "The engine registers a Mach service in the user's bootstrap namespace under the name `hello`
@@ -357,16 +389,66 @@ public final class EngineProcess: @unchecked Sendable {
     /// Spec 10 §2 — "opens its local socket and its LAN listener at that list's step 5": the listener starts here
     /// and opens once the token has been read, on a thread of its own, so a Keychain prompt "never holds back the
     /// outputs".
-    private func openLan() {
+    private func openLan(_ given: MachineSettings? = nil) {
         guard let wire = options.lan else {
             log.info("the LAN API is off for this run")
             return
         }
-        let settings = roots.machine.settings
+        let settings = given ?? roots.machine.settings
         let listener = LanListener(hub: engine.api, server: wire.server, secrets: wire.secrets, machine: settings.uuid,
                                    port: settings.network.apiPort, campus: settings.campusName, log: log)
         listener.start()
         lan = listener
+    }
+
+    /// Spec 10 §11 — "Each change is an edit of a machine object or the
+    /// machine settings (C1), sent when the control commits, and applies at
+    /// once (S12)": OSC rebinds its in-port and sends its feedback to the new
+    /// targets; a new API port or campus name reopens the LAN listener, which
+    /// closes the LAN connections, and registers Bonjour again under the new
+    /// name; a new media root is swapped in everywhere media is read
+    /// (`changeMediaRoot`). On the settings queue. The fallback font is the
+    /// control loop's (`applySettings`).
+    func apply(settings new: MachineSettings, from old: MachineSettings) {
+        if let osc, new.network.oscInPort != old.network.oscInPort || new.network.oscOutTargets != old.network.oscOutTargets {
+            let port = options.oscPort ?? new.network.oscInPort
+            do {
+                try osc.rebind(port: UInt16(clamping: port), targets: new.network.oscOutTargets)
+                log.info("OSC: in-port \(osc.boundPort), \(new.network.oscOutTargets.count) target(s)")
+            } catch {
+                log.error("OSC could not listen on port \(port): \(error)")
+            }
+        }
+        if new.network.apiPort != old.network.apiPort || new.campusName != old.campusName, let old = lan {
+            old.stop()
+            lan = nil
+            openLan(new)
+            log.info("the LAN listener reopened on port \(new.network.apiPort) as \(new.campusName)")
+        }
+        if new.mediaRoot != old.mediaRoot { changeMediaRoot(to: new) }
+    }
+
+    /// Spec 10 §11 — "Changing the media root, saying that media not found
+    /// there will show missing": the worker, the thumbnail job, the posters,
+    /// the folder watcher and the control loop take the new folders, then the
+    /// media is walked, so each item reads present or missing as the new root
+    /// has it. A root where media may not live was refused by the edit
+    /// (Spec 8 §2); one that is gone reads every item missing.
+    func changeMediaRoot(to settings: MachineSettings) {
+        let folders = MediaFolders.of(machineRoot: roots.machineRoot, settings: settings, places: roots.media.places)
+        engine.control.mediaFoldersChanged(folders)
+        mediaWorker?.setFolders(folders)
+        engine.thumbnails?.setMediaFolders(folders)
+        posters?.setMedia(folders)
+        let control = engine.control
+        let worker = mediaWorker
+        watcher.stop()
+        watcher = DiskWatcher(libraryRoot: roots.libraryRoot, machineRoot: roots.machineRoot,
+                              media: [folders.mediaRoot, folders.machineMedia].compactMap { $0 },
+                              onChange: { control.requestScan() }, onMedia: { worker?.requestWalk() })
+        if !watcher.start() { log.error("the folder watcher did not start on the new media root") }
+        worker?.requestWalk()
+        log.info("the media root is now \(folders.mediaRoot?.path ?? settings.mediaRoot); the media is walked again")
     }
 
     /// Spec 4 §13 — the live summary, now; empty before the black box starts.
@@ -444,12 +526,16 @@ public final class EngineProcess: @unchecked Sendable {
         } else {
             lines.append("ticks \(engine.render.totalTicks), video repeats \(engine.render.totalRepeats), GPU failures \(engine.render.gpuFailures)")
         }
-        for sink in displaySinks {
+        // The sinks as they stand at the end, by output number now: an edit may have made, remade or removed some (Area 17).
+        let current = engine.sinks.sorted { $0.key < $1.key }
+        for (number, held) in current {
+            guard let sink = held as? DisplaySink else { continue }
             let state = sink.currentState
-            lines.append("display output \(sink.output): \(state.phase), presented \(state.presented), re-presented \(state.rePresented), dropped \(state.drops)\(sink.usesEightBitFallback ? ", 8-bit fallback" : "")")
+            lines.append("display output \(number): \(state.phase), presented \(state.presented), re-presented \(state.rePresented), dropped \(state.drops)\(sink.usesEightBitFallback ? ", 8-bit fallback" : "")")
         }
-        for sink in deckLinkSinks {
-            lines.append("DeckLink output \(sink.output) (\(sink.persistentID)): \(sink.currentPhase)")
+        for (number, held) in current {
+            guard let sink = held as? DeckLinkSink else { continue }
+            lines.append("DeckLink output \(number) (\(sink.persistentID)): \(sink.currentPhase)")
         }
         if let audio {
             for state in audio.deviceStates {

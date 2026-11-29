@@ -63,18 +63,5 @@ extension FrameRate {
         guard num > 0, den > 0 else { return 0 }
         return (1_000_000_000 * Int64(den)) / Int64(num)
     }
-
-    /// Frames per second as a double, for comparisons only.
-    public var perSecond: Double {
-        guard den > 0 else { return 0 }
-        return Double(num) / Double(den)
-    }
-
-    /// The rate with its numerator and denominator divided by their greatest
-    /// common divisor, so 60000/1001 and 120000/2002 are one family.
-    public var reduced: FrameRate {
-        func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
-        let g = max(1, gcd(abs(num), abs(den)))
-        return FrameRate(num: num / g, den: den / g)
-    }
+    // `perSecond` and `reduced` are OCore's since Area 17 (OutputPacing.swift), which the edit path shares.
 }

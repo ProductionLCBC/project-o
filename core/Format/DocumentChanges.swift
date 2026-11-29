@@ -33,8 +33,11 @@ public enum DocumentRef: Hashable, Sendable, CustomStringConvertible {
     case preset(Int)
     /// `machine/stacks.json` (Spec 1 §3), which stack and slot edits change.
     case stacks
-    /// `machine/outputs.json`: an output's default stack and transitions (Spec 11 §6).
+    /// `machine/outputs.json`: an output's default stack and transitions (Spec 11 §6), and since Area 17 the rest
+    /// of it (Spec 10 §11).
     case outputs
+    /// `machine/audio-outputs.json` (Spec 1 §3), which Settings edits (Spec 10 §11, Area 17).
+    case audioOutputs
     /// `machine/machine.json`: the settings a renumber's rewritten references
     /// reach, the drop channels, the thumbnail stack and the startup and
     /// shutdown macros (Spec 1 §4).
@@ -59,6 +62,7 @@ public enum DocumentRef: Hashable, Sendable, CustomStringConvertible {
         case .mediaLocal: return "the machine media index"
         case .stacks: return "the stacks"
         case .outputs: return "the outputs"
+        case .audioOutputs: return "the audio outputs"
         case .machineSettings: return "the machine settings"
         }
     }
@@ -68,7 +72,7 @@ public enum DocumentRef: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .list, .libraryMacro, .mediaIndex, .libraryInfo, .channels, .textStyles, .grades, .transitions, .audioTransitions, .preset:
             return true
-        case .playlist, .localList, .machineMacro, .keys, .mediaLocal, .stacks, .outputs, .machineSettings: return false
+        case .playlist, .localList, .machineMacro, .keys, .mediaLocal, .stacks, .outputs, .audioOutputs, .machineSettings: return false
         }
     }
 }
@@ -94,7 +98,8 @@ public enum DocumentChanges {
         for list in new.machine.localLists where locals[list.uuid] != list { out.append(.localList(list.uuid)) }
         let machineMacros = Dictionary(old.machine.macros.map { ($0.number, $0) }, uniquingKeysWith: { first, _ in first })
         for macro in new.machine.macros where machineMacros[macro.number] != macro { out.append(.machineMacro(macro.number)) }
-        if old.machine.keys != new.machine.keys { out.append(.keys) }
+        // Spec 10 §11 — the key bindings, and the keys document's own unknown keys (Area 17).
+        if old.machine.keys != new.machine.keys || old.machine.documentExtras[.keys] != new.machine.documentExtras[.keys] { out.append(.keys) }
         if old.library.mediaIndex != new.library.mediaIndex { out.append(.mediaIndex) }
         if old.machine.mediaLocal != new.machine.mediaLocal { out.append(.mediaLocal) }
         // Spec 9 §6 — what only a snapshot restore changes until the areas that edit them (Spec 7 §7).
@@ -125,6 +130,11 @@ public enum DocumentChanges {
         if old.machine.outputs != new.machine.outputs || old.machine.documentExtras[.outputs] != new.machine.documentExtras[.outputs] {
             out.append(.outputs)
         }
+        // Spec 10 §11 — what Settings' Audio outputs page edits (Area 17).
+        if old.machine.audioOutputs != new.machine.audioOutputs
+            || old.machine.documentExtras[.audioOutputs] != new.machine.documentExtras[.audioOutputs] {
+            out.append(.audioOutputs)
+        }
         if old.machine.settings != new.machine.settings || old.machine.documentExtras[.machine] != new.machine.documentExtras[.machine] {
             out.append(.machineSettings)
         }
@@ -142,7 +152,7 @@ public enum DocumentChanges {
         case .machineMacro(let number): return machine.macro(number) != nil
         case .preset(let number): return library.preset(number) != nil
         case .keys, .mediaIndex, .mediaLocal, .libraryInfo, .channels, .textStyles, .grades, .transitions, .audioTransitions,
-             .stacks, .outputs, .machineSettings:
+             .stacks, .outputs, .audioOutputs, .machineSettings:
             return true
         }
     }

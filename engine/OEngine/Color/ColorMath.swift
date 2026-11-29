@@ -136,24 +136,30 @@ public enum ColorMath {
     // MARK: - Sink encodes (Spec 4 §10, Spec 4 §16 "back through each sink encode")
 
     /// Spec 4 §10 — the display sink: 10-bit full range, the sRGB curve.
-    public static func encodeDisplay10(_ p: LinearPixel) -> EncodedPixel {
-        func code(_ v: Float) -> Int { Int((min(1, max(0, srgbEncode(v))) * 1023).rounded()) }
+    public static func encodeDisplay10(_ p: LinearPixel, limited: Bool = false) -> EncodedPixel {
+        // Spec 4 §10 as corrected 2026-11-28 — `limited` is "video levels, 64–940 in ten bits".
+        func code(_ v: Float) -> Int {
+            let e = min(1, max(0, srgbEncode(v)))
+            return Int((limited ? 64 + 876 * e : e * 1023).rounded())
+        }
         return EncodedPixel(c0: code(p.r), c1: code(p.g), c2: code(p.b), alpha: Int((min(1, max(0, p.a)) * 3).rounded()))
     }
 
     /// Spec 4 §10 — the DeckLink sink: "10-bit YUV (v210) frames, limited
     /// range, Rec.709": Y'CbCr codes for one pixel (chroma of a pair is the
     /// mean of the two pixels' codes in the packer).
-    public static func encodeV210(_ p: LinearPixel) -> EncodedPixel {
+    public static func encodeV210(_ p: LinearPixel, limited: Bool = true) -> EncodedPixel {
         let rp = srgbEncode(p.r)
         let gp = srgbEncode(p.g)
         let bp = srgbEncode(p.b)
         let y = 0.2126 * rp + 0.7152 * gp + 0.0722 * bp
         let cb = (bp - y) / 1.8556
         let cr = (rp - y) / 1.5748
-        let yCode = Int((64 + 876 * min(1, max(0, y))).rounded())
-        let cbCode = Int((512 + 896 * min(0.5, max(-0.5, cb))).rounded())
-        let crCode = Int((512 + 896 * min(0.5, max(-0.5, cr))).rounded())
+        // Spec 4 §10 as corrected 2026-11-28 — full range keeps clear of the codes SDI reserves (0–3, 1020–1023).
+        let (base, scale, chroma): (Float, Float, Float) = limited ? (64, 876, 896) : (4, 1015, 1015)
+        let yCode = Int((base + scale * min(1, max(0, y))).rounded())
+        let cbCode = Int((512 + chroma * min(0.5, max(-0.5, cb))).rounded())
+        let crCode = Int((512 + chroma * min(0.5, max(-0.5, cr))).rounded())
         return EncodedPixel(c0: yCode, c1: cbCode, c2: crCode, alpha: 0)
     }
 }

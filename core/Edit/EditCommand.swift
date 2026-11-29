@@ -507,6 +507,10 @@ extension EditCommand {
         switch address {
         case .numbered(let type, _): table = EditFields.table(for: type)
         case .slot: table = EditFields.slot
+        // Spec 10 §11 — a key binding's command, the keys document's, and the machine settings' references (Area 17).
+        case .key: table = EditFields.binding
+        case .keys: table = EditFields.keys
+        case .machine: table = EditFields.machine
         default: table = nil
         }
         guard let table else { return action }

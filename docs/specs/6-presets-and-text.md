@@ -1,6 +1,6 @@
 # Spec 6: Presets and text
 
-2026-11-04 · @Adam Granby · Status: accepted 2026-11-04, with Adam's answers in §12 · Builds on Spec 1 (§2 presets, boxes and text styles; §3 stacks), Spec 3 (§2 provenance, §4 text writes, §7 lookahead) and Spec 4 (§8 text; §9 the stack pass); written from the scope gaps doc's answers (P1–P14, R3, R4, C4, C5) and its review (P13; P12 with P5; P14)
+2026-11-04 · @Adam Granby · Status: accepted 2026-11-04, with Adam's answers in §12; corrected 2026-11-29 on his answer at Area 17's review (§6 and §7, labeled timer and popup slots) · Builds on Spec 1 (§2 presets, boxes and text styles; §3 stacks), Spec 3 (§2 provenance, §4 text writes, §7 lookahead) and Spec 4 (§8 text; §9 the stack pass); written from the scope gaps doc's answers (P1–P14, R3, R4, C4, C5) and its review (P13; P12 with P5; P14)
 
 Areas 6 and 11 build it.
 
@@ -137,7 +137,7 @@ A box with `transitionOnVariableChange` runs its box transition between the old 
 
 ## 6. Timers
 
-Timers are slots 1 up to the machine's `timers` count, which is 4 on first run. A higher number is rejected, as any unknown target is (Spec 2 §8). Timers live in the engine, outside ShowState (Spec 3 §2), and run on its monotonic clock (Spec 4 §2), so a change to the wall clock never moves them. Nothing about them is saved (Spec 1 §4): after a relaunch every timer is unset until a cue, a macro, a key or the operator sets it.
+Timers are slots 1 up to the number of the machine's `timers` slots, which is 4 on first run. Each slot has a label the app shows beside its number; the number, never the label, is what a command and `[Timer N]` name, so renaming a slot never breaks a preset (Spec 1 §3, corrected 2026-11-29 on Adam's answer at Area 17's review). A higher number is rejected, as any unknown target is (Spec 2 §8). Timers live in the engine, outside ShowState (Spec 3 §2), and run on its monotonic clock (Spec 4 §2), so a change to the wall clock never moves them. Nothing about them is saved (Spec 1 §4): after a relaunch every timer is unset until a cue, a macro, a key or the operator sets it.
 
 | Command | Effect |
 | --- | --- |
@@ -155,7 +155,7 @@ Timers are slots 1 up to the machine's `timers` count, which is 4 on first run. 
 
 ## 7. Popups and captions
 
-Popups are slots 1 up to the machine's `popups` count, which is 4 on first run, and their text lives in ShowState (Spec 3 §2). `popup N set "TEXT" [clearafter SECONDS]` and `popup N clear` change it (Spec 2 §3), and every box that names `[Popup N]` follows (§5). A slot number above the count is rejected (Spec 2 §8).
+Popups are slots 1 up to the number of the machine's `popups` slots, which is 4 on first run, each with a label as timers have (§6), and their text lives in ShowState (Spec 3 §2). `popup N set "TEXT" [clearafter SECONDS]` and `popup N clear` change it (Spec 2 §3), and every box that names `[Popup N]` follows (§5). A slot number above the count is rejected (Spec 2 §8).
 
 - **`clearafter`** clears the slot that many seconds after the set. A later `popup N set` replaces any pending clear with its own, or cancels it if it has none, and `popup N clear` cancels it too. The clear is logged as a `popup N clear` from source `engine` (Spec 2 §5), so replaying the log reproduces it.
 - **Captions** (UX spec). An external captioning system sends `popup N set` over OSC as often as it likes, and a box on the broadcast stack shows `[Popup N]`. The engine does no caption processing of its own. A box takes a popup's new value at once, at most ten times a second (§5), so captions run at most a tenth of a second and a frame behind, not a line behind (P10).

@@ -37,6 +37,8 @@ final class TopBarView: Surface {
     /// Opens an output's details, with its Stack ▸ menu.
     var onOutput: ((OutputDot, NSView) -> Void)?
     var onPopupTag: (() -> Void)?
+    /// Spec 10 §8 as corrected 2026-11-28 — "Restart waiting" opens Settings ▸ Outputs.
+    var onRestartTag: (() -> Void)?
     /// "?, which opens the keys overlay (§9)".
     var onKeys: (() -> Void)?
     /// Spec 10 §8 — "while a text field has the focus, what its keys do (§9)"; nil while none has it.
@@ -107,6 +109,8 @@ final class TopBarView: Surface {
         countdown.textColor = Palette.browsing
         countdown.alignment = .center
         note.textColor = Palette.dimText
+        // Spec 10 §8 — "With no outputs the dots' place says "No outputs" and opens Settings ▸ Outputs".
+        note.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(noteClicked)))
         remote.color = Palette.selection
         remote.setAccessibilityElement(true)
         remote.setAccessibilityRole(.image)
@@ -224,7 +228,7 @@ final class TopBarView: Surface {
         tags.forEach { $0.removeFromSuperview() }
         tagButtons = []
         tags = (status?.tags ?? model.tags).map { tag in
-            let words = ShowWording.tag(tag)
+            let words = ShowWording.tag(tag, settings: model.store.catalog?.settings)
             let view: NSView
             switch tag {
             case .audioLost: view = TagView(words, style: .red)
@@ -233,6 +237,7 @@ final class TopBarView: Surface {
             case .popup: view = tagButton(words, .quiet) { [weak self] _ in self?.onPopupTag?() }
             case .engine: view = tagButton(words, .amber) { [weak self] button in self?.popUp(self?.engineMenu, at: button) }
             case .saving(let saving): view = tagButton(words, saving.isRed ? .red : .amber) { [weak self] button in self?.popUp(self?.savingMenu, at: button) }
+            case .restartWaiting: view = tagButton(words, .amber) { [weak self] _ in self?.onRestartTag?() }
             }
             view.isHidden = inactive
             addSubview(view)
@@ -486,3 +491,11 @@ final class TopBarView: Surface {
     var shownOutputs: [String] { outputs.map { $0.button.accessibilityLabel() ?? "" } }
     var shownTags: [String] { tags.map { ($0 as? TagView)?.text ?? ($0 as? FlatButton)?.title ?? "" } }
 }
+extension TopBarView {
+    /// Spec 10 §8 — "No outputs ... opens Settings ▸ Outputs"; the mirrored screens' note is only said.
+    @objc func noteClicked() {
+        guard OutputsNote.make(outputs: model.store.catalog?.outputs ?? [], screensAreMirrored: Self.screensAreMirrored) == .noOutputs else { return }
+        SettingsEntry.open?(.outputs)
+    }
+}
+

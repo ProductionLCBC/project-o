@@ -39,6 +39,9 @@ indirect enum EditField: Sendable {
     case literal(String)
     /// A macro's commands: command objects, checked as a cue's are.
     case commands
+    /// One command object: a key binding's (Spec 1 §3), checked as a
+    /// machine-level command (Spec 10 §11).
+    case command
     /// Reserved and kept as read (a layout's `mask`).
     case anything
     /// There, and never edited (Spec 5 §6: "`uuid`, `schema`, `app`, `kind`,
@@ -122,6 +125,8 @@ extension EditField {
             return value.stringValue == word ? nil : "is \"\(word)\""
         case .commands:
             return value.arrayValue == nil ? "is an array of commands" : nil
+        case .command:
+            return value["cmd"]?.stringValue == nil ? "is a command object" : nil
         case .anything:
             return nil
         case .readOnly(let field):
@@ -197,6 +202,8 @@ extension EditField {
                 guard mapped != entry else { return item }
                 return (try? JSONCoding.encode(mapped)) ?? item
             })
+        case .command:
+            return EditField.commands.mappingReferences(in: .array([value]), transform)[0] ?? value
         case .text, .flag, .whole, .number, .choice, .wholeChoice, .literal, .anything:
             return value
         }
@@ -531,19 +538,114 @@ enum EditFields {
     /// Spec 1 §2 — Macro.
     static let macro: EditField = object(["commands": .commands, "color": color, "tileLabel": .text])
 
-    /// Spec 11 §6 and §11 — what Area 14 edits of an output: "its default
-    /// stack ..., and its switch and blackout transitions". The rest of an
-    /// output is Area 17's.
-    static let output: EditField = .record([
+    /// Spec 1 §3 — Output `format`: "`{width, height, rate: {num, den}, interlaced: bool}`".
+    static let format: EditField = .record([
+        "width": .whole(min: 1), "height": .whole(min: 1),
+        "rate": .record(["num": .whole(min: 1), "den": .whole(min: 1)]), "interlaced": .flag,
+    ])
+
+    /// Spec 1 §3 — Output. Spec 11 §6 edits its default stack and
+    /// transitions (Area 14); Spec 10 §11 the rest (Area 17): "each one's
+    /// label, device, format, color range and, for SDI, genlock". Its `kind`
+    /// is a field of its own (Spec 5 §6 as corrected 2026-11-28), which the
+    /// output's rules hold to its device; `keyFillPartner` and `keyMode`
+    /// are `notInV1` (Spec 10 §11, "What v1 doesn't edit").
+    static let output: EditField = object([
+        "kind": .choice(["sdi", "display", "ndi", "multiviewer"]),
+        "device": .text,
+        "format": format,
+        "colorRange": .choice(["full", "limited"]),
+        "genlock": .optional(.choice(["reference", "freeRun"])),
         "defaultStack": .reference(.stack),
+        "keyFillPartner": .optional(.reference(.output)),
+        "keyMode": .choice(["shaped", "unshaped"]),
         "transitions": .record(["switch": .reference(.transition), "blackout": .reference(.transition)]),
     ])
 
-    /// The fields of an output that wait for Area 17 (Spec 10 §16).
-    static let outputLater: Set<String> = ["label", "kind", "device", "format", "colorRange", "genlock", "keyFillPartner", "keyMode"]
+    /// Spec 10 §11 — "What v1 doesn't edit": an output's key and fill (v1.5).
+    static let outputLater: Set<String> = ["keyFillPartner", "keyMode"]
 
-    /// The table for a numbered type Area 14 edits; nil for lists, audio
-    /// outputs and inputs.
+    /// Spec 1 §3 — Audio Output: `kind` ("`device` or `sdiEmbedded`"),
+    /// `device` ("Core Audio device UID, or the SDI output number"),
+    /// `channels` ("array of device channel indices"), `delayMs` ("0–1000"),
+    /// `fallbackDevice`.
+    static let audioOutput: EditField = object([
+        "kind": .choice(["device", "sdiEmbedded"]),
+        "device": .either([.text, .reference(.output)]),
+        "channels": .list(.whole(min: 0)),
+        "delayMs": .whole(min: 0, max: 1000),
+        "fallbackDevice": .optional(.text),
+    ])
+
+    /// Spec 1 §3 — the scheduler's `when`: "`{days, time}`".
+    static let schedule: EditField = .record([
+        "days": .list(.choice(["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"])),
+        "time": .text,
+    ])
+
+    /// Spec 1 §3 — one key binding: "`{device: "keyboard" or a MIDI or
+    /// Stream Deck device id, key, command}`; the scheduler is the same array
+    /// with `{when: {days, time}}` in place of `key`."
+    static let binding: EditField = .record([
+        "device": .text, "key": .optional(.text), "when": schedule, "command": .command,
+    ], optional: ["key", "when"])
+
+    /// Spec 1 §3 as corrected 2026-11-29 — a timer or popup slot, "each `{label}`".
+    static let variableSlot: EditField = .record(["label": .text])
+
+    /// Spec 1 §3 — the key bindings document's array.
+    static let keys: EditField = .record(["bindings": .list(binding)])
+
+    /// Spec 1 §3 — Machine settings, as Spec 10 §11's pages edit them. The
+    /// parts v1 doesn't edit are refused by the machine's rules, not left
+    /// out, so the path still reads as the schema's (Spec 10 §11, "What v1
+    /// doesn't edit"); `uuid` is never edited (Spec 5 §6) and `apiToken`
+    /// names where the token lives (Spec 10 §12), so both are read-only.
+    static let machine: EditField = .record([
+        "uuid": .readOnly(.text),
+        "campusName": .text,
+        "defaultRole": .choice(["editor", "operator", "librarian"]),
+        "operatorLock": .record(["enabled": .flag]),
+        "libraryMode": .choice(["readOnlyMasters", "writable"]),
+        "mediaRoot": .text,
+        "defaultImportFolder": .text,
+        "dropChannels": .record([
+            "video": .optional(.reference(.channel)), "image": .optional(.reference(.channel)), "audio": .optional(.reference(.channel)),
+        ]),
+        "fallbackFont": .text,
+        "thumbnailStack": .reference(.stack),
+        "decoderCapDefault": .wholeChoice([2, 3]),
+        "tracking": .record(["grade": .flag, "transition": .flag, "audioTransition": .flag, "gain": .flag, "chase": .flag]),
+        // Spec 1 §3 as corrected 2026-11-29 — the slots, each `{label}`; a count is taken as Spec 5 §3 says.
+        "timers": .list(variableSlot),
+        "popups": .list(variableSlot),
+        "timeFormat": .choice(VariableFormat.times),
+        "timeZone": .text,
+        "startupMacro": .optional(.reference(.macro)),
+        "shutdownMacro": .optional(.reference(.macro)),
+        "restoreLastState": .flag,
+        "snapshots": .record(["cadence": .text, "retention": .text]),
+        "commandBar": .flag,
+        "network": .record([
+            "oscInPort": .whole(min: 1, max: 65535),
+            "oscOutTargets": .list(.record(["host": .text, "port": .whole(min: 1, max: 65535)])),
+            "apiPort": .whole(min: 1, max: 65535),
+            "apiToken": .readOnly(.text),
+        ]),
+    ], optional: ["dropChannels"])
+
+    /// Spec 5 §6, check 3 — the never-edited names as an object's own
+    /// fields read them: "`kind`" is a document's header, and an output's
+    /// or audio output's `kind` is a field of its own (corrected 2026-11-28).
+    static func neverEdited(in owner: NumberedType?) -> Set<String> {
+        switch owner {
+        case .output?, .audioOutput?: return neverEdited.subtracting(["kind"])
+        default: return neverEdited
+        }
+    }
+
+    /// The table for a numbered type edit mode and Settings edit; nil for
+    /// lists and inputs.
     static func table(for type: NumberedType) -> EditField? {
         switch type {
         case .channel: return channel
@@ -555,7 +657,8 @@ enum EditFields {
         case .audioTransition: return audioTransition
         case .macro: return macro
         case .output: return output
-        case .list, .audioOutput, .input: return nil
+        case .audioOutput: return audioOutput
+        case .list, .input: return nil
         }
     }
 }

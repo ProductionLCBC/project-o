@@ -316,7 +316,14 @@ final class TabsView: Surface {
     var onEditMacro: ((Int) -> Void)?
     private var durations: [Int: String] = [:]
     private var counting: [Int: Bool] = [:]
+    /// The popup and timer rows' draft fields, kept from one drawing to the next by row ("popup 2", "timer 1"), so
+    /// the one being typed in keeps the caret while the engine talks: "a text field that no event changes" (Spec 10
+    /// §7; Adam's try of 2026-11-29 found it lost every second while a timer ran).
+    private var draftFields: [String: DraftField] = [:]
+    private var draftsDrawn: Set<String> = []
     static let barHeight: CGFloat = 34
+    /// Folded to its bar, or open. Set on every change the right column hears, which draws the tab again: the
+    /// Transport tab follows the selection that way, and the draft fields stay (`draftField`).
     var isCollapsed = false { didSet { refresh() } }
 
     init(model: ShowModel) {
@@ -354,7 +361,9 @@ final class TabsView: Surface {
         case .macros: return Self.barHeight + 110
         case .popups:
             let settings = model.store.catalog?.settings
-            return Self.barHeight + CGFloat((settings?.popups ?? 0) + (settings?.timers ?? 0)) * 34 + 16
+            // A labeled slot's label takes a line of its own above its row.
+            let labeled = ((settings?.popupSlots ?? []) + (settings?.timerSlots ?? [])).filter { !$0.label.isEmpty }.count
+            return Self.barHeight + CGFloat((settings?.popups ?? 0) + (settings?.timers ?? 0)) * 34 + CGFloat(labeled) * 16 + 16
         }
     }
 
@@ -367,18 +376,38 @@ final class TabsView: Surface {
         for (index, button) in tabButtons.enumerated() { button.isOn = index == tab.rawValue && !isCollapsed }
         collapse.title = isCollapsed ? "+" : "–"
         collapse.setAccessibilityLabel(Strings.text(isCollapsed ? .tabExpand : .tabCollapse))
-        for view in content.subviews { view.removeFromSuperview() }
+        // The draft fields stay where they are: taking one off the window would end its typing.
+        for view in content.subviews where !(view is DraftField) { view.removeFromSuperview() }
         controls = []
         labels = []
+        draftsDrawn = []
         content.isHidden = isCollapsed
-        guard !isCollapsed else { return needsLayout = true }
-        switch tab {
-        case .transport: buildTransport()
-        case .clears: buildClears()
-        case .macros: buildMacros()
-        case .popups: buildPopups()
+        if !isCollapsed {
+            switch tab {
+            case .transport: buildTransport()
+            case .clears: buildClears()
+            case .macros: buildMacros()
+            case .popups: buildPopups()
+            }
+        }
+        // A row no longer drawn (another tab, or a slot removed) takes its field away.
+        for (key, field) in draftFields where !draftsDrawn.contains(key) {
+            field.removeFromSuperview()
+            draftFields[key] = nil
         }
         needsLayout = true
+    }
+
+    /// Row `key`'s draft field: the one already there, else a new one, on the panel at `frame`.
+    private func draftField(_ key: String, text: String, label: String, frame: NSRect, changed: @escaping (String) -> Void) -> DraftField {
+        draftsDrawn.insert(key)
+        let field = draftFields[key] ?? DraftField(text: text, label: label, changed: changed)
+        draftFields[key] = field
+        field.placeholderString = label
+        field.setAccessibilityLabel(label)
+        field.frame = frame
+        if field.superview !== content { content.addSubview(field) }
+        return field
     }
 
     private func button(_ title: String, style: FlatButton.Style = .plain, frame: NSRect, _ sending: @escaping () -> Sending?) -> FlatButton {
@@ -460,7 +489,27 @@ final class TabsView: Surface {
                 made.reason = ShowWording.unavailable(model.store.cannotSend)
             }
             made.setAccessibilityValue(tile.lit == .all ? "on" : (tile.lit == .some ? "mixed" : "off"))
+            made.menu = clearsMenu(tile)
         }
+    }
+
+    /// Spec 10 §7 as corrected 2026-11-28 — "A tile's menu offers Bind a Key…, which opens Settings ▸ Key bindings
+    /// with a new row for the tile's command; on Clear Popups it is disabled with the reason, "A key sends one
+    /// command, and this clears each popup with its own", since a binding holds one command."
+    func clearsMenu(_ tile: ClearsTile) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        let command = tile.kind == .clearPopups ? nil : tile.sending.commands.first
+        let bind = ClosureMenuItem(title: Strings.text(.editMacroBindKey)) { if let command { SettingsEntry.bind?(command) } }
+        if command == nil {
+            bind.isEnabled = false
+            bind.toolTip = Strings.text(.clearsBindOneCommand)
+        } else if let cannot = model.cannotEditMachine {
+            bind.isEnabled = false
+            bind.toolTip = UnavailableWording.sentence(for: cannot)
+        }
+        menu.addItem(bind)
+        return menu
     }
 
     // "Macros: the macros of both roots by number, each a tile with its label and color".
@@ -488,18 +537,19 @@ final class TabsView: Surface {
     }
 
     /// Spec 10 §7 — "A tile's menu: Run; Bind a Key… (Settings ▸ Key bindings
-    /// with a new row for it); Edit (edit mode's macro editor ...)". Key
-    /// bindings are Area 17's, so Bind a Key… waits; Edit is disabled under
-    /// the lock with the reason (Spec 11 §2).
+    /// with a new row for it); Edit (edit mode's macro editor ...)". Bind a
+    /// Key… is Area 17's, refused under the lock as every edit is (Spec 10
+    /// §12); Edit is disabled under the lock with the reason (Spec 11 §2).
     func macroMenu(_ number: Int) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         let run = ClosureMenuItem(title: Strings.text(.editMacroRun)) { [weak model] in model?.send(Actions.macro(number)) }
         run.isEnabled = model.store.cannotSend == nil
         menu.addItem(run)
-        let bind = ClosureMenuItem(title: Strings.text(.editMacroBindKey)) {}
-        bind.isEnabled = false
-        bind.toolTip = Strings.text(.unavailableLater)
+        let bind = ClosureMenuItem(title: Strings.text(.editMacroBindKey)) { SettingsEntry.bind?(.macro(number)) }
+        let cannotBind = model.cannotEditMachine
+        bind.isEnabled = cannotBind == nil
+        bind.toolTip = cannotBind.map(UnavailableWording.sentence)
         menu.addItem(bind)
         let edit = ClosureMenuItem(title: Strings.text(.editMacroEdit)) { [weak self] in self?.onEditMacro?(number) }
         let cannot = model.editing.cannotOpen
@@ -516,6 +566,8 @@ final class TabsView: Surface {
         var y: CGFloat = 4
         for slot in stride(from: 1, through: settings?.popups ?? 0, by: 1) {
             let status = model.store.popups[slot]
+            // Spec 10 §7 as corrected 2026-11-29 — "its number and its label".
+            y = labelLine(SlotWording.label(settings?.popupSlots, slot), at: y, width: w)
             _ = text("\(slot)", frame: NSRect(x: 0, y: y + 5, width: 14, height: 15), mono: true)
             // "the slot's current text, read-only on one line with the time left on its clear-after".
             var current = status?.isSet == true ? (status?.text ?? "") : Strings.text(.popupEmpty)
@@ -523,13 +575,12 @@ final class TabsView: Surface {
                 current += "  " + TimeText.clock(ms: max(0, left - Int((model.now - at) * 1000)), roundUp: true)
             }
             let shown = text(current, frame: NSRect(x: 16, y: y + 5, width: w * 0.26, height: 15), color: status?.isSet == true ? Palette.text : Palette.faintText)
-            shown.setAccessibilityLabel(Strings.text(.popupSlot, slot) + ": " + current)
+            shown.setAccessibilityLabel(SlotWording.popup(slot, settings: settings) + ": " + current)
             // "then the operator's draft in a text field that no event changes".
-            let field = DraftField(text: drafts[slot] ?? "", label: Strings.text(.popupDraft, slot)) { [weak self] in self?.drafts[slot] = $0 }
             let fieldX = 16 + w * 0.26 + 4
             let buttons: CGFloat = 54 + 50 + 64 + 12
-            field.frame = NSRect(x: fieldX, y: y + 1, width: max(40, w - fieldX - buttons), height: 24)
-            content.addSubview(field)
+            let field = draftField("popup \(slot)", text: drafts[slot] ?? "", label: Strings.text(.popupDraft, slot),
+                                   frame: NSRect(x: fieldX, y: y + 1, width: max(40, w - fieldX - buttons), height: 24)) { [weak self] in self?.drafts[slot] = $0 }
             let after = NSPopUpButton(frame: NSRect(x: field.frame.maxX + 4, y: y, width: 64, height: 26), pullsDown: false)
             after.font = .systemFont(ofSize: 11)
             after.isBordered = false
@@ -558,13 +609,13 @@ final class TabsView: Surface {
         }
         for slot in stride(from: 1, through: settings?.timers ?? 0, by: 1) {
             let status = model.store.timers[slot]
+            y = labelLine(SlotWording.label(settings?.timerSlots, slot), at: y, width: w)
             _ = text("\(slot)", frame: NSRect(x: 0, y: y + 5, width: 14, height: 15), mono: true)
             let value = text(status?.text ?? "", frame: NSRect(x: 16, y: y + 5, width: 60, height: 15), color: Palette.text, mono: true)
-            value.setAccessibilityLabel(Strings.text(.timerSlot, slot) + ": " + (status?.text ?? ""))
+            value.setAccessibilityLabel(SlotWording.timer(slot, settings: settings) + ": " + (status?.text ?? ""))
             // "a duration field that no event changes".
-            let field = DraftField(text: durations[slot] ?? "", label: Strings.text(.timerDuration, slot)) { [weak self] in self?.durations[slot] = $0 }
-            field.frame = NSRect(x: 80, y: y + 1, width: max(40, w - 80 - 62 - 44 - 56 - 54 - 16), height: 24)
-            content.addSubview(field)
+            let field = draftField("timer \(slot)", text: durations[slot] ?? "", label: Strings.text(.timerDuration, slot),
+                                   frame: NSRect(x: 80, y: y + 1, width: max(40, w - 80 - 62 - 44 - 56 - 54 - 16), height: 24)) { [weak self] in self?.durations[slot] = $0 }
             let up = counting[slot] ?? (status?.direction == "up")
             let direction = button(Strings.text(up ? .timerUp : .timerDown), style: .bare, frame: NSRect(x: field.frame.maxX + 4, y: y, width: 58, height: 26)) { nil }
             direction.onPress = { [weak self] in
@@ -588,6 +639,14 @@ final class TabsView: Surface {
             _ = button(Strings.text(.timerReset), frame: NSRect(x: start.frame.maxX + 4, y: y, width: 50, height: 26)) { Actions.timerReset(slot: slot) }
             y += 34
         }
+    }
+
+    /// A slot's label on a line above its row, when it has one; the row's place below it.
+    private func labelLine(_ label: String, at y: CGFloat, width: CGFloat) -> CGFloat {
+        guard !label.isEmpty else { return y }
+        let line = text(label, frame: NSRect(x: 0, y: y, width: width, height: 15), color: Palette.dimText)
+        line.font = .systemFont(ofSize: 11, weight: .medium)
+        return y + 16
     }
 
     private var targets: [ClosureTarget] = []

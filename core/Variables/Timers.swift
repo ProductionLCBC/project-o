@@ -44,6 +44,19 @@ public struct TimerBank: Equatable, Sendable {
 
     public var count: Int { slots.count }
 
+    /// Spec 5 §2 as corrected 2026-11-28 — "The machine's `timers` and
+    /// `popups` counts are read the same way: lowering one drops the slots
+    /// above it, a running timer or a set popup with them, and raising one
+    /// adds empty slots."
+    public mutating func resize(to count: Int) {
+        let n = max(0, count)
+        if n < slots.count {
+            slots.removeLast(slots.count - n)
+        } else if n > slots.count {
+            slots += Array(repeating: .unset, count: n - slots.count)
+        }
+    }
+
     /// Milliseconds in `frames` of the master tick at `rate`, to the nearest.
     public static func elapsedMs(frames: Int64, rate: FrameRate) -> Int {
         guard rate.num > 0, rate.den > 0 else { return 0 }

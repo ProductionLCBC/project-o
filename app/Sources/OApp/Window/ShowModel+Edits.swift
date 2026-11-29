@@ -64,6 +64,33 @@ extension ShowModel {
         return true
     }
 
+    /// Spec 10 §11 — "Fields commit on Return or when they lose focus, and a
+    /// rejected value springs back with the reason under it": a Settings
+    /// control's edit, its outcome handed back whether applied or refused, so
+    /// the control says why beside itself. False when nothing could be sent.
+    @discardableResult
+    public func settingsEdit(_ sending: Sending, then done: @escaping @MainActor (CommandOutcome) -> Void) -> Bool {
+        guard store.cannotSend == nil, let transmit, let request = sending.request else { return false }
+        editsAwaitingResult += 1
+        transmit(request) { [weak self] reply in
+            self?.editsAwaitingResult -= 1
+            guard let outcome = reply?.outcome else { return }
+            done(outcome)
+        }
+        return true
+    }
+
+    /// Spec 10 §11, Media — the fallback font chosen from the fonts the engine draws: the `fonts` query's faces
+    /// (Spec 10 §3), installed and bundled, by their PostScript names, which `fallbackFont` holds (Spec 6 §4).
+    public func settingsFonts(_ done: @escaping @MainActor ([FontFace]) -> Void) {
+        ask(.query("fonts", [:])) { answer in
+            done((answer?["fonts"]?.arrayValue ?? []).compactMap { value in
+                guard let o = value.objectValue, let name = o["name"]?.stringValue else { return nil }
+                return FontFace(name: name, family: o["family"]?.stringValue ?? name, bundled: o["bundled"] == .bool(true))
+            })
+        }
+    }
+
     /// A field commits (Spec 10 §10, "Text fields"): "each send one edit
     /// when they commit, never while typing ... A commit that can't be sent,
     /// because the lock came on or the engine went away, leaves the field

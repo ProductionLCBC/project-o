@@ -1070,9 +1070,8 @@ final class FirstLineView: Surface {
         sentences.append(Strings.text(.firstDefaults))
         text.stringValue = sentences.joined(separator: "  ·  ")
         text.toolTip = text.stringValue
-        // Settings is Area 17's.
-        settings.isEnabled = false
-        settings.reason = Strings.text(.unavailableLater)
+        // Spec 10 §13 — "with Settings ▸ Outputs a click away" (Area 17).
+        settings.onPress = { SettingsEntry.open?(.outputs) }
         dismiss.onPress = onDismiss
         for view in [text, settings, dismiss] as [NSView] { addSubview(view) }
     }

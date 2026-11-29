@@ -40,12 +40,17 @@ public final class ShowModel {
 
     /// How a request reaches the engine: the session's `send`. Nil while no engine is connected.
     public var transmit: ((EngineRequest, @escaping (Reply?) -> Void) -> Void)?
+    /// Spec 10 §11 — edits sent from Settings or the command bar whose result hasn't come back: while any waits,
+    /// the windows aren't moved, so the confirmation of an output put on the app's own screen can show first.
+    public internal(set) var editsAwaitingResult = 0
     /// Which lists the session should hold whole (Spec 10 §3).
     public var hold: ((Set<String>) -> Void)?
     /// The system's double-click interval (Spec 10 §6).
     public var doubleClickInterval: () -> TimeInterval = { 0.5 }
     /// Called after a change, with the regions it touches.
     public var onChange: ((Set<Change>) -> Void)?
+    /// Spec 10 §11 — the Settings window reads what the window reads, and redraws after any change (Area 17).
+    public var onSettingsChange: (() -> Void)?
     /// Called when the grid should bring the live cue into view (Spec 10 §6, "Following the live cue").
     public var onFollowLive: (() -> Void)?
     /// How the window asks before a delete or a restore: a sheet with
@@ -128,6 +133,12 @@ public final class ShowModel {
         onChange?(changes)
     }
 
+    /// Spec 10 §11 — what the Settings window shows: the catalog's outputs, audio outputs, keys and settings, the
+    /// devices, the `engine` topic (the lock, the tick, the LAN), saving, the outputs' states and the connection. A
+    /// channel's position, the meters, timers, popups and the pointer leave it alone, so it isn't drawn again many
+    /// times a second while a show runs (Adam's try of 2026-11-29).
+    static let settingsChanges: Set<StoreChange> = [.connection, .catalog, .devices, .engine, .saving, .outputs]
+
     /// The app's clock, for a view that times something of its own.
     public var now: TimeInterval { clock.now }
 
@@ -197,6 +208,7 @@ public final class ShowModel {
             out.insert(.edit)
         }
         changed(out)
+        if !changes.isDisjoint(with: Self.settingsChanges) { onSettingsChange?() }
     }
 
     private func happened(_ moment: StoreMoment) {
@@ -696,6 +708,7 @@ public final class ShowModel {
         fresh.lastBrowsedPlaylist = settings.lastBrowsedPlaylist
         fresh.lastBrowsedList = settings.lastBrowsedList
         fresh.dismissedRestoreRun = settings.dismissedRestoreRun
+        fresh.keptOutputs = settings.keptOutputs
         settings = fresh
         poolFilter.sort = settings.poolSort
         poolFilter.kind = settings.poolKind

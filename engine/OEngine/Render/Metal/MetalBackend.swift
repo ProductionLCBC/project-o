@@ -203,7 +203,7 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
             }
         }
         for pass in plan.sinkPasses {
-            do { try pipelines.ensureEncode(pass.encode, weave: pass.weaves) } catch { log.error("encode pipeline \(pass.encode.rawValue): \(error)") }
+            do { try pipelines.ensureEncode(pass.encode, weave: pass.weaves, limited: pass.limited) } catch { log.error("encode pipeline \(pass.encode.rawValue): \(error)") }
         }
         if !plan.auxPasses.isEmpty {
             do { try pipelines.ensureDownscale() } catch { log.error("downscale pipeline: \(error)") }

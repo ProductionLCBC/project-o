@@ -18,7 +18,12 @@ public final class HeadlessEngine: @unchecked Sendable {
     public let textProvider: any TextProvider
     public let variables: VariableProvider
     public let engine: Engine
-    public let sinks: [Int: CapturingSink]
+    /// The capturing sinks by output number, as the outputs now stand: an
+    /// edit that adds or remakes an output gets a new one between ticks
+    /// (Spec 5 §2 as corrected 2026-11-28, Area 17).
+    public var sinks: [Int: CapturingSink] { engine.outputSinks.all.compactMapValues { $0 as? CapturingSink } }
+    /// Spec 5 §2 as corrected 2026-11-28 — the harness's sinks for the outputs an edit adds or remakes.
+    public let sinkFactory: CapturingSinkFactory
     private var stallTicks = 0
     private var ticksRun = 0
     /// A build asked to run late, and the one in hand: its plan, the ticks the render thread still runs
@@ -77,16 +82,16 @@ public final class HeadlessEngine: @unchecked Sendable {
         engine.thumbnails = try ThumbnailService(library: library, machine: machine, media: media, backend: metal, posters: posters,
                                                  variables: variables, cacheFolder: folder, log: log)
         engine.audio?.start()
-        for sink in sinks.values {
+        let configure: @Sendable (CapturingSink) -> Void = { [metal] sink in
             // The harness presents on the test's thread, so it can wait for the GPU here.
-            sink.isComplete = { [metal] receipt in
+            sink.isComplete = { receipt in
                 metal.waitForCompletion(of: receipt)
                 return metal.completion(of: receipt).map { !$0.failed } ?? false
             }
-            sink.capture = { [metal] frame in
-                metal.readbackCapture(output: sink.output)
-            }
+            sink.capture = { _ in metal.readbackCapture(output: sink.output) }
         }
+        sinkFactory.configure = configure
+        for sink in sinks.values { configure(sink) }
     }
 
     public init(library: Library, machine: Machine, media: MediaFolders, backend: any RenderBackend, sourceFactory: any SourceFactory,
@@ -98,17 +103,17 @@ public final class HeadlessEngine: @unchecked Sendable {
         self.posters = posters
         self.textProvider = text
         variables = VariableProvider(settings: machine.settings, wallClock: wallClock)
-        var sinks: [Int: CapturingSink] = [:]
-        for output in machine.outputs { sinks[output.number] = CapturingSink(output: output.number) }
-        self.sinks = sinks
-        engine = try Engine(library: library, machine: machine, media: media, backend: backend, clock: clock,
-                            sinks: sinks.values.map { $0 }, sourceFactory: sourceFactory, posters: posters, text: text,
-                            variables: variables, audio: audio, mediaCache: mediaCache, log: log)
         let backendRef = backend
-        for sink in sinks.values {
+        let factory = CapturingSinkFactory(configure: { sink in
             // Spec 4 §12 — a frame whose GPU work failed is never presented; the previous one holds.
             sink.isComplete = { receipt in backendRef.completion(of: receipt).map { !$0.failed } ?? false }
-        }
+        })
+        sinkFactory = factory
+        let made = machine.outputs.compactMap { factory.makeSink(for: $0, machine: machine) }
+        engine = try Engine(library: library, machine: machine, media: media, backend: backend, clock: clock,
+                            sinks: made, sourceFactory: sourceFactory, posters: posters, text: text,
+                            variables: variables, audio: audio, mediaCache: mediaCache, log: log)
+        engine.sinkFactory = factory
         clock.start(rate: engine.pacing.masterRate) { [weak self] time in self?.handleTick(time) }
     }
 

@@ -14,8 +14,16 @@ public protocol TextRenderer: AnyObject, Sendable {
     /// Spec 4 §8 — "the machine's fallback font": what stands in for a font
     /// that is missing, and what a failed raster is retried with (Spec 4 §12).
     var fallbackFont: String { get }
+    /// Spec 10 §11 — the Media page's "fallback font", which an edit changes
+    /// at once (Area 17): the font the next raster falls back to.
+    func setFallbackFont(_ name: String)
     /// Spec 4 §8 — layout, fit and raster one job. Off the render thread.
     func rasterize(_ job: TextJob) throws -> TextRaster
+}
+
+extension TextRenderer {
+    /// A renderer with no fallback of its own to change, such as a test's.
+    public func setFallbackFont(_ name: String) {}
 }
 
 /// Spec 4 §8 — "recording the substitution for pre-flight": one font that

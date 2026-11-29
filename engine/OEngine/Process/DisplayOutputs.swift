@@ -12,8 +12,8 @@ import OCore
 /// launch and at every change of screens.
 @MainActor
 public final class DisplayOutputs {
-    private let sinks: [Int: DisplaySink]
-    private let outputs: [Output]
+    private var sinks: [Int: DisplaySink]
+    private var outputs: [Output]
     private let devices: SystemDevices
     private let log: EngineLog
     /// The screens released this run, by uuid in capitals: from `--released` and from `releaseScreen`.
@@ -46,6 +46,40 @@ public final class DisplayOutputs {
                 if sink.currentState.phase != .released { sink.release() }
             }
         }
+    }
+
+    /// Spec 5 §2 as corrected 2026-11-28 — the outputs as the engine now
+    /// runs them, after an edit: a renumbered output's sink keeps its window
+    /// under its new number, a removed one's is forgotten (the engine stops
+    /// it), and every sink is placed again.
+    public func update(outputs: [Output], renumbered: [Int: Int], removed: [Int]) {
+        var moved = sinks
+        for number in removed { moved[number] = nil }
+        for old in renumbered.keys { moved[old] = nil }
+        for (old, new) in renumbered { if let sink = sinks[old] { moved[new] = sink } }
+        sinks = moved
+        self.outputs = outputs
+        reconcile()
+    }
+
+    /// Spec 5 §2 as corrected 2026-11-28 — the sink of an output an edit
+    /// added or remade, placed on its own screen at once; the one it replaces
+    /// is the engine's to stop.
+    public func add(_ sink: DisplaySink) {
+        sinks[sink.output] = sink
+        reconcile()
+    }
+
+    /// A retired sink, if it is still the one held for its number.
+    public func forget(_ sink: DisplaySink) {
+        for (number, held) in sinks where held === sink { sinks[number] = nil }
+    }
+
+    /// Spec 4 §10 as corrected 2026-11-28 — each kept screen's current mode,
+    /// by its output device (`display:<uuid>`), which a display output's
+    /// render size follows.
+    public var screenModes: [String: VideoFormat] {
+        Dictionary(devices.keptScreens.map { ($0.device, $0.mode) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Reconciles again at every change of screens, until `stopWatching()`.

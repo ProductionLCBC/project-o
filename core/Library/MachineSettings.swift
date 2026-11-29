@@ -234,12 +234,52 @@ public struct DropChannels: Codable, Equatable, Sendable {
     }
 }
 
+/// Spec 1 §3 as corrected 2026-11-29 — one timer or popup slot, "each
+/// `{label}`: a slot's number is its place from 1 and is what commands and
+/// `[Timer N]` name, and the label only names it in the app". Unknown keys
+/// survive a round trip.
+public struct VariableSlot: Codable, Equatable, Sendable {
+    public var label: String
+    public var extra: [String: JSONValue]
+
+    public init(label: String = "", extra: [String: JSONValue] = [:]) {
+        self.label = label
+        self.extra = extra
+    }
+
+    /// Unlabeled, with nothing else: what an older file's count reads as.
+    public var isBare: Bool { label.isEmpty && extra.isEmpty }
+
+    /// Spec 5 §3 as corrected 2026-11-29 — "`edit machine timers 3` keeps the
+    /// first three slots with their labels, adding empty ones to reach a
+    /// higher count".
+    public static func resized(_ slots: [VariableSlot], to count: Int) -> [VariableSlot] {
+        let kept = Array(slots.prefix(max(0, count)))
+        return kept + Array(repeating: VariableSlot(), count: max(0, count - kept.count))
+    }
+
+    private enum CodingKeys: String, CodingKey, CaseIterable { case label }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.value(.label, default: "")
+        extra = try decoder.unknownKeys(besides: CodingKeys.known)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try encoder.encode(unknownKeys: extra)
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(label, forKey: .label)
+    }
+}
+
 /// Spec 1 §3 — Machine settings (one document, `machine.json`): machine
 /// `uuid` and `campusName`, `defaultRole`, `operatorLock`, `libraryMode`,
 /// `mediaRoot`, `defaultImportFolder`, `dropChannels` ("a channel per media
 /// kind for drops from the pool, Spec 8 §8"), `fallbackFont`,
 /// `thumbnailStack`, `decoderCapDefault`, `tracking`, `timers` and `popups`
-/// (slot counts), `timeFormat`, `timeZone`, `startupMacro`, `shutdownMacro`,
+/// (the slots, each `{label}`, as corrected 2026-11-29; `timers` and `popups`
+/// here are their counts), `timeFormat`, `timeZone`, `startupMacro`, `shutdownMacro`,
 /// `restoreLastState` (default false), `snapshots`, `commandBar` (default
 /// false), `network`. The defaults are the UX spec's first-run defaults.
 /// `dropChannels` is nil when `machine.json` doesn't hold it, and is then
@@ -258,8 +298,9 @@ public struct MachineSettings: Codable, Equatable, Sendable {
     public var thumbnailStack: Int
     public var decoderCapDefault: Int
     public var tracking: TrackingSwitches
-    public var timers: Int
-    public var popups: Int
+    /// Spec 1 §3 as corrected 2026-11-29 — the timer and popup slots, a slot's number its place from 1.
+    public var timerSlots: [VariableSlot]
+    public var popupSlots: [VariableSlot]
     public var timeFormat: String
     public var timeZone: String
     public var startupMacro: Int?
@@ -291,8 +332,8 @@ public struct MachineSettings: Codable, Equatable, Sendable {
         self.thumbnailStack = thumbnailStack
         self.decoderCapDefault = decoderCapDefault
         self.tracking = tracking
-        self.timers = timers
-        self.popups = popups
+        timerSlots = VariableSlot.resized([], to: timers)
+        popupSlots = VariableSlot.resized([], to: popups)
         self.timeFormat = timeFormat
         self.timeZone = timeZone
         self.startupMacro = startupMacro
@@ -324,8 +365,8 @@ public struct MachineSettings: Codable, Equatable, Sendable {
         thumbnailStack = try c.value(.thumbnailStack, default: 1)
         decoderCapDefault = try c.value(.decoderCapDefault, default: 2)
         tracking = try c.value(.tracking, default: TrackingSwitches())
-        timers = try c.value(.timers, default: 4)
-        popups = try c.value(.popups, default: 4)
+        timerSlots = try Self.slots(c, .timers)
+        popupSlots = try Self.slots(c, .popups)
         timeFormat = try c.value(.timeFormat, default: "h:mm a")
         timeZone = try c.value(.timeZone, default: "America/New_York")
         startupMacro = try c.decodeIfPresent(Int.self, forKey: .startupMacro)
@@ -353,8 +394,8 @@ public struct MachineSettings: Codable, Equatable, Sendable {
         try c.encode(thumbnailStack, forKey: .thumbnailStack)
         try c.encode(decoderCapDefault, forKey: .decoderCapDefault)
         try c.encode(tracking, forKey: .tracking)
-        try c.encode(timers, forKey: .timers)
-        try c.encode(popups, forKey: .popups)
+        try Self.encode(timerSlots, &c, .timers)
+        try Self.encode(popupSlots, &c, .popups)
         try c.encode(timeFormat, forKey: .timeFormat)
         try c.encode(timeZone, forKey: .timeZone)
         try c.encodeNullable(startupMacro, forKey: .startupMacro)
@@ -363,5 +404,34 @@ public struct MachineSettings: Codable, Equatable, Sendable {
         try c.encode(snapshots, forKey: .snapshots)
         try c.encode(commandBar, forKey: .commandBar)
         try c.encode(network, forKey: .network)
+    }
+
+    /// Spec 1 §3 as corrected 2026-11-29 — the timer slots' count, which commands and `[Timer N]` are checked
+    /// against (Spec 6 §6); set, it keeps the slots there are with their labels.
+    public var timers: Int {
+        get { timerSlots.count }
+        set { timerSlots = VariableSlot.resized(timerSlots, to: newValue) }
+    }
+
+    /// The popup slots' count (Spec 6 §7), as `timers`.
+    public var popups: Int {
+        get { popupSlots.count }
+        set { popupSlots = VariableSlot.resized(popupSlots, to: newValue) }
+    }
+
+    /// "an older file's count reads as that many slots with empty labels"; absent, first run's four.
+    private static func slots(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) throws -> [VariableSlot] {
+        if let count = try? c.decodeIfPresent(Int.self, forKey: key) { return VariableSlot.resized([], to: count) }
+        return try c.decodeIfPresent([VariableSlot].self, forKey: key) ?? VariableSlot.resized([], to: 4)
+    }
+
+    /// Slots with no labels are written as the count, so an older machine root round-trips unchanged; labeled
+    /// ones as the slots.
+    private static func encode(_ slots: [VariableSlot], _ c: inout KeyedEncodingContainer<CodingKeys>, _ key: CodingKeys) throws {
+        if slots.allSatisfy(\.isBare) {
+            try c.encode(slots.count, forKey: key)
+        } else {
+            try c.encode(slots, forKey: key)
+        }
     }
 }

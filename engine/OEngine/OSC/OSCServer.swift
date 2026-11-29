@@ -30,8 +30,15 @@ public enum OSCServerError: Error, Equatable {
 /// settings) and to any client that registers ..., which lasts 60 seconds and
 /// is renewed by repeating it."
 public final class OSCServer: @unchecked Sendable {
-    public let requestedPort: UInt16
-    public let targets: [OSCPeer]
+    public private(set) var requestedPort: UInt16
+    /// Spec 2 §6 — "every configured OSC target (machine settings)", which an
+    /// edit changes at once (Spec 10 §11, Area 17). Under `lock`.
+    public var targets: [OSCPeer] {
+        lock.lock()
+        defer { lock.unlock() }
+        return peerTargets
+    }
+    private var peerTargets: [OSCPeer]
     private let enqueue: @Sendable (CommandGroup) -> Void
     /// Spec 2 §2 — the ids an abbreviated hash expands against; Spec 8 §9 —
     /// "the id set the OSC parser uses to expand abbreviated hashes" follows
@@ -74,7 +81,7 @@ public final class OSCServer: @unchecked Sendable {
                 now: @escaping @Sendable () -> MonotonicTime = { MonotonicClock.now() },
                 enqueue: @escaping @Sendable (CommandGroup) -> Void) {
         requestedPort = port
-        self.targets = targets.map { OSCPeer(host: $0.host, port: UInt16(clamping: $0.port)) }
+        peerTargets = targets.map { OSCPeer(host: $0.host, port: UInt16(clamping: $0.port)) }
         self.enqueue = enqueue
         parseOptions = ParseOptions(mediaIDs: mediaIDs)
         self.log = log
@@ -155,6 +162,22 @@ public final class OSCServer: @unchecked Sendable {
         }
         socket = -1
         thread = nil
+    }
+
+    /// Spec 10 §11 — the Network page's "OSC in port and out targets", each
+    /// "an edit ... sent when the control commits, and applies at once": the
+    /// feedback goes to the new targets from the next build, and a new in-port
+    /// is bound in place of the old one, its registrations kept. Off the
+    /// control and render threads.
+    public func rebind(port: UInt16, targets: [OSCTarget]) throws {
+        lock.lock()
+        peerTargets = targets.map { OSCPeer(host: $0.host, port: UInt16(clamping: $0.port)) }
+        lock.unlock()
+        guard port != requestedPort else { return }
+        let wasRunning = running.load(ordering: .acquiring)
+        stop()
+        requestedPort = port
+        if wasRunning { try start() }
     }
 
     // MARK: - Receiving
@@ -318,7 +341,7 @@ public final class OSCServer: @unchecked Sendable {
         guard !messages.isEmpty else { return }
         lock.lock()
         pruneLocked(now: now())
-        let peers = Set(targets).union(registrations.keys)
+        let peers = Set(peerTargets).union(registrations.keys)
         let subscribed = subscriptions
         lock.unlock()
         for message in messages {
@@ -334,7 +357,7 @@ public final class OSCServer: @unchecked Sendable {
     /// the client's registration". Called with the lock held.
     private func pruneLocked(now current: MonotonicTime) {
         registrations = registrations.filter { $0.value > current }
-        let hosts = Set(targets.map(\.host)).union(registrations.keys.map(\.host))
+        let hosts = Set(peerTargets.map(\.host)).union(registrations.keys.map(\.host))
         subscriptions = subscriptions.filter { hosts.contains($0.key) }
     }
 

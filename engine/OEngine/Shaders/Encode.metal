@@ -13,6 +13,9 @@ using namespace metal;
 constant bool kToDisplay [[function_constant(0)]];
 // true: even rows come from the first field's textures (2 and 3), odd rows from this tick's (0 and 1).
 constant bool kWeave [[function_constant(1)]];
+// Spec 4 §10 as corrected 2026-11-28 — the output's color range: "`full`, or `limited` (video levels, 64–940 in ten
+// bits), for a display and a DeckLink output alike, the range a function constant of the pass".
+constant bool kLimited [[function_constant(2)]];
 
 struct EncodeUniforms {
     float4 mix;    // amount of the second texture, hasSecond, secondIsBlack, unused
@@ -66,14 +69,17 @@ fragment float4 encodeFragment(VertexOut in [[stage_in]],
     float4 c = woven(in.uv, row, stack, second, firstStack, firstSecond, u);
     if (kToDisplay) {
         // Spec 4 §10 — "pixel format bgr10a2Unorm (10-bit) ... color space sRGB/Rec.709".
-        return float4(srgbEncode(c.rgb), c.a);
+        float3 e = srgbEncode(c.rgb);
+        if (kLimited) e = (64.0 + 876.0 * e) / 1023.0;
+        return float4(e, c.a);
     }
     return c;
 }
 
 /// Spec 4 §10 — "The encode pass is a compute shader that writes v210 directly
-/// into an MTLBuffer with shared storage": six pixels of Rec.709 limited-range
-/// 10-bit 4:2:2 per four 32-bit words, chroma from the mean of each pair.
+/// into an MTLBuffer with shared storage": six pixels of Rec.709 10-bit 4:2:2
+/// per four 32-bit words, chroma from the mean of each pair, in limited range
+/// (Y 64–940, chroma 64–960) or full (4–1019, the codes SDI keeps for itself left out).
 kernel void encodeV210(texture2d<float> stack [[texture(0)]],
                        texture2d<float> second [[texture(1)]],
                        texture2d<float> firstStack [[texture(2)]],
@@ -102,10 +108,13 @@ kernel void encodeV210(texture2d<float> stack [[texture(0)]],
     uint yc[6];
     uint cbc[3];
     uint crc[3];
-    for (uint i = 0; i < 6; i++) yc[i] = uint(round(64 + 876 * saturate(y[i])));
+    float yBase = kLimited ? 64.0 : 4.0;
+    float yScale = kLimited ? 876.0 : 1015.0;
+    float cScale = kLimited ? 896.0 : 1015.0;
+    for (uint i = 0; i < 6; i++) yc[i] = uint(round(yBase + yScale * saturate(y[i])));
     for (uint p = 0; p < 3; p++) {
-        cbc[p] = uint(round(512 + 896 * clamp((cb[p * 2] + cb[p * 2 + 1]) * 0.5, -0.5, 0.5)));
-        crc[p] = uint(round(512 + 896 * clamp((cr[p * 2] + cr[p * 2 + 1]) * 0.5, -0.5, 0.5)));
+        cbc[p] = uint(round(512 + cScale * clamp((cb[p * 2] + cb[p * 2 + 1]) * 0.5, -0.5, 0.5)));
+        crc[p] = uint(round(512 + cScale * clamp((cr[p * 2] + cr[p * 2 + 1]) * 0.5, -0.5, 0.5)));
     }
     uint base = gid.y * rowWords + gid.x * 4;
     out[base + 0] = cbc[0] | (yc[0] << 10) | (crc[0] << 20);

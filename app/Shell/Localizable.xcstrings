@@ -541,6 +541,18 @@
         }
       }
     },
+    "clears.bindOneCommand" : {
+      "comment" : "Why Bind a Key… is disabled on the Clear Popups tile.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A key sends one command, and this clears each popup with its own"
+          }
+        }
+      }
+    },
     "clears.blackoutAll" : {
       "comment" : "A tile.",
       "extractionState" : "manual",
@@ -1585,6 +1597,30 @@
         }
       }
     },
+    "confirm.keep" : {
+      "comment" : "Keeps an output on the app’s own screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep"
+          }
+        }
+      }
+    },
+    "confirm.keepScreen" : {
+      "comment" : "The confirmation above an output put on the app’s own screen. The output, then the seconds left.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep this screen as output %lld? Reverting in %lld s. Press ⌃⌥⌘⎋ at any time to take outputs off this screen."
+          }
+        }
+      }
+    },
     "confirm.remove" : {
       "comment" : "A confirmation's button that removes an item from a playlist.",
       "extractionState" : "manual",
@@ -1701,6 +1737,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore version %1$lld of “%2$@”, kept %3$@, with %4$@?"
+          }
+        }
+      }
+    },
+    "confirm.revert" : {
+      "comment" : "Puts the screen back; the default, on Return and Escape.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revert"
           }
         }
       }
@@ -13465,6 +13513,18 @@
         }
       }
     },
+    "popup.slotLabeled" : {
+      "comment" : "A popup slot with a label: its number, then its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popup %lld · %@"
+          }
+        }
+      }
+    },
     "popup.stays" : {
       "comment" : "A popup that stays up until cleared.",
       "extractionState" : "manual",
@@ -14433,6 +14493,1902 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every change is written."
+          }
+        }
+      }
+    },
+    "settings.addAudioOutput" : {
+      "comment" : "A menu of the audio devices that can become an audio output.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Audio Output"
+          }
+        }
+      }
+    },
+    "settings.addOutput" : {
+      "comment" : "A menu of the screens and DeckLink ports that can become an output.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Output"
+          }
+        }
+      }
+    },
+    "settings.addPopup" : {
+      "comment" : "Variables: adds a popup slot at the end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Popup"
+          }
+        }
+      }
+    },
+    "settings.addTarget" : {
+      "comment" : "The + under the OSC out targets, for VoiceOver.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Target"
+          }
+        }
+      }
+    },
+    "settings.addTimer" : {
+      "comment" : "Variables: adds a timer slot at the end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Timer"
+          }
+        }
+      }
+    },
+    "settings.apiPort" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API port"
+          }
+        }
+      }
+    },
+    "settings.apiToken" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API token"
+          }
+        }
+      }
+    },
+    "settings.ask" : {
+      "comment" : "A drop channel: the pool asks each time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask"
+          }
+        }
+      }
+    },
+    "settings.audioTransition" : {
+      "comment" : "A tracking switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio transition"
+          }
+        }
+      }
+    },
+    "settings.bindingBrowserHeading" : {
+      "comment" : "The heading of the command browser when it picks a key binding’s command.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command for the Key"
+          }
+        }
+      }
+    },
+    "settings.campusName" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus name"
+          }
+        }
+      }
+    },
+    "settings.cancel" : {
+      "comment" : "The default button of a question in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "settings.changeCommand" : {
+      "comment" : "A button on a key binding row: picks the row’s command again in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Command…"
+          }
+        }
+      }
+    },
+    "settings.changeKey" : {
+      "comment" : "A button on a key binding row: records the row’s key again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Key…"
+          }
+        }
+      }
+    },
+    "settings.channelChoice" : {
+      "comment" : "A channel in a picker: its number and label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld %@"
+          }
+        }
+      }
+    },
+    "settings.channelMono" : {
+      "comment" : "A choice of an audio output’s channels: one channel, which a stereo sound reaches summed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld (mono)"
+          }
+        }
+      }
+    },
+    "settings.channelPair" : {
+      "comment" : "A choice of an audio output’s channels: a stereo pair, counted from 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld–%lld"
+          }
+        }
+      }
+    },
+    "settings.channels" : {
+      "comment" : "A field label: the device channels an audio output plays on, from 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channels"
+          }
+        }
+      }
+    },
+    "settings.chaseLater" : {
+      "comment" : "Under the tracking switches.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chase waits for timecode."
+          }
+        }
+      }
+    },
+    "settings.colorRange" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color range"
+          }
+        }
+      }
+    },
+    "settings.commandBar" : {
+      "comment" : "A switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command bar"
+          }
+        }
+      }
+    },
+    "settings.copy" : {
+      "comment" : "Copies the API token.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
+    "settings.decoderCap" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decoder cap for new channels"
+          }
+        }
+      }
+    },
+    "settings.defaultImportFolder" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default import folder"
+          }
+        }
+      }
+    },
+    "settings.defaultStack" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default stack"
+          }
+        }
+      }
+    },
+    "settings.delay" : {
+      "comment" : "A field label: an audio output's delay.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delay"
+          }
+        }
+      }
+    },
+    "settings.device" : {
+      "comment" : "A field label: the screen or DeckLink port an output uses.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
+          }
+        }
+      }
+    },
+    "settings.displayMode" : {
+      "comment" : "Under a display output's format.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The screen’s current mode; macOS Displays settings change it."
+          }
+        }
+      }
+    },
+    "settings.dropAudio" : {
+      "comment" : "A drop channel's kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        }
+      }
+    },
+    "settings.dropImage" : {
+      "comment" : "A drop channel's kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        }
+      }
+    },
+    "settings.dropVideo" : {
+      "comment" : "A drop channel's kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        }
+      }
+    },
+    "settings.editInStackEditor" : {
+      "comment" : "Opens edit mode’s stack editor on this output, where its default stack and transitions are edited.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit in Stack Editor"
+          }
+        }
+      }
+    },
+    "settings.export" : {
+      "comment" : "Writes the key bindings to a file.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export…"
+          }
+        }
+      }
+    },
+    "settings.fallback" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallback device"
+          }
+        }
+      }
+    },
+    "settings.fallbackFont" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallback font"
+          }
+        }
+      }
+    },
+    "settings.forgotPasscode" : {
+      "comment" : "A button, disabled until the operator lock comes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forgot Passcode…"
+          }
+        }
+      }
+    },
+    "settings.format" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format"
+          }
+        }
+      }
+    },
+    "settings.gain" : {
+      "comment" : "A tracking switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain"
+          }
+        }
+      }
+    },
+    "settings.genlock" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genlock"
+          }
+        }
+      }
+    },
+    "settings.genlockFreeRun" : {
+      "comment" : "Genlock off: the card's own clock.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free run"
+          }
+        }
+      }
+    },
+    "settings.genlockReference" : {
+      "comment" : "Genlock to the house reference.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reference"
+          }
+        }
+      }
+    },
+    "settings.grade" : {
+      "comment" : "A tracking switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grade"
+          }
+        }
+      }
+    },
+    "settings.import" : {
+      "comment" : "Replaces the key bindings with a file's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import…"
+          }
+        }
+      }
+    },
+    "settings.kind" : {
+      "comment" : "A field label: an audio output's kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind"
+          }
+        }
+      }
+    },
+    "settings.kindDevice" : {
+      "comment" : "An audio output that plays to an audio device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
+          }
+        }
+      }
+    },
+    "settings.kindEmbedded" : {
+      "comment" : "An audio output that is an SDI output's embedded audio.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDI output’s audio"
+          }
+        }
+      }
+    },
+    "settings.lan" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LAN listener"
+          }
+        }
+      }
+    },
+    "settings.lanClosed" : {
+      "comment" : "The LAN listener is closed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Closed"
+          }
+        }
+      }
+    },
+    "settings.lanOpen" : {
+      "comment" : "The LAN listener is open (the engine topic’s lan state).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "settings.lanState" : {
+      "comment" : "The LAN listener's clients, beside its state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld client connected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clients connected"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings.lanWaiting" : {
+      "comment" : "The LAN listener waits for the network or its port.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting"
+          }
+        }
+      }
+    },
+    "settings.libraryMode" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library mode"
+          }
+        }
+      }
+    },
+    "settings.lockLater" : {
+      "comment" : "Why the lock's buttons are disabled.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The operator lock comes in a later build."
+          }
+        }
+      }
+    },
+    "settings.lockNow" : {
+      "comment" : "A button, disabled until the operator lock comes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock Now"
+          }
+        }
+      }
+    },
+    "settings.loginItems" : {
+      "comment" : "Opens System Settings' Login Items.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login Items in System Settings…"
+          }
+        }
+      }
+    },
+    "settings.mediaRoot" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media root"
+          }
+        }
+      }
+    },
+    "settings.ms" : {
+      "comment" : "Milliseconds, after a delay field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ms"
+          }
+        }
+      }
+    },
+    "settings.newBinding" : {
+      "comment" : "Adds a key binding: its command picked in the command browser, then its key pressed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Binding…"
+          }
+        }
+      }
+    },
+    "settings.newToken" : {
+      "comment" : "Makes a new API token.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Token…"
+          }
+        }
+      }
+    },
+    "settings.noOutputs" : {
+      "comment" : "The Outputs page when the machine has none.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No outputs"
+          }
+        }
+      }
+    },
+    "settings.none" : {
+      "comment" : "No macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "settings.notChanged" : {
+      "comment" : "Beside a control whose edit the engine refused without a reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not changed"
+          }
+        }
+      }
+    },
+    "settings.off" : {
+      "comment" : "One of a switch's two options.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
+    "settings.on" : {
+      "comment" : "One of a switch's two options.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
+    "settings.openAtLogin" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open at login"
+          }
+        }
+      }
+    },
+    "settings.operatorLock" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operator lock"
+          }
+        }
+      }
+    },
+    "settings.oscInPort" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSC in port"
+          }
+        }
+      }
+    },
+    "settings.oscTargets" : {
+      "comment" : "A field label: where OSC feedback goes, as host:port, one per line.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSC out targets"
+          }
+        }
+      }
+    },
+    "settings.otherTrigger" : {
+      "comment" : "Another device’s binding: the device, then its key or button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        }
+      }
+    },
+    "settings.othersKept" : {
+      "comment" : "Under the key bindings: MIDI, Stream Deck and scheduler rows, which v1 keeps as data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld binding of another device is kept as it is until v1.5."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bindings of other devices are kept as they are until v1.5."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings.outputLine" : {
+      "comment" : "Under an output: its format, and what the stack editor sets of it. %@ is the format, as 1920×1080 at 60 Hz.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format %@ · default stack %lld · switch %lld, blackout %lld"
+          }
+        }
+      }
+    },
+    "settings.page.audioOutputs" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio outputs"
+          }
+        }
+      }
+    },
+    "settings.page.commandBar" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command bar"
+          }
+        }
+      }
+    },
+    "settings.page.keyBindings" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key bindings"
+          }
+        }
+      }
+    },
+    "settings.page.media" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media"
+          }
+        }
+      }
+    },
+    "settings.page.network" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network"
+          }
+        }
+      }
+    },
+    "settings.page.outputs" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outputs"
+          }
+        }
+      }
+    },
+    "settings.page.rolesAndLock" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roles and lock"
+          }
+        }
+      }
+    },
+    "settings.page.startup" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startup and backup"
+          }
+        }
+      }
+    },
+    "settings.page.thumbnailsAndEngine" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thumbnails and engine"
+          }
+        }
+      }
+    },
+    "settings.page.tracking" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracking"
+          }
+        }
+      }
+    },
+    "settings.page.variables" : {
+      "comment" : "A page of the Settings window's sidebar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variables"
+          }
+        }
+      }
+    },
+    "settings.popups" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popup slots"
+          }
+        }
+      }
+    },
+    "settings.pressKey" : {
+      "comment" : "The key recorder listening, with the seconds left.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press a key… %lld"
+          }
+        }
+      }
+    },
+    "settings.q.audio.body" : {
+      "comment" : "Under the question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A channel’s sound plays on it now."
+          }
+        }
+      }
+    },
+    "settings.q.change" : {
+      "comment" : "The button that goes ahead with a change.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
+          }
+        }
+      }
+    },
+    "settings.q.changeAudio" : {
+      "comment" : "A question before changing an audio output a sound plays on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change audio output %lld?"
+          }
+        }
+      }
+    },
+    "settings.q.changeOutput" : {
+      "comment" : "A question before changing an output that is presenting.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change output %lld?"
+          }
+        }
+      }
+    },
+    "settings.q.changeOutput.body" : {
+      "comment" : "Under the question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is presenting. It goes black for a moment while it is set up again."
+          }
+        }
+      }
+    },
+    "settings.q.lan" : {
+      "comment" : "A question while LAN clients are connected.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the API port?"
+          }
+        }
+      }
+    },
+    "settings.q.lan.body" : {
+      "comment" : "Under the question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld client will be disconnected."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld clients will be disconnected."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings.q.libraryMode" : {
+      "comment" : "A question before changing the library mode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the library mode?"
+          }
+        }
+      }
+    },
+    "settings.q.libraryMode.body" : {
+      "comment" : "Under the question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only masters refuse edits of the library on this machine."
+          }
+        }
+      }
+    },
+    "settings.q.lowerPopups" : {
+      "comment" : "A question before lowering the popup count below a set popup.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lower the popup count?"
+          }
+        }
+      }
+    },
+    "settings.q.lowerPopups.body" : {
+      "comment" : "Under the question. %@ lists popup numbers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popup %@ is set and goes with it."
+          }
+        }
+      }
+    },
+    "settings.q.lowerTimers" : {
+      "comment" : "A question before lowering the timer count below a running timer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lower the timer count?"
+          }
+        }
+      }
+    },
+    "settings.q.lowerTimers.body" : {
+      "comment" : "Under the question. %@ lists timer numbers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer %@ runs and goes with it."
+          }
+        }
+      }
+    },
+    "settings.q.mediaRoot" : {
+      "comment" : "A question before changing the media root.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the media root?"
+          }
+        }
+      }
+    },
+    "settings.q.mediaRoot.body" : {
+      "comment" : "Under the question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media not found there will show missing."
+          }
+        }
+      }
+    },
+    "settings.q.osc" : {
+      "comment" : "A question while OSC has arrived in the last ten minutes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change OSC now?"
+          }
+        }
+      }
+    },
+    "settings.q.osc.body" : {
+      "comment" : "Under the question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSC commands arrived in the last ten minutes."
+          }
+        }
+      }
+    },
+    "settings.q.remove" : {
+      "comment" : "The button that goes ahead with a removal.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "settings.q.removeAudio" : {
+      "comment" : "A question before removing an audio output a sound plays on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove audio output %lld?"
+          }
+        }
+      }
+    },
+    "settings.q.removeOutput" : {
+      "comment" : "A question before removing an output that is presenting.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove output %lld?"
+          }
+        }
+      }
+    },
+    "settings.q.removeOutput.body" : {
+      "comment" : "Under the question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It is presenting. Its screen or card stops showing it at once."
+          }
+        }
+      }
+    },
+    "settings.q.replace" : {
+      "comment" : "The button that replaces the key bindings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace"
+          }
+        }
+      }
+    },
+    "settings.q.replaceKeys" : {
+      "comment" : "A question before an import.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace the key bindings?"
+          }
+        }
+      }
+    },
+    "settings.q.replaceKeys.body" : {
+      "comment" : "Under the question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The keyboard’s bindings are replaced with the %lld in the file. Undo puts them back."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The keyboard’s bindings are replaced with the %lld in the file. Undo puts them back."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings.q.restart" : {
+      "comment" : "A question before an output change that needs another tick.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This takes effect when the engine restarts."
+          }
+        }
+      }
+    },
+    "settings.q.restart.body" : {
+      "comment" : "Under the question. %@ is a rate, as 59.94 Hz.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The outputs need a %@ tick. The screens go black for a moment, and what is live comes back."
+          }
+        }
+      }
+    },
+    "settings.q.saveRestart" : {
+      "comment" : "The button that saves an output change and restarts the engine.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save and Restart"
+          }
+        }
+      }
+    },
+    "settings.range.full" : {
+      "comment" : "A color range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full"
+          }
+        }
+      }
+    },
+    "settings.range.limited" : {
+      "comment" : "A color range: video levels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limited"
+          }
+        }
+      }
+    },
+    "settings.readOnly" : {
+      "comment" : "A library mode: masters read-only on this machine.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only"
+          }
+        }
+      }
+    },
+    "settings.rec.cantBind" : {
+      "comment" : "The key recorder, for a key outside the key names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That key can’t be bound"
+          }
+        }
+      }
+    },
+    "settings.rec.command" : {
+      "comment" : "The key recorder, when a ⌘-combination is pressed; it keeps listening.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⌘-keys belong to the menus"
+          }
+        }
+      }
+    },
+    "settings.rec.navigation" : {
+      "comment" : "The key recorder, for a reserved navigation key. %@ is the key.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ moves the focus and presses buttons"
+          }
+        }
+      }
+    },
+    "settings.rec.reserved" : {
+      "comment" : "The key recorder, for another reserved key. %@ is the key.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is reserved"
+          }
+        }
+      }
+    },
+    "settings.rec.taken" : {
+      "comment" : "The key recorder: what the pressed key already does. The key, then its command.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is %@"
+          }
+        }
+      }
+    },
+    "settings.remove" : {
+      "comment" : "A button that removes an output or an audio output, asking first while it is in use.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove…"
+          }
+        }
+      }
+    },
+    "settings.removeBinding" : {
+      "comment" : "A button that removes a key binding.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "settings.removeSlot" : {
+      "comment" : "Variables: removes the last timer or popup slot.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "settings.removeTarget" : {
+      "comment" : "The − beside an OSC out target, for VoiceOver.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Target"
+          }
+        }
+      }
+    },
+    "settings.renumber" : {
+      "comment" : "A button that gives an output or an audio output another number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renumber…"
+          }
+        }
+      }
+    },
+    "settings.renumberTo" : {
+      "comment" : "The field of the renumber popover.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New number"
+          }
+        }
+      }
+    },
+    "settings.restoreLastState" : {
+      "comment" : "A switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore last state"
+          }
+        }
+      }
+    },
+    "settings.restoreSnapshot" : {
+      "comment" : "A button on the Startup and backup page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore a Snapshot…"
+          }
+        }
+      }
+    },
+    "settings.revealSnapshots" : {
+      "comment" : "A button on the Startup and backup page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reveal Snapshots in Finder"
+          }
+        }
+      }
+    },
+    "settings.scheduled" : {
+      "comment" : "A scheduler row: its days, then its time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ at %@"
+          }
+        }
+      }
+    },
+    "settings.section.dropChannels" : {
+      "comment" : "A section of the Media page: the channel a pool item goes to, per kind.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop channels"
+          }
+        }
+      }
+    },
+    "settings.section.stackEditor" : {
+      "comment" : "A section of an output: its default stack and transitions, read-only here.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the stack editor"
+          }
+        }
+      }
+    },
+    "settings.sectionKeyboard" : {
+      "comment" : "Key bindings: the section of the keyboard’s bindings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyboard"
+          }
+        }
+      }
+    },
+    "settings.sectionOtherDevices" : {
+      "comment" : "Key bindings: the section of MIDI, Stream Deck and scheduler rows, shown as they are until v1.5.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other devices"
+          }
+        }
+      }
+    },
+    "settings.sectionPopups" : {
+      "comment" : "Variables: the section of popup slots.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popups"
+          }
+        }
+      }
+    },
+    "settings.sectionTimers" : {
+      "comment" : "Variables: the section of timer slots.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timers"
+          }
+        }
+      }
+    },
+    "settings.setPasscode" : {
+      "comment" : "A button, disabled until the operator lock comes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Passcode…"
+          }
+        }
+      }
+    },
+    "settings.show" : {
+      "comment" : "Shows the API token.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show"
+          }
+        }
+      }
+    },
+    "settings.shutdownMacro" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shutdown macro"
+          }
+        }
+      }
+    },
+    "settings.slotLabel" : {
+      "comment" : "The placeholder of a timer or popup slot’s label field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label"
+          }
+        }
+      }
+    },
+    "settings.snapshots" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshots"
+          }
+        }
+      }
+    },
+    "settings.snapshotsFixed" : {
+      "comment" : "The snapshot cadence, fixed in v1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At launch and each service, kept by the fixed rule"
+          }
+        }
+      }
+    },
+    "settings.startupMacro" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startup macro"
+          }
+        }
+      }
+    },
+    "settings.takeSnapshot" : {
+      "comment" : "A button on the Startup and backup page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a Snapshot Now"
+          }
+        }
+      }
+    },
+    "settings.targetForm" : {
+      "comment" : "Under the OSC out targets, when a row typed is not a host and a port.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A target is a host and a port, as 10.20.0.15:9000"
+          }
+        }
+      }
+    },
+    "settings.thumbnailStack" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thumbnail stack"
+          }
+        }
+      }
+    },
+    "settings.timeFormat" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time format"
+          }
+        }
+      }
+    },
+    "settings.timeZone" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time zone"
+          }
+        }
+      }
+    },
+    "settings.timers" : {
+      "comment" : "A field label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer slots"
+          }
+        }
+      }
+    },
+    "settings.title" : {
+      "comment" : "The Settings window's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "settings.tokenLater" : {
+      "comment" : "Why the token's buttons are disabled.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The API token’s controls come with the operator lock, in a later build."
+          }
+        }
+      }
+    },
+    "settings.transition" : {
+      "comment" : "A tracking switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transition"
+          }
+        }
+      }
+    },
+    "settings.transitions" : {
+      "comment" : "A field label: the output's switch and blackout transitions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch · Blackout"
+          }
+        }
+      }
+    },
+    "settings.useCommand" : {
+      "comment" : "The command browser’s button when it picks a key binding’s command.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Command"
+          }
+        }
+      }
+    },
+    "settings.writable" : {
+      "comment" : "A library mode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writable"
           }
         }
       }
@@ -16021,6 +17977,18 @@
         }
       }
     },
+    "timer.slotLabeled" : {
+      "comment" : "A timer slot with a label: its number, then its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer %lld · %@"
+          }
+        }
+      }
+    },
     "timer.start" : {
       "comment" : "A button.",
       "extractionState" : "manual",
@@ -16213,6 +18181,18 @@
         }
       }
     },
+    "top.restartWaiting" : {
+      "comment" : "A tag in the top bar while a saved output change waits for the engine to restart; it opens Settings ▸ Outputs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restart waiting"
+          }
+        }
+      }
+    },
     "top.tag.audioLost" : {
       "comment" : "A tag in the top bar: an audio output has gone silent.",
       "extractionState" : "manual",
@@ -16269,6 +18249,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Popup %lld"
+          }
+        }
+      }
+    },
+    "top.tag.popupLabeled" : {
+      "comment" : "The top bar's popup tag for a slot with a label: its number, then its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popup %lld · %@"
           }
         }
       }

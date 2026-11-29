@@ -1043,7 +1043,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         add(.appName, to: [
             item(.menuAbout) { [weak self] in self?.controller?.showAbout() },
             .separator(),
-            later(.menuSettings, key: ","),
+            // Spec 10 §11 — "Settings (⌘,)" (Area 17).
+            item(.menuSettings, key: ",") { [weak self] in self?.controller?.showSettings() },
             later(.menuLock, key: "l", modifiers: [.control, .command]),
             .separator(),
             quit,

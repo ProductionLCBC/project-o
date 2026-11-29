@@ -117,9 +117,12 @@
     "lan": { "clients": 0, "state": "closed" },
     "lastState": null,
     "lock": false,
+    "oscAt": null,
     "passcode": false,
+    "restart": false,
     "run": "…",
     "seq": 0,
+    "tick": { "den": 1, "num": 60 },
     "topic": "engine",
     "type": "event"
   },

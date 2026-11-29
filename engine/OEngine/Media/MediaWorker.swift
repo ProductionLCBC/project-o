@@ -199,7 +199,16 @@ public final class MediaWorker: @unchecked Sendable {
     /// Spec 8 §3 — "An import that would leave less than 1 GB free on its volume is refused".
     public static let reserve: Int64 = 1_000_000_000
 
-    public let folders: MediaFolders
+    /// Spec 8 §2 — the media root and `machine/media/`; Spec 10 §11 — "Changing
+    /// the media root" applies at once (Area 17): the next walk reads the new
+    /// one (`setFolders`).
+    public var folders: MediaFolders {
+        foldersLock.lock()
+        defer { foldersLock.unlock() }
+        return currentFolders
+    }
+    private var currentFolders: MediaFolders
+    private let foldersLock = NSLock()
     let machineRoot: URL?
     let staging: URL?
     let seams: Seams
@@ -250,8 +259,16 @@ public final class MediaWorker: @unchecked Sendable {
     /// date then: drawn again only once that file changes.
     private var failedTiles: [String: MediaFileStat?] = [:]
 
+    /// Spec 10 §11 — a new media root: what the worker reads from now on. The
+    /// caller asks for a walk, which lists it and reports what it finds.
+    public func setFolders(_ folders: MediaFolders) {
+        foldersLock.lock()
+        currentFolders = folders
+        foldersLock.unlock()
+    }
+
     public init(folders: MediaFolders, machineRoot: URL?, staging: URL?, seams: Seams = .live(), log: EngineLog) {
-        self.folders = folders
+        currentFolders = folders
         self.machineRoot = machineRoot
         self.staging = staging
         self.seams = seams

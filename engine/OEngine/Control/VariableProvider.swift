@@ -16,13 +16,18 @@ import OCore
 /// resolves the live plan's boxes and publishes the live playlist and the
 /// timers for the thumbnail job, which resolves on its own queue.
 public final class VariableProvider: @unchecked Sendable {
-    public let timeZone: TimeZone
-    /// Spec 1 §3 — the machine's `timeFormat`, `timers` and `popups`, fixed
-    /// for the run (settings edits come with Area 17).
-    public let timeFormat: String
-    public let timerSlots: Int
-    public let popupSlots: Int
-    private let calendar: Calendar
+    /// Spec 1 §3 — the machine's `timeZone`, `timeFormat`, `timers` and
+    /// `popups`. Spec 10 §11 — "Each change ... applies at once (S12)": an
+    /// edit changes them between ticks (`update(settings:)`, Area 17).
+    public var timeZone: TimeZone { locked { zone } }
+    public var timeFormat: String { locked { format } }
+    public var timerSlots: Int { locked { timerCount } }
+    public var popupSlots: Int { locked { popupCount } }
+    private var zone: TimeZone
+    private var format: String
+    private var timerCount: Int
+    private var popupCount: Int
+    private var calendar: Calendar
     private let stampFormatter: DateFormatter
     private let wallClock: @Sendable () -> Date
     private let lock = NSLock()
@@ -36,10 +41,10 @@ public final class VariableProvider: @unchecked Sendable {
     public init(timeFormat: String, timeZone: String, timers: Int = 4, popups: Int = 4,
                 wallClock: @escaping @Sendable () -> Date = { Date() }) {
         let zone = TimeZone(identifier: timeZone) ?? TimeZone.current
-        self.timeZone = zone
-        self.timeFormat = timeFormat
-        self.timerSlots = timers
-        self.popupSlots = popups
+        self.zone = zone
+        self.format = timeFormat
+        self.timerCount = timers
+        self.popupCount = popups
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         self.calendar = calendar
@@ -53,6 +58,32 @@ public final class VariableProvider: @unchecked Sendable {
     public convenience init(settings: MachineSettings, wallClock: @escaping @Sendable () -> Date = { Date() }) {
         self.init(timeFormat: settings.timeFormat, timeZone: settings.timeZone, timers: settings.timers, popups: settings.popups,
                   wallClock: wallClock)
+    }
+
+    /// Spec 10 §11 — the Variables page's "time format, from Spec 6 §5's
+    /// fixed set; the time zone; the number of timer and popup slots", as an
+    /// edit leaves them: `[Time]`, `[Date]`, `[Service In]` and the log's and
+    /// snapshots' stamps read the new zone from the next wall-clock reading.
+    public func update(settings: MachineSettings) {
+        let named = TimeZone(identifier: settings.timeZone)
+        lock.lock()
+        defer { lock.unlock() }
+        let newZone = named ?? zone
+        zone = newZone
+        calendar.timeZone = newZone
+        stampFormatter.timeZone = newZone
+        format = settings.timeFormat
+        timerCount = settings.timers
+        popupCount = settings.popups
+        // The next reading is worked out again in the new zone.
+        cachedSecond = .min
+        serviceCache = nil
+    }
+
+    private func locked<T>(_ read: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return read()
     }
 
     // MARK: - Stamps (Spec 2 §9, Spec 5 §10, Spec 1 §4)
@@ -208,8 +239,8 @@ public final class VariableProvider: @unchecked Sendable {
         refresh()
         lock.lock()
         defer { lock.unlock() }
-        let clock = VariableClock(wall: cachedReading, timeFormat: timeFormat, serviceInSeconds: serviceInLocked(livePlaylist), timers: timers,
-                                  timerSlots: timerSlots, popupSlots: popupSlots)
+        let clock = VariableClock(wall: cachedReading, timeFormat: format, serviceInSeconds: serviceInLocked(livePlaylist), timers: timers,
+                                  timerSlots: timerCount, popupSlots: popupCount)
         return (clock, cachedSecond)
     }
 

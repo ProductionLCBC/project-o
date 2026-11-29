@@ -202,9 +202,14 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         let alive = Atomic<Bool>(true)
     }
 
+    /// Spec 4 §10 as corrected 2026-11-28 — the output's color range: limited is "video levels, 64–940 in ten
+    /// bits", written by the encode pass for a display too. A change remakes the sink (Area 17).
+    public let limitedRange: Bool
+
     @MainActor
-    public init(output: Int, device: String, backend: MetalBackend, log: EngineLog) {
+    public init(output: Int, device: String, backend: MetalBackend, log: EngineLog, limited: Bool = false) {
         self.output = output
+        limitedRange = limited
         screenUUID = DetectedScreen.uuid(ofDevice: device)
         self.backend = backend
         self.log = log
@@ -483,7 +488,7 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
                 return
             }
             guard let buffer = queue.makeCommandBuffer() else { return }
-            guard backend.encodeDisplay(frame, into: drawable.texture, command: buffer) else {
+            guard backend.encodeDisplay(frame, into: drawable.texture, command: buffer, limited: limitedRange) else {
                 // Spec 4 §1 — "A missing frame is a repeat, never black": nothing was drawn into this drawable
                 // (the frame's stack texture is gone, Spec 4 §5), so it is not presented and the last one stays.
                 if lastTick >= 0 {

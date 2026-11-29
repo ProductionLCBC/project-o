@@ -234,15 +234,16 @@ final class EditStackTests: XCTestCase {
 
     /// Spec 10 §16 as Spec 11 corrected it — "the edits of outputs (apart
     /// from their default stack and transitions, which are Area 14's ...)"
-    /// are Area 17's.
-    func test_theRestOfAnOutputWaitsForArea17() {
+    /// are Area 17's, built (EditOutputTests); an output's key and fill wait
+    /// for v1.5 (Spec 10 §11, "What v1 doesn't edit").
+    func test_theRestOfAnOutputIsSettings() {
         var edits = Edits()
-        for text in ["edit output 1 label \"Wall\"", "edit output 1 colorRange limited", "edit output 1 format.width 3840",
-                     "edit output 1 keyFillPartner 2", "edit output 1 delete", "edit output create", "edit output 1 renumber 3",
-                     "edit output 1 swap 2", "edit output 1 duplicate"] {
-            let rejection = edits.refuse(text)
-            XCTAssertEqual(rejection?.reason, .notInV1, text)
-            XCTAssertTrue(rejection?.message.contains("Area 17") == true, "\(text): \(rejection?.message ?? "")")
+        for text in ["edit output 1 label \"Wall\"", "edit output 1 colorRange limited", "edit output 1 renumber 3",
+                     "edit output 3 swap 2", "edit output 2 delete"] {
+            edits.apply(text)
+        }
+        for text in ["edit output 3 keyFillPartner 2", "edit output 3 keyMode unshaped"] {
+            XCTAssertEqual(edits.refuse(text)?.reason, .notInV1, text)
         }
     }
 }

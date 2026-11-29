@@ -138,7 +138,9 @@ final class EntryTests: XCTestCase {
         XCTAssertEqual(entries("Mode"), ["Show 1", "Edit 2"])
         XCTAssertEqual(entries("Help"), ["Keys /", "Release Output from This Screen \u{1B}"])
         XCTAssertEqual(bar.entries(of: "Mode").first { $0.title == "Edit" }?.isEnabled, true, "Mode ▸ Edit opens edit mode (Spec 11 §2)")
-        let later = ["Settings…", "Lock Station"]
+        // Spec 10 §11 — Settings… opens the Settings window since Area 17; Lock Station waits for Area 18.
+        XCTAssertNil(bar.entries(of: "Project O").first { $0.title == "Settings…" }?.toolTip, "Settings… is the app's own now")
+        let later = ["Lock Station"]
         for menu in bar.titles {
             for item in bar.entries(of: menu) where later.contains(item.title) && item.submenu == nil {
                 XCTAssertFalse(item.isEnabled, "\(item.title) waits for its area")

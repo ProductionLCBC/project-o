@@ -60,9 +60,11 @@ extension Editor {
 
     /// Spec 11 §7 — "New Channel (`edit channel create`, with the first-run
     /// channels' defaults, Spec 6 §9, and an empty label". What the three
-    /// first-run channels share: decoder cap 2, Preset 1, audio output 1,
-    /// `largest`; `usualContent` is theirs alone, so a new one takes `any`.
-    static var channels: Shelf<Channel> {
+    /// first-run channels share: Preset 1, audio output 1, `largest`;
+    /// `usualContent` is theirs alone, so a new one takes `any`. Spec 1 §3 as
+    /// corrected 2026-11-28 — `decoderCapDefault` is "the decoder cap a new
+    /// channel takes", 2 on first run as the three have.
+    static func channels(decoderCap: Int = 2) -> Shelf<Channel> {
         var rules = ObjectRules<Channel>()
         rules.held = { editor, channel, verb in
             guard let state = editor.live else { return nil }
@@ -89,7 +91,7 @@ extension Editor {
             return nil
         }
         return Shelf(type: .channel, table: EditFields.channel, read: { $0.library.channels }, write: { $0.library.channels = $1 },
-                     fresh: { Channel(number: $0, label: "", decoderCap: 2, uuid: $1, defaultPreset: 1, audioOutputs: [1], renderSize: .largest,
+                     fresh: { Channel(number: $0, label: "", decoderCap: decoderCap, uuid: $1, defaultPreset: 1, audioOutputs: [1], renderSize: .largest,
                                       usualContent: .any) },
                      rules: rules)
     }
@@ -148,7 +150,7 @@ extension Editor {
     mutating func editNumbered(_ type: NumberedType, _ number: Int?, _ action: EditAction,
                                makeUUID: () -> UUID) throws -> (EditCommand, EditCommand?) {
         switch type {
-        case .channel: return try edit(Editor.channels, number, action, makeUUID: makeUUID)
+        case .channel: return try edit(Editor.channels(decoderCap: machine.decoderCapDefault), number, action, makeUUID: makeUUID)
         case .textStyle: return try edit(Editor.textStyles, number, action, makeUUID: makeUUID)
         case .grade: return try edit(Editor.grades, number, action, makeUUID: makeUUID)
         case .transition: return try edit(Editor.transitions, number, action, makeUUID: makeUUID)
@@ -156,8 +158,8 @@ extension Editor {
         case .stack: return try edit(Editor.stacks, number, action, makeUUID: makeUUID)
         case .preset: return try edit(Editor.presets, number, action, makeUUID: makeUUID)
         case .macro: return try editMacro(number, action, makeUUID: makeUUID)
-        case .output: return try editOutput(number, action)
-        case .audioOutput: throw reject(.notInV1, "audio output edits come with Area 17")
+        case .output: return try edit(Editor.outputs, number, action, makeUUID: makeUUID)
+        case .audioOutput: return try edit(Editor.audioOutputs, number, action, makeUUID: makeUUID)
         case .input: throw reject(.notInV1, "input edits come with live inputs, after v1")
         case .list: throw reject(.unknownObject, "a list is named list N")
         }
@@ -368,10 +370,11 @@ extension Editor {
     /// exceptions: "an undo or redo puts back exactly what was there", and "a
     /// portable document may name a stack, output, audio output or input this
     /// machine lacks, since it meets those numbers at other campuses".
-    func checkReferences(_ named: [(type: NumberedType, number: Int)], in owner: NumberedType, at what: String) throws {
+    func checkReferences(_ named: [(type: NumberedType, number: Int)], in owner: NumberedType?, at what: String) throws {
         guard !context.restoring else { return }
         for reference in named {
-            if !owner.isMachineLevel, reference.type.isMachineLevel { continue }
+            // No owner is a machine document (the settings, the keys), which is machine-level.
+            if let owner, !owner.isMachineLevel, reference.type.isMachineLevel { continue }
             guard Identity.exists(reference.type, reference.number, library, machine) else {
                 throw reject(.unknownReference, "\(what) names \(reference.type.displayName) \(reference.number), which doesn't exist")
             }
@@ -488,12 +491,12 @@ extension Editor {
     /// One edit of a part of an object, on the object's JSON form: the form
     /// after it, its inverse (nil for a `noop`) and the path that changed.
     func editPart(_ action: EditAction, table: EditField, tree: JSONValue, of what: String,
-                  owner: NumberedType) throws -> (tree: JSONValue, inverse: EditAction?, path: String) {
+                  owner: NumberedType?) throws -> (tree: JSONValue, inverse: EditAction?, path: String) {
         func located(_ text: String) throws -> (EditPath, EditPlace) {
             guard let path = EditPath(text) else { throw reject(.unknownPath, "\(text) isn't a path: field names joined by dots") }
             // Spec 5 §6, check 3 — "`uuid`, `schema`, `app`, `kind`, `version`, `builtIn` and `number` never are; numbers
             // change only through `renumber` and `swap`."
-            if let first = path.components.first, EditFields.neverEdited.contains(first) {
+            if let first = path.components.first, EditFields.neverEdited(in: owner).contains(first) {
                 throw reject(.readOnlyField, "\(what)'s \(first) is never edited" + (first == "number" ? "; renumber it instead" : ""))
             }
             do {

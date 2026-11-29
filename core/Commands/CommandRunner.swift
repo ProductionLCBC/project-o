@@ -487,9 +487,11 @@ struct Runner {
     /// entry in ShowState, and one that an edit deletes loses it". So a group
     /// that makes a channel and then writes to it lands the write.
     mutating func adopt(_ library: Library, _ machine: Machine) {
+        let previous = context.machine
         context.library = library
         context.machine = machine
-        state = state.reconciled(library: library, machine: machine)
+        // Spec 5 §2 as corrected 2026-11-28 — a renumbered or swapped output keeps its stack, known by its uuid.
+        state = state.reconciled(library: library, machine: machine, previous: previous)
     }
 
     mutating func runEdit(_ edit: EditCommand, group: GroupID, source: CommandSource, fire: FireRecord?,

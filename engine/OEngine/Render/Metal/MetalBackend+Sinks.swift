@@ -13,11 +13,13 @@ extension MetalBackend {
     /// The sink then presents nothing, so its last frame stays (Spec 4 §1: "A
     /// missing frame is a repeat, never black").
     @discardableResult
-    public func encodeDisplay(_ frame: CompletedFrame, into drawable: MTLTexture, command: MTLCommandBuffer) -> Bool {
+    public func encodeDisplay(_ frame: CompletedFrame, into drawable: MTLTexture, command: MTLCommandBuffer, limited: Bool = false) -> Bool {
         guard let stack = texture(frame.stack) else { return false }
         let kind: EncodeKind = drawable.pixelFormat == .bgr10a2Unorm ? .display10Bit : .capture
-        if pipelines.encodePipeline(kind) == nil { try? pipelines.ensureEncode(kind) }
-        guard let pipeline = pipelines.encodePipeline(kind) else { return false }
+        // Spec 4 §10 as corrected 2026-11-28 — the output's color range, a variant of the pass.
+        let range = kind == .capture ? false : limited
+        if pipelines.encodePipeline(kind, limited: range) == nil { try? pipelines.ensureEncode(kind, limited: range) }
+        guard let pipeline = pipelines.encodePipeline(kind, limited: range) else { return false }
         let pass = SinkPass(output: 0, stack: frame.stack, second: frame.second, mix: frame.mix, encode: kind, destination: frame.destination)
         encodeMix(pass, stack: stack, target: drawable, pipeline: pipeline, into: command)
         return true
@@ -53,7 +55,8 @@ extension MetalBackend {
     func encodeV210(_ pass: SinkPass, into buffer: MTLCommandBuffer) {
         let weave = pass.weaves
         guard let stack = texture(pass.stack), let ring = v210Rings.buffers(output: pass.output),
-              let pipeline = pipelines.v210Pipeline(weave: weave), let encoder = buffer.makeComputeCommandEncoder() else { return }
+              let pipeline = pipelines.v210Pipeline(weave: weave, limited: pass.limited ?? true),
+              let encoder = buffer.makeComputeCommandEncoder() else { return }
         encoder.label = "v210 output \(pass.output)\(weave ? " woven" : "")"
         encoder.setComputePipelineState(pipeline)
         encoder.setTexture(stack, index: 0)
@@ -78,13 +81,14 @@ extension MetalBackend {
     /// Harness: run the v210 encode for a stack texture, woven with a first
     /// field when given one, and hand back the words.
     public func v210Words(stack: TextureHandle, second: SecondTexture = .none, mix: Float = 0, firstField: FieldSources? = nil,
-                          width: Int, height: Int) -> [UInt32]? {
+                          width: Int, height: Int, limited: Bool = true) -> [UInt32]? {
         guard let buffers = V210Buffers(device: device, width: width, height: height) else { return nil }
         v210Rings.register(output: -1, buffers: buffers)
         let kind: EncodeKind = firstField == nil ? .v210 : .v210Interlaced
-        try? pipelines.ensureEncode(kind)
+        try? pipelines.ensureEncode(kind, limited: limited)
         guard let command = queue.makeCommandBuffer() else { return nil }
-        encodeV210(SinkPass(output: -1, stack: stack, second: second, mix: mix, encode: kind, destination: 0, firstField: firstField), into: command)
+        encodeV210(SinkPass(output: -1, stack: stack, second: second, mix: mix, encode: kind, destination: 0, firstField: firstField,
+                            limited: limited), into: command)
         command.commit()
         guard MetalBackend.waitBounded(command) else { return nil }
         let buffer = buffers.buffer(forSlot: 0)
@@ -94,14 +98,14 @@ extension MetalBackend {
     }
 
     /// Harness: the display encode of a stack texture as 10-bit codes per pixel (r, g, b, a).
-    public func displayCodes(stack: TextureHandle, second: SecondTexture = .none, mix: Float = 0) -> [(Int, Int, Int, Int)]? {
+    public func displayCodes(stack: TextureHandle, second: SecondTexture = .none, mix: Float = 0, limited: Bool = false) -> [(Int, Int, Int, Int)]? {
         guard let source = texture(stack) else { return nil }
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgr10a2Unorm, width: source.width, height: source.height, mipmapped: false)
         d.usage = [.renderTarget, .shaderRead]
         d.storageMode = .shared
         guard let target = device.makeTexture(descriptor: d), let command = queue.makeCommandBuffer() else { return nil }
         let frame = CompletedFrame(tick: 0, stack: stack, second: second, mix: mix, destination: 0, receipt: EncodeReceipt(tick: 0, token: 0))
-        encodeDisplay(frame, into: target, command: command)
+        encodeDisplay(frame, into: target, command: command, limited: limited)
         command.commit()
         guard MetalBackend.waitBounded(command) else { return nil }
         var words = [UInt32](repeating: 0, count: source.width * source.height)

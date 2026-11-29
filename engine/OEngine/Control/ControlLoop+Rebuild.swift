@@ -74,10 +74,15 @@ extension ControlLoop {
             if let run = runtime.switchRun, !run.isComplete(at: frame) { switching[output] = run.oldStack }
         }
         let showing = model.state.outputs
-        guard launching || lastRootsChanged || showing != builtShowing || switching != builtSwitching else { return }
+        guard launching || lastRootsChanged || outputsResized || showing != builtShowing || switching != builtSwitching else { return }
+        outputsResized = false
         builtShowing = showing
         builtSwitching = switching
-        let wanted = MachineGeometry(library: library, machine: machine, state: model.state, switching: switching)
+        // Spec 4 §5 — sized from the outputs as they run (Area 17): a display at its screen's mode, an edit that waits
+        // for the next start at the size it runs.
+        var running = machine
+        running.outputs = runningOutputs
+        let wanted = MachineGeometry(library: library, machine: running, state: model.state, switching: switching)
         var done = Rebuild(frame: frame)
 
         // Channels: gone, then made or resized.
