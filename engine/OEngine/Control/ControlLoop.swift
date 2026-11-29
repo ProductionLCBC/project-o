@@ -137,6 +137,8 @@ public final class ControlLoop: @unchecked Sendable {
     /// `mediaFoldersChanged`).
     var media: MediaFolders
     var pendingMedia: MediaFolders?
+    /// Spec 4 §10 — the DeckLink sinks by SDI output number after one was made again, for the embedded audio.
+    var pendingAudioDestinations: [Int: any StreamAudioDestination]?
     /// Spec 3 §6 — "the set of media ids the resolver cannot find", as
     /// Spec 8 §2 works it out per location: "again after every walk and
     /// whenever either index reloads, not once at launch".
@@ -1384,6 +1386,35 @@ public final class ControlLoop: @unchecked Sendable {
         runtime.audio = attachment
         runtime.audioDecoder = decoder
     }
+
+    /// Spec 5 §2 as corrected 2026-11-28 — a playing sound moved to its
+    /// audio outputs as an edit left them: released from the graphs it was
+    /// on, and attached again from where it is, its media time going on from
+    /// the same moment, with a short ramp in so the move doesn't click.
+    func resumeAudio(_ runtime: inout MediaRuntime, channel: Int, frame: Int64) {
+        guard let audio, let url = mediaURL(for: runtime.ref) else { return }
+        let raw = runtime.audio.map { audio.mediaTimeMs(of: $0) } ?? mediaTime(runtime, at: frame)
+        let position = mediaTime(runtime, at: frame)
+        releaseAudio(of: &runtime)
+        let outputs = library.channel(channel)?.audioOutputs ?? []
+        let rings = audio.ringCount(forOutputs: outputs)
+        guard rings > 0 else { return }
+        let decoder = AudioFileDecoder(url: url, inMs: runtime.inMs, outMs: runtime.outMs.isFinite ? runtime.outMs : nil,
+                                       loop: runtime.endBehavior == .loop, channels: 2, ringCount: rings, log: log, startMs: position)
+        decoder.start()
+        let gain = (model.channels[channel]?.gainDb ?? model.state.channels[channel]?.attributes.gain.value ?? 0) + (runtime.gainOverride ?? 0)
+        guard let attachment = audio.attach(handle: runtime.handle, rings: decoder.rings, outputs: outputs, inMs: raw,
+                                            syncOffsetMs: 0, gainDb: gain, playing: runtime.transport == .playing, channel: channel) else {
+            decoder.stop()
+            return
+        }
+        audio.startTransition(outgoing: nil, incoming: attachment, type: .crossfade, ms: ControlLoop.audioMoveRampMs, offsetMs: 0, easing: .linear)
+        runtime.audio = attachment
+        runtime.audioDecoder = decoder
+    }
+
+    /// The ramp a moved sound comes in with, in milliseconds: Spec 4 §11's mute ramp.
+    static let audioMoveRampMs = 20
 
     private func releaseAudio(of runtime: inout MediaRuntime) {
         if let attachment = runtime.audio { audio?.detach(attachment) }

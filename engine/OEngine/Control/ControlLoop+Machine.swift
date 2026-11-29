@@ -37,6 +37,15 @@ extension ControlLoop {
     /// device, from the process when the screens change. Any thread; the
     /// next build reads them, and a display output whose mode changed is
     /// rebuilt at its screen's size.
+    /// Spec 4 §10 — the DeckLink sinks by SDI output number, after an edit
+    /// made one again: the embedded audio feeds the new sink from the next
+    /// build. Any thread.
+    public func audioDestinationsChanged(_ destinations: [Int: any StreamAudioDestination]) {
+        screenLock.lock()
+        pendingAudioDestinations = destinations
+        screenLock.unlock()
+    }
+
     /// Spec 10 §11 — a new media root, from the process once an edit changed
     /// it; the next build resolves media from it. Any thread.
     public func mediaFoldersChanged(_ folders: MediaFolders) {
@@ -69,7 +78,21 @@ extension ControlLoop {
         pendingScreenModes = nil
         let folders = pendingMedia
         pendingMedia = nil
+        let destinations = pendingAudioDestinations
+        pendingAudioDestinations = nil
         screenLock.unlock()
+        // Spec 4 §10 — "embedded audio follows its SDI output when that output is remade" (the plan's reading).
+        if let destinations, let audio {
+            let replaced = audio.reconfigure(outputs: machine.audioOutputs, destinations: destinations)
+            for channel in model.channels.keys.sorted() {
+                guard var runtime = model.channels[channel], case .media(var m) = runtime.live, let attachment = m.audio,
+                      attachment.members.contains(where: { member in replaced.contains { $0 === member.graph } }) else { continue }
+                resumeAudio(&m, channel: channel, frame: frame)
+                runtime.live = .media(m)
+                model.channels[channel] = runtime
+            }
+            audio.retire(replaced)
+        }
         // Spec 10 §11 — "Changing the media root ... saying that media not found there will show missing": the
         // control side resolves from the new folders now, and the walk the process asked for says what is there.
         if let folders {
@@ -84,15 +107,38 @@ extension ControlLoop {
     }
 
     /// Spec 5 §2 — "An edit to an output, an audio output or a stack the
-    /// engine is using takes effect between ticks". Area 17's stop 1: the
-    /// audio system is not yet re-slotted while it plays, so an edit of the
-    /// audio outputs is saved and takes effect at the next start, and the log
-    /// says so; re-slotting at a buffer boundary, with a playing instance
-    /// re-attached at its media time, is still to come.
+    /// engine is using takes effect between ticks": the audio system takes
+    /// the outputs as edited (`AudioSystem.reconfigure`), and each sound whose
+    /// devices that changes moves to them, "re-attached at its current media
+    /// time with a ramp, never from its in-point" (the plan's reading): a
+    /// sound that reaches a device it didn't before starts on it there too.
+    /// The graphs replaced stop once nothing plays on them.
     func applyAudioOutputs(frame: Int64) {
         guard machine.audioOutputs != appliedAudioOutputs else { return }
         appliedAudioOutputs = machine.audioOutputs
-        log.warning("frame \(frame): the audio outputs changed; saved, and the sound follows them at the engine's next start")
+        guard let audio else { return }
+        let replaced = audio.reconfigure(outputs: machine.audioOutputs)
+        var moved: [Int] = []
+        for channel in model.channels.keys.sorted() {
+            guard var runtime = model.channels[channel], case .media(var m) = runtime.live, !m.missing, m.ready,
+                  let entry = m.entry, entry.hasAudio, entry.kind != .image else { continue }
+            let outputs = library.channel(channel)?.audioOutputs ?? []
+            let reached = audio.graphsReached(byOutputs: outputs)
+            if let attachment = m.audio {
+                let same = reached.count == attachment.members.count
+                    && zip(reached, attachment.members).allSatisfy { $0 === $1.graph }
+                    && !attachment.members.contains { member in replaced.contains { $0 === member.graph } }
+                if same { continue }
+            } else if reached.isEmpty {
+                continue
+            }
+            resumeAudio(&m, channel: channel, frame: frame)
+            runtime.live = .media(m)
+            model.channels[channel] = runtime
+            moved.append(channel)
+        }
+        audio.retire(replaced)
+        log.info("frame \(frame): the audio outputs changed" + (moved.isEmpty ? "" : "; the sound of channel \(moved.map(String.init).joined(separator: ", ")) moved with them"))
     }
 
     /// The outputs as they run: the documents' outputs with each display at

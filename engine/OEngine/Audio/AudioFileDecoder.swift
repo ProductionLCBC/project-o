@@ -38,8 +38,13 @@ public final class AudioFileDecoder: @unchecked Sendable {
     /// How long each reopen for a loop is made to take, for the tests: a busy disk's.
     private let reopenDelay: Double
 
+    /// Spec 5 §2 as corrected 2026-11-28 — where the first pass starts: a sound re-attached after its audio
+    /// outputs changed resumes at its media time, "never from its in-point"; a loop starts again at `inMs`.
+    public let startMs: Double?
+
     public init(url: URL, inMs: Double, outMs: Double?, loop: Bool, channels: Int = 2, ringCount: Int = 1, log: EngineLog? = nil,
-                reopenDelay: Double = 0) {
+                reopenDelay: Double = 0, startMs: Double? = nil) {
+        self.startMs = startMs.map { max(0, $0) }
         self.reopenDelay = max(0, reopenDelay)
         self.url = url
         self.inMs = max(0, inMs)
@@ -70,7 +75,7 @@ public final class AudioFileDecoder: @unchecked Sendable {
         running.store(false, ordering: .releasing)
     }
 
-    private func openReader() throws -> (AVAssetReader, AVAssetReaderTrackOutput, Double) {
+    private func openReader(from start: Double? = nil) throws -> (AVAssetReader, AVAssetReaderTrackOutput, Double) {
         let asset = try AssetLoading.loaded(url)
         guard let track = asset.tracks(withMediaType: .audio).first else { throw DemuxError.noVideoTrack }
         let reader = try AVAssetReader(asset: asset)
@@ -86,7 +91,8 @@ public final class AudioFileDecoder: @unchecked Sendable {
         output.alwaysCopiesSampleData = false
         reader.add(output)
         let end = outMs ?? asset.duration.seconds * 1000
-        reader.timeRange = CMTimeRange(start: CMTime(value: Int64(inMs), timescale: 1000), end: CMTime(value: Int64(end), timescale: 1000))
+        let begin = min(start ?? inMs, max(inMs, end - 1))
+        reader.timeRange = CMTimeRange(start: CMTime(value: Int64(begin), timescale: 1000), end: CMTime(value: Int64(end), timescale: 1000))
         guard reader.startReading() else { throw DemuxError.cannotStart(reader.error.map { "\($0)" } ?? "unknown") }
         return (reader, output, end)
     }
@@ -122,7 +128,7 @@ public final class AudioFileDecoder: @unchecked Sendable {
     private func decodeLoop() {
         var current: (AVAssetReader, AVAssetReaderTrackOutput, Double)
         do {
-            current = try openReader()
+            current = try openReader(from: startMs)
         } catch {
             log?.error("audio: cannot open \(url.lastPathComponent): \(error)")
             failed.store(true, ordering: .releasing)

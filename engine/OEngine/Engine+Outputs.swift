@@ -64,6 +64,12 @@ extension Engine {
                 }
                 let old = self.outputSinks.install(sink, for: output.number, frame: frame, grace: self.sinksInline ? grace : grace * 2)
                 old?.stop()
+                // Spec 4 §10 — the embedded audio follows a remade SDI output to its new sink.
+                if sink is DeckLinkSink {
+                    var feeds: [Int: any StreamAudioDestination] = [:]
+                    for (number, held) in self.outputSinks.all { if let card = held as? DeckLinkSink { feeds[number] = card } }
+                    self.control.audioDestinationsChanged(feeds)
+                }
                 self.log.info("output \(output.number): \(old == nil ? "sink made" : "sink made again") (\(output.kind.rawValue) \(output.device))")
             }
         }

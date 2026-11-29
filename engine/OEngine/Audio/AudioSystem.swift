@@ -81,11 +81,16 @@ public final class AudioSystem: @unchecked Sendable {
         var fallbackKey: String? { outputs.first { $0.fallbackDevice != nil }?.fallbackDevice }
     }
 
-    public let outputs: [AudioOutput]
-    public let graphs: [AudioGraph]
-    private let slots: [Slot]
+    /// The audio outputs and their graphs as they stand: Spec 5 §2, an edit of
+    /// the audio outputs takes effect between ticks (`reconfigure`, Area 17).
+    /// Under `lock`; read as a copy.
+    public var outputs: [AudioOutput] { lock.withLock { outputTable } }
+    public var graphs: [AudioGraph] { slots.map(\.graph) }
+    private var slots: [Slot] { lock.withLock { slotTable } }
+    private var outputTable: [AudioOutput]
+    private var slotTable: [Slot]
     private let factory: any AudioDeviceFactory
-    private let destinations: [Int: any StreamAudioDestination]
+    private var destinations: [Int: any StreamAudioDestination]
     private let log: EngineLog
     /// Guards the small state other threads read: whether the system is started, each slot's standing and
     /// stand-in, the channels already noted. Held for a few lines at a time and never while a device opens.
@@ -106,14 +111,21 @@ public final class AudioSystem: @unchecked Sendable {
     /// `destinations` are the DeckLink sinks by SDI output number, for the
     /// `sdiEmbedded` outputs (Spec 1 §3: `device` is "the SDI output number").
     public init(outputs: [AudioOutput], factory: any AudioDeviceFactory, destinations: [Int: any StreamAudioDestination] = [:], log: EngineLog) {
-        self.outputs = outputs.sorted { $0.number < $1.number }
+        outputTable = outputs.sorted { $0.number < $1.number }
         self.factory = factory
         self.destinations = destinations
         self.log = log
+        slotTable = AudioSystem.makeSlots(outputs: outputTable, factory: factory, destinations: destinations, log: log)
+    }
+
+    /// Spec 4 §11 — one graph per distinct device among the outputs, and one
+    /// per SDI-embedded output, each on its silence stand-in until it opens.
+    private static func makeSlots(outputs: [AudioOutput], factory: any AudioDeviceFactory,
+                                  destinations: [Int: any StreamAudioDestination], log: EngineLog) -> [Slot] {
         var slots: [Slot] = []
         var byKey: [String: [AudioOutput]] = [:]
         var order: [String] = []
-        for output in self.outputs {
+        for output in outputs {
             if case .uid = output.device, output.kind == .sdiEmbedded {
                 log.warning("audio output \(output.number) is sdiEmbedded but names a Core Audio device; treated as a device output")
             }
@@ -141,8 +153,76 @@ public final class AudioSystem: @unchecked Sendable {
                 slots.append(Slot(key: key, kind: .device, outputs: group, channelCount: channelCount, graph: graph, feed: nil))
             }
         }
-        self.slots = slots
-        graphs = slots.map(\.graph)
+        return slots
+    }
+
+    /// Spec 5 §2 — "An edit to an output, an audio output or a stack the
+    /// engine is using takes effect between ticks"; Spec 10 §11 — the audio
+    /// outputs' "label, kind (a device or an SDI output's embedded audio),
+    /// device, channels, delay (0 to 1000 ms) and fallback device". The graphs
+    /// for the outputs as edited, made at a buffer boundary: a device whose
+    /// outputs didn't change keeps its graph and what plays on it; one whose
+    /// outputs, channels, delay or fallback changed gets a new graph, which
+    /// opens its device as at launch (its silence stand-in until then, Spec 4
+    /// §12). The graphs replaced are returned, still running, so the control
+    /// loop moves the sound on them first and then hands them to `retire`.
+    /// `destinations` are the DeckLink sinks by SDI output number, when they
+    /// changed (an SDI output remade). The control thread.
+    public func reconfigure(outputs: [AudioOutput], destinations given: [Int: any StreamAudioDestination]? = nil) -> [AudioGraph] {
+        let sorted = outputs.sorted { $0.number < $1.number }
+        let (old, sinks, wasStarted) = lock.withLock { (slotTable, given ?? destinations, started) }
+        let made = AudioSystem.makeSlots(outputs: sorted, factory: factory, destinations: sinks, log: log)
+        var next: [Slot] = []
+        var fresh: [Slot] = []
+        for slot in made {
+            let feedSame: Bool
+            if case .embedded(let sdi) = slot.kind {
+                feedSame = (given == nil) || ((given?[sdi] as AnyObject?) === (destinations[sdi] as AnyObject?))
+            } else {
+                feedSame = true
+            }
+            if feedSame, let kept = old.first(where: { $0.key == slot.key && $0.outputs == slot.outputs }) {
+                next.append(kept)
+            } else {
+                next.append(slot)
+                fresh.append(slot)
+            }
+        }
+        let replaced = old.filter { slot in !next.contains { $0 === slot } }.map(\.graph)
+        lock.withLock {
+            slotTable = next
+            outputTable = sorted
+            destinations = sinks
+        }
+        guard wasStarted, !fresh.isEmpty else { return replaced }
+        for slot in fresh {
+            if case .device = slot.kind {
+                do { try slot.graph.swapDevice(to: slot.graph.device) } catch { log.error("audio device \(slot.key): its silence stand-in did not start (\(error))") }
+            }
+        }
+        // Spec 4 §12 — each new graph's device opens, or its fallback, or silence, off the control thread.
+        let thread = Thread { [self] in
+            settleLock.lock()
+            defer { settleLock.unlock() }
+            guard isStarted else { return }
+            for slot in fresh { settle(slot, atStartup: true) }
+        }
+        thread.name = "o.engine.audio.reslot"
+        thread.qualityOfService = .userInitiated
+        thread.start()
+        log.info("audio outputs changed: \(fresh.map(\.key)) made, \(replaced.map(\.key)) replaced")
+        return replaced
+    }
+
+    /// The graphs `reconfigure` replaced, stopped once nothing plays on them.
+    public func retire(_ graphs: [AudioGraph]) {
+        for graph in graphs { graph.stop() }
+    }
+
+    /// Spec 4 §11 — the graphs an instance routed to `numbers` would play on,
+    /// the clock's first: what tells the control loop a sound must move.
+    public func graphsReached(byOutputs numbers: [Int]) -> [AudioGraph] {
+        slotsReached(by: numbers).map(\.graph)
     }
 
     /// The first graph's device, for the harness and the process summary.
@@ -486,7 +566,7 @@ public final class AudioSystem: @unchecked Sendable {
     public var deviceStates: [AudioDeviceSnapshot] {
         lock.lock()
         defer { lock.unlock() }
-        return slots.map {
+        return slotTable.map {
             AudioDeviceSnapshot(device: $0.key, outputs: $0.outputs.map(\.number), standing: $0.standing, standIn: $0.standIn, underruns: Int($0.graph.underruns))
         }
     }
