@@ -375,8 +375,8 @@ capture waits for a window Adam sets, with the Mac to itself.
 
 **Besides Area 7:**
 
-- **Area 18's merge** follows Adam's `approved` in its own session, from the main
-  checkout, with its worktree removed after; his try-out app is then rebuilt from `main`.
+- **Area 18's merge** follows Adam's `approved` in its session, from the main checkout,
+  with its worktree removed after; his try-out app is then rebuilt from `main`.
 - **The bench run with the card** happens whenever Adam sets a window, with the bench
   machine root copied again from the spike fixtures first. It must pass before Area 7's
   bench verification; its DeckLink and capture lines are owed before the pilot.
