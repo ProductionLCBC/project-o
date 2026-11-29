@@ -63,6 +63,7 @@ final class AppController {
             guard let machine = self?.windowController.regions.machineRoot else { return }
             NSWorkspace.shared.activateFileViewerSelecting([machine.appendingPathComponent("snapshots")])
         }
+        SettingsEntry.machineRoot = { [weak self] in self?.windowController.regions.machineRoot }
         SettingsEntry.confirm = { [weak self] applied in self?.confirmOutput(applied) }
         windowController.regions.keys.onApplied = { [weak self] applied in self?.confirmOutput(applied) }
         SettingsEntry.bind = { [weak self] command in

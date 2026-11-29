@@ -74,12 +74,33 @@ public struct CommandBranch: Equatable, Sendable {
     public var leaves: [CommandLeaf]
 }
 
+/// What the browser picks a command for: a cue's commands (Spec 11 §4), a macro's (§9), or a key binding's (Spec 10
+/// §11 as corrected 2026-11-29). The one browser serves each, and whatever picks a command later (v1.5's MIDI and
+/// Stream Deck rows, the scheduler's) joins as a scope of its own.
+public enum CommandScope: Equatable, Sendable {
+    case cue
+    case macro(Int)
+    case keyBinding
+
+    /// The Channels group: a macro's and a binding's; a cue's channels are the grid's rows.
+    var hasChannels: Bool { self != .cue }
+
+    /// The macro whose callers are "marked Recursive and not offered".
+    var macro: Int? { if case .macro(let number) = self { return number } else { return nil } }
+}
+
 /// Spec 11 §4 as corrected 2026-11-25 — "a tree of the commands, grouped by what they touch and offering only what
-/// exists", with the Channels group in a macro (§9).
+/// exists", with the Channels group in a macro (§9) and a key binding (Spec 10 §11).
 @MainActor
 public enum CommandCatalog {
     /// The tree for a cue's commands, or for macro `macro`'s, which adds Channels and marks the recursive macros.
     public static func groups(catalog: Catalog, macro: Int? = nil) -> [CommandBranch] {
+        groups(catalog: catalog, scope: macro.map(CommandScope.macro) ?? .cue)
+    }
+
+    /// The tree for `scope`.
+    public static func groups(catalog: Catalog, scope: CommandScope) -> [CommandBranch] {
+        let macro = scope.macro
         let settings = catalog.settings ?? MachineSettings()
         func field(_ id: String, _ label: StringKey, _ kind: CommandField.Kind, optional: Bool = false) -> CommandField {
             CommandField(id: id, label: label, kind: kind, optional: optional)
@@ -102,7 +123,7 @@ public enum CommandCatalog {
             catalog.playlists.isEmpty ? nil : leaf(.playlist, .editBrowserPlaylist, [field("playlist", .editBrowserPlaylistName, .pick(.playlist))]),
             leaf(.disarm, .editBrowserDisarm),
         ].compactMap { $0 })
-        if macro != nil, !catalog.channels.isEmpty {
+        if scope.hasChannels, !catalog.channels.isEmpty {
             let ms = field("ms", .editFormMs, .ms, optional: true)
             add(.editPaletteChannels, [
                 leaf(.writeMedia, .editPaletteWriteMedia, [channel, field("media", .editFormMedia, .pick(.media))]),

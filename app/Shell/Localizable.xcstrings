@@ -14569,6 +14569,18 @@
         }
       }
     },
+    "settings.bindingBrowserHeading" : {
+      "comment" : "The heading of the command browser when it picks a key binding’s command.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command for the Key"
+          }
+        }
+      }
+    },
     "settings.campusName" : {
       "comment" : "A field label.",
       "extractionState" : "manual",
@@ -14589,6 +14601,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "settings.changeCommand" : {
+      "comment" : "A button on a key binding row: picks the row’s command again in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Command…"
           }
         }
       }
@@ -14685,18 +14709,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Command bar"
-          }
-        }
-      }
-    },
-    "settings.commandPlaceholder" : {
-      "comment" : "The placeholder of New Binding’s field: its command is typed, then its key is pressed.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A command, then Return"
           }
         }
       }
@@ -15146,13 +15158,13 @@
       }
     },
     "settings.newBinding" : {
-      "comment" : "Adds a key binding row, its key recorded next.",
+      "comment" : "Adds a key binding: its command picked in the command browser, then its key pressed.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Binding"
+            "value" : "New Binding…"
           }
         }
       }
@@ -15273,6 +15285,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OSC out targets"
+          }
+        }
+      }
+    },
+    "settings.otherTrigger" : {
+      "comment" : "Another device’s binding: the device, then its key or button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
           }
         }
       }
@@ -16009,6 +16033,18 @@
         }
       }
     },
+    "settings.scheduled" : {
+      "comment" : "A scheduler row: its days, then its time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ at %@"
+          }
+        }
+      }
+    },
     "settings.section.dropChannels" : {
       "comment" : "A section of the Media page: the channel a pool item goes to, per kind.",
       "extractionState" : "manual",
@@ -16029,6 +16065,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "From the stack editor"
+          }
+        }
+      }
+    },
+    "settings.sectionKeyboard" : {
+      "comment" : "Key bindings: the section of the keyboard’s bindings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keyboard"
+          }
+        }
+      }
+    },
+    "settings.sectionOtherDevices" : {
+      "comment" : "Key bindings: the section of MIDI, Stream Deck and scheduler rows, shown as they are until v1.5.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other devices"
           }
         }
       }
@@ -16221,6 +16281,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch · Blackout"
+          }
+        }
+      }
+    },
+    "settings.useCommand" : {
+      "comment" : "The command browser’s button when it picks a key binding’s command.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Command"
           }
         }
       }

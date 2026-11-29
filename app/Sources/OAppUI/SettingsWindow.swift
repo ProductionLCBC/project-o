@@ -30,9 +30,9 @@ final class SettingsObserver: ObservableObject {
     /// and the key recorder listening for its key (Spec 10 §9).
     @Published var newBinding: Command?
     @Published var recorder: KeyRecorder?
-    /// Spec 10 §11, Key bindings — New Binding's row while its command is typed, "with the parser's feedback (§9)".
-    @Published var drafting = false
-    @Published var draftCommand = ""
+    /// Spec 10 §11 as corrected 2026-11-29 — a binding's command "picked in the palette's command browser (Spec 11 §4)
+    /// ... as a sheet on this window": the window controller opens it, and hands back what is picked.
+    var chooseCommand: ((@escaping @MainActor (Command) -> Void) -> Void)?
     private var recorderTick: (any ClockTask)?
     /// Spec 10 §11, Network — the + under the OSC out targets: an empty row to type one in.
     @Published var addingTarget = false
@@ -51,7 +51,6 @@ final class SettingsObserver: ObservableObject {
     func bind(_ command: Command) {
         page = .keyBindings
         rekeying = nil
-        drafting = false
         newBinding = command
         listen()
     }
@@ -65,18 +64,18 @@ final class SettingsObserver: ObservableObject {
         listen()
     }
 
-    /// New Binding: a row for the command, typed first.
-    func newBindingRow() {
+    /// New Binding: "New Binding opens it, then the recorder" — the command picked, then its key pressed.
+    func startNewBinding() {
         stopListening()
-        drafting = true
-        draftCommand = ""
+        chooseCommand? { [weak self] command in self?.bind(command) }
     }
 
-    /// The typed command, when it parses: its key is recorded next.
-    func submitDraft() {
-        guard case .success(let entry) = CommandText.parse(draftCommand) else { return }
-        draftCommand = ""
-        bind(entry.command)
+    /// "a row's Change Command… opens it again": the row's command replaced by the one picked.
+    func changeCommand(key: String) {
+        stopListening()
+        chooseCommand? { [weak self] command in
+            self?.commit("keys", SettingsEdits.bindingCommand(key: key, command))
+        }
     }
 
     /// Spec 10 §9 — "for up to ten seconds ("Press a key…")": the seconds left, and the recorder stopped when
@@ -909,79 +908,84 @@ struct AudioOutputRow: View {
     private func name(_ uid: String) -> String { observer.model.store.devices?.audio.first { $0.uid == uid }?.name ?? uid }
 }
 
-/// Spec 10 §11 — the Key bindings page: "The binding table (§9), each row an edit of the keys document ... A key is
-/// recorded by pressing it (§9) and the command typed with the parser's feedback (§9)".
+/// Spec 10 §11 as corrected 2026-11-29 — the Key bindings page: "The binding table (§9), each row an edit of the keys
+/// document ... Its command is picked in the palette's command browser (Spec 11 §4) ... A row shows its key as the
+/// keyboard labels it and its command's plain name (§15). The page has a section per device".
 struct KeysPage: View {
     @ObservedObject var observer: SettingsObserver
-    @FocusState private var draftFocused: Bool
 
     var body: some View {
         let keys = observer.catalog?.keys ?? []
-        // A row is known by its key, so what is typed in one stays with it when another is added or removed.
+        // A row is known by its key, so a row stays itself when another is added or removed.
         let keyboard = keys.compactMap { binding in binding.device == "keyboard" ? binding.key.map { (key: $0, command: binding.command) } : nil }
+        let others = keys.filter { $0.device != "keyboard" }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Button(Strings.text(.settingsNewBinding)) { observer.newBindingRow() }
+                Button(Strings.text(.settingsNewBinding)) { observer.startNewBinding() }
                 Button(Strings.text(.settingsImport)) { observer.importKeys() }
                 Button(Strings.text(.settingsExport)) { observer.exportKeys() }
             }
-            .padding(.bottom, 8)
-            if observer.drafting {
-                SettingsRow(Strings.text(.settingsNewBinding), refusal: parsed(observer.draftCommand).failure) {
-                    TextField(Strings.text(.settingsCommandPlaceholder), text: $observer.draftCommand)
-                        .textFieldStyle(.roundedBorder).frame(maxWidth: 320)
-                        .focused($draftFocused)
-                        .onAppear { draftFocused = true }
-                        .onSubmit { observer.submitDraft() }
-                        .onExitCommand { observer.drafting = false }
-                }
-            }
+            SettingsSection(Strings.text(.settingsSectionKeyboard))
             if let command = observer.newBinding {
-                recorderRow(CommandText.print(command) ?? command.cmd)
+                recorderRow(command)
             }
             ForEach(keyboard, id: \.key) { row in
                 if observer.rekeying == row.key {
-                    recorderRow(CommandText.print(row.command) ?? row.command.cmd)
+                    recorderRow(row.command)
                 } else {
-                    // Spec 10 §9 — "Keys are drawn as the current keyboard layout labels them" (§15), as the keys overlay draws them.
-                    SettingsRow(KeyName(row.key).map { KeyWording.key($0) { KeyboardLayout.label(code: $0) } } ?? row.key) {
+                    SettingsRow(keyWords(row.key)) {
                         HStack(spacing: 6) {
-                            SettingsField(text: CommandText.print(row.command) ?? row.command.cmd, width: 300, reset: observer.resets) { typed in
-                                if case .success(let entry) = CommandText.parse(typed) {
-                                    observer.commit("keys", SettingsEdits.bindingCommand(key: row.key, entry.command))
-                                } else {
-                                    observer.refuse("keys", parsed(typed).failure)
-                                }
-                            }
-                            Button(Strings.text(.settingsChangeKey)) { observer.rekey(row.key) }
-                            Button(Strings.text(.settingsRemoveBinding)) { observer.commit("keys", SettingsEdits.removeBinding(key: row.key)) }
+                            commandWords(row.command).frame(maxWidth: .infinity, alignment: .leading)
+                            Button(Strings.text(.settingsChangeCommand)) { observer.changeCommand(key: row.key) }.fixedSize()
+                            Button(Strings.text(.settingsChangeKey)) { observer.rekey(row.key) }.fixedSize()
+                            Button(Strings.text(.settingsRemoveBinding)) { observer.commit("keys", SettingsEdits.removeBinding(key: row.key)) }.fixedSize()
                         }
                     }
                 }
             }
-            let others = keys.filter { $0.device != "keyboard" }.count
-            if others > 0 { Text(Strings.counted(.settingsOthersKept, others, others)).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.faintText)).padding(.top, 8) }
             if let refusal = observer.refusals["keys"] { Text(refusal).foregroundColor(Color(nsColor: Palette.live)).padding(.top, 6) }
+            // "other devices' rows (MIDI, Stream Deck, the scheduler) are shown as they are, each its own section as v1.5
+            // makes them editable".
+            if !others.isEmpty {
+                SettingsSection(Strings.text(.settingsSectionOtherDevices))
+                ForEach(Array(others.enumerated()), id: \.offset) { _, binding in
+                    SettingsRow(trigger(binding)) { commandWords(binding.command) }
+                }
+                Text(Strings.counted(.settingsOthersKept, others.count, others.count)).font(.system(size: 11))
+                    .foregroundColor(Color(nsColor: Palette.faintText)).padding(.top, 8)
+            }
         }
     }
 
-    private func recorderRow(_ command: String) -> some View {
+    /// Spec 10 §9 — "Keys are drawn as the current keyboard layout labels them" (§15), as the keys overlay draws them.
+    private func keyWords(_ key: String) -> String {
+        KeyName(key).map { KeyWording.key($0) { KeyboardLayout.label(code: $0) } } ?? key
+    }
+
+    /// Spec 10 §15 — "A command's plain name", with its canonical text under it when that says more.
+    private func commandWords(_ command: Command) -> some View {
+        let plain = KeyWording.plain(command)
+        let text = CommandText.print(command) ?? command.cmd
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(plain).foregroundColor(Color(nsColor: Palette.text))
+            if plain != text { Text(text).font(.system(size: 11, design: .monospaced)).foregroundColor(Color(nsColor: Palette.faintText)) }
+        }
+    }
+
+    /// Another device's row: the device and its key, or the scheduler's days and time.
+    private func trigger(_ binding: KeyBinding) -> String {
+        if let when = binding.when { return Strings.text(.settingsScheduled, when.days.joined(separator: ", "), when.time) }
+        return Strings.text(.settingsOtherTrigger, binding.device, binding.key ?? "")
+    }
+
+    private func recorderRow(_ command: Command) -> some View {
         SettingsRow(Strings.text(.settingsPressKey, observer.secondsLeft)) {
             HStack {
-                Text(command)
+                commandWords(command)
                 if let note = observer.recorder?.message { Text(note.words).foregroundColor(Color(nsColor: Palette.browsing)) }
             }
         }
         .background(Color(nsColor: Palette.selection).opacity(0.12))
-    }
-
-    /// Spec 10 §9 — "the command typed with the parser's feedback": the parser's error, or nil.
-    private func parsed(_ text: String) -> (success: Command?, failure: String?) {
-        guard !text.isEmpty else { return (nil, nil) }
-        switch CommandText.parse(text) {
-        case .success(let entry): return (entry.command, nil)
-        case .failure(let rejection): return (nil, rejection.message)
-        }
     }
 }
 
@@ -1027,6 +1031,8 @@ enum SettingsEntry {
     /// Spec 10 §11, Startup and backup — "Restore a Snapshot… (§14); Reveal Snapshots in Finder".
     static var restoreSnapshot: (() -> Void)?
     static var revealSnapshots: (() -> Void)?
+    /// The machine root, where the command browser's media field finds the pool's tiles.
+    static var machineRoot: (() -> URL?)?
 }
 
 /// Spec 10 §4 — "Settings opens on the main window's screen and moves the same way".
@@ -1042,6 +1048,29 @@ final class SettingsWindowController: NSWindowController {
         window.setContentSize(NSSize(width: 920, height: 640))
         window.appearance = NSAppearance(named: .darkAqua)
         super.init(window: window)
+        observer.chooseCommand = { [weak self] done in self?.presentBrowser(done) }
+    }
+
+    /// Spec 10 §11 as corrected 2026-11-29 — "Its command is picked in the palette's command browser (Spec 11 §4), its
+    /// Channels group included, as a sheet on this window".
+    private func presentBrowser(_ done: @escaping @MainActor (Command) -> Void) {
+        guard let window, window.attachedSheet == nil else { return }
+        let sheet = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+        sheet.appearance = NSAppearance(named: .darkAqua)
+        let (panel, browser) = CommandBrowser.panel(model: observer.model, scope: .keyBinding, action: Strings.text(.settingsUseCommand),
+                                                    heading: Strings.text(.settingsBindingBrowserHeading)) { command in done(command) }
+        browser.machineRoot = SettingsEntry.machineRoot?()
+        panel.onClose = { [weak window, weak sheet] in
+            guard let sheet else { return }
+            window?.endSheet(sheet)
+        }
+        panel.finish()
+        let controller = NSViewController()
+        controller.view = panel
+        sheet.contentViewController = controller
+        sheet.setContentSize(panel.frame.size)
+        window.beginSheet(sheet)
+        sheet.makeFirstResponder(browser.search)
     }
 
     @available(*, unavailable)

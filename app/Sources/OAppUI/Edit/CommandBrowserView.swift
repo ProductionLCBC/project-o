@@ -48,10 +48,10 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
 
     override var isFlipped: Bool { true }
 
-    /// The tree for a cue's commands, or for macro `macro`'s (§9).
-    init(model: ShowModel, macro: Int?) {
+    /// The tree for a cue's commands, a macro's (§9) or a key binding's (Spec 10 §11).
+    init(model: ShowModel, scope: CommandScope) {
         self.model = model
-        all = model.store.catalog.map { CommandCatalog.groups(catalog: $0, macro: macro) } ?? []
+        all = model.store.catalog.map { CommandCatalog.groups(catalog: $0, scope: scope) } ?? []
         super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 320))
         search.placeholderString = Strings.text(.editBrowserSearch)
         search.setAccessibilityLabel(Strings.text(.editBrowserSearch))
@@ -307,14 +307,21 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
     }
 }
 
-/// The browser in its panel: the tree and the form, a line for any command typed, and Add.
+/// The browser in its panel: the tree and the form, a line for any command typed, and Add (or what `action` names).
 @MainActor
 enum CommandBrowser {
     /// `insert` puts the command where it goes, a cue's or a macro's.
     static func panel(model: ShowModel, macro: Int?, insert: @escaping @MainActor (Command) -> Void) -> (PromptView, CommandBrowserView) {
-        let panel = PromptView(heading: Strings.text(.editBrowserHeading), width: 640)
-        panel.save.title = Strings.text(.editFormAdd)
-        let browser = CommandBrowserView(model: model, macro: macro)
+        panel(model: model, scope: macro.map(CommandScope.macro) ?? .cue, action: Strings.text(.editFormAdd), insert: insert)
+    }
+
+    /// The browser for `scope`, its button `action`: Add in a cue or a macro, Use Command for a key binding (Spec 10
+    /// §11 as corrected 2026-11-29), under `heading`.
+    static func panel(model: ShowModel, scope: CommandScope, action: String, heading: String = Strings.text(.editBrowserHeading),
+                      insert: @escaping @MainActor (Command) -> Void) -> (PromptView, CommandBrowserView) {
+        let panel = PromptView(heading: heading, width: 640)
+        panel.save.title = action
+        let browser = CommandBrowserView(model: model, scope: scope)
         panel.addRow("", browser, height: 320)
         // "a line at the browser's foot takes any command typed in canonical text (Spec 2 §4)".
         let typed = panel.text(Strings.text(.editBrowserTyped), "")

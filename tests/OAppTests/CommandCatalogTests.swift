@@ -34,6 +34,18 @@ final class CommandCatalogTests: XCTestCase {
         XCTAssertEqual(CommandCatalog.filter(macro, "zzz"), [])
     }
 
+    /// Spec 10 §11 as corrected 2026-11-29 — a key binding's command "picked in the palette's command browser (Spec 11
+    /// §4), its Channels group included"; no macro is refused, since a key is no macro.
+    func test_aKeyBindingsTreeHasChannelsAndRefusesNoMacro() throws {
+        let rig = try Rig()
+        let catalog = try XCTUnwrap(rig.model.store.catalog)
+        let binding = CommandCatalog.groups(catalog: catalog, scope: .keyBinding)
+        XCTAssertEqual(binding.map(\.title), ["Playback", "Channels", "Stacks and outputs", "Audio", "Macros", "Timers", "Popups", "System"])
+        XCTAssertEqual(binding.first { $0.title == "Macros" }?.leaves.map(\.refused), [nil, nil])
+        XCTAssertEqual(CommandCatalog.groups(catalog: catalog, scope: .cue), CommandCatalog.groups(catalog: catalog))
+        XCTAssertEqual(CommandCatalog.groups(catalog: catalog, scope: .macro(1)), CommandCatalog.groups(catalog: catalog, macro: 1))
+    }
+
     /// Each leaf builds its command from its form, and nothing while a field it needs is missing.
     func test_eachLeafBuildsItsCommand() {
         func text(_ kind: CommandLeaf.Kind, _ values: [String: CommandValue]) -> String? {
