@@ -64,14 +64,14 @@
       "fps": null,
       "hasAlpha": false,
       "hasAudio": false,
-      "height": 360,
-      "id": "sha256:c0550a06c0550a06c0550a06c0550a06c0550a06c0550a06c0550a06c0550a06",
+      "height": 1080,
+      "id": "sha256:ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25",
       "kind": "image",
       "modified": "2026-10-29T00:00:00Z",
-      "path": "stills/cross.png",
+      "path": "stills/bars.png",
       "poster": null,
-      "size": 20000,
-      "width": 640
+      "size": 40000,
+      "width": 1920
     },
     {
       "addedAt": "2026-10-29T00:00:00Z",
@@ -82,14 +82,14 @@
       "fps": null,
       "hasAlpha": false,
       "hasAudio": false,
-      "height": 1080,
-      "id": "sha256:ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25",
+      "height": 360,
+      "id": "sha256:c0550a06c0550a06c0550a06c0550a06c0550a06c0550a06c0550a06c0550a06",
       "kind": "image",
       "modified": "2026-10-29T00:00:00Z",
-      "path": "stills/bars.png",
+      "path": "stills/cross.png",
       "poster": null,
-      "size": 40000,
-      "width": 1920
+      "size": 20000,
+      "width": 640
     },
     {
       "addedAt": "2026-10-29T00:00:00Z",
