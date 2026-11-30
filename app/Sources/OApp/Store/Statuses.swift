@@ -119,14 +119,18 @@ public struct ChannelContent: Equatable, Sendable {
     /// points, so its remaining time is the duration less the position".
     public var durationMs: Int?
     public var positionMs: Int?
+    /// Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
+    public var soundFailed: Bool
 
-    public init(kind: Kind, label: String, hasPicture: Bool = false, hasAudio: Bool = false, durationMs: Int? = nil, positionMs: Int? = nil) {
+    public init(kind: Kind, label: String, hasPicture: Bool = false, hasAudio: Bool = false, durationMs: Int? = nil, positionMs: Int? = nil,
+                soundFailed: Bool = false) {
         self.kind = kind
         self.label = label
         self.hasPicture = hasPicture
         self.hasAudio = hasAudio
         self.durationMs = durationMs
         self.positionMs = positionMs
+        self.soundFailed = soundFailed
     }
 
     public init?(_ content: [String: JSONValue]) {
@@ -151,6 +155,7 @@ public struct ChannelContent: Equatable, Sendable {
         hasAudio = content.flag("hasAudio") ?? false
         durationMs = content.integer("durationMs")
         positionMs = content.integer("positionMs")
+        soundFailed = content.flag("soundFailed") ?? false
     }
 
     /// Whether this is media with a length: what the Transport tab and a cell's remaining time are about.
@@ -438,14 +443,35 @@ public struct EngineStatus: Equatable, Sendable {
     /// `memory` (warning or critical pressure), `watchdog` or `gpu` ...,
     /// `clock` ... or `keychain`".
     public struct Badge: Equatable, Sendable {
+        /// Spec 10 §3 as corrected 2026-11-30 — one of the `errors` badge's `recent`: "each with `at` and `text`, the
+        /// line as the engine logged it".
+        public struct LoggedError: Equatable, Sendable {
+            /// An ISO 8601 time.
+            public var at: String
+            public var text: String
+
+            public init(at: String, text: String) {
+                self.at = at
+                self.text = text
+            }
+        }
+
         public var kind: String
         public var level: String?
+        /// The `errors` badge's `count` and `recent`, newest first; zero and empty for the other kinds.
+        public var count: Int
+        public var recent: [LoggedError]
 
-        public init(kind: String, level: String? = nil) {
+        public init(kind: String, level: String? = nil, count: Int = 0, recent: [LoggedError] = []) {
             self.kind = kind
             self.level = level
+            self.count = count
+            self.recent = recent
         }
     }
+
+    /// Spec 10 §8 as corrected 2026-11-30 — the `errors` badge while it stands, which has its own tag, "Errors (3)".
+    public var errors: Badge? { badges.first { $0.kind == "errors" } }
 
     public var run: String
     public var lock: Bool
@@ -489,7 +515,11 @@ public struct EngineStatus: Equatable, Sendable {
                   lanState: lan?.text("state") ?? "closed", lanClients: lan?.integer("clients") ?? 0, lastState: lastState,
                   badges: (event.items("badges") ?? []).compactMap { badge in
                       guard let members = badge.objectValue, let kind = members.text("kind") else { return nil }
-                      return Badge(kind: kind, level: members.text("level"))
+                      let recent = (members.items("recent") ?? []).compactMap { item -> Badge.LoggedError? in
+                          guard let error = item.objectValue, let text = error.text("text") else { return nil }
+                          return Badge.LoggedError(at: error.text("at") ?? "", text: text)
+                      }
+                      return Badge(kind: kind, level: members.text("level"), count: members.integer("count") ?? recent.count, recent: recent)
                   })
         if let tick = event.members("tick"), let num = tick.integer("num"), let den = tick.integer("den"), num > 0, den > 0 {
             self.tick = FrameRate(num: num, den: den)

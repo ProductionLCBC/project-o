@@ -9649,6 +9649,54 @@
         }
       }
     },
+    "errors.earlier" : {
+      "comment" : "Under the Errors tag's list, when the engine logged more errors in the last five minutes than the list shows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "and %lld earlier error, in the log"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "and %lld earlier errors, in the log"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors.line" : {
+      "comment" : "One line of the Errors tag's list: %1$@ is the time of day the engine logged the error, %2$@ the engine's words.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@  %2$@"
+          }
+        }
+      }
+    },
+    "errors.showLog" : {
+      "comment" : "In the Errors tag's list: reveals the engine's log files in the Finder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Log"
+          }
+        }
+      }
+    },
     "field.copy" : {
       "comment" : "A button beside a field whose text couldn't be saved: copies what was typed.",
       "extractionState" : "manual",
@@ -17593,6 +17641,18 @@
         }
       }
     },
+    "tag.noSound" : {
+      "comment" : "A red tag on a channel in the strip whose clip plays on silent because its sound couldn't be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sound"
+          }
+        }
+      }
+    },
     "tag.unknownCommand" : {
       "comment" : "A small tag on a cue that holds a command this build doesn't know.",
       "extractionState" : "manual",
@@ -18669,6 +18729,18 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "top.tag.errors" : {
+      "comment" : "A red tag in the top bar while the engine has logged errors in the last five minutes; %lld is how many. It lists them.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Errors (%lld)"
           }
         }
       }

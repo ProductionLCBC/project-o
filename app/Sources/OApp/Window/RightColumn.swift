@@ -310,6 +310,9 @@ public struct StripCell: Equatable, Sendable {
     public var grade: String?
     public var isMissing: Bool
     public var remaining: Remaining?
+    /// Spec 10 §7 as corrected 2026-11-30 — "a red "No sound" while its clip plays on silent because its sound couldn't
+    /// be read (`soundFailed`)".
+    public var soundFailed = false
     /// "the meter when its content has sound".
     public var hasMeter: Bool
     public var dots: [StackDot]
@@ -343,6 +346,7 @@ public struct StripCell: Equatable, Sendable {
                     default: cell.kind = .other("media")
                     }
                     cell.isMissing = cell.isMissing || missing
+                    cell.soundFailed = content.soundFailed
                     cell.picture = content.hasPicture ? .live : (content.hasAudio ? .audio : .none)
                     cell.buttons = [status.state == "playing" ? .pause : .play, .stop, .clear]
                     if content.isTimed, let duration = content.durationMs {

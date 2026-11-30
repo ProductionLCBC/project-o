@@ -55,6 +55,19 @@ final class TopBarModelTests: XCTestCase {
         XCTAssertEqual(tags, [.audioMuted, .popup(1), .popup(3), .engine(badges: 1), .saving(.unsaved(3))])
     }
 
+    /// Spec 10 §8 as corrected 2026-11-30 — "the engine tag while a badge stands ...; "Errors (3)" in red while the
+    /// `errors` badge stands ...; the saving tag"; Spec 10 §14 — "The `errors` badge has its own tag ..., not a line here".
+    func test_theErrorsTagStandsBesideTheEngineTagAndIsNotOneOfItsBadges() {
+        let errors = EngineStatus.Badge(kind: "errors", count: 3, recent: [.init(at: "2026-11-30T19:02:10Z", text: "one")])
+        XCTAssertEqual(TopBarTag.all(channels: [], audio: [:], popups: [:], engine: EngineStatus(badges: [errors]), saving: nil), [.errors(3)])
+        XCTAssertEqual(TopBarTag.all(channels: [], audio: [:], popups: [:], engine: EngineStatus(badges: [.init(kind: "clock"), errors]), saving: .unsaved(1)),
+                       [.engine(badges: 1), .errors(3), .saving(.unsaved(1))])
+        // Spec 11 §2 — edit mode shows the tag too, and its engine pill asks for attention.
+        let edit = EditStatus.make(dots: [], tags: [.errors(3)], isConnected: true)
+        XCTAssertEqual(edit.tags, [.errors(3)])
+        XCTAssertEqual(edit.engine, .attention)
+    }
+
     func test_audioLostIsForAnOutputAChannelRoutesTo() {
         // Area 13 reading — an embedded output nothing feeds is always silent, and says nothing.
         let channels = [Channel(number: 1, label: "Background", audioOutputs: [1])]

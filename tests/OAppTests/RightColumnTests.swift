@@ -244,6 +244,19 @@ final class StripCellModelTests: XCTestCase {
         XCTAssertEqual(cell("playing")?.hasMeter, true, "the meter when its content has sound")
         XCTAssertEqual(cell("playing")?.buttons.first, .pause)
         XCTAssertEqual(cell("paused")?.buttons.first, .play)
+        XCTAssertEqual(cell("playing")?.soundFailed, false)
+    }
+
+    /// Spec 10 §7 as corrected 2026-11-30 — "a red "No sound" while its clip plays on silent because its sound couldn't
+    /// be read (`soundFailed`)".
+    func test_aClipWhoseSoundFailedSaysNoSound() {
+        let silent = ChannelContent(kind: .media(ref: "sha256:a", missing: false, loop: false, endBehavior: "hold"), label: "baptism.mov", hasPicture: true,
+                                    hasAudio: true, durationMs: 30_030, positionMs: 1_000, soundFailed: true)
+        var catalog = Catalog()
+        catalog.channels = [Channel(number: 1, label: "Background")]
+        let cell = StripCell.cells(view: .all, selection: StripSelection(), catalog: catalog,
+                                   channels: [1: ChannelStatus(number: 1, state: "playing", content: silent)], stackStatus: [:], media: [], lists: [:]).first
+        XCTAssertEqual(cell?.soundFailed, true)
     }
 
     func test_theStackDotsSitInStackOrderOnEveryCell() throws {

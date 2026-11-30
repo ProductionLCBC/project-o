@@ -85,6 +85,21 @@ final class EngineStateTests: XCTestCase {
                                    "Running on the backup clock", "The Keychain can’t be read: remote control and unlocking are off", "The engine reports “new”"])
     }
 
+    /// Spec 10 §14 as corrected 2026-11-30 — the Errors tag's list "gives each error's time of day and the engine's
+    /// words, newest first", then, beyond the newest twenty the engine sends, how many more.
+    func test_theErrorsListGivesEachErrorsTimeOfDayAndTheEnginesWords() {
+        let badge = EngineStatus.Badge(kind: "errors", count: 23, recent: [
+            .init(at: "2026-11-30T19:02:10Z", text: "channel 1: the sound of baptism.mov can't be read, so it plays silent"),
+            .init(at: "not a time", text: "an older one"),
+        ])
+        let utc = TimeZone(identifier: "UTC") ?? .current
+        let lines = StateWording.errors(badge, locale: Locale(identifier: "en_GB"), timeZone: utc)
+        XCTAssertEqual(lines, ["19:02  channel 1: the sound of baptism.mov can't be read, so it plays silent",
+                               "not a time  an older one",
+                               "and 21 earlier errors, in the log"])
+        XCTAssertEqual(StateWording.errors(EngineStatus.Badge(kind: "errors", count: 1, recent: [.init(at: "", text: "one")])), ["  one"])
+    }
+
     // MARK: - The last state
 
     /// "a banner says "Picked up where the engine stopped, at 09:41. Video

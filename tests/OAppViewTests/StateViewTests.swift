@@ -94,6 +94,55 @@ final class StateViewTests: XCTestCase {
         XCTAssertFalse(rig.view.topBar.tagButtons.contains { $0.title == "Audio lost" })
     }
 
+    /// Spec 10 §8 and §14 as corrected 2026-11-30 — ""Errors (3)" in red while the `errors` badge stands, which lists
+    /// them with their times and Show Log, which reveals the engine's logs in the Finder"; §7 — "a red "No sound" while
+    /// its clip plays on silent". Adam, 2026-11-30: "there was no indication anywhere on the app that there had been an
+    /// issue."
+    func test_theErrorsTagListsTheErrorsAndShowsTheLogAndACellSaysNoSound() throws {
+        let rig = try Rig()
+        let line = "channel 1: the sound of baptism.mov can't be read, so it plays silent"
+        try engine(rig) {
+            $0["badges"] = .array([.object(["kind": .string("gpu")]),
+                                   .object(["kind": .string("errors"), "count": .number(2),
+                                            "recent": .array([.object(["at": .string("2026-11-30T19:02:10Z"), "text": .string(line)]),
+                                                              .object(["at": .string("2026-11-30T19:01:00Z"), "text": .string("an older one")])])])])
+        }
+        XCTAssertEqual(tags(rig), ["1 engine notice", "Errors (2)"], "the engine tag, then the Errors tag (§8)")
+        let tag = try button("Errors (2)", in: rig)
+        XCTAssertEqual(tag.tagStyle, .red)
+        XCTAssertEqual(rig.view.topBar.engineMenu.items.map(\.title), ["The graphics card was reset"], "not a line of the engine tag's (§14)")
+        let menu = rig.view.topBar.errorsMenu
+        let lines = menu.items.filter { !$0.isSeparatorItem }.map(\.title)
+        XCTAssertEqual(lines.count, 3)
+        XCTAssertTrue(lines[0].hasSuffix("  " + line), "newest first, with its time of day: \(lines)")
+        XCTAssertTrue(lines[1].hasSuffix("  an older one"))
+        XCTAssertEqual(lines[2], "Show Log")
+        XCTAssertEqual(menu.items.first?.isEnabled, false, "a line to read, not to choose")
+        try XCTUnwrap(menu.entry("Show Log")).choose()
+        XCTAssertEqual(rig.revealed.map(\.path), ["/tmp/o/machine"], "the machine root while its logs folder isn't there")
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(Audit.unlabeled(in: rig.view.topBar), [])
+        // The strip cell of a clip whose sound failed.
+        rig.store.apply(event: "channels", ["topic": .string("channels"), "channel": .number(1), "state": .string("playing"),
+                                            "content": .object(["kind": .string("media"), "ref": .string("sha256:a"), "label": .string("baptism.mov"),
+                                                                "missing": .bool(false), "hasPicture": .bool(true), "hasAudio": .bool(true),
+                                                                "loop": .bool(false), "endBehavior": .string("hold"), "durationMs": .number(30_030),
+                                                                "positionMs": .number(1_000), "soundFailed": .bool(true)])],
+                        now: rig.clock.now)
+        let cell = try rig.stripCell(1)
+        XCTAssertTrue(cell.shownTags.contains("No sound"), "\(cell.shownTags)")
+        // For the brief: the window with both, offscreen, when O_RENDER_DIR names a folder.
+        if let folder = ProcessInfo.processInfo.environment["O_RENDER_DIR"] {
+            rig.view.layoutSubtreeIfNeeded()
+            let bitmap = try XCTUnwrap(rig.view.bitmapImageRepForCachingDisplay(in: rig.view.bounds))
+            rig.view.cacheDisplay(in: rig.view.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                .write(to: URL(fileURLWithPath: folder).appendingPathComponent("errors-window.png"))
+        }
+        try engine(rig) { $0["badges"] = .array([]) }
+        XCTAssertEqual(tags(rig), [], "gone when the five minutes are")
+    }
+
     // MARK: - The last state (Spec 10 §14)
 
     func test_theBannerOverTheGridSaysWhatWasPutBackAndIsDismissedForTheRun() throws {

@@ -174,6 +174,22 @@ final class StatusTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(EngineStatus(event: event(#"{ "type": "event", "topic": "engine", "run": "51e2", "passcode": false }"#))).passcode, false)
     }
 
+    /// Spec 10 §3 as corrected 2026-11-30 — "`errors` ...: the engine logged errors in the last five minutes, with
+    /// `count` and `recent`, the newest twenty, each with `at` and `text`"; and a channel's `soundFailed`.
+    func test_theErrorsBadgeAndASoundThatFailed() throws {
+        let engine = try XCTUnwrap(EngineStatus(event: event(#"{ "type": "event", "topic": "engine", "run": "51e2", "badges": [ { "kind": "clock" }, { "kind": "errors", "count": 23, "recent": [ { "at": "2026-11-30T19:02:10Z", "text": "channel 1: the sound of baptism.mov can't be read, so it plays silent" }, { "at": "2026-11-30T19:01:00Z", "text": "an older one" } ] } ] }"#)))
+        XCTAssertEqual(engine.badges.count, 2)
+        let errors = try XCTUnwrap(engine.errors)
+        XCTAssertEqual(errors.count, 23)
+        XCTAssertEqual(errors.recent, [.init(at: "2026-11-30T19:02:10Z", text: "channel 1: the sound of baptism.mov can't be read, so it plays silent"),
+                                       .init(at: "2026-11-30T19:01:00Z", text: "an older one")], "newest first, as sent")
+        XCTAssertNil(try XCTUnwrap(EngineStatus(event: event(#"{ "type": "event", "topic": "engine", "run": "51e2", "badges": [ { "kind": "clock" } ] }"#))).errors)
+
+        let channel = try XCTUnwrap(ChannelStatus(event: event(#"{ "type": "event", "topic": "channels", "channel": 1, "state": "playing", "lock": false, "content": { "kind": "media", "ref": "sha256:a", "label": "baptism.mov", "missing": false, "hasPicture": true, "hasAudio": true, "loop": false, "endBehavior": "hold", "durationMs": 30030, "positionMs": 1000, "soundFailed": true } }"#)))
+        XCTAssertEqual(channel.content?.soundFailed, true)
+        XCTAssertEqual(ChannelStatus(event: try RecordedAPI.event("channels.media"))?.content?.soundFailed, false, "absent is false")
+    }
+
     func test_remoteActivityIsAnEventOfItsOwn() throws {
         let remote = try event(#"{ "type": "event", "topic": "engine", "remote": ["osc"] }"#)
         XCTAssertEqual(EngineStatus.remoteSources(in: remote), ["osc"])

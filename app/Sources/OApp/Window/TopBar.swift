@@ -75,6 +75,9 @@ public enum TopBarTag: Equatable, Sendable {
     case popup(Int)
     /// "the engine tag while a badge stands, which lists them (§14)".
     case engine(badges: Int)
+    /// Spec 10 §8 as corrected 2026-11-30 — ""Errors (3)" in red while the `errors` badge stands, which lists them
+    /// with their times and Show Log".
+    case errors(Int)
     /// "the saving tag (§14)".
     case saving(SavingTag)
     /// Spec 10 §8 as corrected 2026-11-28 — ""Restart waiting" while the `engine` topic's `restart` is set, after an
@@ -95,7 +98,10 @@ public enum TopBarTag: Equatable, Sendable {
             tags.append(.audioMuted)
         }
         for slot in popups.keys.sorted() where popups[slot]?.isSet == true { tags.append(.popup(slot)) }
-        if !engine.badges.isEmpty { tags.append(.engine(badges: engine.badges.count)) }
+        // Spec 10 §14 as corrected 2026-11-30 — "The `errors` badge has its own tag, "Errors (3)" (§8), not a line here".
+        let others = engine.badges.filter { $0.kind != "errors" }
+        if !others.isEmpty { tags.append(.engine(badges: others.count)) }
+        if let errors = engine.errors { tags.append(.errors(max(errors.count, errors.recent.count))) }
         if let saving { tags.append(.saving(saving)) }
         if engine.restart { tags.append(.restartWaiting) }
         return tags

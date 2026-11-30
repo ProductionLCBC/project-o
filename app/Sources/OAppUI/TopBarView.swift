@@ -29,6 +29,8 @@ final class TopBarView: Surface {
     private(set) var tagButtons: [FlatButton] = []
     /// Reveal in Finder, for the machine folder (Spec 10 §14, "The saving tag").
     var onRevealMachine: (() -> Void)?
+    /// Spec 10 §8 as corrected 2026-11-30 — the Errors tag's Show Log.
+    var onShowLog: (() -> Void)?
     let note = Kit.label(size: 12)
     private let remote = DotView()
     let time = Kit.label(size: 12, mono: true)
@@ -246,6 +248,7 @@ final class TopBarView: Surface {
             // "the tags, ... each opening or doing what it says": these three are buttons.
             case .popup: view = tagButton(words, .quiet) { [weak self] _ in self?.onPopupTag?() }
             case .engine: view = tagButton(words, .amber) { [weak self] button in self?.popUp(self?.engineMenu, at: button) }
+            case .errors: view = tagButton(words, .red) { [weak self] button in self?.popUp(self?.errorsMenu, at: button) }
             case .saving(let saving): view = tagButton(words, saving.isRed ? .red : .amber) { [weak self] button in self?.popUp(self?.savingMenu, at: button) }
             case .restartWaiting: view = tagButton(words, .amber) { [weak self] _ in self?.onRestartTag?() }
             }
@@ -301,7 +304,8 @@ final class TopBarView: Surface {
                 self.onOutput?(dot, self.engine)
             })
         }
-        let badges = model.store.engine.badges
+        // Spec 10 §14 as corrected 2026-11-30 — the `errors` badge has its own tag, which edit mode shows too.
+        let badges = model.store.engine.badges.filter { $0.kind != "errors" }
         if !badges.isEmpty, !model.outputDots.isEmpty { menu.addItem(.separator()) }
         for badge in badges { menu.addItem(line(StateWording.badge(badge))) }
         return menu
@@ -487,7 +491,20 @@ final class TopBarView: Surface {
     var engineMenu: NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for badge in model.store.engine.badges { menu.addItem(line(StateWording.badge(badge))) }
+        for badge in model.store.engine.badges where badge.kind != "errors" { menu.addItem(line(StateWording.badge(badge))) }
+        return menu
+    }
+
+    /// Spec 10 §8 and §14 as corrected 2026-11-30 — ""Errors (3)" ..., which lists them with their times and Show Log,
+    /// which reveals the engine's logs in the Finder"; "each error's time of day and the engine's words, newest first".
+    var errorsMenu: NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        if let errors = model.store.engine.errors {
+            for words in StateWording.errors(errors) { menu.addItem(line(words)) }
+        }
+        menu.addItem(.separator())
+        menu.addItem(ClosureMenuItem(title: Strings.text(.errorsShowLog)) { [weak self] in self?.onShowLog?() })
         return menu
     }
 

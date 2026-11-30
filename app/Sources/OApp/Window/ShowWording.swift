@@ -41,6 +41,7 @@ public enum ShowWording {
             let label = SlotWording.label(settings?.popupSlots, slot)
             return label.isEmpty ? Strings.text(.topTagPopup, slot) : Strings.text(.topTagPopupLabeled, slot, label)
         case .engine(let badges): return Strings.counted(.topTagEngine, badges)
+        case .errors(let count): return Strings.text(.topTagErrors, count)
         case .saving(let tag): return StateWording.tag(tag)
         case .restartWaiting: return Strings.text(.topRestartWaiting)
         }
