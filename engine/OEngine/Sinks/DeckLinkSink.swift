@@ -350,7 +350,8 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
     private func scheduleLoop() {
         let rate = format.rate
         let start = streamTime
-        let quarterFrame = Double(DeckLinkSink.frameDuration(frame: 0, rate: rate)) / 4_000_000_000
+        let period = DeckLinkSink.frameDuration(frame: 0, rate: rate)
+        let quarterFrame = Double(period) / 4_000_000_000
         var frame: Int64 = 0
         var last: (tick: Int64, slot: Int, referenceNs: Int64)?
         while running.load(ordering: .relaxed), currentPhase == .running {
@@ -361,6 +362,9 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
                 Thread.sleep(forTimeInterval: quarterFrame)
                 continue
             }
+            // Spec 4 §10 — the time until the next empty slot begins, on the card's stream clock.
+            let streamNow = streamNow()
+            let slack = streamNow.map { DeckLinkSink.streamTime(start: start, frame: frame, rate: rate) - $0 }
             let (older, newer) = ring.newestTwo
             let published = [older, newer].compactMap { $0 }
             let candidates = published.map { frame -> DeckLinkCandidate in
@@ -370,7 +374,7 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
             }
             let chosen: (tick: Int64, slot: Int, referenceNs: Int64)
             let rePresented: Bool
-            switch DeckLinkSchedule.next(buffered: Int(buffered), lastTick: last?.tick, candidates: candidates) {
+            switch DeckLinkSchedule.next(buffered: Int(buffered), slackNs: slack, periodNs: period, lastTick: last?.tick, candidates: candidates) {
             case .wait:
                 Thread.sleep(forTimeInterval: 0.0005)
                 continue
@@ -384,7 +388,6 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
                 rePresented = true
                 dropsSinceStart += 1
             }
-            let streamNow = streamNow()
             if let streamNow { frame = DeckLinkSchedule.catchUp(frame: frame, start: start, streamNow: streamNow, rate: rate) }
             let buffer = buffers.buffer(forSlot: chosen.slot)
             let due = DeckLinkSink.streamTime(start: start, frame: frame, rate: rate)

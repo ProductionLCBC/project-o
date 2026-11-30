@@ -80,44 +80,61 @@ final class DeckLinkScheduleTests: XCTestCase {
         DeckLinkCandidate(tick: tick, state: state)
     }
 
+    private let frameNs: Int64 = 16_666_667
+    private func next(_ buffered: Int, slack: Int64? = 40_000_000, last: Int64?, _ candidates: [DeckLinkCandidate]) -> DeckLinkStep {
+        DeckLinkSchedule.next(buffered: buffered, slackNs: slack, periodNs: frameNs, lastTick: last, candidates: candidates)
+    }
+
     /// Spec 4 §10 — "scheduled two to three ahead": with three queued the sink waits.
     func testWithThreeQueuedTheSinkWaits() {
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 3, lastTick: 10, candidates: [frame(11)]), .wait)
+        XCTAssertEqual(next(3, last: 10, [frame(11)]), .wait)
     }
 
     func testTheNextFrameGoesOutOnceAndInTickOrder() {
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 2, lastTick: 10, candidates: [frame(11), frame(12)]), .schedule(tick: 11),
-                       "the older of two new frames first: none is skipped")
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 2, lastTick: 11, candidates: [frame(11), frame(12)]), .schedule(tick: 12))
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 0, lastTick: nil, candidates: [frame(4)]), .schedule(tick: 4), "the first frame")
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 2, lastTick: 20, candidates: [frame(22), frame(24)]), .schedule(tick: 22),
-                       "an output on every second tick")
+        XCTAssertEqual(next(2, last: 10, [frame(11), frame(12)]), .schedule(tick: 11), "the older of two new frames first: none is skipped")
+        XCTAssertEqual(next(2, last: 11, [frame(11), frame(12)]), .schedule(tick: 12))
+        XCTAssertEqual(next(0, last: nil, [frame(4)]), .schedule(tick: 4), "the first frame")
+        XCTAssertEqual(next(2, last: 20, [frame(22), frame(24)]), .schedule(tick: 22), "an output on every second tick")
     }
 
     /// The fault of the run of 2026-11-22: tick 6527 was drawn on time, its GPU
     /// work four milliseconds from done when the card took a frame, and the
-    /// sink sent 6526 again, then went on to 6528. With two still queued the
-    /// sink waits for it.
-    func testWithTwoQueuedTheSinkWaitsForAFrameStillOnTheGPU() {
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 2, lastTick: 6526, candidates: [frame(6526), frame(6527, .pending)]), .wait)
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 2, lastTick: 6526, candidates: [frame(6526)]), .wait,
-                       "nothing new yet, and the card has slack")
+    /// sink sent 6526 again, then went on to 6528. While the next empty slot
+    /// is a frame or more away the sink waits for it.
+    func testWhileTheNextSlotIsAFrameAwayTheSinkWaitsForAFrameStillOnTheGPU() {
+        XCTAssertEqual(next(2, slack: 30_000_000, last: 6526, [frame(6526), frame(6527, .pending)]), .wait)
+        XCTAssertEqual(next(2, slack: 30_000_000, last: 6526, [frame(6526)]), .wait, "nothing new yet, and the card has slack")
+    }
+
+    /// The runs of 2026-11-30 each began with their first frame shown twice:
+    /// the card held one frame, two frames ahead, and the count alone said
+    /// it was about to starve. Time says it isn't.
+    func testAtTheStartOneFrameQueuedTwoAheadIsSlackEnough() {
+        XCTAssertEqual(next(1, slack: 50_000_000, last: 0, [frame(0), frame(1, .pending)]), .wait)
     }
 
     /// Spec 4 §10 — "If the render thread misses a tick, the sink re-schedules
-    /// the previous frame so the card never starves": only when one is left.
-    func testWithOneLeftThePreviousFrameGoesAgain() {
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 1, lastTick: 6526, candidates: [frame(6526), frame(6527, .pending)]), .resend)
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 0, lastTick: 6526, candidates: [frame(6526)]), .resend)
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 0, lastTick: nil, candidates: [frame(0, .pending)]), .wait, "nothing to send again yet")
+    /// the previous frame so the card never starves": only once the next empty
+    /// slot is less than a frame away.
+    func testWithLessThanAFrameLeftThePreviousFrameGoesAgain() {
+        XCTAssertEqual(next(1, slack: 10_000_000, last: 6526, [frame(6526), frame(6527, .pending)]), .resend)
+        XCTAssertEqual(next(2, slack: 16_000_000, last: 6526, [frame(6526)]), .resend, "two queued, but the next slot is under a frame away")
+        XCTAssertEqual(next(0, slack: 2_000_000, last: 6526, [frame(6526)]), .resend)
+        XCTAssertEqual(next(0, slack: 2_000_000, last: nil, [frame(0, .pending)]), .wait, "nothing to send again yet")
+    }
+
+    /// Without a reading of the stream clock the count stands in: two queued is slack.
+    func testWithoutTheStreamClockTheCountDecides() {
+        XCTAssertEqual(next(2, slack: nil, last: 10, [frame(11, .pending)]), .wait)
+        XCTAssertEqual(next(1, slack: nil, last: 10, [frame(11, .pending)]), .resend)
     }
 
     /// A frame whose GPU work failed never goes out (Spec 4 §12); GPU work ends
     /// in order, so an older frame not done while a newer one is has gone.
     func testAFailedOrVanishedFrameIsPassedOver() {
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 2, lastTick: 10, candidates: [frame(11, .failed), frame(12)]), .schedule(tick: 12))
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 2, lastTick: 10, candidates: [frame(11, .pending), frame(12)]), .schedule(tick: 12))
-        XCTAssertEqual(DeckLinkSchedule.next(buffered: 1, lastTick: 10, candidates: [frame(11, .failed)]), .resend)
+        XCTAssertEqual(next(2, last: 10, [frame(11, .failed), frame(12)]), .schedule(tick: 12))
+        XCTAssertEqual(next(2, last: 10, [frame(11, .pending), frame(12)]), .schedule(tick: 12))
+        XCTAssertEqual(next(1, slack: 10_000_000, last: 10, [frame(11, .failed)]), .resend)
     }
 
     /// Spec 4 §2 — "a ring of three completed frames": the sink reads the two
@@ -144,7 +161,7 @@ final class DeckLinkScheduleTests: XCTestCase {
 
     // MARK: - Never a slot in the stream's past (fault 7: the card dropped or showed late the run's first seven frames)
 
-    func testASlotAlreadyPastMovesOnToTwoFramesAhead() {
+    func testASlotPastOrUnderHalfAFrameAwayMovesOnToTwoFramesAhead() {
         let rate = FrameRate(num: 60, den: 1)
         // Playback started at stream time 1 s; the first frame is ready 120 ms later.
         let start: Int64 = 1_000_000_000
@@ -160,8 +177,10 @@ final class DeckLinkScheduleTests: XCTestCase {
         let start: Int64 = 0
         let slot = DeckLinkSink.streamTime(start: start, frame: 500, rate: rate)
         XCTAssertEqual(DeckLinkSchedule.catchUp(frame: 500, start: start, streamNow: slot - 40_000_000, rate: rate), 500, "more than a frame ahead")
-        XCTAssertEqual(DeckLinkSchedule.catchUp(frame: 500, start: start, streamNow: slot - 33_366_667, rate: rate), 500, "exactly a frame ahead")
-        XCTAssertGreaterThan(DeckLinkSchedule.catchUp(frame: 500, start: start, streamNow: slot - 20_000_000, rate: rate), 500, "less than a frame")
+        XCTAssertEqual(DeckLinkSchedule.catchUp(frame: 500, start: start, streamNow: slot - 20_000_000, rate: rate), 500,
+                       "under a frame ahead: the slot the previous frame is sent again into")
+        XCTAssertEqual(DeckLinkSchedule.catchUp(frame: 500, start: start, streamNow: slot - 16_683_334, rate: rate), 500, "half a frame ahead")
+        XCTAssertGreaterThan(DeckLinkSchedule.catchUp(frame: 500, start: start, streamNow: slot - 10_000_000, rate: rate), 500, "under half a frame")
     }
 
     func testCatchingUpAfterDaysStaysExact() {

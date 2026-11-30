@@ -50,6 +50,25 @@ final class CaptureCheckTests: XCTestCase {
         XCTAssertEqual(check.noSignal, 3)
     }
 
+    /// The 1080i runs of 2026-11-30: once the engine stopped, the card showed
+    /// its last two fields in turn, both woven from one tick each, until the
+    /// capture ended. Nothing from the first arrival of the run's highest tick
+    /// on is judged; a fault inside the run still is.
+    func testTheCardsAlternatingHeldFieldsAfterTheRunAreNotJudged() {
+        var readings = stride(from: UInt32(1), to: 61, by: 2).map { frame($0, field: $0 - 1) }   // the run: ticks 1 to 59
+        for _ in 0..<40 { readings += [frame(58, field: 58), frame(59, field: 59)] }
+        let check = run(i60, readings)
+        XCTAssertEqual(check.failures, [])
+        XCTAssertEqual(check.lastTick, 59)
+        var faulty = stride(from: UInt32(1), to: 31, by: 2).map { frame($0, field: $0 - 1) }
+        faulty += [frame(29, field: 29)]                                                          // a bad frame inside the run
+        faulty += stride(from: UInt32(31), to: 61, by: 2).map { frame($0, field: $0 - 1) }
+        faulty += [frame(58, field: 58), frame(59, field: 59)]
+        let inside = run(i60, faulty)
+        XCTAssertEqual(inside.fieldErrors, 1, "the bad frame inside the run counts, the tail doesn't")
+        XCTAssertEqual(inside.repeats, 1, "it carries tick 29 again")
+    }
+
     func testARepeatInsideTheRunFails() {
         let check = run(p60, (0..<10).map { frame($0) } + [frame(9)] + (10..<20).map { frame($0) })
         XCTAssertEqual(check.repeats, 1)

@@ -109,30 +109,62 @@ public struct CaptureExpectation: Equatable, Sendable {
 /// stamped frame once and in order, both fields from the same pair, nothing
 /// unstamped between the first stamp and the last, and each clap's click
 /// within one frame of its flash. Frames before the first stamp (the engine
-/// not yet running) and after the last (the engine stopped, the card holding
-/// its last frame) are not judged.
+/// not yet running) and from the first arrival of the run's highest tick on
+/// (the engine stopped, the card holding what it had: its last frame, or at
+/// 1080i its last two fields in turn, as the runs of 2026-11-30 showed) are
+/// not judged: a problem counts once a higher tick has followed it.
 public struct CaptureCheck: Sendable {
     public let expect: CaptureExpectation
+
+    /// Problems, counted and described.
+    struct Tally: Sendable {
+        var repeats: Int64 = 0
+        var skips: Int64 = 0
+        var missingFrames: Int64 = 0
+        var offStep: Int64 = 0
+        var backwards: Int64 = 0
+        var fieldErrors: Int64 = 0
+        var unstampedInside: Int64 = 0
+        var events: [String] = []
+
+        mutating func add(_ other: Tally) {
+            repeats += other.repeats
+            skips += other.skips
+            missingFrames += other.missingFrames
+            offStep += other.offStep
+            backwards += other.backwards
+            fieldErrors += other.fieldErrors
+            unstampedInside += other.unstampedInside
+            for line in other.events where events.count < 500 { events.append(line) }
+        }
+    }
 
     public private(set) var frames: Int64 = 0
     public private(set) var noSignal: Int64 = 0
     public private(set) var stamped: Int64 = 0
     public private(set) var firstTick: UInt32?
+    /// The highest tick captured: where the run ended.
     public private(set) var lastTick: UInt32?
-    public private(set) var repeats: Int64 = 0
-    public private(set) var skips: Int64 = 0
-    public private(set) var missingFrames: Int64 = 0
-    public private(set) var offStep: Int64 = 0
-    public private(set) var backwards: Int64 = 0
-    public private(set) var fieldErrors: Int64 = 0
-    public private(set) var unstampedInside: Int64 = 0
+    /// The problems inside the run, and those after its highest tick so far,
+    /// which count only if a higher one follows.
+    private var confirmed = Tally()
+    private var pending = Tally()
+    private var previousTick: UInt32?
+    public var repeats: Int64 { confirmed.repeats }
+    public var skips: Int64 { confirmed.skips }
+    public var missingFrames: Int64 { confirmed.missingFrames }
+    public var offStep: Int64 { confirmed.offStep }
+    public var backwards: Int64 { confirmed.backwards }
+    public var fieldErrors: Int64 { confirmed.fieldErrors }
+    public var unstampedInside: Int64 { confirmed.unstampedInside }
     /// Spec 4 §16, Colour — frames taken for the bars, those off by more than
     /// the tolerance, and the largest difference seen, in codes.
     public private(set) var barsFrames: Int64 = 0
     public private(set) var barsOff: Int64 = 0
     public private(set) var barsWorst = 0
     /// Each problem as a line, the first few hundred: when (the capture frame and the tick) and what.
-    public private(set) var events: [String] = []
+    public var events: [String] { confirmed.events + barsEvents }
+    private var barsEvents: [String] = []
 
     // Held until the next stamped frame says whether they were inside the run.
     private var pendingRepeats: Int64 = 0
@@ -149,9 +181,6 @@ public struct CaptureCheck: Sendable {
         self.expect = expect
     }
 
-    private mutating func note(_ line: String) {
-        if events.count < 500 { events.append(line) }
-    }
 
     public mutating func observe(_ reading: CaptureReading) {
         let index = frames
@@ -178,7 +207,7 @@ public struct CaptureCheck: Sendable {
             barsWorst = max(barsWorst, worst)
             if worst > BarsReading.tolerance {
                 barsOff += 1
-                note("frame \(index): the bars \(worst) codes off")
+                if barsEvents.count < 100 { barsEvents.append("frame \(index): the bars \(worst) codes off") }
             }
         }
         guard let first = reading.firstField, let second = reading.secondField else {
@@ -186,13 +215,25 @@ public struct CaptureCheck: Sendable {
             return
         }
         stamped += 1
+        var found = Tally()
         if Int64(Int32(bitPattern: second &- first)) != expect.fieldStep {
-            fieldErrors += 1
-            note("frame \(index): fields from ticks \(first) and \(second), want \(expect.fieldStep) apart")
+            found.fieldErrors += 1
+            found.events.append("frame \(index): fields from ticks \(first) and \(second), want \(expect.fieldStep) apart")
         }
-        guard let last = lastTick else {
+        defer {
+            // A frame past the highest tick so far confirms everything before it; any other waits for one.
+            if let highest = lastTick, Int32(bitPattern: second &- highest) <= 0 {
+                pending.add(found)
+            } else {
+                confirmed.add(pending)
+                confirmed.add(found)
+                pending = Tally()
+                lastTick = second
+            }
+        }
+        guard let last = previousTick else {
             firstTick = second
-            lastTick = second
+            previousTick = second
             return
         }
         let delta = Int64(Int32(bitPattern: second &- last))
@@ -200,31 +241,31 @@ public struct CaptureCheck: Sendable {
             pendingRepeats += 1
             return
         }
-        // A new tick: whatever was held was inside the run.
+        // A new tick: whatever was held was inside the run, as far as this frame goes.
         if pendingRepeats > 0 {
-            repeats += pendingRepeats
-            note("frame \(index): tick \(last) shown \(pendingRepeats + 1) times")
+            found.repeats += pendingRepeats
+            found.events.append("frame \(index): tick \(last) shown \(pendingRepeats + 1) times")
         }
         if pendingUnstamped > 0 {
-            unstampedInside += pendingUnstamped
-            note("frame \(index): \(pendingUnstamped) frames without a stamp before tick \(second)")
+            found.unstampedInside += pendingUnstamped
+            found.events.append("frame \(index): \(pendingUnstamped) frames without a stamp before tick \(second)")
         }
         pendingRepeats = 0
         pendingUnstamped = 0
         if delta < 0 {
-            backwards += 1
-            note("frame \(index): tick \(second) after \(last)")
+            found.backwards += 1
+            found.events.append("frame \(index): tick \(second) after \(last)")
         } else if delta != expect.tickStep {
             if delta % expect.tickStep == 0 {
-                skips += 1
-                missingFrames += delta / expect.tickStep - 1
-                note("frame \(index): tick \(second) after \(last), \(delta / expect.tickStep - 1) frames missing")
+                found.skips += 1
+                found.missingFrames += delta / expect.tickStep - 1
+                found.events.append("frame \(index): tick \(second) after \(last), \(delta / expect.tickStep - 1) frames missing")
             } else {
-                offStep += 1
-                note("frame \(index): tick \(second) after \(last), not a multiple of \(expect.tickStep)")
+                found.offStep += 1
+                found.events.append("frame \(index): tick \(second) after \(last), not a multiple of \(expect.tickStep)")
             }
         }
-        lastTick = second
+        previousTick = second
     }
 
     /// One clap: the click's offset from the start of its flash frame, in

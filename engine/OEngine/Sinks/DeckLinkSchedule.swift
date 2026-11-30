@@ -40,38 +40,48 @@ public enum DeckLinkStep: Equatable, Sendable {
 /// previous frame so the card never starves."
 ///
 /// Each frame the render thread publishes goes out once and in tick order.
-/// With three queued the sink waits. With two queued and the next frame still
-/// on the GPU (or not drawn yet) it waits too: the card has a frame of slack,
-/// and sending the previous frame again would show it twice and skip the new
-/// one, as the run of 2026-11-22 did six times in ten minutes. Only with one
-/// left does the previous frame go again.
+/// With three queued the sink waits. While the next empty slot is a frame or
+/// more away and the next frame is still on the GPU (or not drawn yet), it
+/// waits too: sending the previous frame again would show it twice and skip
+/// the new one, as the run of 2026-11-22 did six times in ten minutes. Only
+/// with under a frame left does the previous frame go again. Slack is counted
+/// in time, not frames queued: at a run's start the card holds one frame two
+/// frames ahead, which the count took for starving (the runs of 2026-11-30).
 public enum DeckLinkSchedule {
     /// Frames the sink keeps queued on the card: "two to three ahead".
     public static let depth = 3
-    /// Below this many queued, the previous frame goes again rather than wait.
+    /// Without a reading of the stream clock: below this many queued, the
+    /// previous frame goes again rather than wait.
     public static let floor = 2
 
-    /// The step for a card holding `buffered` frames, the last tick sent
-    /// (nil before the first), and the frames published since, in any order.
-    public static func next(buffered: Int, lastTick: Int64?, candidates: [DeckLinkCandidate]) -> DeckLinkStep {
+    /// The step for a card holding `buffered` frames, `slackNs` until the next
+    /// empty slot begins on its stream clock (nil without a reading), a frame
+    /// of `periodNs`, the last tick sent (nil before the first), and the frames
+    /// published since, in any order.
+    public static func next(buffered: Int, slackNs: Int64?, periodNs: Int64, lastTick: Int64?, candidates: [DeckLinkCandidate]) -> DeckLinkStep {
         if buffered >= depth { return .wait }
         let fresh = candidates.filter { candidate in lastTick.map { candidate.tick > $0 } ?? true }.sorted { $0.tick < $1.tick }
         // GPU work ends in the order it was sent, so an older frame not done while a newer one is has gone
         // (its GPU work failed, or the sink fell so far behind that its receipt was reused): the newer one goes.
         if let ready = fresh.first(where: { $0.state == .ready }) { return .schedule(tick: ready.tick) }
-        if buffered >= floor { return .wait }
+        if let slackNs {
+            if slackNs >= periodNs { return .wait }
+        } else if buffered >= floor {
+            return .wait
+        }
         return lastTick == nil ? .wait : .resend
     }
 
     /// Spec 4 §10 — a frame scheduled for a stream time already past is
     /// dropped or shown late by the card: the first slot number from `frame`
-    /// on whose stream time is at least a frame ahead of `streamNow`, moved to
-    /// two frames ahead when it wasn't. At the start of a run the first frame
+    /// on whose stream time is at least half a frame ahead of `streamNow`,
+    /// moved to two frames ahead when it wasn't. (Between half a frame and a
+    /// frame is the slot the previous frame is sent again into.) At the start of a run the first frame
     /// is drawn after playback has begun (fault 7 of the loopback runs: the
     /// card dropped or showed late the run's first seven frames).
     public static func catchUp(frame: Int64, start: Int64, streamNow: Int64, rate: FrameRate) -> Int64 {
         let period = DeckLinkSink.frameDuration(frame: 0, rate: rate)
-        guard DeckLinkSink.streamTime(start: start, frame: frame, rate: rate) < streamNow + period else { return frame }
+        guard DeckLinkSink.streamTime(start: start, frame: frame, rate: rate) < streamNow + period / 2 else { return frame }
         let target = streamNow + 2 * period
         // An estimate in floating point (days of nanoseconds times the rate overflow 64 bits), then exact steps.
         let perSecond = Double(max(1, rate.num)) / Double(max(1, rate.den))
