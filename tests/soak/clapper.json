@@ -1,0 +1,12 @@
+{
+  "app": "0.1.0",
+  "kind": "soakScenario",
+  "loop": true,
+  "loopMs": 4000,
+  "schema": 1,
+  "steps": [
+    { "atMs": 0, "cmd": "channel 2 clear" },
+    { "atMs": 0, "cmd": "list 1 cue 27" }
+  ],
+  "title": "Clapper: the spike's clapper cue (a cut, a flash at one second with its click) every four seconds, for the capture's A/V measure (Spec 4 §15)"
+}

@@ -149,6 +149,51 @@ final class RecoveryTests: XCTestCase {
         XCTAssertEqual(slow.rePresented, 0)
     }
 
+    /// Spec 4 §10 — "steps that tick by the master time between refreshes";
+    /// Spec 4 §2 — on a display not the master, drift "shows up as one repeated
+    /// or skipped frame every few minutes". Ten minutes of a confidence screen
+    /// at 60 Hz beside a card master 100 ppm slower: stepped on the screen's own
+    /// time (as before 2026-11-30) the latch creeps into the race with the
+    /// render thread and shows frames twice by the hundred, as the runs of
+    /// 2026-11-30 did in stretches; stepped on the master's timeline it slips
+    /// once as the clocks cross.
+    func test_aScreenBesideACardMasterSlipsOnceAsTheClocksCross() {
+        func run(onMasterTimeline: Bool) -> Int64 {
+            var state = DisplaySinkState()
+            state.phase = .running
+            let vsyncNs = 1_000_000_000.0 / 60
+            let tickNs = vsyncNs * (1 + 100e-6)
+            let firstTickNs = 3_000_000.0
+            func reference(_ tick: Int64) -> Double { firstTickNs + Double(tick) * tickNs }
+            var lastMasterTick: Double?
+            for vsync in 1...36_000 {
+                let now = Double(vsync) * vsyncNs
+                // A tick's frame is published a millisecond after its reference.
+                let newest = Int64(((now - 1_000_000 - firstTickNs) / tickNs).rounded(.down))
+                let elapsed: Double
+                if onMasterTimeline {
+                    let masterTick = DisplaySink.masterTick(atNs: Int64(now), newestTick: newest, newestReferenceNs: Int64(reference(newest)),
+                                                            masterRate: FrameRate(num: 60))
+                    elapsed = lastMasterTick.map { masterTick - $0 } ?? 1
+                    lastMasterTick = masterTick
+                } else {
+                    elapsed = 1   // the screen's own time between vsyncs, at the master's nominal rate
+                }
+                // Every second tick also draws the previews (30 a second), so frames finish 1.5 and 5.5 ms after their tick in turn.
+                _ = state.refresh(newestPublished: newest, elapsedTicks: elapsed) { reference($0) + ($0 % 2 == 0 ? 1_500_000 : 5_500_000) <= now }
+            }
+            return state.rePresented
+        }
+        XCTAssertGreaterThan(run(onMasterTimeline: false), 100, "on the screen's own time the latch drifts into the race")
+        // 100 ppm at 60 Hz: the clocks cross every 2.8 minutes, three or four times in ten.
+        XCTAssertLessThanOrEqual(run(onMasterTimeline: true), 4)
+    }
+
+    func test_theMasterTickIsReadFromAFramesReference() {
+        XCTAssertEqual(DisplaySink.masterTick(atNs: 1_010_000_000, newestTick: 600, newestReferenceNs: 1_000_000_000, masterRate: FrameRate(num: 60)),
+                       600.6, accuracy: 1e-9)
+    }
+
     /// Spec 4 §12 — before the first tick, build or present there is nothing to have missed.
     func test_watchdogIgnoresWhatHasNotStarted() {
         let tick: Int64 = 16_666_667

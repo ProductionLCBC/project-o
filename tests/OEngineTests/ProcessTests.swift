@@ -82,6 +82,18 @@ final class ProcessTests: XCTestCase {
         XCTAssertTrue(SpikeFixtures.items().contains { $0.path == "stills/bars.png" && $0.bars })
     }
 
+    /// Spec 4 §15 — "A/V sync within one frame on a clapper fixture": the
+    /// clapper scenario fires the spike list's clapper cue every four seconds.
+    func test_clapperScenarioParsesAndFiresTheClapper() throws {
+        let roots = try Self.roots()
+        let scenario = try SoakScenario.load(EngineFixtures.repoRoot.appendingPathComponent("tests/soak/clapper.json"))
+        let (commands, rejections) = scenario.parsed(options: ParseOptions(mediaIDs: roots.mediaIDs))
+        XCTAssertTrue(rejections.isEmpty, rejections.map { "\($0.step): \($0.rejection.message)" }.joined(separator: "\n"))
+        XCTAssertTrue(commands.contains { if case .listCue(1, 27, _) = $0 { return true } else { return false } })
+        XCTAssertEqual(roots.library.lists.first?.cues[26].label, "Clapper")
+        XCTAssertEqual(scenario.schedule(durationMs: 60_000).count, 30, "a clap every four seconds")
+    }
+
     /// Spec 4 §15 — the script through the headless engine over the fakes: one
     /// cycle of the six lists, no rejection, the confidence +1 slot right.
     func test_scenarioPlaysThroughTheHeadlessEngine() throws {
