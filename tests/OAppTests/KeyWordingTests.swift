@@ -83,6 +83,8 @@ final class CommandPlainNameTests: XCTestCase {
         (.channelTransport(channel: .number(1), mode: .play), "Play channel 1"),
         (.channelTransport(channel: .number(1), mode: .pause), "Pause channel 1"),
         (.channelTransport(channel: .number(1), mode: .stop), "Stop channel 1"),
+        (.channelSeek(channel: .number(2), ms: 90_000), "Channel 2 to 1:30"),
+        (.channelSeek(channel: .all, ms: 0), "Every channel to 0:00"),
         (.channelTransport(channel: .all, mode: .play), "Play every channel"),
         (.channelTransport(channel: .all, mode: .pause), "Pause every channel"),
         (.channelTransport(channel: .all, mode: .stop), "Stop every channel"),
@@ -130,8 +132,8 @@ final class CommandPlainNameTests: XCTestCase {
         for (command, sentence) in Self.table {
             XCTAssertEqual(KeyWording.plain(command), sentence, CommandText.print(command) ?? command.cmd)
         }
-        XCTAssertEqual(Self.table.count, 59)
-        XCTAssertEqual(Set(Self.table.map(\.1)).count, 59, "no two commands share a sentence")
+        XCTAssertEqual(Self.table.count, 61)
+        XCTAssertEqual(Set(Self.table.map(\.1)).count, 61, "no two commands share a sentence")
     }
 
     /// "It names `system clearall` "Clear all channels (popups stay)"".

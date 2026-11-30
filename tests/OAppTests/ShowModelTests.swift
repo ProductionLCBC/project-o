@@ -193,6 +193,31 @@ final class ShowModelTests: XCTestCase {
         XCTAssertEqual(rig.model.transport, TransportPanel.none)
     }
 
+    /// Spec 10 §7 as corrected 2026-11-30 — a seek sent: the head stands at the position sought, counting on while the
+    /// media plays, until the engine reports the channel after it; it doesn't fall back to the old position meanwhile.
+    func test_aSeekSentHoldsTheHeadThereUntilTheEngineReportsAfterIt() throws {
+        let rig = try Rig()
+        rig.model.selectOnly(1)
+        XCTAssertEqual(rig.model.transport, .one(channel: 1, positionMs: 0, durationMs: 2000, isPlaying: true, endBehavior: "loop"))
+        XCTAssertTrue(rig.model.send(Actions.seek(channel: 1, to: 1500)))
+        XCTAssertEqual(rig.commands, [["channel 1 seek 0:01.5"]])
+        XCTAssertEqual(rig.model.transport, .one(channel: 1, positionMs: 1500, durationMs: 2000, isPlaying: true, endBehavior: "loop"))
+        rig.clock.advance(by: 0.3)
+        XCTAssertEqual(rig.model.transport, .one(channel: 1, positionMs: 1800, durationMs: 2000, isPlaying: true, endBehavior: "loop"),
+                       "playing, it counts on from there")
+        rig.clock.advance(by: 0.4)
+        XCTAssertEqual(rig.model.transport, .one(channel: 1, positionMs: 200, durationMs: 2000, isPlaying: true, endBehavior: "loop"),
+                       "and goes round, a loop")
+        // The engine's report after the seek takes over.
+        var channel = try XCTUnwrap(try RecordedAPI.load("state").items("events")?.compactMap(\.objectValue)
+            .first { $0.text("topic") == "channels" && $0["channel"] == .number(1) })
+        var content = try XCTUnwrap(channel["content"]?.objectValue)
+        content["positionMs"] = .number(250)
+        channel["content"] = .object(content)
+        rig.store.apply(event: "channels", channel, now: rig.clock.now)
+        XCTAssertEqual(rig.model.transport, .one(channel: 1, positionMs: 250, durationMs: 2000, isPlaying: true, endBehavior: "loop"))
+    }
+
     func test_aResetMarkShowsForThreeSecondsAfterAFireEntersAnotherList() throws {
         let rig = try Rig()
         XCTAssertFalse(rig.model.showsReset)

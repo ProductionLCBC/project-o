@@ -71,6 +71,13 @@ public enum KeyWording {
             case .pause: return target(channel, .commandChannelPause, all: .commandChannelPauseAll)
             case .stop: return target(channel, .commandChannelStop, all: .commandChannelStopAll)
             }
+        case .channelSeek(let channel, let ms):
+            // Spec 2 §3 as corrected 2026-11-30 — a position in media, clock style.
+            let position = DurationText.text(ms: ms, style: .clock)
+            switch channel {
+            case .number(let number): return Strings.text(.commandChannelSeek, number, position)
+            case .all: return Strings.text(.commandChannelSeekAll, position)
+            }
         case .channelEndBehavior(.number(let channel), let mode):
             switch mode {
             case .loop: return Strings.text(.commandChannelEndLoop, channel)

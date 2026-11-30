@@ -24,7 +24,7 @@ final class CommandCatalogTests: XCTestCase {
         XCTAssertEqual(cue.last?.leaves.map(\.title), ["Clear All", "Preflight", "Snapshot", "Undo", "Redo"])
         let macro = CommandCatalog.groups(catalog: catalog, macro: 1)
         XCTAssertEqual(macro.map(\.title), ["Playback", "Channels", "Stacks and outputs", "Audio", "Macros", "Timers", "Popups", "System"])
-        XCTAssertEqual(macro[1].leaves.count, 12)
+        XCTAssertEqual(macro[1].leaves.count, 13, "the channel commands, Seek among them since 2026-11-30")
         // "one that would call the macro being edited again is marked Recursive and not offered".
         let macros = try XCTUnwrap(macro.first { $0.title == "Macros" })
         XCTAssertEqual(macros.leaves.map(\.refused), ["Recursive", nil], "macro 1 itself; Preshow doesn't call it")
@@ -58,6 +58,9 @@ final class CommandCatalogTests: XCTestCase {
         XCTAssertEqual(text(.itemSection, ["item": .int(2), "section": .text("Chorus")]), "item 2 section \"Chorus\"")
         XCTAssertEqual(text(.writeText, ["channel": .int(2), "body": .text("Welcome")]), "channel 2 write text \"Welcome\"")
         XCTAssertEqual(text(.transport, ["channel": .int(1), "mode": .text("pause")]), "channel 1 pause")
+        // Spec 2 §3 as corrected 2026-11-30 — `channel N seek DURATION`, so a key or a macro can send one (Start: 0:00).
+        XCTAssertEqual(text(.seek, ["channel": .int(1), "position": .int(90_000)]), "channel 1 seek 1:30")
+        XCTAssertNil(text(.seek, ["channel": .int(1)]), "a seek needs its position")
         XCTAssertEqual(text(.endBehavior, ["channel": .int(1), "mode": .text("hold")]), CommandText.print(.channelEndBehavior(channel: .number(1), mode: .hold)))
         XCTAssertEqual(text(.lock, ["channel": .int(1), "locked": .bool(true)]), CommandText.print(.channelLock(channel: .number(1), locked: true)))
         XCTAssertEqual(text(.grade, ["channel": .int(1), "ref": .int(1), "ms": .int(500)]), CommandText.print(.channelGrade(channel: .number(1), ref: 1, ms: 500)))

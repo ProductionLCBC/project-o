@@ -503,6 +503,9 @@ public enum OSCFeedbackDeriver {
                     default:
                         break
                     }
+                case .seek(let channel, _):
+                    // Spec 2 §6 — "Transport or content changes": a seek leaves a stopped clip paused (Spec 3 §4).
+                    if let content = state.channels[channel]?.content { out.append(OSCFeedback.channelState(channel, feedbackState(of: content))) }
                 case .stackSwitch(let output, _, let new, _):
                     out.append(OSCFeedback.outputStack(output, stack: new))
                 case .blackout(let stack, _, let new, _):

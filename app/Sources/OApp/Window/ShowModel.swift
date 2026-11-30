@@ -498,8 +498,18 @@ public final class ShowModel {
     }
 
     public var transport: TransportPanel {
-        TransportPanel.make(selection: selection.channels, channels: store.channels, elapsedMs: elapsedMs)
+        let panel = TransportPanel.make(selection: selection.channels, channels: store.channels, elapsedMs: elapsedMs)
+        // Spec 10 §7 as corrected 2026-11-30 — a seek sent holds the head at the position sought, counting on while the
+        // media plays, until the engine reports the channel after it, so it doesn't fall back meanwhile.
+        guard case .one(let channel, _, let duration, let playing, let end) = panel, let seek = sought[channel],
+              (store.channelAt[channel] ?? 0) <= seek.at else { return panel }
+        var position = seek.ms + (playing ? Int(((clock.now - seek.at) * 1000).rounded()) : 0)
+        position = end == "loop" && duration > 0 ? position % duration : min(position, duration)
+        return .one(channel: channel, positionMs: position, durationMs: duration, isPlaying: playing, endBehavior: end)
     }
+
+    /// The seeks sent, by channel, with when on the app's clock (Spec 10 §7 as corrected 2026-11-30).
+    private var sought: [Int: (ms: Int, at: TimeInterval)] = [:]
 
     public var clearsTiles: [ClearsTile] {
         let catalog = store.catalog
@@ -540,6 +550,7 @@ public final class ShowModel {
     public func send(_ sending: Sending) -> Bool {
         guard store.cannotSend == nil, let transmit, let request = sending.request else { return false }
         let commands = sending.commands
+        for case .channelSeek(.number(let channel), let ms) in commands { sought[channel] = (ms, clock.now) }
         transmit(request) { [weak self] reply in
             guard let self, case .result(let outcome)? = reply, commands.count == 1, let command = commands.first else { return }
             self.explain(command, outcome.kind)
