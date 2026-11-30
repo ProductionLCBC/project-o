@@ -22,7 +22,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 4 | Engine spike (`engine/`): headless OEngine over OSC, two channels, two stacks, three hours clean | `specs/4-render-pipeline.md` §15 | merged | Adam's `approved` on 2026-10-31; `area/spike` merged (e735052); the soak fixes (2074bd6) and the §13 memory breakdown (87011b2) merged on his `approved`. Every display-side criterion of §15 held at the soak of 2026-11-02; the DeckLink criteria wait for the bench run with a card, which Adam has deferred to a window he sets aside. The display-only soak of 2026-11-16, the first of everything merged since, holds the display, GPU, audio and watchdog lines and fails late text and the two memory lines, both fixed on `main` since Area 14. |
 | 5 | Render pipeline, the rest: 1080i weave, text cache, thumbnails, multiviewer, measurement | `specs/4-render-pipeline.md` | merged | Adam's `approved` on 2026-11-03 with every recommendation taken; Spec 4 §2, §10, §13, Spec 2 §6 and Spec 1 §5 corrected (e8e1e3f); `area/render` merged into `main` with `--no-ff` (5b3f6ed), branch and worktree removed, task `shipped`. The weave's capture-rig check (§16) joins the bench run. |
 | 6 | Stacks and presets: slots, boxes, text styles, resolution order, blackout and mute, offset +1 | `specs/6-presets-and-text.md` | merged | Adam's `approved` on 2026-11-11 as built, with every reading in the brief and its recommended answers; the Spec 3 §6 correction and ADR 0008's acceptance on the branch (85b4e88), `area/presets` merged into `main` with `--no-ff` (af3c948), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Spec 1 §2's `weight` went into Area 11's block. |
-| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | in progress | In progress on `area/sinks` since 2026-11-22, as bench verification and fixes (Adam's answer of 2026-11-04). That day a DeckLink SDI 4K went into the bench Mac with its SDI output cabled to its input, and a loopback test passed in every mode tried; its block in `docs/build-order.md` was written from that test and Adam said go the same day, taking every recommendation. Paused on 2026-11-22 while Adam moved the card's chassis; resumed on 2026-11-30 with the card reconnected. **At its stop for review since 2026-11-30** (a1b2e29; Now): faults 5 to 7, the display's latch beside a card master and the embedded audio's clock fixed with tests, the bars and clapper checks added, and the final runs on the loop clean for SDI frame accuracy, the bars and A/V at 1080p60, 1080i60 and 2160p30. On the branch (fb607d1, pushed): three of the loopback's faults fixed with tests, the frame stamp, `oengine capture`, the bench machine root and `soak.sh --capture`. The first ten-minute run with capture, at 1080p60, passed A/V and failed frame accuracy, and found a fifth and a sixth fault in the engine, not yet fixed. The sinks, the encode pass and the switch and blackout mixes are on `main` since Area 4, the weave since Area 5, the embedded audio feed since Area 16. Areas 17 and 18, merged on 2026-11-29, touched the engine process and the control loop beside the same files, additively, so `area/sinks` rebases on `main` when it resumes. |
+| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | in progress | In progress on `area/sinks` since 2026-11-22, as bench verification and fixes (Adam's answer of 2026-11-04). That day a DeckLink SDI 4K went into the bench Mac with its SDI output cabled to its input, and a loopback test passed in every mode tried; its block in `docs/build-order.md` was written from that test and Adam said go the same day, taking every recommendation. Paused on 2026-11-22 while Adam moved the card's chassis; resumed on 2026-11-30 with the card reconnected. **At its stop for review since 2026-11-30** (a1b2e29; Now): faults 5 to 7, the display's latch beside a card master and the embedded audio's clock fixed with tests, the bars and clapper checks added, and the final runs on the loop clean for SDI frame accuracy, the bars and A/V at 1080p60, 1080i60 and 2160p30. On the branch since fb607d1: three of the loopback's faults fixed with tests, the frame stamp, `oengine capture`, the bench machine root and `soak.sh --capture`; the first ten-minute run with capture found the fifth and sixth faults, fixed since. The sinks, the encode pass and the switch and blackout mixes are on `main` since Area 4, the weave since Area 5, the embedded audio feed since Area 16. Adam's try of 2026-11-30, on the app built from the branch with the card at 2160p30 as the master, found his second screen repeating about one refresh in four for minutes (Decisions); traced next on the branch, which rebases on `main` once the decoder fix (Now) is merged. |
 | 8 | Media pool: hash IDs, index, import by copy, poster frames, missing state | `specs/8-media-pool.md` | merged | Adam's `approved` on 2026-11-14 as built, with every reading in the brief and its recommended answers, and no spec correction proposed; `area/media` merged into `main` with `--no-ff` (2c1b3d6), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 9 | Cues, lists and playlists: write/clear/hold, Go and Time triggers, sections, linked items, live pointer, next | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief and its recommended answers; `area/playlists` merged into `main` with `--no-ff` (af2209e), with its Spec 1 §4, §5 and Spec 5 §2, §4 corrections (e538f2b); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. The gaps it named are accepted: a folder operation that fails on disk is only logged, and Area 12 takes the kept copies when it restores the last state. |
 | 10 | Text editor: whole-list text document with cue breaks | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, given once pasted cues were named by their text (G-53), with the brief's recommended answers (its readings as built, Find in the text editor waiting for v1.5, G-54); every spec correction (G-46 to G-54, with Spec 10 §4 and §8) went on the branch before its code; `area/text` merged into `main` with `--no-ff` (6a47cc8), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -40,49 +40,72 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
+**A decoder fix is in review since 2026-11-30**, on `fix/decode-order` (6662c8a, branched
+from `main` and pushed; `swift test` green, CI green), from Adam's try that morning: a
+video on his second screen looked jumpy and low in frame rate, with no drops counted. The
+cause has been on `main` since Area 4: the decoder hands frames on in the order the file
+stores them, and the frame queue's pick (Spec 4 §6) took them as presentation order, so a
+file with B-frames got a new frame on about one tick in four, at uneven gaps. His message
+video (HEVC, 59.94 fps) and his H.264 backgrounds all have B-frames; the spike fixtures
+have none, so no soak or capture run saw it. Fixed with tests: frames put back in
+presentation order on the decode thread, by the samples' decode times and the file's lead
+read from its sample table; the out point waits for the B-frames before it; the demuxer's
+times on the file's timeline, after its edit list (every file with one lost its last frames
+at each loop's end); the reader's empty edit marker no longer sent to the decoder (the
+decode errors every clip counted). His three files through the decoder now: a new frame on
+every tick their rates allow, at even gaps. A try-out app built from the branch is in its
+worktree's `.build/xcode`. Nothing of it is on `main` until his `approved`.
+
 **Area 7, output sinks, is at its stop for review since 2026-11-30**, on `area/sinks`
-(a1b2e29, rebased on `main` and pushed; `swift test` green but for one fixture-order failure fixed in that commit), the card reconnected and the session resumed that
-night. Fixed on the branch, each with tests: the sink sent the previous frame again while
-the card still held two, and skipped the next (fault 5; now each frame once, in order, and
-again only with under a frame of slack, counted in time); the card's clock gave the
-engine's ticks its own time, so the watchdog read the Mac's uptime as a stall (fault 6;
-the card paces the ticks, with Mac time as their reference); the run's first frames went
-to slots already past (fault 7); the confidence screen, stepped on its own vsync beside a
-card master, drifted into showing every second frame twice for minutes (now stepped on the
+(a1b2e29, rebased on `main` and pushed; `swift test` green but for one fixture-order
+failure fixed in that commit), the card reconnected and the session resumed that night.
+Fixed on the branch, each with tests: the sink sent the previous frame again while the card
+still held two, and skipped the next (fault 5; now each frame once, in order, and again
+only with under a frame of slack, counted in time); the card's clock gave the engine's
+ticks its own time, so the watchdog read the Mac's uptime as a stall (fault 6; the card
+paces the ticks, with Mac time as their reference); the run's first frames went to slots
+already past (fault 7); the confidence screen, stepped on its own vsync beside a card
+master, drifted into showing every second frame twice for minutes (now stepped on the
 master's timeline, as Spec 4 §10 says); the embedded audio timed on the card's hardware
 clock with a fixed three-frame lead (now its stream clock, leading by the picture's
 measured latency); and the black box follows sinks an edit adds or remakes (Adam's answer
-of 2026-11-29). The capture check gained the bars still (Spec 4 §16, Colour) and a
-clapper scenario of 45 claps. The final runs on the loop, with ScreenConnect quiet: SDI
-frame accuracy clean at 1080p60, 1080i60 (every woven frame's fields in order) and
-2160p30, nothing dropped or late on the card, no watchdog event; the bars exact (0 codes
-off) at all three; A/V within a frame at all three (−6 to +11 ms at 1080p60, −23 to +11
-at 1080i60, −7 to +17 at 2160p30). Still open: 2160p30 over the GPU budget on this iMac,
-as on `main`; display re-presents at this card's drift (about one per 2.3 minutes, above
-Spec 4 §13's "about one per five minutes"); and three one-off events named in the stop's
-report. Records in the worktree's `.build/bench/`. The three-hour run with capture waits
-for a window Adam sets, with the Mac to itself.
+of 2026-11-29). The capture check gained the bars still (Spec 4 §16, Colour) and a clapper
+scenario of 45 claps. The final runs on the loop, with ScreenConnect quiet: SDI frame
+accuracy clean at 1080p60, 1080i60 (every woven frame's fields in order) and 2160p30,
+nothing dropped or late on the card, no watchdog event; the bars exact (0 codes off) at all
+three; A/V within a frame at all three (−6 to +11 ms at 1080p60, −23 to +11 at 1080i60, −7
+to +17 at 2160p30). Still open: 2160p30 over the GPU budget on this iMac, as on `main`;
+display re-presents at this card's drift (about one per 2.3 minutes, above Spec 4 §13's
+"about one per five minutes"); three one-off events named in the stop's report; and, from
+Adam's try of 2026-11-30, his second screen repeating about one refresh in four beside the
+card at 2160p30 (Decisions). Records in the worktree's `.build/bench/`. The three-hour run
+with capture waits for a window Adam sets, with the Mac to itself.
 
-**Area 18, the operator lock, shipped on 2026-11-29** (f83da7b, on `main` and pushed), on
-Adam's `approved`, given after he tried the lock by hand in the try-out app built from the
-branch. `main` now has the lock whole: the passcode as a salted PBKDF2 hash with its
-attempt count in the login keychain, behind one keeper that also holds the API token; the
-`passcode`, `unlock`, `resetPasscode`, `token` and `newToken` requests, with the lockout
-after five wrong passcodes holding across a restart; the lock edit refused with
-`noPasscode` or `keychain` and kept off the undo stack; the administrator's reset through
-Authorization Services; `machine.json` watched so a hand edit can't unlock; Area 17's edit
-checks run in the engine at last; and in the app Lock Station and Unlock Station… (⌃⌘L),
-the unlock and passcode sheets, the lock tag, the Roles and lock page, the token's row,
-and Settings' edits disabled under the lock while its other actions keep working. His
-try-out app is rebuilt from `main`. Every other v1 area is merged.
+Every other v1 area is merged, Area 18 the last on 2026-11-29 (f83da7b). His try of
+2026-11-30 ran the app built from the `area/sinks` worktree.
 
 ## Needs Adam
 
 ### Briefs waiting for approval
 
-None. Area 18's was answered with `approved` on 2026-11-29.
+- **The decoder fix** (`fix/decode-order`, 6662c8a; the brief is the final message of the
+  session of 2026-11-30). It asks for `approved` to merge the branch into `main` with
+  `--no-ff`, with its readings (below) as built, and no spec correction. Recommended:
+  approve, after a try of the app built from the branch on his message video if he wants
+  to see it first. `area/sinks` then rebases on `main`.
 
 ### Decisions
+
+- **Output 2 repeating beside a card master** (Adam's try of 2026-11-30). With output 1 on
+  the card at 2160p30, the card is the master clock, and his second screen (output 2,
+  1080p60) re-presented about one refresh in four for minutes from the moment the message
+  video went up, each repeat followed by a jump of two ticks and standing in for a tick the
+  card's output is due on; until then it had shown every tick. The black box rules out the
+  ticks' GPU time and wobble in the card clock's tick stamps; the likelier cause is that
+  tick's frame not finished on the GPU at the refresh that wants it, the card's 4K work
+  queued before it, which needs the frames' completion times to show. His choice: traced
+  right after the decoder fix, on `area/sinks` as part of Area 7's review, tests first.
+  Until then, removing output 1 and relaunching makes the screen the master.
 
 - **The soak Area 17 owes.** It touched the frame path (the encode pass, the sinks, the
   frame plan), so the definition of done wants a green soak; Adam delayed it to a graphics
@@ -151,7 +174,8 @@ None. Area 18's was answered with `approved` on 2026-11-29.
   it holds the engine's Mach channel with a client of its own for the whole run, so the
   previews and the channel pictures are in the GPU time it judges, and fails the run when
   that client was sent nothing; and it reads the login keychain and opens the LAN listener
-  unless `--no-lan` is given.
+  unless `--no-lan` is given. The spike fixtures have no B-frames, so the bench run does
+  not exercise the decoder fix; the real-file check does (Housekeeping).
 
 ### The attended run
 
@@ -209,7 +233,9 @@ None. Area 18's was answered with `approved` on 2026-11-29.
   main checkout's `.build/area-api-scratch/` (`onscreen-audio.sh`, `onscreen-relaunch.sh`,
   `onscreen-released.sh`, `onscreen-soak-smoke.sh`); Area 17's are in the main
   checkout's `.build/area-settings-scratch/`, and Area 18's renders in its
-  `.build/area-lock-scratch/renders/`.
+  `.build/area-lock-scratch/renders/`. Adam's try of 2026-11-30 logged watchdog events of
+  that kind on both outputs (an output presenting nothing for 42 to 48 ms, no recovery),
+  with the card at 2160p30 over the GPU budget.
 - **GPU time on the dev Mac while it is in use.** On the evening of 2026-11-16 every
   on-screen run read a GPU time several times that morning's on the same scenario, near a
   whole tick at its worst, and so did runs with no window on a screen (`--released`). The
@@ -248,7 +274,9 @@ None. Area 18's was answered with `approved` on 2026-11-29.
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
   rebuilt after each merge (Area 18's on 2026-11-29); its engine reads and writes the
   real login keychain. A debug engine misses frames under his 1080p backgrounds, so the
-  app carries the release engine and no performance reading is taken from a debug one.
+  app carries the release engine and no performance reading is taken from a debug one. On
+  2026-11-30 he ran the one built in the `area/sinks` worktree's `.build/xcode`; one built
+  from `fix/decode-order` is in that worktree's `.build/xcode`.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -266,6 +294,13 @@ None. Area 18's was answered with `approved` on 2026-11-29.
   login keychain, through the engine's store and its keeper; it passed on the dev Mac on
   2026-11-29 at Adam's go, leaving nothing behind, and ordinary runs skip it. Worth
   rerunning by hand after a macOS update.
+- **The real-file playback check** (on `fix/decode-order`).
+  `O_PLAYBACK_FILE=<path> swift test --filter VideoSourceTests/test_aRealFilePlaysEveryFrame`
+  plays a file through the decoder for twenty seconds of a 60 Hz tick and fails a repeat
+  the file's rate doesn't explain, a frame out of order, a skipped frame or a decode error;
+  licensed media stays out of the repository. It passed on 2026-11-30 for Adam's message
+  video and two of his backgrounds, read from `~/Project O`. Worth running on a new kind of
+  file before a service.
 - **A bug outside Area 9:** `OEngineCommandLine.drive` passes `--library` where the machine
   root goes. To fix in a tooling session, as Adam's answer to the Area 9 brief took.
 - **DM Sans on the dev and bench Mac.** It is installed there, as a variable font and as
@@ -276,7 +311,7 @@ None. Area 18's was answered with `approved` on 2026-11-29.
   whose area has a block holds the common preamble and that block verbatim, with its
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
   2026-11-28 and Areas 17 and 18 since 2026-11-29, each with its merge commit linked;
-  Area 7's is `in progress`.
+  Area 7's is `in progress`. The decoder fix is not an area and has no task.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
@@ -286,13 +321,15 @@ None. Area 18's was answered with `approved` on 2026-11-29.
 - **The bench Mac is the only place the hardware tests run.** Since 962dd4b the hosted test
   step sets `O_HOSTED_RUNNER`, which makes the Metal and codec tests skip there with a
   visible message, because the runner's virtual GPU or VideoToolbox stalled some runs in a
-  kernel call nothing could kill. Area 8's real-frame poster tests skip there too. Area
-  19's Mach, socket and loopback WebSocket tests do run there; the runner is slower than the
-  dev Mac, and tests of Area 19 that leaned on timing failed there until they were made to
-  wait on what they were waiting for. A self-hosted runner on the bench Mac, without the
-  variable, is what should run the goldens, the decode tests and the soak; until it exists,
-  `swift test` on the bench by hand is the proof, as CLAUDE.md says. GitHub's macOS runner
-  queue cancels a job after fifteen minutes of waiting when several pushes land together;
+  kernel call nothing could kill. Area 8's real-frame poster tests skip there too, and so
+  do the decoder fix's playback tests; its frame-order tests need no decoder and run
+  there. Area 19's Mach, socket and loopback WebSocket tests do run there; the runner is
+  slower than the dev Mac, and tests of Area 19 that leaned on timing failed there until
+  they were made to wait on what they were waiting for. A self-hosted runner on the bench
+  Mac, without the variable, is what should run the goldens, the decode tests and the
+  soak; until it exists, `swift test` on the bench by hand is the proof, as CLAUDE.md says.
+  GitHub's macOS runner queue cancels a job after fifteen minutes of waiting when several
+  pushes land together, as it did to the decoder fix's first run on 2026-11-30;
   `gh run rerun <id> --failed` is the remedy.
 - **GitHub Actions billing** no longer blocks CI: on the public repository standard hosted
   runners are free. The ProductionLCBC account's payment problem (Settings, Billing and
@@ -300,26 +337,34 @@ None. Area 18's was answered with `approved` on 2026-11-29.
 - **Tests that skip.** `EmbeddedAudioFeedTests`' unavailable-sink test skips wherever
   `vendor/DeckLinkSDK` is present ("a card may be present"), as in the main checkout and in
   a worktree with the SDK linked in; `MediaTrashTests`' real-Trash test skips everywhere
-  unless `O_REAL_TRASH=1`, and `KeychainTests`' bench test unless `O_REAL_KEYCHAIN=1`.
+  unless `O_REAL_TRASH=1`, `KeychainTests`' bench test unless `O_REAL_KEYCHAIN=1`, and, on
+  `fix/decode-order`, `VideoSourceTests`' real-file check unless `O_PLAYBACK_FILE` names a
+  file.
 
 ### Spec interpretations made so far
 
-None wait for Adam. Area 18's were answered with its `approved` on 2026-11-29; they are
-below. Its plan's readings and decisions, answered in his form of 2026-11-29, are in Spec
-10's text (9db1ec4); his answers at its first stop (an administrator's authorization good
-for one reset; a `machine.json` that doesn't read or goes while the station is locked
-written back; a garbled or later version's passcode item read as unreadable) are built.
-Area 17's, approved on 2026-11-29, are on this page as it stood at f7c087a, and its
-answers in the specs' text (0a4456d, f9b264d, 795f591). Area 10's, approved on 2026-11-28,
-are on this page as it stood at 0576844, and its answers in Spec 11 §14 (G-46 to G-54);
-Area 14's at 2f926fb, and Area 13's at 6fb5205. Earlier areas' readings were approved with
-their briefs and are in the specs' text, the briefs, or this page as it stood before: Area
-19's at 8a82ec6, Area 12's at f60a952, Area 8's at a8e741b, Area 11's at 4096ede, Area 6's
-at a77bf69, Area 9's at f4b43ac, Area 15's on 2026-11-10, Area 16's on 2026-11-04, Area 5's
+The decoder fix's wait for Adam with its brief (2026-11-30); they are the first rows below.
+Area 18's were answered with its `approved` on 2026-11-29; they follow. Its plan's readings
+and decisions, answered in his form of 2026-11-29, are in Spec 10's text (9db1ec4); his
+answers at its first stop (an administrator's authorization good for one reset; a
+`machine.json` that doesn't read or goes while the station is locked written back; a
+garbled or later version's passcode item read as unreadable) are built. Area 17's,
+approved on 2026-11-29, are on this page as it stood at f7c087a, and its answers in the
+specs' text (0a4456d, f9b264d, 795f591). Area 10's, approved on 2026-11-28, are on this
+page as it stood at 0576844, and its answers in Spec 11 §14 (G-46 to G-54); Area 14's at
+2f926fb, and Area 13's at 6fb5205. Earlier areas' readings were approved with their briefs
+and are in the specs' text, the briefs, or this page as it stood before: Area 19's at
+8a82ec6, Area 12's at f60a952, Area 8's at a8e741b, Area 11's at 4096ede, Area 6's at
+a77bf69, Area 9's at f4b43ac, Area 15's on 2026-11-10, Area 16's on 2026-11-04, Area 5's
 on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 4 §6, the frame queue: "takes the newest frame at or before the instance's media time" | The decoder hands frames on in the order the file stores them, which with B-frames isn't presentation order; where they are put back in order | On the decode thread, before the queue, so the queue and its pick stay as they were: the newest by presentation time is then the newest pushed (decoder fix, waiting) | A queue whose pick searches every frame by time, which breaks the ring's release of older frames |
+| Spec 4 §6, the frame queue, with B-frames | When a decoded frame may go on to the queue | Once nothing still to be read can be shown before it: the samples' decode times less the file's lead (the most a sample is shown before its decode time), read from the file's sample table when the reader opens, the largest seen so far where the table can't be read; no more than sixteen held; a frame earlier than one already sent is dropped, counted and logged once (Spec 4 §12) (decoder fix, waiting) | A fixed reorder depth read from the codec's parameter sets, which needs a bitstream parser; VideoToolbox's own temporal processing, which didn't reorder on this Mac |
+| Spec 4 §6, Trims, Loops and End of media | In and out points on which times, for a file with an edit list | The file's timeline after its edit list, as the decoder stamps its frames and as the asset's duration counts; the reader's empty edit marker skipped, not decoded (decoder fix, waiting) | The media's own times, as the demuxer gave them, which ended each pass early by the edit's offset |
+| Spec 4 §6, Loops: "switches readers on the exact frame" | Where the reader stops when a frame shown after the out point is stored before B-frames shown before it | Once nothing still to be read is shown before the out point; a sample shown after it but stored earlier is decoded, as the B-frames need it, and its own frame dropped (decoder fix, waiting) | At the first sample shown at or after the out point, which loses the B-frames before it |
+| Spec 4 §5, the decoder pool of eight | Where the frames held for reordering come from | The decoder's pool, inside its headroom: at most three held for Adam's files and the test clips, and the pool figure the metrics report left as it was (decoder fix, waiting) | A larger pool figure for files that need reordering |
 | Spec 10 §12, "a salted hash (PBKDF2)" | The hash's parameters and the item's form | PBKDF2 with HMAC-SHA256 through the system's CommonCrypto (no package, no ADR, as CryptoKit needed none); a 16-byte random salt; 600,000 iterations for a new hash, the count kept in the item so any count checks; the passcode in its NFC form, so the same letters typed two ways match; the item JSON with sorted keys under `passcode.<machine uuid>` (Area 18, approved 2026-11-29) | Another count or function; a binary item |
 | Spec 10 §2 and §12, reading the two items | In what order, and on what thread | One serial Keychain thread for both items, the passcode first, then the token; every write after on the same thread, in order; the LAN listener takes its token from there (Area 18, approved 2026-11-29) | Each item read on a thread of its own, as Area 19 read the token |
 | Spec 10 §12, "Each request but `token` writes a note" | An `unlock` with the right passcode while the station isn't locked | Answered `ok`, with no note and no event, since nothing changed (Area 18, approved 2026-11-29) | An `unlocked` note anyway |
@@ -337,16 +382,21 @@ on 2026-11-03, and Area 4's in 7032182.
 
 ### Spec corrections proposed
 
-None. Area 18's corrections were each made before the code they govern, on Adam's word:
-Spec 4 §15 and Spec 10 §16, the gate lifted (2081a74); Spec 10 §3, §11 and §12, on its
-answers to the plan (9db1ec4).
+None. The decoder fix follows Spec 4 §6 as written: "the newest frame at or before the
+instance's media time" is what the old code broke. Area 18's corrections were each made
+before the code they govern, on Adam's word: Spec 4 §15 and Spec 10 §16, the gate lifted
+(2081a74); Spec 10 §3, §11 and §12, on its answers to the plan (9db1ec4).
 
 ## Next
 
+**The decoder fix** waits for Adam's answer to its brief; on `approved` it merges into
+`main` with `--no-ff` from this session, and his try-out app is rebuilt from `main`.
+
 **Area 7 — Output sinks** (branch `area/sinks`) is the one v1 area not yet merged. It is
-paused there since 2026-11-22 while Adam moves the card's chassis, and resumes in its own
-session when he has reconnected it, rebasing on `main` first. It runs from the common
-preamble in `docs/build-order.md` and its own block there, verbatim:
+at its stop for review since 2026-11-30; its next work, on Adam's choice of that day, is
+tracing his second screen's repeats beside the card, tests first, after rebasing on `main`
+once the decoder fix is merged. It runs from the common preamble in `docs/build-order.md`
+and its own block there, verbatim:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
