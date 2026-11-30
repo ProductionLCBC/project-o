@@ -95,6 +95,9 @@ public enum Command: Codable, Equatable, Sendable {
     case channelGrade(channel: Target, ref: Int, ms: Int?)
     case channelGain(channel: Target, db: Double)
     case channelTransport(channel: Target, mode: TransportMode)
+    /// Spec 2 §3 as corrected 2026-11-30 — `channel N seek DURATION` (`channel.seek`): the playhead to a position in
+    /// ms past the in-point.
+    case channelSeek(channel: Target, ms: Int)
     case channelEndBehavior(channel: Target, mode: EndBehavior)
     case channelLock(channel: Target, locked: Bool)
     case channelFreeze(channel: Target, state: SwitchState)
@@ -163,6 +166,7 @@ public enum Command: Codable, Equatable, Sendable {
         case .channelGrade: return "channel.grade"
         case .channelGain: return "channel.gain"
         case .channelTransport: return "channel.transport"
+        case .channelSeek: return "channel.seek"
         case .channelEndBehavior: return "channel.endBehavior"
         case .channelLock: return "channel.lock"
         case .channelFreeze: return "channel.freeze"
@@ -208,7 +212,7 @@ public enum Command: Codable, Equatable, Sendable {
     /// input, never printed (Area 1 brief, deviation 2).
     public static let knownNames: Set<String> = Set<String>([
         "channel.write", "channel.clear", "channel.reset", "channel.transition", "channel.audioTransition", "channel.grade",
-        "channel.gain", "channel.transport", "channel.endBehavior", "channel.lock", "channel.freeze", "channel.track",
+        "channel.gain", "channel.transport", "channel.seek", "channel.endBehavior", "channel.lock", "channel.freeze", "channel.track",
         "channel.build", "output.stack", "stack.blackout", "stack.mute", "playlist.next", "playlist.previous",
         "playlist.cue", "playlist.goto", "playlist.section", "list.goto", "playlist.load", "playlist.disarm", "timer.set", "timer.start",
         "timer.pause", "timer.reset", "popup.set", "popup.clear", "audio.mute", "macro.run", "history.undo",
@@ -326,6 +330,8 @@ public enum Command: Codable, Equatable, Sendable {
         case "channel.transport":
             self = .channelTransport(channel: try target("channel"),
                                      mode: try c.decode(TransportMode.self, forKey: Key("mode")))
+        case "channel.seek":
+            self = .channelSeek(channel: try target("channel"), ms: try int("ms"))
         case "channel.endBehavior":
             self = .channelEndBehavior(channel: try target("channel"),
                                        mode: try c.decode(EndBehavior.self, forKey: Key("mode")))
@@ -421,6 +427,9 @@ public enum Command: Codable, Equatable, Sendable {
         case .channelTransport(let ch, let mode):
             try c.encode(ch, forKey: Key("channel"))
             try c.encode(mode, forKey: Key("mode"))
+        case .channelSeek(let ch, let ms):
+            try c.encode(ch, forKey: Key("channel"))
+            try c.encode(ms, forKey: Key("ms"))
         case .channelEndBehavior(let ch, let mode):
             try c.encode(ch, forKey: Key("channel"))
             try c.encode(mode, forKey: Key("mode"))
@@ -502,7 +511,8 @@ public enum Command: Codable, Equatable, Sendable {
         switch self {
         case .channelWrite(let w): return w.channel
         case .channelClear(let ch), .channelReset(let ch), .channelTransition(let ch, _, _), .channelAudioTransition(let ch, _, _),
-             .channelGrade(let ch, _, _), .channelGain(let ch, _), .channelTransport(let ch, _), .channelEndBehavior(let ch, _),
+             .channelGrade(let ch, _, _), .channelGain(let ch, _), .channelTransport(let ch, _), .channelSeek(let ch, _),
+             .channelEndBehavior(let ch, _),
              .channelLock(let ch, _), .channelFreeze(let ch, _), .channelTrack(let ch, _), .channelBuild(let ch, _):
             return ch
         default: return nil
@@ -557,6 +567,7 @@ public enum Command: Codable, Equatable, Sendable {
             return .channelGrade(channel: target(.channel, ch), ref: transform(.grade, ref), ms: ms)
         case .channelGain(let ch, let db): return .channelGain(channel: target(.channel, ch), db: db)
         case .channelTransport(let ch, let mode): return .channelTransport(channel: target(.channel, ch), mode: mode)
+        case .channelSeek(let ch, let ms): return .channelSeek(channel: target(.channel, ch), ms: ms)
         case .channelEndBehavior(let ch, let mode): return .channelEndBehavior(channel: target(.channel, ch), mode: mode)
         case .channelLock(let ch, let locked): return .channelLock(channel: target(.channel, ch), locked: locked)
         case .channelFreeze(let ch, let state): return .channelFreeze(channel: target(.channel, ch), state: state)

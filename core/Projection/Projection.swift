@@ -114,6 +114,8 @@ struct Fold {
             }
         case .channelTransport(let target, let mode):
             forEachChannel(target, command) { fold, n in fold.transport(n, mode, command: command) }
+        case .channelSeek(let target, let ms):
+            forEachChannel(target, command) { fold, n in fold.seek(n, ms: ms) }
         case .channelEndBehavior(let target, let mode):
             forEachChannel(target, command) { fold, n in fold.endBehavior(n, mode, command: command) }
         case .channelLock(let target, let locked):

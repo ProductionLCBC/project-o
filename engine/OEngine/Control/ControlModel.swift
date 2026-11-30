@@ -70,9 +70,28 @@ public struct MediaRuntime: Sendable {
     /// Spec 8 §6 (plan) — the write landed while its item's files were moving
     /// for a delete: "its file opens only when the park ends".
     public var parkedOpen = false
+    /// Spec 4 §6 as corrected 2026-11-30, Seeking — where the source's first pass starts, its media clock anchored
+    /// there at its first frame; nil is the in-point.
+    public var startMs: Double?
+    /// Spec 4 §6 as corrected 2026-11-30, Seeking — a seek waiting for its reader's first frame.
+    public var pendingSeek: PendingSeek?
 
     public var isStill: Bool { entry?.kind == .image }
     public var loops: Bool { endBehavior == .loop && outMs.isFinite }
+}
+
+/// Spec 4 §6 as corrected 2026-11-30, Seeking — "opens a new reader at the position ... beside the instance that
+/// plays ...; the channel keeps what it showed, the instance held at its media time or a stopped one's poster, until
+/// the new reader's first frame".
+public struct PendingSeek: Sendable {
+    public var source: any ContentSource
+    public var handle: InstanceHandle
+    /// The position sought, as media time: the in-point plus the offset sent.
+    public var targetMs: Double
+    /// Whether the channel shows the instance's poster meanwhile: it was stopped, or the seek is `play` after `stop`.
+    public var holdsPoster: Bool
+    /// The time the playing reader is held at meanwhile.
+    public var heldMs: Double
 }
 
 /// Spec 3 §2 — the content on a channel, as runtime.

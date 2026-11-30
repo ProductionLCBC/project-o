@@ -187,6 +187,10 @@ enum Vocabulary {
                       args: [Arg("db", .decimal)], lock: .blocked, undo: .runtime, standaloneAttribute: true),
         VocabularyRow("channel.transport", target: "channel", number: .target("channel"),
                       verb: .fromKey("mode", ["play", "pause", "stop"]), lock: .passes, undo: .runtime),
+        // Spec 2 §3 as corrected 2026-11-30 — "`channel N seek DURATION` ... passes ... runtime"; a position in media
+        // prints clock style (`DurationText`).
+        VocabularyRow("channel.seek", target: "channel", number: .target("channel"), verb: .word("seek"),
+                      args: [Arg("ms", .duration(.clock))], lock: .passes, undo: .runtime),
         VocabularyRow("channel.endBehavior", target: "channel", number: .target("channel"), verb: .word("end"),
                       args: [Arg("mode", .keyword(["loop", "hold", "clear"]))], lock: .passes, undo: .runtime),
         VocabularyRow("channel.lock", target: "channel", number: .target("channel"), verb: .lock("locked"), lock: .passes, undo: .none),
