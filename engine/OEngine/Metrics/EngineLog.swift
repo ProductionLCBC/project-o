@@ -36,6 +36,10 @@ public final class EngineLog: @unchecked Sendable {
     private let logger: Logger
     private let lock = NSLock()
     private var entries: [Entry] = []
+    /// Spec 10 §3 as corrected 2026-11-30 — the error and severe lines on their own, so the `errors` badge's five
+    /// minutes outlast a busy run's other lines.
+    private var errorEntries: [Entry] = []
+    static let keptErrors = 1000
     private let keep: Int
     private var clock: @Sendable () -> Date = { Date() }
     private var tee: (@Sendable (Entry) -> Void)?
@@ -89,6 +93,10 @@ public final class EngineLog: @unchecked Sendable {
         let entry = Entry(at: clock(), level: level, category: category, message: message, record: record)
         entries.append(entry)
         if entries.count > keep { entries.removeFirst(entries.count - keep) }
+        if level == .error || level == .severe {
+            errorEntries.append(entry)
+            if errorEntries.count > Self.keptErrors { errorEntries.removeFirst(errorEntries.count - Self.keptErrors) }
+        }
         // The tee only hands the line to the log's queue (`LogWriter`), so it is called in order, under the lock.
         tee?(entry)
         lock.unlock()
@@ -99,6 +107,15 @@ public final class EngineLog: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return entries.map { Line(level: $0.level, message: $0.message) }
+    }
+
+    /// Spec 10 §3 as corrected 2026-11-30 — the `errors` badge: the error and severe lines stamped at or after
+    /// `since`, oldest first.
+    public func errors(since: Date) -> [Entry] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let first = errorEntries.firstIndex(where: { $0.at >= since }) else { return [] }
+        return Array(errorEntries[first...])
     }
 
     public func contains(_ fragment: String) -> Bool {

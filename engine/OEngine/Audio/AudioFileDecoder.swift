@@ -79,10 +79,13 @@ public final class AudioFileDecoder: @unchecked Sendable {
         let asset = try AssetLoading.loaded(url)
         guard let track = asset.tracks(withMediaType: .audio).first else { throw DemuxError.noVideoTrack }
         let reader = try AVAssetReader(asset: asset)
+        // Spec 4 §11 — decoded to 48 kHz float at the channel count asked for. The layout is named with it: a file
+        // whose sound carries a channel layout (Adam's baptism clip, 2026-11-30) refuses a count without one (-50).
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVSampleRateKey: 48_000,
             AVNumberOfChannelsKey: channels,
+            AVChannelLayoutKey: AudioFileDecoder.layout(channels: channels),
             AVLinearPCMBitDepthKey: 32,
             AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsBigEndianKey: false,
@@ -95,6 +98,17 @@ public final class AudioFileDecoder: @unchecked Sendable {
         reader.timeRange = CMTimeRange(start: CMTime(value: Int64(begin), timescale: 1000), end: CMTime(value: Int64(end), timescale: 1000))
         guard reader.startReading() else { throw DemuxError.cannotStart(reader.error.map { "\($0)" } ?? "unknown") }
         return (reader, output, end)
+    }
+
+    /// The channel layout the decoded sound is read in: mono, stereo, or that many channels in order.
+    static func layout(channels: Int) -> Data {
+        var layout = AudioChannelLayout()
+        switch channels {
+        case 1: layout.mChannelLayoutTag = kAudioChannelLayoutTag_Mono
+        case 2: layout.mChannelLayoutTag = kAudioChannelLayoutTag_Stereo
+        default: layout.mChannelLayoutTag = kAudioChannelLayoutTag_DiscreteInOrder | UInt32(max(0, channels))
+        }
+        return Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size)
     }
 
     /// A reader opened for the next pass of a loop, on a queue of its own.
@@ -130,7 +144,8 @@ public final class AudioFileDecoder: @unchecked Sendable {
         do {
             current = try openReader(from: startMs)
         } catch {
-            log?.error("audio: cannot open \(url.lastPathComponent): \(error)")
+            // The error in words is the control loop's, once per write (Spec 4 §12); this is the reader's detail.
+            log?.warning("audio: cannot open \(url.lastPathComponent): \(error)")
             failed.store(true, ordering: .releasing)
             for ring in rings { ring.markEnded() }
             return
@@ -173,7 +188,7 @@ public final class AudioFileDecoder: @unchecked Sendable {
                         continue
                     case .failure(let error)?:
                         next = nil
-                        log?.error("audio: cannot reopen \(url.lastPathComponent) for the loop: \(error)")
+                        log?.warning("audio: cannot reopen \(url.lastPathComponent) for the loop: \(error)")
                         failed.store(true, ordering: .releasing)
                     case nil:
                         break

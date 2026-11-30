@@ -1,4 +1,5 @@
 import XCTest
+import AVFoundation
 import OCore
 @testable import OEngine
 
@@ -225,5 +226,33 @@ final class AudioGraphTests: XCTestCase {
             }
         }
         XCTAssertEqual(firstLoud ?? -1, 48_000, "the click sits at exactly one second")
+    }
+
+    /// Adam's baptism clip of 2026-11-30: a sound stored as 16-bit integer stereo, its stereo channel layout in a
+    /// 'chan' atom padded to 64 bytes. The decoder asked for two channels of float with no layout named, and
+    /// AVFoundation refused the reader with paramErr (-50), so the clip played silent on every write.
+    func test_aSoundWithAChannelLayoutOpens() throws {
+        let url = try ClipFixtures.url(for: ClipFixtures.clapperWithLayout)
+        let track = try XCTUnwrap(try AssetLoading.loaded(url).tracks(withMediaType: .audio).first)
+        let description = try XCTUnwrap(track.formatDescriptions.first.map { $0 as! CMAudioFormatDescription })
+        var size = 0
+        XCTAssertNotNil(CMAudioFormatDescriptionGetChannelLayout(description, sizeOut: &size), "the fixture's sound carries a layout")
+        let decoder = AudioFileDecoder(url: url, inMs: 0, outMs: nil, loop: false, channels: 2)
+        decoder.start()
+        defer { decoder.stop() }
+        XCTAssertTrue(waitUntil(10) { decoder.ring.framesAvailable >= 9000 || decoder.isFailed })
+        XCTAssertFalse(decoder.isFailed, "the reader opened")
+        let out = UnsafeMutablePointer<Float>.allocate(capacity: 2)
+        defer { out.deallocate() }
+        var firstLoud: Int?
+        for frame in 0..<(48_000 + 2000) {
+            _ = waitUntil(5) { decoder.ring.framesAvailable > 0 || decoder.ring.isEnded }
+            _ = decoder.ring.readFrame(into: out)
+            if abs(out[0]) > 0.5 {
+                firstLoud = frame
+                break
+            }
+        }
+        XCTAssertEqual(firstLoud ?? -1, 48_000, "and its click sits at one second, as the float clapper's does")
     }
 }

@@ -35,6 +35,10 @@ final class ApiStatus {
     /// Spec 10 §3 as corrected 2026-11-28 — `oscAt`, "when the last OSC command arrived, as an ISO 8601 time", "at
     /// most once a minute while OSC keeps arriving": the minute it is of.
     private var oscAt: String?
+    /// Spec 10 §3 as corrected 2026-11-30 — the `errors` badge's `recent`: "the newest twenty".
+    static let recentErrors = 20
+    /// The `errors` badge as last built, and what it was built from, so it is built again only when that changes.
+    private var builtErrors: (count: Int, oldest: Date?, newest: Date?, badge: JSONValue)?
     private let minuteFormatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
@@ -71,6 +75,7 @@ final class ApiStatus {
         var lan = engine.api.lan
         // Spec 10 §12 — the keeper reads both items, the passcode's and the token's (Area 18).
         if lan.keychainUnreadable || engine.secrets?.keychainUnreadable == true { badge("keychain") }
+        if let errors = errorsBadge(engine.log, now: control.variables.now()) { badges.append(errors) }
         // Spec 10 §2 — "the engine retries a refused registration or send every few seconds, and the `engine` topic
         // shows the LAN as waiting meanwhile": a listener that is open while OSC sends are held back is waiting too.
         if lan.state == .open, engine.oscRefused?() == true { lan.state = .waiting }
@@ -140,6 +145,29 @@ final class ApiStatus {
         }
         tiles = snapshot.mediaTiles
 
+        publishMetrics(engine: engine, snapshot: snapshot)
+    }
+
+    /// Spec 10 §3 as corrected 2026-11-30 — "`errors` ...: the engine logged errors in the last five minutes, with
+    /// `count` and `recent`, the newest twenty, each with `at` and `text`, the line as the engine logged it". `recent`
+    /// runs newest first, as the app lists them (§14). Read on the wall clock the log's lines are stamped by.
+    private func errorsBadge(_ log: EngineLog, now: Date) -> JSONValue? {
+        let errors = log.errors(since: now.addingTimeInterval(-Double(Self.recentNanoseconds) / 1_000_000_000))
+        guard let oldest = errors.first?.at, let newest = errors.last?.at else {
+            builtErrors = nil
+            return nil
+        }
+        if let built = builtErrors, built.count == errors.count, built.oldest == oldest, built.newest == newest { return built.badge }
+        let recent = errors.suffix(Self.recentErrors).reversed().map { entry -> JSONValue in
+            .object(["at": .string(minuteFormatter.string(from: entry.at)), "text": .string(entry.message)])
+        }
+        let badge = JSONValue.object(["kind": .string("errors"), "count": .number(Double(errors.count)), "recent": .array(recent)])
+        builtErrors = (errors.count, oldest, newest, badge)
+        return badge
+    }
+
+    private func publishMetrics(engine: Engine, snapshot: ApiSnapshot) {
+        let publisher = engine.publisher
         // Spec 4 §13 — the `metrics` topic, "Once a second", while someone listens; worked out off the control thread.
         let second = snapshot.rate.num > 0 ? snapshot.frame * Int64(snapshot.rate.den) / Int64(snapshot.rate.num) : 0
         if second != metricsSecond {

@@ -88,11 +88,47 @@ extension ControlLoop {
 
     /// Spec 4 §2 — the instance's clock, or its sound's when it has one: unwrapped.
     func rawMediaTime(_ m: MediaRuntime, at frame: Int64) -> Double {
-        if let audio, let attachment = m.audio {
+        if let attachment = m.audio {
             // Spec 4 §2 — "A/V sync is anchored to the audio device clock"; Spec 4 §11 — a negative sync offset
             // "delays video ... by advancing the instance's media time reference".
-            return audio.mediaTimeMs(of: attachment) + Double(min(0, m.syncOffsetMs))
+            return audioMediaTime(attachment, at: frame) + Double(min(0, m.syncOffsetMs))
         }
         return m.clock.mediaTime(at: frame, millisecondsPerTick: pacing.millisecondsPerTick)
     }
+
+    /// Spec 4 §11 as corrected 2026-11-30 — "The video pass reads that clock at the time of the frame it draws, not at
+    /// whatever moment the plan is built": the sound's media time at the frame's host time.
+    func audioMediaTime(_ attachment: AudioAttachment, at frame: Int64) -> Double {
+        guard let audio else { return 0 }
+        guard let host = frameHostNs(attachment, at: frame) else { return audio.mediaTimeMs(of: attachment) }
+        return audio.mediaTimeMs(of: attachment, atHostNs: host)
+    }
+
+    /// Spec 4 §11 as corrected 2026-11-30 — "for each playing instance the device's host time is read once, then
+    /// advanced one tick per frame, and read again only when it has drifted half a tick from the device's, after a seek
+    /// or a pause, or when the instance's sound is attached again". A seek and a new attachment bring a new clock
+    /// instance, so a new read; a resume and a release drop the instance's read (`forgetFrameLock`).
+    func frameHostNs(_ attachment: AudioAttachment, at frame: Int64) -> Int64? {
+        guard let audio, let clock = attachment.clock, let now = audio.hostTimeNowNs(of: attachment) else { return nil }
+        let tickNs = pacing.millisecondsPerTick * 1_000_000
+        let key = ObjectIdentifier(clock.instance)
+        if let lock = frameLocks[key], frame >= lock.frame {
+            let predicted = lock.hostNs + Int64((Double(frame - lock.frame) * tickNs).rounded())
+            if Double(abs(predicted - now)) <= tickNs / 2 { return predicted }
+        }
+        frameLocks[key] = FrameLock(frame: frame, hostNs: now)
+        return now
+    }
+
+    /// The instance's read dropped: its sound released, or resumed after a pause.
+    func forgetFrameLock(of attachment: AudioAttachment?) {
+        guard let instance = attachment?.clock?.instance else { return }
+        frameLocks[ObjectIdentifier(instance)] = nil
+    }
+}
+
+/// Spec 4 §11 as corrected 2026-11-30 — a clock-device host time as read at a frame.
+struct FrameLock: Sendable {
+    var frame: Int64
+    var hostNs: Int64
 }

@@ -165,7 +165,14 @@ final class LanListenerTests: XCTestCase {
         XCTAssertEqual(standing.state, .closed)
         api.tick()
         let event = try XCTUnwrap(watcher.next().events("engine").last)
-        XCTAssertEqual(event["badges"], .array([.object(["kind": .string("keychain")])]))
+        let badges = try XCTUnwrap(event["badges"]?.arrayValue)
+        XCTAssertEqual(badges.first, .object(["kind": .string("keychain")]))
+        // Spec 10 §3 as corrected 2026-11-30 — the refusal is an error the engine logged, so the `errors` badge lists it too.
+        let errors = try XCTUnwrap(badges.dropFirst().first?.objectValue)
+        XCTAssertEqual(errors["kind"], .string("errors"))
+        XCTAssertTrue(errors["recent"]?.arrayValue?.contains { $0.objectValue?["text"]?.stringValue?.contains("the Keychain can't be read") == true } == true,
+                      "\(errors)")
+        XCTAssertEqual(badges.count, 2)
         XCTAssertEqual(event["lan"]?.objectValue?["state"], .string("closed"))
         XCTAssertTrue(api.engine.log.contains("the Keychain can't be read"))
         // Area 19 reading: it is read once; a refusal stands until the next launch.

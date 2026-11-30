@@ -205,6 +205,49 @@ final class ApiTopicTests: XCTestCase {
         XCTAssertEqual(changed.first?["lan"]?.objectValue?["state"], .string("waiting"))
     }
 
+    /// Spec 10 §3 as corrected 2026-11-30 — "`errors` ...: the engine logged errors in the last five minutes, with
+    /// `count` and `recent`, the newest twenty, each with `at` and `text`, the line as the engine logged it". Warnings
+    /// are not errors; a line older than five minutes has gone.
+    func test_theErrorsBadgeListsTheErrorsOfTheLastFiveMinutesNewestFirst() throws {
+        let api = try ApiFixture()
+        let client = api.local()
+        client.send("subscribe", ["topics": .array([.string("engine")])])
+        api.tick()
+        XCTAssertEqual(client.next().events("engine").first?["badges"], .array([]))
+
+        let log = api.engine.log
+        let now = HeadlessEngine.fixedWallClock()
+        log.setClock { now.addingTimeInterval(-301) }
+        log.error("an error six seconds over five minutes ago")
+        log.setClock { now.addingTimeInterval(-299) }
+        log.error("the first error")
+        log.setClock { now }
+        log.warning("a warning")
+        log.severe("the second error")
+        api.tick()
+        let event = try XCTUnwrap(client.next().events("engine").last, "on change")
+        let badges = try XCTUnwrap(event["badges"]?.arrayValue)
+        XCTAssertEqual(badges.count, 1)
+        let badge = try XCTUnwrap(badges.first?.objectValue)
+        XCTAssertEqual(badge["kind"], .string("errors"))
+        XCTAssertEqual(badge["count"], .number(2))
+        let iso = ISO8601DateFormatter()
+        XCTAssertEqual(badge["recent"], .array([
+            .object(["at": .string(iso.string(from: now)), "text": .string("the second error")]),
+            .object(["at": .string(iso.string(from: now.addingTimeInterval(-299))), "text": .string("the first error")]),
+        ]), "newest first, as the engine logged them")
+
+        api.tick(5)
+        XCTAssertEqual(client.next().events("engine").count, 0, "no change, no event")
+
+        for n in 1...25 { log.error("error \(n)") }
+        api.tick()
+        let many = try XCTUnwrap(client.next().events("engine").last?["badges"]?.arrayValue?.first?.objectValue)
+        XCTAssertEqual(many["count"], .number(27))
+        let texts = many["recent"]?.arrayValue?.compactMap { $0.objectValue?["text"]?.stringValue }
+        XCTAssertEqual(texts, (6...25).reversed().map { "error \($0)" }, "the newest twenty")
+    }
+
     /// Spec 9 §4 and Spec 10 §3 — "the last state this run, put back with
     /// what didn't come back, or skipped with Spec 9 §2's reason".
     func test_theEngineTopicCarriesWhatBecameOfTheLastState() throws {

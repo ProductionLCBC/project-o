@@ -147,6 +147,16 @@ public final class AudioInstance: @unchecked Sendable {
         return inMs + Double(frames) / 48 + Double(since) / 1_000_000
     }
 
+    /// Spec 4 §11 as corrected 2026-11-30 — the media time at a host time on the device's clock, "read at the frame's
+    /// time": while it plays, media time runs with host time on either side of the last delivery, so a frame's time a
+    /// few milliseconds before it reads within the buffer just delivered. Never before where it started.
+    public func mediaTimeMs(atHostNs hostNs: Int64) -> Double {
+        guard started.load(ordering: .acquiring) else { return inMs }
+        let frames = delivered.load(ordering: .acquiring)
+        let since = playing.load(ordering: .relaxed) ? hostNs - deliveredAtHostNs.load(ordering: .relaxed) : 0
+        return max(inMs, inMs + Double(frames) / 48 + Double(since) / 1_000_000)
+    }
+
     public var underruns: Int64 { underrunCount.load(ordering: .relaxed) }
     public var framesDelivered: Int64 { delivered.load(ordering: .relaxed) }
 
@@ -372,8 +382,17 @@ public final class AudioGraph: @unchecked Sendable {
     }
 
     public func setPlaying(_ playing: Bool, for instance: AudioInstance) {
+        // Spec 4 §11 as corrected 2026-11-30 — a paused instance's media time stands; resumed, it goes on from now,
+        // not from the last delivery before the pause, which read a frame ahead by the pause until the next buffer.
+        if playing, !instance.playing.load(ordering: .relaxed) {
+            instance.deliveredAtHostNs.store(device.hostTimeNowNs, ordering: .releasing)
+        }
         instance.playing.store(playing, ordering: .releasing)
     }
+
+    /// Spec 4 §11 as corrected 2026-11-30 — the device's host time now, which the control loop reads once and then
+    /// advances one tick a frame.
+    public var hostTimeNowNs: Int64 { device.hostTimeNowNs }
 
     /// Spec 4 §11 — the audio transition between a channel's outgoing and
     /// incoming instance: "crossfade or fade-through-silence ..., with its

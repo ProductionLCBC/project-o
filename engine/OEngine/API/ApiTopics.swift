@@ -76,6 +76,8 @@ enum ApiEvents {
                 fields["durationMs"] = .number(Double(timing.durationMs))
                 fields["positionMs"] = .number(Double(timing.positionMs))
             }
+            // Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
+            if timing?.soundFailed == true { fields["soundFailed"] = .bool(true) }
             return .object(fields)
         case .slide(let slide):
             return .object(["kind": .string("slide"), "ref": .string(slide.ref), "label": label, "hasPicture": .bool(true), "hasAudio": .bool(false)])
@@ -185,6 +187,7 @@ final class ApiTopics {
         var sound: Bool
         var durationMs: Int?
         var playing: Bool
+        var soundFailed = false
     }
 
     private var primed = false
@@ -242,7 +245,7 @@ final class ApiTopics {
             let entry = content.media.flatMap { MediaResolver.resolve($0.ref, library: snapshot.library, machine: snapshot.machine)?.entry }
             let key = ChannelKey(state: state, label: OSCFeedbackDeriver.label(of: content, library: snapshot.library, machine: snapshot.machine),
                                  picture: entry.map { $0.kind == .video || $0.kind == .image } ?? false, sound: entry?.hasAudio ?? false,
-                                 durationMs: timing?.durationMs, playing: timing?.playing ?? false)
+                                 durationMs: timing?.durationMs, playing: timing?.playing ?? false, soundFailed: timing?.soundFailed ?? false)
             // "once a second while timed media plays": when the whole second its position is in changes.
             let second = timing.flatMap { $0.playing ? $0.positionMs / 1000 : nil }
             let said = once[number] ?? ApiEvents.ChannelOnce()
