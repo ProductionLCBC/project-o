@@ -1,0 +1,12 @@
+{
+  "app": "0.1.0",
+  "kind": "soakScenario",
+  "loop": false,
+  "loopMs": 3600000,
+  "schema": 1,
+  "steps": [
+    { "atMs": 0, "cmd": "channel 2 clear" },
+    { "atMs": 0, "cmd": "channel 1 write media sha256:ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25ba25 transition 1 once" }
+  ],
+  "title": "Bars: the spike's bars still on stack 1 with a cut, held, for the capture's color check (Spec 4 §16)"
+}

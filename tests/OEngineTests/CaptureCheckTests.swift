@@ -130,6 +130,60 @@ final class CaptureCheckTests: XCTestCase {
         XCTAssertEqual(check.failures, [])
     }
 
+    // MARK: - The bars (Spec 4 §16, Colour)
+
+    /// The chain the capture checks, without the card: the bars PNG written,
+    /// decoded as the still source decodes it, encoded to v210 by the GPU, and
+    /// every point within two codes of the CPU reference.
+    func testTheBarsStillComesOutOfTheV210EncodeAtTheReferenceCodes() throws {
+        let backend = try MetalHarness.backend()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("bars-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try BarsFixture.write(to: url)
+        let still = try StillSource.decode(url: url, fitWithin: PixelSize(width: 1920, height: 1080))
+        let stack = backend.makeStill(still, label: "bars")
+        let words = try XCTUnwrap(backend.v210Words(stack: stack, width: 1920, height: 1080))
+        let rowWords = ((1920 + 47) / 48) * 32
+        let reading = words.withUnsafeBufferPointer { BarsReading.read($0.baseAddress!, rowWords: rowWords, width: 1920, height: 1080) }
+        guard case .bars(let worst) = reading else { return XCTFail("the bars aren't recognized: \(reading)") }
+        XCTAssertLessThanOrEqual(worst, BarsReading.tolerance)
+        // And what the reference says, for the record: white, the 100% yellow, the 18% and 50% greys.
+        XCTAssertEqual(BarsFixture.expected(BarsFixture.bars[0]), EncodedPixel(c0: 940, c1: 512, c2: 512, alpha: 0))
+        XCTAssertEqual(BarsFixture.expected(BarsFixture.bars[7]), EncodedPixel(c0: 64, c1: 512, c2: 512, alpha: 0))
+        XCTAssertEqual(BarsFixture.expected(BarsFixture.bars[6]).c1, 960, "blue's Cb at the top of the range")
+    }
+
+    func testAFrameThatIsntTheBarsReadsAsNotBars() {
+        let rowWords = ((1920 + 47) / 48) * 32
+        let grey = [UInt32](repeating: 512 | (500 << 10) | (512 << 20), count: rowWords * 1080)
+        let reading = grey.withUnsafeBufferPointer { BarsReading.read($0.baseAddress!, rowWords: rowWords, width: 1920, height: 1080) }
+        XCTAssertEqual(reading, .notBars)
+    }
+
+    func testV210GivesEachPixelsLumaAndItsPairsChroma() {
+        // One group: Cb0 Y0 Cr0 | Y1 Cb1 Y2 | Cr1 Y3 Cb2 | Y4 Cr2 Y5
+        let words: [UInt32] = [101 | (200 << 10) | (301 << 20), 201 | (102 << 10) | (202 << 20),
+                               302 | (203 << 10) | (103 << 20), 204 | (303 << 10) | (205 << 20)]
+        let got = words.withUnsafeBufferPointer { buffer in (0..<6).map { V210.codes(buffer.baseAddress!, rowWords: 4, x: $0, y: 0) } }
+        XCTAssertEqual(got.map(\.c0), [200, 201, 202, 203, 204, 205])
+        XCTAssertEqual(got.map(\.c1), [101, 101, 102, 102, 103, 103])
+        XCTAssertEqual(got.map(\.c2), [301, 301, 302, 302, 303, 303])
+    }
+
+    func testBarsWithinTwoCodesPassAndFurtherFail() {
+        var expect = p60
+        expect.expectBars = true
+        let none = run(expect, (0..<10).map { frame($0) })
+        XCTAssertEqual(none.failures, ["no frame of bars was captured"])
+        let good = run(expect, (UInt32(0)..<10).map { CaptureReading(firstField: $0, secondField: $0, bars: .bars(worst: 1)) })
+        XCTAssertEqual(good.failures, [])
+        XCTAssertEqual(good.barsFrames, 10)
+        let off = run(p60, (UInt32(0)..<10).map { CaptureReading(firstField: $0, secondField: $0, bars: .bars(worst: $0 == 4 ? 6 : 0)) })
+        XCTAssertEqual(off.barsOff, 1)
+        XCTAssertEqual(off.barsWorst, 6)
+        XCTAssertEqual(off.failures.count, 1)
+    }
+
     // MARK: - Naming a format
 
     /// Spec 1 §3 — `rate` is the frame rate; a bench names an interlaced

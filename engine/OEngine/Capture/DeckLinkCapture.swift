@@ -144,6 +144,9 @@ public struct CaptureSummary: Codable, Equatable, Sendable {
     public var backwards: Int64
     public var fieldErrors: Int64
     public var unstampedInside: Int64
+    public var barsFrames: Int64
+    public var barsOff: Int64
+    public var barsWorst: Int
     public var flashes: Int
     public var clicks: Int
     /// Each clap's click minus its flash, in milliseconds: negative when the sound leads.
@@ -168,6 +171,9 @@ public struct CaptureSummary: Codable, Equatable, Sendable {
         backwards = check.backwards
         fieldErrors = check.fieldErrors
         unstampedInside = check.unstampedInside
+        barsFrames = check.barsFrames
+        barsOff = check.barsOff
+        barsWorst = check.barsWorst
         flashes = check.flashes.count
         clicks = check.clicks.count
         clapsMs = check.claps.map { (Double($0) / 48.0 * 10).rounded() / 10 }

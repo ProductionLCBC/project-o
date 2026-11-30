@@ -21,19 +21,23 @@ public struct CaptureReading: Equatable, Sendable {
     public var meanLuma: Int
     /// Channel 0 of the frame's embedded audio, 24 bits in 32 (Spec 4 §10).
     public var audio: [Int32]
+    /// Spec 4 §16, Colour — whether the frame is the bars still, and how close.
+    public var bars: BarsReading
 
-    public init(signal: Bool = true, firstField: UInt32? = nil, secondField: UInt32? = nil, meanLuma: Int = 64, audio: [Int32] = []) {
+    public init(signal: Bool = true, firstField: UInt32? = nil, secondField: UInt32? = nil, meanLuma: Int = 64, audio: [Int32] = [],
+                bars: BarsReading = .notBars) {
         self.signal = signal
         self.firstField = firstField
         self.secondField = secondField
         self.meanLuma = meanLuma
         self.audio = audio
+        self.bars = bars
     }
 
     /// Reads a v210 frame (Spec 4 §10: four words for six pixels, rows padded
     /// to 128 bytes) and its interleaved audio.
     public static func read(v210 bytes: UnsafeRawPointer, rowBytes: Int, width: Int, height: Int,
-                            audio: UnsafePointer<Int32>?, audioFrames: Int, audioChannels: Int) -> CaptureReading {
+                            audio: UnsafePointer<Int32>?, audioFrames: Int, audioChannels: Int, limited: Bool = true) -> CaptureReading {
         let words = bytes.assumingMemoryBound(to: UInt32.self)
         let rowWords = rowBytes / 4
         let stampable = width >= 18 && height >= 2
@@ -58,7 +62,9 @@ public struct CaptureReading: Equatable, Sendable {
             channel0.reserveCapacity(audioFrames)
             for frame in 0..<audioFrames { channel0.append(audio[frame * audioChannels]) }
         }
-        return CaptureReading(signal: true, firstField: first, secondField: second, meanLuma: count > 0 ? sum / count : 64, audio: channel0)
+        let bars = width >= 48 && height >= 8 ? BarsReading.read(words, rowWords: rowWords, width: width, height: height, limited: limited) : .notBars
+        return CaptureReading(signal: true, firstField: first, secondField: second, meanLuma: count > 0 ? sum / count : 64, audio: channel0,
+                              bars: bars)
     }
 }
 
@@ -80,6 +86,8 @@ public struct CaptureExpectation: Equatable, Sendable {
     public var quietSamples: Int = 9_600
     /// How far apart a flash and a click may be and still be one clap, in samples.
     public var pairSamples: Int = 24_000
+    /// Spec 4 §16, Colour — a run that shows the bars still must capture them.
+    public var expectBars = false
 
     public init(tickStep: Int64, fieldStep: Int64, frameNs: Int64) {
         self.tickStep = tickStep
@@ -118,6 +126,11 @@ public struct CaptureCheck: Sendable {
     public private(set) var backwards: Int64 = 0
     public private(set) var fieldErrors: Int64 = 0
     public private(set) var unstampedInside: Int64 = 0
+    /// Spec 4 §16, Colour — frames taken for the bars, those off by more than
+    /// the tolerance, and the largest difference seen, in codes.
+    public private(set) var barsFrames: Int64 = 0
+    public private(set) var barsOff: Int64 = 0
+    public private(set) var barsWorst = 0
     /// Each problem as a line, the first few hundred: when (the capture frame and the tick) and what.
     public private(set) var events: [String] = []
 
@@ -159,6 +172,14 @@ public struct CaptureCheck: Sendable {
             noSignal += 1
             if firstTick != nil { pendingUnstamped += 1 }
             return
+        }
+        if case .bars(let worst) = reading.bars {
+            barsFrames += 1
+            barsWorst = max(barsWorst, worst)
+            if worst > BarsReading.tolerance {
+                barsOff += 1
+                note("frame \(index): the bars \(worst) codes off")
+            }
         }
         guard let first = reading.firstField, let second = reading.secondField else {
             if firstTick != nil { pendingUnstamped += 1 }
@@ -238,6 +259,8 @@ public struct CaptureCheck: Sendable {
         if backwards > 0 { out.append("\(backwards) frames out of order") }
         if fieldErrors > 0 { out.append("\(fieldErrors) frames with fields from the wrong pair") }
         if unstampedInside > 0 { out.append("\(unstampedInside) frames without a stamp inside the run") }
+        if barsOff > 0 { out.append("\(barsOff) of \(barsFrames) frames of bars more than \(BarsReading.tolerance) codes off (worst \(barsWorst))") }
+        if expect.expectBars, barsFrames == 0 { out.append("no frame of bars was captured") }
         let late = claps.filter { abs($0) >= frameSamples }
         if !late.isEmpty { out.append("\(late.count) of \(claps.count) claps a frame or more apart: \(late.prefix(5).map(CaptureCheck.ms).joined(separator: ", "))") }
         return out
@@ -249,6 +272,9 @@ public struct CaptureCheck: Sendable {
     public var lines: [String] {
         var out = ["capture: \(frames) frames, \(noSignal) without a signal, \(stamped) stamped from tick \(firstTick.map(String.init) ?? "-") to \(lastTick.map(String.init) ?? "-")",
                    "capture: \(repeats) shown again, \(skips) skips (\(missingFrames) missing), \(offStep) off step, \(backwards) out of order, \(fieldErrors) field errors, \(unstampedInside) unstamped inside"]
+        if barsFrames > 0 || expect.expectBars {
+            out.append("capture: \(barsFrames) frames of bars, \(barsOff) more than \(BarsReading.tolerance) codes off, worst \(barsWorst) codes")
+        }
         let offsets = claps.sorted()
         if offsets.isEmpty {
             out.append("capture: no clap (\(flashes.count) flashes, \(clicks.count) clicks)")

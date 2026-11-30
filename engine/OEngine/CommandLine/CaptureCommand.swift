@@ -34,7 +34,9 @@ extension OEngineCommandLine {
         let audioChannels = try args.int("--audio-channels") ?? 2
         let seconds = try args.int("--seconds")
         let out = args.optionalURL("--out")
-        let expect = CaptureExpectation.of(rate: format.rate, interlaced: format.interlaced, tickRate: tickRate)
+        var expect = CaptureExpectation.of(rate: format.rate, interlaced: format.interlaced, tickRate: tickRate)
+        // Spec 4 §16, Colour — a run that puts the bars still up must capture them.
+        expect.expectBars = args.flag("--expect-bars")
         let capture = DeckLinkCapture(format: format, expect: expect)
         if let problem = capture.start(device: device, audioChannels: audioChannels) {
             fail(problem)

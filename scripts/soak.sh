@@ -2,13 +2,15 @@
 # Project O — test-bench soak run (Spec 4 §13 and §15).
 #
 # Usage: scripts/soak.sh <scenario.json> [--minutes N] [--library <root>] [--machine <root>] [--blackbox <folder>] [--no-audio]
-#                         [--no-lan] [--screens display:<uuid>,display:<uuid>] [--capture]
+#                         [--no-lan] [--screens display:<uuid>,display:<uuid>] [--capture] [--capture-bars]
 #
 # --capture (Spec 4 §15, Area 7): the machine root has an SDI output on the
 # bench's card, whose SDI output is cabled to its own input (make one with
 # `python3 -I scripts/bench-machine.py make <dest>`); `oengine capture` judges
 # every frame the engine stamps, the weave and the clapper's A/V, and its
-# failures fail the run.
+# failures fail the run. --capture-bars is --capture for a scenario that puts
+# the bars still up (tests/soak/bars.json): the capture must see them, within
+# two codes of the CPU reference (Spec 4 §16, Colour).
 #
 # Builds the engine in release, writes the synthetic spike media if it is not
 # there yet, then runs `oengine soak`: the engine on the machine's outputs with
@@ -37,7 +39,7 @@
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
-  echo "usage: scripts/soak.sh <scenario.json> [--minutes N] [--library <root>] [--machine <root>] [--blackbox <folder>] [--no-audio] [--no-lan] [--screens display:<uuid>,...] [--capture]" >&2
+  echo "usage: scripts/soak.sh <scenario.json> [--minutes N] [--library <root>] [--machine <root>] [--blackbox <folder>] [--no-audio] [--no-lan] [--screens display:<uuid>,...] [--capture] [--capture-bars]" >&2
   exit 2
 fi
 
@@ -48,12 +50,14 @@ library="$root/tests/fixtures/spike/library"
 machine="$root/tests/fixtures/spike/machine"
 extra=()
 capture=0
+capture_args=()
 blackbox=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --library) library="$2"; shift 2 ;;
     --machine) machine="$2"; shift 2 ;;
     --capture) capture=1; shift ;;
+    --capture-bars) capture=1; capture_args+=(--expect-bars); shift ;;
     --blackbox) blackbox="$2"; extra+=("$1" "$2"); shift 2 ;;
     *) extra+=("$1"); shift ;;
   esac
@@ -63,7 +67,7 @@ cd "$root"
 swift build -c release --product oengine
 oengine="$(swift build -c release --show-bin-path)/oengine"
 
-if [[ ! -f "$library/media/clapper/clapper.mov" ]]; then
+if [[ ! -f "$library/media/clapper/clapper.mov" || ! -f "$library/media/stills/bars.png" ]]; then
   echo "soak.sh: writing the spike media into $library/media" >&2
   "$oengine" make-fixtures "$library/media"
 fi
@@ -90,7 +94,7 @@ if [[ $capture == 1 ]]; then
   mkdir -p "$blackbox"
   read -r sdi_device sdi_format < <(python3 -I "$root/scripts/bench-machine.py" sdi "$work/machine")
   echo "soak.sh: capturing $sdi_device in $sdi_format into $blackbox/capture" >&2
-  "$oengine" capture --device "$sdi_device" --format "$sdi_format" --out "$blackbox/capture" > "$blackbox/capture.log" 2>&1 &
+  "$oengine" capture --device "$sdi_device" --format "$sdi_format" --out "$blackbox/capture" "${capture_args[@]+"${capture_args[@]}"}" > "$blackbox/capture.log" 2>&1 &
   capture_pid=$!
   extra+=(--stamp-sdi)
   sleep 3

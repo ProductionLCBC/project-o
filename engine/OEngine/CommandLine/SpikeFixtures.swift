@@ -15,6 +15,8 @@ public enum SpikeFixtures {
     public struct Item: Equatable, Sendable {
         public var path: String
         public var clip: FixtureMedia.Clip?
+        /// For a still: the bars of the capture's color check (Spec 4 §16) rather than the cross.
+        public var bars = false
 
         public var isStill: Bool { clip == nil }
     }
@@ -36,6 +38,7 @@ public enum SpikeFixtures {
             Item(path: "backgrounds/light-prores4444.mov", clip: clip("light", .proRes4444, seconds: 6)),
             Item(path: "clapper/clapper.mov", clip: clip("clapper", .h264, seconds: 3, audio: .click(atMs: 1000), flashFrame: 30)),
             Item(path: "stills/cross.png", clip: nil),
+            Item(path: "stills/bars.png", clip: nil, bars: true),
         ]
     }
 
@@ -48,6 +51,8 @@ public enum SpikeFixtures {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             if let clip = item.clip {
                 try FixtureMedia.write(clip, to: url)
+            } else if item.bars {
+                try BarsFixture.write(to: url)
             } else {
                 try FixtureMedia.writeStill(to: url, width: 640, height: 360)
             }

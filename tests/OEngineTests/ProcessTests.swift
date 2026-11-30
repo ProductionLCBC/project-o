@@ -22,7 +22,7 @@ final class ProcessTests: XCTestCase {
         let roots = try Self.roots()
         XCTAssertFalse(roots.hasErrors, roots.issueLines.joined(separator: "\n"))
         XCTAssertEqual(roots.library.lists.count, 1, "Spec 4 §15: a fixture list of public-domain hymn lyrics")
-        XCTAssertEqual(roots.library.mediaIndex.entries.count, 6)
+        XCTAssertEqual(roots.library.mediaIndex.entries.count, 7, "five clips, the cross and the bars (Spec 4 §16, Area 7)")
         XCTAssertEqual(roots.library.channels.map(\.number), [1, 2, 3], "Spec 6 §9: background, foreground and clock")
         XCTAssertEqual(roots.library.presets.map(\.label), ["Default", "Clock", "Lower third", "Credits"])
         XCTAssertEqual(roots.machine.outputs.map(\.kind), [.display, .display], "Spec 4 §15: two displays on the dev Mac; the bench edits the main output")
@@ -68,6 +68,18 @@ final class ProcessTests: XCTestCase {
         var once = scenario
         once.loop = false
         XCTAssertEqual(once.schedule(durationMs: 1_200_000).count, scenario.steps.count)
+    }
+
+    /// Spec 4 §16, Colour — the bars scenario's two commands parse against the
+    /// spike library, whose index holds the bars still, and the spike fixtures write it.
+    func test_barsScenarioParsesAgainstTheSpikeLibrary() throws {
+        let roots = try Self.roots()
+        let scenario = try SoakScenario.load(EngineFixtures.repoRoot.appendingPathComponent("tests/soak/bars.json"))
+        let (commands, rejections) = scenario.parsed(options: ParseOptions(mediaIDs: roots.mediaIDs))
+        XCTAssertTrue(rejections.isEmpty, rejections.map { "\($0.step): \($0.rejection.message)" }.joined(separator: "\n"))
+        XCTAssertEqual(commands.count, 2)
+        XCTAssertFalse(scenario.loop, "the bars go up once and stay")
+        XCTAssertTrue(SpikeFixtures.items().contains { $0.path == "stills/bars.png" && $0.bars })
     }
 
     /// Spec 4 §15 — the script through the headless engine over the fakes: one
@@ -198,8 +210,10 @@ final class ProcessTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         XCTAssertFalse(SpikeFixtures.exist(in: folder))
         let written = try SpikeFixtures.write(into: folder, scale: 0.1)
-        XCTAssertEqual(written.count, 6)
+        XCTAssertEqual(written.count, 7)
         XCTAssertTrue(SpikeFixtures.exist(in: folder))
+        let bars = try StillSource.decode(url: folder.appendingPathComponent("stills/bars.png"), fitWithin: PixelSize(width: 4096, height: 2160))
+        XCTAssertEqual(bars.width, 1920, "the bars are written at full size, whatever the clips' scale")
         let still = try StillSource.decode(url: folder.appendingPathComponent("stills/cross.png"), fitWithin: PixelSize(width: 4096, height: 2160))
         XCTAssertEqual(still.width, 640)
         XCTAssertEqual(still.height, 360)
