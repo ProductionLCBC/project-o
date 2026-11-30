@@ -1,6 +1,6 @@
 # Spec 2: Commands
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25 · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
 
 ## 1. Purpose and scope
 
@@ -90,6 +90,7 @@ The complete runtime vocabulary for v1. **Lock** says what happens when the targ
 | `channel N grade R` [DURATION] | `channel.grade` | Tracked grade write, interpolated over the optional duration (instant by default); `grade 0` means none | blocked | runtime |
 | `channel N gain DECIBELS` | `channel.gain` | Tracked gain write | blocked | runtime |
 | `channel N play`, `pause`, `stop` | `channel.transport` | Transport on the instance; stop is pause and rewind, poster frame stays | passes | runtime |
+| `channel N seek DURATION` | `channel.seek` | Moves the instance's playhead to DURATION past its in-point, held inside the media; a stopped instance is left paused there (added 2026-11-30, Spec 10 choice U-5) | passes | runtime |
 | `channel N end loop`, `hold`, `clear` | `channel.endBehavior` | What the instance does when media ends | passes | runtime |
 | `channel N lock`, `unlock` | `channel.lock` | Operator state, outside tracking | passes | none |
 | `channel N freeze on`, `off` | `channel.freeze` | Live sources only (v1.5) | passes | runtime |
@@ -214,6 +215,7 @@ The OSC address is the text form with slashes: `/o/TARGET/NUMBER/VERB`, and the 
 | `channel 2 grade 5` | `/o/channel/2/grade` `i:5` |
 | `channel 2 write media sha256:... loop transition 2 1.0 once` | `/o/channel/2/write` `s:"media sha256:... loop transition 2 1.0 once"` |
 | `channel 2 clear` | `/o/channel/2/clear` (no arguments) |
+| `channel 2 seek 1:30` | `/o/channel/2/seek` `s:"1:30"`, `i:90` or `f:90.5` (seconds) |
 | `output 1 stack 4` | `/o/output/1/stack` `i:4` |
 | `stack 2 blackout toggle` | `/o/stack/2/blackout` `s:"toggle"` |
 | `stack all blackout toggle` | `/o/stack/all/blackout` `s:"toggle"` |
