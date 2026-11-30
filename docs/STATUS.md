@@ -40,8 +40,8 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**The A/V clock fix is in progress since 2026-11-30**, on `fix/av-clock` (from `main`
-at 7c4a7c5; spec corrections committed there first, f9b7494), from Adam's try of his baptism
+**The A/V clock fix is in review since 2026-11-30**, on `fix/av-clock` (a9c2140, from
+`main` at 7c4a7c5 and pushed; `swift test` green, CI green), from Adam's try of his baptism
 clip (ProRes 4444 with alpha and sound) over the V/O that afternoon: a slight jitter, and
 no sign anywhere in the app that anything had gone wrong. Two causes, both on `main` since
 Areas 4 and 16: the clip's sound never opened (its 'chan' layout atom, padded to 64 bytes,
@@ -49,14 +49,16 @@ makes AVFoundation refuse a two-channel read that names no layout), so it played
 clock with nothing behind it; and a clip with sound read its media time at the moment each
 plan was built, so the build's own few milliseconds of wobble made frames hold one tick and
 three by turns near each frame boundary. His answer: fix all on their own branch, and show
-errors in the app both ways, a red "Errors (N)" tag listing the engine's errors of the last
-five minutes with their times and Show Log, and a red "No sound" tag on a strip cell whose
-clip plays silent. Spec 4 §11 and §12 and Spec 10 §3, §7, §8 and §14 corrected on the
-branch first. Built so far, tests first, each test seen failing without its fix: the
-decoder names the layout; the sound clock read at the frame's time; a sound that can't be
-read plays silent on the tick's clock, reported as `soundFailed` and logged once in words;
-a resumed clip no longer reads ahead by the length of its pause; the engine's `errors`
-badge. The app's two tags are next, then the brief.
+errors in the app both ways. Spec 4 §11 and §12 and Spec 10 §3, §7, §8 and §14 corrected
+on the branch first (f9b7494). Built tests first, each test seen failing without its fix:
+the decoder names the layout it reads in; the sound clock read at the frame's time (the
+device's host time read once and advanced one tick a frame); a sound that can't be read
+plays silent on the tick's clock from where it was, reported as `soundFailed` and logged
+once in words; a clip played again after a pause no longer reads ahead by the pause; the
+engine's `errors` badge; in the app, a red "Errors (N)" tag listing the errors of the last
+five minutes with their times and Show Log, and a red "No sound" tag on the strip cell.
+A try-out app built from the branch is in its worktree's `.build/xcode`, and the Desktop
+shortcut opens it. Nothing of it is on `main` until his `approved`.
 
 **The transport rework shipped on 2026-11-30** (7c4a7c5, on `main` and pushed, CI green),
 on Adam's `approved`, given after he tried the app built from the branch, with the brief's
@@ -65,7 +67,7 @@ Spec 3 §4, §6 and §9, Spec 4 §6, Spec 10 §7 and §19). `main` now has `chan
 DURATION`, the Transport tab with its scrubber, and the fixes for a looping video frozen
 after its first pass, play after stop holding its frame, and presses lost to redraws.
 `swift test` green on the merged tree; `fix/transport` and its worktree removed; his try-out
-app rebuilt from `main`, which the Desktop shortcut opens again.
+app rebuilt from `main`.
 
 **The decoder fix shipped on 2026-11-30** (ca8d96a, on `main` and pushed), on Adam's
 `approved`, given after he tried the app built from the branch on his own media and found
@@ -115,9 +117,16 @@ Every other v1 area is merged, Area 18 the last on 2026-11-29 (f83da7b).
 
 ### Briefs waiting for approval
 
-None. The transport rework's and the decoder fix's briefs were answered with `approved` on
-2026-11-30, each after Adam's try of the app built from its branch. The A/V clock fix's
-brief follows when it is built.
+- **The A/V clock fix** (`fix/av-clock`, a9c2140; the brief is the final message of the
+  session of 2026-11-30). It asks for `approved` to merge the branch into `main` with
+  `--no-ff`, with its spec corrections (made on the branch first, on his word) and its
+  readings (below) as built. Recommended: approve after a try of the app the Desktop
+  shortcut now opens: the baptism clip over the V/O with its sound heard and no "No sound"
+  tag, and a clip with sound paused and played again. The Errors tag shows only once the
+  engine logs an error, so a good try may never show it; the tests and the render show it.
+
+The transport rework's and the decoder fix's briefs were answered with `approved` on
+2026-11-30, each after Adam's try of the app built from its branch.
 
 ### Decisions
 
@@ -302,8 +311,8 @@ brief follows when it is built.
   one. A branch's own build, for a try before its merge, is in its worktree's
   `.build/xcode` (the `area/sinks` one he ran on 2026-11-30 is there still). He opens it
   from the Desktop shortcut "Project O (test build)", a Finder alias that
-  `.build/desktop-icon/make <app>` in the main checkout repoints; it opens `main`'s build
-  again since the transport rework merged on 2026-11-30.
+  `.build/desktop-icon/make <app>` in the main checkout repoints; since 2026-11-30 it opens
+  the `fix/av-clock` build, and goes back to `main`'s when that branch merges or goes.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -330,6 +339,14 @@ brief follows when it is built.
   file before a service. The session's tools for reading a file's sample order, decode
   times and lead are kept, uncommitted, in the main checkout's
   `.build/decode-order-scratch/`.
+- **A file's sound, by hand** (since the A/V clock fix). The probes that found why Adam's
+  baptism clip's sound wouldn't open read a file's sound description and try the reader's
+  settings on it, read-only: `audioopen` in the main checkout's `.build/jitter-scratch/`,
+  and `variants`, `boxes.py` and `mono` in `fix/av-clock`'s worktree's
+  `.build/layout-scratch/` (copied to the main checkout when the worktree goes). A file
+  whose sound plays silent in the app is worth a run of them before a service. Only stereo
+  and mono files were tried; a 5.1 file, which the decoder now asks to fold down to stereo,
+  has not been.
 - **A bug outside Area 9:** `OEngineCommandLine.drive` passes `--library` where the machine
   root goes. To fix in a tooling session, as Adam's answer to the Area 9 brief took.
 - **DM Sans on the dev and bench Mac.** It is installed there, as a variable font and as
@@ -340,8 +357,8 @@ brief follows when it is built.
   whose area has a block holds the common preamble and that block verbatim, with its
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
   2026-11-28 and Areas 17 and 18 since 2026-11-29, each with its merge commit linked;
-  Area 7's is `in progress`. The decoder fix and the transport rework are not areas and
-  have no task.
+  Area 7's is `in progress`. The decoder fix, the transport rework and the A/V clock fix
+  are not areas and have no task.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
@@ -372,9 +389,10 @@ brief follows when it is built.
 
 ### Spec interpretations made so far
 
-The transport rework's and the decoder fix's were answered with their `approved` on
-2026-11-30; they are the first rows below, then Area 18's, answered with its `approved` on
-2026-11-29. The A/V clock fix's join them with its brief. Its plan's readings
+The A/V clock fix's wait for Adam with its brief (2026-11-30); they are the first rows
+below. The transport rework's and the decoder fix's were answered with their `approved` on
+2026-11-30; they follow, then Area 18's, answered with its `approved` on 2026-11-29. Area
+18's plan's readings
 and decisions, answered in his form of 2026-11-29, are in Spec 10's text (9db1ec4); his
 answers at its first stop (an administrator's authorization good for one reset; a
 `machine.json` that doesn't read or goes while the station is locked written back; a
@@ -390,6 +408,14 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 4 §11 as corrected 2026-11-30, "advanced one tick per frame" | Which tick: the master's nominal period, or the time each tick's clock stamps | The master rate's nominal period, held per sounding instance; half a tick of drift from the device's clock reads it again, so a master a hair off its nominal rate shows as one uneven step now and then, as any rate mismatch does (A/V clock fix, waiting) | The master clock's own tick stamps, which share no timebase with a device on the card's stream clock or a software device |
+| Spec 4 §11 as corrected 2026-11-30, "read again ... after a pause" | Whether a resumed sound's clock goes on from the last delivery or from the resume | From the resume: the device's host time is stamped as the sound plays again, so its media time stands where it paused (it had read ahead by the pause until the next buffer, a fault found on the way) (A/V clock fix, waiting) | Left as it was, the first frames after `play` running ahead for a buffer |
+| Spec 4 §12 as corrected 2026-11-30, "A file's sound can't be read" | Where the tick's clock takes over, and whether the sound is tried again | At the time the picture was read at, so it goes on without a jump; the sound stays off for the rest of the write, a seek, a play after stop or an output edit not opening it again, so it is logged once; the reader's technical line is a warning and the control loop's sentence the one error (A/V clock fix, waiting) | Each seek trying the sound again, and logging again |
+| Spec 4 §12 as corrected 2026-11-30, the same row | Which instances it covers | The live instance and the outgoing one of a transition; a sound tail already without its picture runs out its fade (A/V clock fix, waiting) | The live instance alone |
+| Spec 4 §11, the decoder's output | The layout to name for the two channels it reads | Stereo for two, mono for one, the channels in order for more; a mono file reads the same both sides as before; a 5.1 file is folded down by AVFoundation, not tried (A/V clock fix, waiting) | Passthrough of the file's own format, with a conversion of the engine's own on the decode thread |
+| Spec 10 §3 as corrected 2026-11-30, the `errors` badge | Which lines, in what order, on what clock, kept how long | Error and severe lines; `recent` newest first, as the app lists them; `at` in UTC to the second; the window read on the wall clock the lines are stamped by; the last thousand error lines kept for the count, apart from the log's other lines (A/V clock fix, waiting) | Warnings counted too; `recent` oldest first |
+| Spec 10 §8 and §14 as corrected 2026-11-30, the Errors tag | Its list and Show Log, and edit mode | Each line "19:02  the engine's words", newest first, then "and N earlier errors, in the log" when there are more than the twenty sent, then Show Log, which reveals the machine root's `logs` folder (the root while there is none); shown in edit mode too, where it turns the engine pill amber (A/V clock fix, waiting) | A submenu under the engine pill in edit mode; Show Log opening the newest log file |
+| Spec 10 §7 as corrected 2026-11-30, the "No sound" tag | Where on the cell | After "missing", before "reset", in red, while `soundFailed` stands (A/V clock fix, waiting) | Over the picture |
 | Spec 10 §19, choice U-5 | Whether "the transport ... lack[s] a seeker head" (Adam, 2026-11-30) asks for seeking now | U-5's alternative: `channel N seek DURATION` with its projection and engine work, the specs corrected on the branch first (transport rework, approved 2026-11-30) | The bar redrawn as position only, seeking left for v1.5 |
 | Spec 2 §3, `channel N seek DURATION` | Absolute or relative; its lock and undo classes | Absolute, from the in-point; Back 10 and Ahead 10 are the app's own sums from its position; passes lock and is runtime undo, as `play`, `pause` and `stop` (transport rework, approved 2026-11-30) | A relative form (`seek +10`) in the vocabulary |
 | Spec 3 §4, a seek's state | What a seek changes in the state, and on what it does nothing | Nothing but a stopped clip's transport, which becomes paused so the frame sought shows; `noop` on text, empty, missing media and stills (transport rework, approved 2026-11-30) | A stopped clip left stopped on its poster, the position kept for Play, which needs a new state field |
@@ -438,9 +464,9 @@ before the code they govern, on Adam's word: Spec 4 §15 and Spec 10 §16, the g
 
 ## Next
 
-**The A/V clock fix** goes on in its session: the app's "Errors (N)" and "No sound" tags,
-then `swift test`, its brief, and Adam's try of the app built from the branch on his
-baptism clip. On `approved` it merges into `main` with `--no-ff` from that session, and
+**The A/V clock fix** waits for Adam's answer to its brief, after his try of the app the
+Desktop shortcut opens on his baptism clip; on `approved` it merges into `main` with
+`--no-ff` from that session, the Desktop shortcut goes back to `main`'s rebuilt app, and
 `area/sinks` rebases on `main` with it and the transport rework.
 
 **Area 7 — Output sinks** (branch `area/sinks`) is the one v1 area not yet merged. It is
