@@ -159,6 +159,14 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
 
     private var streamTime: Int64 = 0
     private var dropsSinceStart: Int64 = 0
+    /// Spec 4 §13 — the latest tick-to-slot latency of a new frame, for the embedded audio's lead.
+    private let measuredLatencyNs = Atomic<Int64>(0)
+    private let masterTick = Atomic<Int64>(FrameRate(num: 60, den: 1).nanosecondsPerFrame)
+    /// Spec 4 §2 — the engine's master tick, set by the engine before the sink starts.
+    public var masterTickNs: Int64 {
+        get { masterTick.load(ordering: .relaxed) }
+        set { masterTick.store(newValue, ordering: .relaxed) }
+    }
     public private(set) var clock: DeckLinkClock?
 
     /// Spec 4 §13 — "present latency (tick to ... scheduled slot)": from the
@@ -231,9 +239,28 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
     }
 
     /// Spec 4 §10 — embedded audio "scheduled against the same stream time as
-    /// the video": three frames, the depth the sink schedules video ahead.
+    /// the video": three frames, the depth the sink schedules video ahead,
+    /// before the sink has measured the picture's latency.
     public static func audioLead(rate: FrameRate) -> Int64 {
         streamTime(start: 0, frame: 3, rate: rate)
+    }
+
+    /// Spec 4 §11 — "so embedded audio and the picture share one clock": how
+    /// far ahead of the stream's now the feed renders. An instance's media time
+    /// is that of the samples rendered (Spec 4 §11), and the frame built from
+    /// it goes out a tick later (the plan for tick N + 1 is built at tick N,
+    /// Spec 4 §3) and `measuredLatencyNs` after its tick (Spec 4 §13), so the
+    /// sound of a media time plays as the frame showing it does when the feed
+    /// is that far ahead. A woven frame (Spec 4 §10) goes out first field
+    /// first, and that field is the previous tick's, a field older than the
+    /// frame's tick: one field more (the 1080i clapper run of 2026-11-30 had
+    /// the sound 23 ms early without it). Three frames until measured; one
+    /// frame to six.
+    public static func audioLead(measuredLatencyNs: Int64, masterTickNs: Int64, rate: FrameRate, interlaced: Bool = false) -> Int64 {
+        guard measuredLatencyNs > 0 else { return audioLead(rate: rate) }
+        let frame = frameDuration(frame: 0, rate: rate)
+        let firstField = interlaced ? frame / 2 : 0
+        return min(max(measuredLatencyNs + masterTickNs + firstField, frame), streamTime(start: 0, frame: 6, rate: rate))
     }
 
     // MARK: - Lifecycle
@@ -402,6 +429,7 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
             last = chosen
             let macNow = MonotonicClock.now().nanoseconds
             let latency = DeckLinkSink.presentLatency(slotNs: due, streamNowNs: streamNow ?? due, macNowNs: macNow, referenceNs: chosen.referenceNs)
+            if !rePresented, streamNow != nil, chosen.referenceNs > 0 { measuredLatencyNs.store(latency, ordering: .relaxed) }
             frame += 1
             presents.write(PresentRecord(output: output, frame: chosen.tick, rePresented: rePresented, latencyNs: latency,
                                          completion: nil, dropsSinceStart: dropsSinceStart))
@@ -443,16 +471,20 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
 /// time as section 10 describes, so embedded audio and the picture share one
 /// clock": the sink as the paced device's destination.
 extension DeckLinkSink: StreamAudioDestination {
-    /// The card's stream time while the sink is running; nil otherwise, and
-    /// the feed consumes on the machine clock instead.
+    /// The card's stream time while playback runs, the clock the picture is
+    /// scheduled on (the loopback test of 2026-11-22 found the feed on the
+    /// card's hardware clock, a part of a frame from it that changed with each
+    /// start); nil otherwise, and the feed consumes on the machine clock instead.
     public var streamTimeNowNs: Int64? {
         guard currentPhase == .running else { return nil }
-        return clock?.hardwareNow()
+        return streamNow()
     }
 
-    /// Three video frames: the depth the sink schedules video ahead, so the
-    /// sound reaches the card with the same lead as the picture.
-    public var audioLeadNs: Int64 { DeckLinkSink.audioLead(rate: format.rate) }
+    /// As far ahead as the picture is (`audioLead(measuredLatencyNs:...)`).
+    public var audioLeadNs: Int64 {
+        DeckLinkSink.audioLead(measuredLatencyNs: measuredLatencyNs.load(ordering: .relaxed), masterTickNs: masterTickNs, rate: format.rate,
+                               interlaced: format.interlaced)
+    }
 
     public func scheduleAudio(_ samples: UnsafeBufferPointer<Int32>, frames: Int, streamTime: Int64) -> Int {
         guard let device, currentPhase == .running else { return 0 }

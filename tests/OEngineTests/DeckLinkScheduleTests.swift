@@ -231,6 +231,28 @@ final class DeckLinkScheduleTests: XCTestCase {
         XCTAssertEqual(DeckLinkSink.presentLatency(slotNs: 100, streamNowNs: 500, macNowNs: 10, referenceNs: 10), 0)
     }
 
+    /// Spec 4 §11 — "SDI embedded audio ... scheduled against the DeckLink
+    /// stream time ... so embedded audio and the picture share one clock":
+    /// the feed renders as far ahead as the picture is, the sink's measured
+    /// tick-to-slot latency and the tick a plan is built ahead of its frame,
+    /// so the sound of a media time plays as the frame showing it does. The
+    /// clapper runs of 2026-11-30 had the sound late by up to 55 ms when the
+    /// feed kept a fixed three frames.
+    func testTheAudioLeadFollowsThePicturesLatency() {
+        let p60 = FrameRate(num: 60, den: 1)
+        XCTAssertEqual(DeckLinkSink.audioLead(measuredLatencyNs: 0, masterTickNs: 16_666_667, rate: p60), 50_000_000,
+                       "before a frame has gone out: three frames")
+        XCTAssertEqual(DeckLinkSink.audioLead(measuredLatencyNs: 28_870_000, masterTickNs: 16_666_667, rate: p60), 45_536_667)
+        let p30 = FrameRate(num: 30, den: 1)
+        XCTAssertEqual(DeckLinkSink.audioLead(measuredLatencyNs: 56_390_000, masterTickNs: 16_666_667, rate: p30), 73_056_667,
+                       "a 30p output on a 60 Hz tick: one tick, not one frame")
+        XCTAssertEqual(DeckLinkSink.audioLead(measuredLatencyNs: 900_000_000, masterTickNs: 16_666_667, rate: p60), 100_000_000,
+                       "never more than six frames")
+        let i60 = FrameRate(num: 30, den: 1)
+        XCTAssertEqual(DeckLinkSink.audioLead(measuredLatencyNs: 60_400_000, masterTickNs: 16_666_667, rate: i60, interlaced: true), 93_733_333,
+                       "1080i60: a field more, for the first field woven from the tick before")
+    }
+
     /// Spec 10 §3, the `devices` query — a port's modes as `{num, den}` in
     /// lowest terms, the form outputs.json holds (`{num: 30, den: 1}`), not the
     /// card's own `30000/1000`.

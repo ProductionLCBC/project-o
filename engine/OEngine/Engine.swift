@@ -163,6 +163,8 @@ public final class Engine: @unchecked Sendable {
             byOutput[sink.output] = sink
             // Spec 4 §10 — a display sink refreshes one frame behind the master tick it can name.
             (sink as? DisplaySink)?.configure(masterRate: pacing.masterRate, ticksPerFrame: pacing.ticksPerFrame(output: sink.output))
+            // Spec 4 §11 — the embedded audio's lead counts the tick a plan is built ahead of its frame.
+            (sink as? DeckLinkSink)?.masterTickNs = pacing.tickNanoseconds
         }
         // Spec 4 §5 — "from pools sized for the current show", and an edit can add a channel to the show (Spec 5
         // §2): the tables the render thread reads without a lock are sized once, for every channel the texture table

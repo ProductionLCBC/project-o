@@ -60,13 +60,18 @@ final class CaptureCheckTests: XCTestCase {
         let check = run(i60, readings)
         XCTAssertEqual(check.failures, [])
         XCTAssertEqual(check.lastTick, 59)
+        // The clapper run of 2026-11-30: the last woven frame seen was 57's; the held fields carry 58 and 59, above it.
+        var stopped = stride(from: UInt32(1), to: 59, by: 2).map { frame($0, field: $0 - 1) }
+        for _ in 0..<40 { stopped += [frame(58, field: 58), frame(59, field: 59)] }
+        XCTAssertEqual(run(i60, stopped).failures, [])
+        XCTAssertEqual(run(i60, stopped).lastTick, 57)
         var faulty = stride(from: UInt32(1), to: 31, by: 2).map { frame($0, field: $0 - 1) }
         faulty += [frame(29, field: 29)]                                                          // a bad frame inside the run
         faulty += stride(from: UInt32(31), to: 61, by: 2).map { frame($0, field: $0 - 1) }
         faulty += [frame(58, field: 58), frame(59, field: 59)]
         let inside = run(i60, faulty)
         XCTAssertEqual(inside.fieldErrors, 1, "the bad frame inside the run counts, the tail doesn't")
-        XCTAssertEqual(inside.repeats, 1, "it carries tick 29 again")
+        XCTAssertEqual(inside.repeats, 0, "a frame of one tick is a field error, not a repeat")
     }
 
     func testARepeatInsideTheRunFails() {

@@ -150,6 +150,8 @@ public struct CaptureCheck: Sendable {
     private var confirmed = Tally()
     private var pending = Tally()
     private var previousTick: UInt32?
+    /// The ticks of frames with one tick in both fields since the last woven frame.
+    private var heldTicks: Set<UInt32> = []
     public var repeats: Int64 { confirmed.repeats }
     public var skips: Int64 { confirmed.skips }
     public var missingFrames: Int64 { confirmed.missingFrames }
@@ -215,6 +217,22 @@ public struct CaptureCheck: Sendable {
             return
         }
         stamped += 1
+        // At 1080i the engine weaves two ticks into every frame but the first; a frame of one tick in both fields is
+        // the card holding a frame's fields (as it does once the engine stops: two ticks, in turn). It never extends
+        // the run, and counts as a fault once a woven frame of a higher tick follows it, or once such frames carry a
+        // third tick, which no held frame has: an engine that doesn't weave.
+        if expect.fieldStep > 0, first == second, previousTick != nil {
+            var held = Tally()
+            held.fieldErrors = 1
+            held.events.append("frame \(index): both fields from tick \(second)")
+            pending.add(held)
+            heldTicks.insert(second)
+            if heldTicks.count > 2 {
+                confirmed.add(pending)
+                pending = Tally()
+            }
+            return
+        }
         var found = Tally()
         if Int64(Int32(bitPattern: second &- first)) != expect.fieldStep {
             found.fieldErrors += 1
@@ -228,6 +246,7 @@ public struct CaptureCheck: Sendable {
                 confirmed.add(pending)
                 confirmed.add(found)
                 pending = Tally()
+                heldTicks = []
                 lastTick = second
             }
         }
