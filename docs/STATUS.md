@@ -40,6 +40,28 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
+**The transport rework is in review since 2026-11-30**, on `fix/transport` (07ae157,
+branched from `main` and pushed; `swift test` green, CI green), asked for by Adam that day
+before lunch: the transport controls had no seek head, poorly laid out buttons and presses
+that sometimes did nothing, and he trusted the session to redo them, plan and build. The
+seek head is choice U-5's alternative (Spec 10 §19), so Spec 2 §3 and §6, Spec 3 §4, §6
+and §9, Spec 4 §6 and Spec 10 §7 were corrected on the branch before the code.
+`channel N seek DURATION` joins the vocabulary (passes lock, runtime undo, OSC `/o/channel/N/seek`);
+the projection emits a `seek` effect and leaves a stopped clip paused; the engine opens a
+reader at the position beside the one playing, holds the picture until its first frame
+(the frame showing there) and cuts to it with its sound. The Transport tab is rebuilt as
+one view updated in place: a scrubber whose head moves with the display (a click seeks, a
+drag seeks once where it is let go), the time played and left, Start, Back 10, Play or
+Pause, Ahead 10 and Stop, then the end behavior. Three faults found on the way are fixed
+with tests: a looping video froze on its first pass's last frame (the queue was read at the
+wrapped time; on `main` since Area 4, hidden by the fake sources the plan tests use); play
+after stop left the picture on the frame it stopped on while the sound started over; and
+presses were lost when the Transport tab (four times a second while media played), the
+strip and the other tabs (on every `channels` event) were drawn anew between a button's
+mouse-down and mouse-up. A try-out app built from the branch is in its worktree's
+`.build/xcode`, and the Desktop shortcut opens it. Nothing of it is on `main` until his
+`approved`.
+
 **The decoder fix shipped on 2026-11-30** (ca8d96a, on `main` and pushed), on Adam's
 `approved`, given after he tried the app built from the branch on his own media and found
 it good, with the brief's readings as built. From his try that morning: a video on his
@@ -88,8 +110,15 @@ Every other v1 area is merged, Area 18 the last on 2026-11-29 (f83da7b).
 
 ### Briefs waiting for approval
 
-None. The decoder fix's was answered with `approved` on 2026-11-30, after Adam's try of
-the app built from its branch.
+- **The transport rework** (`fix/transport`, 07ae157; the brief is the final message of the
+  session of 2026-11-30). It asks for `approved` to merge the branch into `main` with
+  `--no-ff`, with its spec corrections (made on the branch first, on his word) and its
+  readings (below) as built. Recommended: approve after a try of the app the Desktop
+  shortcut now opens: scrub, Start, Back 10 and Ahead 10 on his message video, a looping
+  background left past its end, Stop then Play.
+
+The decoder fix's brief was answered with `approved` on 2026-11-30, after Adam's try of the
+app built from its branch.
 
 ### Decisions
 
@@ -115,15 +144,13 @@ the app built from its branch.
 
 - **Pausing and seeking in the app** (Adam's try of 2026-11-18, on `/tmp/o-try`). He had
   problems with both and said they can be tracked down later.
-  - *Seeking* is not in v1: the Transport tab's bar shows position only, and
-    `channel N seek` waits for v1.5 (Spec 10 §7, choice U-5). If the bar reads as
-    something to drag, that is a look to fix; if seeking is wanted sooner, it is new
-    vocabulary with projection and engine work, and a spec change first.
-  - *Pausing* should work. The engine's command log of that try has his pause, play and
-    stop presses on channel 1, each answered `ok`, so the app sent them and the engine
-    took them; what he saw go wrong is after that and not in the logs. Tracking it down
-    wants the screen: a session on his word, with him saying what he pressed and what he
-    saw.
+  - *Seeking* is built on `fix/transport` (Now), choice U-5 answered with its alternative
+    on 2026-11-30.
+  - *Pausing*: the engine's command log of that try has his pause, play and stop presses on
+    channel 1, each answered `ok`, so what he saw went wrong after them. Two faults
+    `fix/transport` fixes would show that way: play after stop held the frame it stopped on
+    while the sound started over, and a looping clip froze after its first pass. His try of
+    that branch says whether anything is left.
 
 - **What Area 13 still owes on a screen.** Display tests were paused when it shipped and
   Adam lifted the pause later on 2026-11-18; neither has run yet. Each wants a session of
@@ -273,7 +300,10 @@ the app built from its branch.
   the real login keychain. A debug engine misses frames under his 1080p backgrounds, so
   the app carries the release engine and no performance reading is taken from a debug
   one. A branch's own build, for a try before its merge, is in its worktree's
-  `.build/xcode` (the `area/sinks` one he ran on 2026-11-30 is there still).
+  `.build/xcode` (the `area/sinks` one he ran on 2026-11-30 is there still). He opens it
+  from the Desktop shortcut "Project O (test build)", a Finder alias that
+  `.build/desktop-icon/make <app>` in the main checkout repoints; since 2026-11-30 it opens
+  the `fix/transport` build, and goes back to `main`'s when that branch merges or goes.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -310,7 +340,8 @@ the app built from its branch.
   whose area has a block holds the common preamble and that block verbatim, with its
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
   2026-11-28 and Areas 17 and 18 since 2026-11-29, each with its merge commit linked;
-  Area 7's is `in progress`. The decoder fix is not an area and has no task.
+  Area 7's is `in progress`. The decoder fix and the transport rework are not areas and
+  have no task.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
@@ -341,9 +372,9 @@ the app built from its branch.
 
 ### Spec interpretations made so far
 
-None wait for Adam. The decoder fix's were answered with its `approved` on 2026-11-30;
-they are the first rows below. Area 18's were answered with its `approved` on 2026-11-29;
-they follow. Its plan's readings
+The transport rework's wait for Adam with its brief (2026-11-30); they are the first rows
+below. The decoder fix's were answered with its `approved` on 2026-11-30; they follow, then
+Area 18's, answered with its `approved` on 2026-11-29. Its plan's readings
 and decisions, answered in his form of 2026-11-29, are in Spec 10's text (9db1ec4); his
 answers at its first stop (an administrator's authorization good for one reset; a
 `machine.json` that doesn't read or goes while the station is locked written back; a
@@ -359,6 +390,15 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 10 §19, choice U-5 | Whether "the transport ... lack[s] a seeker head" (Adam, 2026-11-30) asks for seeking now | U-5's alternative: `channel N seek DURATION` with its projection and engine work, the specs corrected on the branch first (transport rework, waiting) | The bar redrawn as position only, seeking left for v1.5 |
+| Spec 2 §3, `channel N seek DURATION` | Absolute or relative; its lock and undo classes | Absolute, from the in-point; Back 10 and Ahead 10 are the app's own sums from its position; passes lock and is runtime undo, as `play`, `pause` and `stop` (transport rework, waiting) | A relative form (`seek +10`) in the vocabulary |
+| Spec 3 §4, a seek's state | What a seek changes in the state, and on what it does nothing | Nothing but a stopped clip's transport, which becomes paused so the frame sought shows; `noop` on text, empty, missing media and stills (transport rework, waiting) | A stopped clip left stopped on its poster, the position kept for Play, which needs a new state field |
+| Spec 4 §6, Seeking | What shows while the new reader pre-rolls; where past the end goes | The picture held at its media time (a stopped clip's poster), its sound paused, then a cut to the frame showing at the position; past the end held a millisecond short of the out-point, so a seek never ends the item or fires its `clear` (transport rework, waiting) | Black or the poster at once; a seek to the end running the end behavior |
+| Spec 4 §6, the decoder count | Whether a seek's second reader counts against the channel's decoder cap | Not counted: it lives only until its first frame, as a transition's incoming beside its outgoing (transport rework, waiting) | Counted, a seek refused or stepping on another instance at the cap |
+| Spec 10 §7, the scrubber | Seek while dragging, or once | One seek where the head is let go, the time under it shown meanwhile, so the output takes one pre-roll; a click seeks at once (transport rework, waiting) | Seeks sent as the head moves, scrubbing on air |
+| Spec 10 §7, the steps | How far Back, Ahead and the arrow keys move | Ten seconds for the buttons; five for VoiceOver's and the arrow keys' steps on the focused scrubber (transport rework, waiting) | Other steps, or a setting |
+| Spec 10 §7, the head after a seek | Where the head stands until the engine reports the new position | At the position sought, counting on while the media plays, until the engine's next `channels` event for that channel (transport rework, waiting) | The app's estimate from the last report, which jumps back for up to a second |
+| Spec 10 §7, "a press is never lost to a redraw" | How the strip and the other tabs, which draw themselves anew on every `channels` event, keep a press | While one of their buttons is held the region keeps its views, and draws anew on the window's next quarter-second tick after it is let go (transport rework, waiting) | Every cell and tile updated in place, a larger rewrite of the strip |
 | Spec 4 §6, the frame queue: "takes the newest frame at or before the instance's media time" | The decoder hands frames on in the order the file stores them, which with B-frames isn't presentation order; where they are put back in order | On the decode thread, before the queue, so the queue and its pick stay as they were: the newest by presentation time is then the newest pushed (decoder fix, approved 2026-11-30) | A queue whose pick searches every frame by time, which breaks the ring's release of older frames |
 | Spec 4 §6, the frame queue, with B-frames | When a decoded frame may go on to the queue | Once nothing still to be read can be shown before it: the samples' decode times less the file's lead (the most a sample is shown before its decode time), read from the file's sample table when the reader opens, the largest seen so far where the table can't be read; no more than sixteen held; a frame earlier than one already sent is dropped, counted and logged once (Spec 4 §12) (decoder fix, approved 2026-11-30) | A fixed reorder depth read from the codec's parameter sets, which needs a bitstream parser; VideoToolbox's own temporal processing, which didn't reorder on this Mac |
 | Spec 4 §6, Trims, Loops and End of media | In and out points on which times, for a file with an edit list | The file's timeline after its edit list, as the decoder stamps its frames and as the asset's duration counts; the reader's empty edit marker skipped, not decoded (decoder fix, approved 2026-11-30) | The media's own times, as the demuxer gave them, which ended each pass early by the edit's offset |
@@ -381,12 +421,22 @@ on 2026-11-03, and Area 4's in 7032182.
 
 ### Spec corrections proposed
 
-None. The decoder fix follows Spec 4 §6 as written: "the newest frame at or before the
+The transport rework's corrections were made on its branch before the code, on Adam's word
+of 2026-11-30 (d504c0a), and reach `main` with its merge: Spec 10 §7's Transport tab
+rewritten with the seek head and §19's U-5 answered with its alternative; Spec 2 §3's
+`channel N seek DURATION` row and §6's OSC example; Spec 3 §4's seek semantics, §6's `seek`
+effect and §9's rows 25 and 26; Spec 4 §6's Seeking paragraph, and its Loops paragraph
+saying the queue is read at a time that keeps rising (the code had wrapped it).
+The decoder fix follows Spec 4 §6 as written: "the newest frame at or before the
 instance's media time" is what the old code broke. Area 18's corrections were each made
 before the code they govern, on Adam's word: Spec 4 §15 and Spec 10 §16, the gate lifted
 (2081a74); Spec 10 §3, §11 and §12, on its answers to the plan (9db1ec4).
 
 ## Next
+
+**The transport rework** waits for Adam's answer to its brief; on `approved` it merges into
+`main` with `--no-ff` from that session, the Desktop shortcut goes back to `main`'s rebuilt
+app, and `area/sinks` rebases on `main` with it.
 
 **Area 7 — Output sinks** (branch `area/sinks`) is the one v1 area not yet merged. It is
 at its stop for review since 2026-11-30; its next work, on Adam's choice of that day, is
