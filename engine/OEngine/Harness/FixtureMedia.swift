@@ -65,9 +65,17 @@ public enum FixtureMedia {
         public var audio: Audio?
         public var flashFrame: Int?
         public var keyframeInterval: Int
+        /// B-frames: the encoder may store a frame before the frames it is shown after, as long-GOP H.264 and HEVC
+        /// from editors and stock libraries do (Spec 4 §6, the frame queue; the playback found 2026-11-30).
+        public var frameReordering: Bool
+        /// Frames written before the clip's first and cut by the file's edit list, so the file's media time runs
+        /// ahead of its timeline, as in files cut from a longer recording (the playback found 2026-11-30). They
+        /// carry `leadInIndex` plus their number, never a frame index of the clip.
+        public var leadInFrames: Int
 
         public init(name: String, codec: Codec, width: Int = 320, height: Int = 180, fps: Int = 30, seconds: Double = 2,
-                    audio: Audio? = nil, flashFrame: Int? = nil, keyframeInterval: Int = 60) {
+                    audio: Audio? = nil, flashFrame: Int? = nil, keyframeInterval: Int = 60, frameReordering: Bool = false,
+                    leadInFrames: Int = 0) {
             self.name = name
             self.codec = codec
             self.width = width
@@ -77,6 +85,8 @@ public enum FixtureMedia {
             self.audio = audio
             self.flashFrame = flashFrame
             self.keyframeInterval = keyframeInterval
+            self.frameReordering = frameReordering
+            self.leadInFrames = max(0, leadInFrames)
         }
 
         public var frameCount: Int { Int((seconds * Double(fps)).rounded()) }
@@ -92,6 +102,8 @@ public enum FixtureMedia {
     public static let barCount = 12
     /// What `frameIndex` reads from a flash frame: every bar lit.
     public static let flashIndex = (1 << barCount) - 1
+    /// The index the first frame an edit list cuts carries (`Clip.leadInFrames`); the next carry the next ones.
+    public static let leadInIndex = 4000
     public static let sampleRate: Double = 48_000
 
     // MARK: - Writing
@@ -127,7 +139,7 @@ public enum FixtureMedia {
             AVVideoWidthKey: clip.width,
             AVVideoHeightKey: clip.height,
         ]
-        var compression: [String: Any] = [AVVideoMaxKeyFrameIntervalKey: clip.keyframeInterval, AVVideoAllowFrameReorderingKey: false]
+        var compression: [String: Any] = [AVVideoMaxKeyFrameIntervalKey: clip.keyframeInterval, AVVideoAllowFrameReorderingKey: clip.frameReordering]
         switch clip.codec {
         case .h264:
             compression[AVVideoProfileLevelKey] = AVVideoProfileLevelH264HighAutoLevel
@@ -170,7 +182,9 @@ public enum FixtureMedia {
         }
 
         guard writer.startWriting() else { throw WriteError.cannotStart(writer.error.map { "\($0)" } ?? "unknown") }
-        writer.startSession(atSourceTime: .zero)
+        // Frames before the session's start are written and cut by an edit list (`Clip.leadInFrames`).
+        let leadIn = clip.audio == nil ? clip.leadInFrames : 0
+        writer.startSession(atSourceTime: CMTime(value: Int64(leadIn), timescale: Int32(clip.fps)))
 
         // The writer interleaves its tracks and decides which input it wants fed
         // next, so each input is driven by the writer's own pull callback; feeding
@@ -186,8 +200,8 @@ public enum FixtureMedia {
         videoInput.requestMediaDataWhenReady(on: videoQueue) {
             started.signal()
             while videoInput.isReadyForMoreMediaData {
-                let frameIndex = frames.value
-                guard frameIndex < clip.frameCount else {
+                let written = frames.value
+                guard written < leadIn + clip.frameCount else {
                     videoInput.markAsFinished()
                     group.leave()
                     return
@@ -206,15 +220,16 @@ public enum FixtureMedia {
                     group.leave()
                     return
                 }
-                paint(frameIndex: frameIndex, flash: clip.flashFrame == frameIndex, into: buffer)
-                let time = CMTime(value: Int64(frameIndex), timescale: Int32(clip.fps))
+                let frameIndex = written - leadIn
+                paint(frameIndex: frameIndex < 0 ? leadInIndex + written : frameIndex, flash: clip.flashFrame == frameIndex, into: buffer)
+                let time = CMTime(value: Int64(written), timescale: Int32(clip.fps))
                 if !adaptor.append(buffer, withPresentationTime: time) {
                     failure.set(writer.error.map { "\($0)" } ?? "video append failed at frame \(frameIndex)")
                     videoInput.markAsFinished()
                     group.leave()
                     return
                 }
-                frames.value = frameIndex + 1
+                frames.value = written + 1
             }
         }
 

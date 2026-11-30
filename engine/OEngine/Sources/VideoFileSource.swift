@@ -176,7 +176,11 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
         heightValue.store(Int32(stream.size.height), ordering: .releasing)
         let end = outMs ?? stream.durationMs
         let loopLength = max(0, end - inMs)
-        var pending: [DecodedFrame] = []   // decoded, waiting for room (display order)
+        var pending: [DecodedFrame] = []   // decoded, waiting for room (presentation order)
+        // Spec 4 §6, the frame queue — frames come out of the decoder in the order the file stores them; B-frames
+        // are put back in presentation order before they reach `pending` (the playback found 2026-11-30).
+        var order = PresentationOrder<DecodedFrame>(leadMs: stream.leadMs ?? 0)
+        var reportedDrops = 0
         var atEnd = false
         // Spec 4 §6 — "Seamless loops need the in-point ready before the out-point arrives." A reader opened at an
         // in point decodes its run from the keyframe before it and drops those frames (its pre-roll); the queue's
@@ -188,6 +192,20 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
         var prerollMs = 0.0
         var lastMs = inMs                                    // the media time of the latest frame kept, in its pass
         let frameMs = stream.rate > 0 ? 1000 / stream.rate : 1000.0 / 30
+        // A frame the order hands on, into `pending`, in the current reader's pass.
+        func keep(_ frame: DecodedFrame, offsetMs: Double) {
+            pending.append(frame)
+            lastMs = frame.presentationMs - offsetMs
+            if prerolling {
+                prerolling = false
+                prerollMs = max(prerollMs, Double(MonotonicClock.now().nanoseconds - prerollStart) / 1e6)
+            }
+        }
+        // The current reader is done (its end, or its out point): every frame it held goes on, in order.
+        func drainReader(offsetMs: Double) {
+            while let frame = order.drain() { keep(frame, offsetMs: offsetMs) }
+            order.newReader()
+        }
 
         while running.load(ordering: .relaxed) {
             // Hand over what the queue has room for.
@@ -205,7 +223,8 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
             }
             // Pools around the AVFoundation and VideoToolbox calls: a decode thread lives for the whole instance.
             guard let sample = autoreleasepool(invoking: { reader.session.nextVideoSample() }) else {
-                // End of the reader: loop or end.
+                // End of the reader: what it held goes on, then loop or end.
+                drainReader(offsetMs: reader.offsetMs)
                 if loop, loopLength > 0 {
                     reader = switchReader(from: reader, standby: &standby, loopLength: loopLength)
                     (prerolling, prerollStart) = (true, MonotonicClock.now().nanoseconds)
@@ -214,7 +233,12 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
                 atEnd = true
                 continue
             }
-            if sample.presentationMs >= end, end.isFinite {
+            order.read(presentationMs: sample.presentationMs + reader.offsetMs, decodeMs: sample.decodeMs.map { $0 + reader.offsetMs })
+            // Spec 4 §6, Loops — "at the out-point the queue switches readers on the exact frame": once nothing still
+            // to be read is shown before the out point. A sample shown after it but stored before B-frames shown
+            // before it is decoded (they need it) and its own frame dropped below.
+            if end.isFinite, order.nothingStillToComeBefore(end + reader.offsetMs) {
+                drainReader(offsetMs: reader.offsetMs)
                 if loop, loopLength > 0 {
                     reader = switchReader(from: reader, standby: &standby, loopLength: loopLength)
                     (prerolling, prerollStart) = (true, MonotonicClock.now().nanoseconds)
@@ -230,13 +254,19 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
                 }
             }
             let decoded = autoreleasepool { decode(sample, offsetMs: reader.offsetMs) }
-            for frame in decoded where frame.presentationMs - reader.offsetMs >= inMs - 0.001 {
-                pending.append(frame)
-                lastMs = frame.presentationMs - reader.offsetMs
-                if prerolling {
-                    prerolling = false
-                    prerollMs = max(prerollMs, Double(MonotonicClock.now().nanoseconds - prerollStart) / 1e6)
+            for frame in decoded {
+                let inPass = frame.presentationMs - reader.offsetMs
+                // Before the in point: the pre-roll's frames. At or after the out point: not shown in this pass.
+                guard inPass >= inMs - 0.001, !end.isFinite || inPass < end - 0.001 else { continue }
+                order.hold(frame, at: frame.presentationMs)
+            }
+            while let frame = order.next() { keep(frame, offsetMs: reader.offsetMs) }
+            if order.dropped > reportedDrops {
+                // Spec 4 §12 — a decoder fault is skipped and counted, with a log line; never pushed out of order.
+                if reportedDrops == 0 {
+                    log?.warning("\(url.lastPathComponent): a frame came from the decoder after a later one was shown; dropped")
                 }
+                reportedDrops = order.dropped
             }
         }
         reader.session.close()

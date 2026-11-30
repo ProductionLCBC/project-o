@@ -193,6 +193,173 @@ final class VideoSourceTests: XCTestCase {
         XCTAssertTrue(first.isKeyframe)
         session.close()
     }
+
+    // MARK: - B-frames and edit lists (the playback found 2026-11-30)
+
+    /// Every sample's times as the demuxer gives them, in the order the file stores them.
+    func samples(_ clip: FixtureMedia.Clip) throws -> [CompressedSample] {
+        let session = try AVAssetReaderDemuxer().open(try ClipFixtures.url(for: clip), startMs: 0)
+        defer { session.close() }
+        var all: [CompressedSample] = []
+        while let sample = session.nextVideoSample() { all.append(sample) }
+        return all
+    }
+
+    /// The clip's file stores frames out of presentation order, or the tests below prove nothing.
+    func requireBFrames(_ clip: FixtureMedia.Clip) throws {
+        let times = try samples(clip).map(\.presentationMs)
+        XCTAssertNotEqual(times, times.sorted(), "\(clip.name) has B-frames: the file stores a frame before frames shown ahead of it")
+    }
+
+    /// The frame index on screen at each tick of a 60 Hz tick from `startMs`. It waits on the decoder, which the render
+    /// thread never does, so what is under test is which frame is picked, not how fast it decodes.
+    func indicesPerTick(_ source: VideoFileSource, ticks: Int, startMs: Double = 0) -> [Int?] {
+        (0..<ticks).map { tick in
+            _ = waitUntil(2) { source.queueDepth > 0 || source.queue.isEnded }
+            return index(source, at: startMs + Double(tick) * 1000 / 60 + 0.5).1
+        }
+    }
+
+    /// Spec 4 §6, the frame queue — "the channel pass takes the newest frame at or before the instance's media time":
+    /// a 60 fps clip on a 60 Hz tick shows frame N at tick N and never repeats one. Adam's message video (HEVC with
+    /// B-frames, 59.94 fps) got a new frame on one tick in four, at uneven gaps: the decoder hands frames on in the
+    /// order the file stores them, and the queue's pick stalled behind a frame shown later.
+    func test_aClipWithBFramesShowsEveryFrameInOrder() throws {
+        for clip in [ClipFixtures.h264BFrames, ClipFixtures.hevcBFrames] {
+            try requireBFrames(clip)
+            let source = try open(clip)
+            defer { source.release() }
+            let shown = indicesPerTick(source, ticks: 120)
+            XCTAssertEqual(shown, (0..<120).map { $0 }, "\(clip.name): frame N at tick N")
+            XCTAssertEqual(source.queue.repeats, 0, "\(clip.name): no frame repeated")
+            XCTAssertEqual(source.decodeErrors, 0, clip.name)
+        }
+    }
+
+    /// Spec 4 §6, Loops — "at the out-point the queue switches readers on the exact frame". With B-frames the file
+    /// stores a frame shown after the out point before frames shown before it; every frame before it is still shown.
+    func test_aLoopWithBFramesShowsEveryFrameUpToItsOutPoint() throws {
+        try requireBFrames(ClipFixtures.h264BFrames)
+        let source = try open(ClipFixtures.h264BFrames, outMs: 1000, loop: true)
+        defer { source.release() }
+        let shown = indicesPerTick(source, ticks: 150)
+        XCTAssertEqual(shown, (0..<150).map { $0 % 60 }, "60 frames a pass, each once, through 2.5 passes")
+        XCTAssertGreaterThanOrEqual(source.loops, 2)
+    }
+
+    /// Spec 4 §6, End of media — the last frame before the out point is the one that holds, B-frames or not.
+    func test_anOutPointWithBFramesHoldsTheLastFrameBeforeIt() throws {
+        try requireBFrames(ClipFixtures.h264BFrames)
+        let source = try open(ClipFixtures.h264BFrames, outMs: 500)
+        defer { source.release() }
+        let shown = indicesPerTick(source, ticks: 45)
+        XCTAssertEqual(shown, (0..<45).map { min($0, 29) }, "frames 0 to 29, then 29 holds")
+        XCTAssertTrue(waitUntil(5) { source.queue.isEnded })
+    }
+
+    /// Spec 4 §6, the demuxer's samples carry their times on the file's timeline, where its edit list puts them (the
+    /// decoder's frames carry the same), and their decode times. Adam's message video starts 333 ms into its media, his
+    /// backgrounds 67 and 83 ms: on the media's own times the out point came that much early.
+    func test_theDemuxersTimesAreOnTheFilesTimeline() throws {
+        let leadIn = try samples(ClipFixtures.h264LeadIn)
+        let media = try XCTUnwrap(rawMediaTimeOfFirstSample(ClipFixtures.h264LeadIn))
+        XCTAssertEqual(media, 0, accuracy: 0.5, "the file's media starts with the 10 frames its edit list cuts")
+        XCTAssertEqual(leadIn.first?.presentationMs ?? 0, -333.33, accuracy: 0.5,
+                       "the first sample, the first frame cut, a third of a second before the timeline's start")
+        XCTAssertEqual(leadIn.count, 40, "every sample, and no empty marker the reader puts at the edit")
+        XCTAssertEqual(leadIn[10].presentationMs, 0, accuracy: 0.5, "the eleventh sample, the clip's frame 0, at the timeline's start")
+        let reordered = try samples(ClipFixtures.h264BFrames)
+        XCTAssertTrue(reordered.allSatisfy { $0.decodeMs != nil }, "every sample has its decode time")
+        let decodeTimes = reordered.compactMap(\.decodeMs)
+        XCTAssertEqual(decodeTimes, decodeTimes.sorted(), "decode times rise in the order the file stores the samples")
+    }
+
+    /// The first sample's own time in the media, before the file's edit list.
+    func rawMediaTimeOfFirstSample(_ clip: FixtureMedia.Clip) throws -> Double? {
+        let asset = try AssetLoading.loaded(try ClipFixtures.url(for: clip))
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: asset.tracks(withMediaType: .video)[0], outputSettings: nil)
+        reader.add(output)
+        reader.startReading()
+        defer { reader.cancelReading() }
+        while let buffer = output.copyNextSampleBuffer() {
+            if CMSampleBufferGetNumSamples(buffer) > 0 { return CMSampleBufferGetPresentationTimeStamp(buffer).seconds * 1000 }
+        }
+        return nil
+    }
+
+    /// Spec 4 §6, the frame queue — the demuxer reads a file's lead from its sample table: the most a sample is shown
+    /// before its decode time. Apple's encoder writes B-frames shown up to two frames before their decode time.
+    func test_theDemuxerReadsTheFilesLead() throws {
+        let reordered = try AVAssetReaderDemuxer().open(try ClipFixtures.url(for: ClipFixtures.h264BFrames), startMs: 0)
+        defer { reordered.close() }
+        let all = try samples(ClipFixtures.h264BFrames)
+        let lead = all.compactMap { sample in sample.decodeMs.map { $0 - sample.presentationMs } }.max() ?? 0
+        XCTAssertGreaterThan(lead, 0, "some samples are shown before their decode time")
+        XCTAssertEqual(reordered.description.leadMs ?? -1, lead, accuracy: 0.01, "the table's lead is what the samples show")
+        let inOrder = try AVAssetReaderDemuxer().open(try ClipFixtures.url(for: ClipFixtures.proRes), startMs: 0)
+        defer { inOrder.close() }
+        XCTAssertEqual(inOrder.description.leadMs, 0, "a file without reordering has none")
+    }
+
+    /// Spec 4 §6, End of media and Loops — a file whose edit list cuts its first frames plays its timeline to the
+    /// end: the out point is on the timeline, not on the media's own times, which run a third of a second ahead here.
+    func test_aFileWithAnEditListPlaysToItsEndAndLoopsWhole() throws {
+        let once = try open(ClipFixtures.h264LeadIn)
+        let shown = indicesPerTick(once, ticks: 70)
+        once.release()
+        XCTAssertEqual(shown, (0..<70).map { min($0 / 2, 29) }, "frames 0 to 29 of a 30 fps clip, two ticks each, then 29 holds")
+        let looping = try open(ClipFixtures.h264LeadIn, loop: true)
+        defer { looping.release() }
+        let loopShown = indicesPerTick(looping, ticks: 150)
+        XCTAssertEqual(loopShown, (0..<150).map { ($0 / 2) % 30 }, "every pass whole, nothing the edit list cut")
+    }
+
+    /// The bench check, on a real file kept out of the repository (licensed media):
+    /// `O_PLAYBACK_FILE=<path> swift test --filter VideoSourceTests/test_aRealFilePlaysEveryFrame`. Twenty seconds of
+    /// a 60 Hz tick: every new frame the next one in presentation order, a new frame on as many ticks as the file's
+    /// rate allows (59.94 fps: all but about one in a thousand), and no decode error.
+    func test_aRealFilePlaysEveryFrame() throws {
+        guard let path = ProcessInfo.processInfo.environment["O_PLAYBACK_FILE"] else {
+            throw XCTSkip("set O_PLAYBACK_FILE to a video file to check its playback")
+        }
+        let url = URL(fileURLWithPath: path)
+        let source = VideoFileSource(url: url, inMs: 0, outMs: nil, loop: true, device: nil, log: EngineLog(category: "test-video"))
+        source.start()
+        defer { source.release() }
+        XCTAssertTrue(waitUntil(30) { source.isReady || source.isFailed })
+        XCTAssertFalse(source.isFailed)
+        let rate = try AssetLoading.loaded(url).tracks(withMediaType: .video).first.map { Double($0.nominalFrameRate) } ?? 0
+        let ticks = 1200
+        var newFrames = 0
+        var times: [Double] = []
+        for tick in 0..<ticks {
+            _ = waitUntil(2) { source.queueDepth > 0 }
+            var picked = PickedFrame()
+            if source.pick(mediaTimeMs: Double(tick) * 1000 / 60 + 0.5, into: &picked) == .frame {
+                newFrames += 1
+                times.append(picked.presentationMs)
+            }
+        }
+        let expected = Double(ticks) * min(1, rate / 60)
+        let gaps = zip(times.dropFirst(), times).map { $0 - $1 }
+        print("\(url.lastPathComponent): \(String(format: "%.3f", rate)) fps, new frames \(newFrames) of \(ticks) ticks (expected about " +
+              "\(Int(expected))), gaps \(String(format: "%.2f", gaps.min() ?? 0)) to \(String(format: "%.2f", gaps.max() ?? 0)) ms, " +
+              "decode errors \(source.decodeErrors)")
+        XCTAssertEqual(Double(newFrames), expected, accuracy: max(3, expected * 0.01), "a new frame on every tick the rate allows")
+        XCTAssertTrue(gaps.allSatisfy { $0 > 0 }, "frames only go forward")
+        XCTAssertLessThan(gaps.max() ?? 0, 2.5 * 1000 / max(1, rate), "no frame skipped but at a loop's seam")
+        XCTAssertEqual(source.decodeErrors, 0)
+    }
+
+    /// Both at once, as in Adam's message video: B-frames in a file whose edit list cuts its first frames.
+    func test_aClipWithBFramesAndAnEditListShowsEveryFrameInOrder() throws {
+        try requireBFrames(ClipFixtures.h264BFramesLeadIn)
+        let source = try open(ClipFixtures.h264BFramesLeadIn)
+        defer { source.release() }
+        let shown = indicesPerTick(source, ticks: 125)
+        XCTAssertEqual(shown, (0..<125).map { min($0, 119) }, "frame N at tick N, to the last")
+    }
 }
 
 /// Spec 4 §6 — stills: "Decoded once with ImageIO off the render thread,
