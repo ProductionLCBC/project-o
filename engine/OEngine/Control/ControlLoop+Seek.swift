@@ -9,23 +9,27 @@ extension ControlLoop {
     /// millisecond short of the out-point, so a seek never ends the item". A missing instance or a still has no
     /// playhead (Spec 3 §4); the projection gives them no effect, and the engine looks again here.
     func seek(channel: Int, positionMs: Double, frame: Int64) {
-        guard let rt = model.channels[channel], case .media(let m) = rt.live, !m.missing, !m.isStill else { return }
+        // Spec 8 §6 (plan) — a parked item's "file opens only when the park ends": no reader for a seek either.
+        guard let rt = model.channels[channel], case .media(let m) = rt.live, !m.missing, !m.isStill, !m.parkedOpen else { return }
         let offset = m.outMs.isFinite ? min(max(0, positionMs), max(0, m.outMs - m.inMs - 1)) : max(0, positionMs)
         // A stopped instance shows its poster until the frame sought.
         beginSeek(channel: channel, targetMs: m.inMs + offset, holdsPoster: m.transport == .stopped, frame: frame)
     }
 
     /// Opens the reader at `targetMs` (media time) beside the one playing; a seek already waiting is replaced, its
-    /// reader released.
-    func beginSeek(channel: Int, targetMs: Double, holdsPoster: Bool, frame: Int64) {
+    /// reader released. False when no reader could be opened.
+    @discardableResult
+    func beginSeek(channel: Int, targetMs: Double, holdsPoster: Bool, frame: Int64) -> Bool {
         guard var rt = model.channels[channel], case .media(var m) = rt.live, let entry = m.entry,
-              let url = mediaURL(for: m.ref) else { return }
+              let url = mediaURL(for: m.ref) else { return false }
         let heldMs = m.pendingSeek?.heldMs ?? sourceTime(m, at: frame)
         let poster = holdsPoster || (m.pendingSeek?.holdsPoster ?? false)
         dropPendingSeek(of: &m, frame: frame)
         guard let handle = allocateHandle() else {
             log.error("no free instance slot for a seek of \(m.ref) on channel \(channel)")
-            return
+            rt.live = .media(m)
+            model.channels[channel] = rt
+            return false
         }
         let request = SourceRequest(url: url, entry: entry, inMs: m.inMs, outMs: m.outMs.isFinite ? m.outMs : nil,
                                     loop: m.endBehavior == .loop, handle: handle, startMs: targetMs)
@@ -36,6 +40,7 @@ extension ControlLoop {
         if let attachment = m.audio { audio?.setPlaying(false, for: attachment) }
         rt.live = .media(m)
         model.channels[channel] = rt
+        return true
     }
 
     /// A waiting seek's reader released, with the instance or when another seek replaces it.

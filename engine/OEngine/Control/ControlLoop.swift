@@ -1337,7 +1337,13 @@ public final class ControlLoop: @unchecked Sendable {
             m.endBehavior = instance.endBehavior
             rt.live = .media(m)
             model.channels[channel] = rt
-            if restart { beginSeek(channel: channel, targetMs: m.inMs, holdsPoster: true, frame: frame) }
+            // A reader that couldn't open leaves the instance as before 2026-11-30: its sound from the in-point now.
+            if restart, !beginSeek(channel: channel, targetMs: m.inMs, holdsPoster: true, frame: frame),
+               var rt = model.channels[channel], case .media(var m) = rt.live {
+                attachAudio(to: &m, channel: channel, atMs: m.inMs)
+                rt.live = .media(m)
+                model.channels[channel] = rt
+            }
         }
     }
 
