@@ -74,6 +74,17 @@ public enum Actions {
         Sending(Selection.expand(channels) { .channelTransport(channel: .number($0), mode: mode) })
     }
 
+    /// Spec 10 §7 as corrected 2026-11-30 — "A click on the scrubber moves the head there and sends `channel N
+    /// seek`"; Start (`channel N seek 0`), Back 10 and Ahead 10 send one too.
+    public static func seek(channel: Int, to ms: Int) -> Sending {
+        Sending([.channelSeek(channel: .number(channel), ms: max(0, ms))])
+    }
+
+    /// "Several channels show Start, Play, Pause and Stop for all of them, as one group."
+    public static func seek(to ms: Int, channels: some Sequence<Int>) -> Sending {
+        Sending(Selection.expand(channels) { .channelSeek(channel: .number($0), ms: max(0, ms)) })
+    }
+
     /// "its end behavior as Loop, Hold and Clear (`channel N end loop | hold | clear`)".
     public static func end(_ behavior: EndBehavior, channel: Int) -> Sending {
         Sending([.channelEndBehavior(channel: .number(channel), mode: behavior)])

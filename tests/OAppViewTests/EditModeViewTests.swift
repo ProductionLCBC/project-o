@@ -1236,7 +1236,7 @@ final class EditModeViewTests: XCTestCase {
         let (panel, browser) = commands.browser()
         XCTAssertEqual(browser.nodes.prefix(2).map(\.title), ["Playback", "Channels"])
         XCTAssertEqual(browser.nodes[1].children.map(\.title),
-                       ["Write Media…", "Write Text…", "Clear…", "Reset…", "Play, Pause or Stop…", "At the End…", "Lock or Unlock…", "Freeze…",
+                       ["Write Media…", "Write Text…", "Clear…", "Reset…", "Play, Pause or Stop…", "Go to a Position…", "At the End…", "Lock or Unlock…", "Freeze…",
                         "Grade…", "Transition…", "Audio Transition…", "Gain…"])
         XCTAssertFalse(browser.select("1 · Welcome"), "Recursive and not offered")
         // A write from the pool picks its item in the chooser, inside the form.

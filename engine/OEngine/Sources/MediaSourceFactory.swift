@@ -34,7 +34,7 @@ public final class MediaSourceFactory: SourceFactory, @unchecked Sendable {
             return still
         }
         let source = VideoFileSource(url: request.url, inMs: request.inMs, outMs: request.outMs, loop: request.loop,
-                                     device: backend.device, log: log)
+                                     device: backend.device, log: log, startMs: request.startMs)
         source.start()
         return source
     }

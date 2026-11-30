@@ -352,6 +352,40 @@ final class VideoSourceTests: XCTestCase {
         XCTAssertEqual(source.decodeErrors, 0)
     }
 
+    // MARK: - A start past the in-point (Spec 4 §6 as corrected 2026-11-30, Seeking)
+
+    /// "The first frame the reader publishes is the one showing at the position, the latest at or before it": a
+    /// reader started at 1.51 s of a 30 fps clip shows frame 45 there, then plays on.
+    func test_aReaderStartedAtAPositionShowsTheFrameShowingThere() throws {
+        for clip in [ClipFixtures.h264, ClipFixtures.h264BFrames] {
+            let url = try ClipFixtures.url(for: clip)
+            let source = VideoFileSource(url: url, inMs: 0, outMs: nil, loop: false, device: nil, log: EngineLog(category: "test-video"),
+                                         startMs: 1510)
+            source.start()
+            defer { source.release() }
+            XCTAssertTrue(waitUntil(15) { source.isReady })
+            let fps = Double(clip.fps)
+            let expected = Int((1510 / (1000 / fps)).rounded(.down))
+            XCTAssertEqual(index(source, at: 1510).1, expected, "\(clip.name): the frame showing at 1.51 s")
+            let shown = indicesPerTick(source, ticks: 20, startMs: 1510 + 1000 / 60)
+            XCTAssertEqual(shown.compactMap { $0 }, shown.compactMap { $0 }.sorted(), "\(clip.name): on in order")
+            XCTAssertGreaterThan(shown.last.flatMap { $0 } ?? 0, expected, "\(clip.name): and on")
+        }
+    }
+
+    /// A looping reader started past its in-point returns to the in-point at the out-point, its times rising on.
+    func test_aLoopStartedPastItsInPointReturnsToTheInPoint() throws {
+        let url = try ClipFixtures.url(for: ClipFixtures.h264Loop)
+        let source = VideoFileSource(url: url, inMs: 0, outMs: 1000, loop: true, device: nil, log: EngineLog(category: "test-video"), startMs: 700)
+        source.start()
+        defer { source.release() }
+        XCTAssertTrue(waitUntil(15) { source.isReady })
+        let shown = indicesPerTick(source, ticks: 40, startMs: 700)
+        XCTAssertEqual(shown.first, 21, "frame 21 shows at 0.7 s")
+        XCTAssertTrue(shown.contains(29) && shown.contains(0), "through the out-point and back to the in-point: \(shown)")
+        XCTAssertEqual(shown.last, 10, "1.35 s on the rising time is frame 10 of the second pass")
+    }
+
     /// Both at once, as in Adam's message video: B-frames in a file whose edit list cuts its first frames.
     func test_aClipWithBFramesAndAnEditListShowsEveryFrameInOrder() throws {
         try requireBFrames(ClipFixtures.h264BFramesLeadIn)

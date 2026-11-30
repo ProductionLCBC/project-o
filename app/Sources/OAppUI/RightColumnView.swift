@@ -321,6 +321,9 @@ final class TabsView: Surface {
     /// §7; Adam's try of 2026-11-29 found it lost every second while a timer ran).
     private var draftFields: [String: DraftField] = [:]
     private var draftsDrawn: Set<String> = []
+    /// Spec 10 §7 as corrected 2026-11-30 — the Transport tab, "made once and updated in place ..., so a press is never
+    /// lost to a redraw": it stays on the panel, hidden under the other tabs.
+    let transport: TransportView
     static let barHeight: CGFloat = 34
     /// Folded to its bar, or open. Set on every change the right column hears, which draws the tab again: the
     /// Transport tab follows the selection that way, and the draft fields stay (`draftField`).
@@ -328,9 +331,11 @@ final class TabsView: Surface {
 
     init(model: ShowModel) {
         self.model = model
+        transport = TransportView(model: model)
         super.init(frame: .zero)
         fill = Palette.panel
         radius = 10
+        content.addSubview(transport)
         let titles: [StringKey] = [.tabTransport, .tabClears, .tabMacros, .tabPopups]
         for (index, key) in titles.enumerated() {
             let button = FlatButton(Strings.text(key), style: .bare)
@@ -356,7 +361,7 @@ final class TabsView: Surface {
     var wantedHeight: CGFloat {
         if isCollapsed { return Self.barHeight }
         switch tab {
-        case .transport: return Self.barHeight + 96
+        case .transport: return Self.barHeight + transport.wantedHeight
         case .clears: return Self.barHeight + 110
         case .macros: return Self.barHeight + 110
         case .popups:
@@ -367,24 +372,41 @@ final class TabsView: Surface {
         }
     }
 
-    /// Draws the panel again, keeping the keyboard's focus on the control it was on (Spec 10 §15).
+    /// Draws the panel again, keeping the keyboard's focus on the control it was on (Spec 10 §15). While one of the
+    /// tab's buttons is held the panel stays as it is, and the next tick after the press draws it (`redrawIfWaiting`).
     func refresh() {
+        if content.holdsPress {
+            redrawWaiting = true
+            return
+        }
         FocusKeeper.keeping(in: self) { redraw() }
+    }
+
+    /// A redraw asked for while a button was held, to make once it is let go.
+    private var redrawWaiting = false
+
+    /// From the window's clock: the redraw that waited for a press, now that it is over.
+    func redrawIfWaiting() {
+        guard redrawWaiting, !content.holdsPress else { return }
+        redrawWaiting = false
+        refresh()
     }
 
     private func redraw() {
         for (index, button) in tabButtons.enumerated() { button.isOn = index == tab.rawValue && !isCollapsed }
         collapse.title = isCollapsed ? "+" : "–"
         collapse.setAccessibilityLabel(Strings.text(isCollapsed ? .tabExpand : .tabCollapse))
-        // The draft fields stay where they are: taking one off the window would end its typing.
-        for view in content.subviews where !(view is DraftField) { view.removeFromSuperview() }
+        // The draft fields stay where they are: taking one off the window would end its typing. The Transport tab
+        // stays too, its controls updated in place.
+        for view in content.subviews where !(view is DraftField) && view !== transport { view.removeFromSuperview() }
         controls = []
         labels = []
         draftsDrawn = []
         content.isHidden = isCollapsed
+        transport.isHidden = isCollapsed || tab != .transport
         if !isCollapsed {
             switch tab {
-            case .transport: buildTransport()
+            case .transport: refreshTransport()
             case .clears: buildClears()
             case .macros: buildMacros()
             case .popups: buildPopups()
@@ -436,43 +458,17 @@ final class TabsView: Surface {
     private var contentWidth: CGFloat { max(200, bounds.width - 24) }
 
     // "Transport, for the selected channels."
-    private func buildTransport() {
-        let w = contentWidth
-        switch model.transport {
-        case .none:
-            let label = text(Strings.text(.transportNone), frame: NSRect(x: 0, y: 30, width: w, height: 16), color: Palette.faintText)
-            label.alignment = .center
-        case .one(let channel, let position, let duration, let playing, let end):
-            let bar = ProgressBar(frame: NSRect(x: 0, y: 6, width: w, height: 6))
-            bar.fraction = duration > 0 ? Double(position) / Double(duration) : 0
-            bar.setAccessibilityLabel(Strings.text(.transportPosition, TimeText.clock(ms: position), TimeText.clock(ms: duration)))
-            content.addSubview(bar)
-            _ = text(Strings.text(.transportPosition, TimeText.clock(ms: position), TimeText.clock(ms: duration)),
-                     frame: NSRect(x: 0, y: 18, width: w, height: 15), mono: true)
-            let third = (w - 16) / 3
-            _ = button(Strings.text(playing ? .transportPause : .transportPlay), frame: NSRect(x: 0, y: 40, width: third, height: 26)) {
-                Actions.transport(playing ? .pause : .play, channels: [channel])
-            }
-            _ = button(Strings.text(.transportStop), frame: NSRect(x: third + 8, y: 40, width: third, height: 26)) { Actions.transport(.stop, channels: [channel]) }
-            // "its end behavior as Loop, Hold and Clear".
-            let ends: [(StringKey, EndBehavior, String)] = [(.transportLoop, .loop, "loop"), (.transportHold, .hold, "hold"), (.transportClear, .clear, "clear")]
-            for (index, entry) in ends.enumerated() {
-                let made = button(Strings.text(entry.0), style: .bare, frame: NSRect(x: CGFloat(index) * (third + 8), y: 70, width: third, height: 22)) {
-                    Actions.end(entry.1, channel: channel)
-                }
-                made.isOn = end == entry.2
-                made.fontSize = 11
-            }
-        case .several(let channels):
-            _ = text(Strings.counted(.transportChannels, channels.count), frame: NSRect(x: 0, y: 12, width: w, height: 15))
-            let third = (w - 16) / 3
-            let modes: [(StringKey, TransportMode)] = [(.transportPlay, .play), (.transportPause, .pause), (.transportStop, .stop)]
-            for (index, entry) in modes.enumerated() {
-                _ = button(Strings.text(entry.0), frame: NSRect(x: CGFloat(index) * (third + 8), y: 40, width: third, height: 26)) {
-                    Actions.transport(entry.1, channels: channels)
-                }
-            }
-        }
+    /// Spec 10 §7 as corrected 2026-11-30 — the Transport tab takes what the model says now, in place: from the
+    /// window's clock and the display's refresh as well as from changes, its controls never made again.
+    func refreshTransport() {
+        guard tab == .transport, !isCollapsed else { return }
+        let height = transport.wantedHeight
+        transport.update()
+        controls = transport.shownControls
+        labels = transport.shownLabels
+        transport.frame = NSRect(x: 0, y: 0, width: contentWidth, height: transport.wantedHeight)
+        // A change of what the tab shows (one channel, several, none) changes the panel's height.
+        if transport.wantedHeight != height { superview?.needsLayout = true }
     }
 
     // "Clears: tiles that each send one command (choice U-4)".
@@ -664,7 +660,7 @@ final class TabsView: Surface {
     }
 }
 
-/// A thin bar that shows how far something has run, with no way to move it (choice U-5: "there is no seek command in v1").
+/// A thin bar that shows how far something has run, with no way to move it: a strip cell's transition bar (Spec 10 §7).
 @MainActor
 final class ProgressBar: NSView {
     var fraction = 0.0 { didSet { needsDisplay = true } }

@@ -83,6 +83,12 @@ final class CommandTextTests: XCTestCase {
         row("channel 2 play", .channelTransport(channel: .number(2), mode: .play)),
         row("channel 2 pause", .channelTransport(channel: .number(2), mode: .pause)),
         row("channel 2 stop", .channelTransport(channel: .number(2), mode: .stop)),
+        // Spec 2 §3 as corrected 2026-11-30 — `channel N seek DURATION`, a position in media: clock style.
+        row("channel 2 seek 1:30", .channelSeek(channel: .number(2), ms: 90_000)),
+        row("channel 2 seek 0:00", .channelSeek(channel: .number(2), ms: 0)),
+        row("channel 2 seek 0:12.5", .channelSeek(channel: .number(2), ms: 12_500)),
+        row("channel 2 seek 1:02:03", .channelSeek(channel: .number(2), ms: 3_723_000)),
+        row("channel all seek 0:00", .channelSeek(channel: .all, ms: 0)),
         row("channel 2 end loop", .channelEndBehavior(channel: .number(2), mode: .loop)),
         row("channel 2 end hold", .channelEndBehavior(channel: .number(2), mode: .hold)),
         row("channel 2 end clear", .channelEndBehavior(channel: .number(2), mode: .clear)),

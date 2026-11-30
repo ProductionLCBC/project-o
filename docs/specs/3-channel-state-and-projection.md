@@ -1,6 +1,6 @@
 # Spec 3: Channel state and projection
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§2, §4, §6); corrected 2026-10-28 from the Area 2 review (§4 pool defaults); corrected 2026-11-11 from the Area 6 review (§6, the `applied` effect) · Builds on Spec 1 (objects) and Spec 2 (commands); Spec 4 (render pipeline) consumes the state this spec defines
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§2, §4, §6); corrected 2026-10-28 from the Area 2 review (§4 pool defaults); corrected 2026-11-11 from the Area 6 review (§6, the `applied` effect); corrected 2026-11-30 on Adam's word (§4, §6 and §9, `seek`, Spec 10 choice U-5) · Builds on Spec 1 (objects) and Spec 2 (commands); Spec 4 (render pipeline) consumes the state this spec defines
 
 ## 1. Purpose and scope
 
@@ -76,7 +76,7 @@ A write replaces the channel's content instance, applies its riders, and emits a
 
 **Attribute writes without content** (`channel N grade 5`, `channel N gain -6`, `channel N transition 2 500`) change only the attribute, with origin `tracked`, and emit an `attribute` effect. A grade change carries an optional duration: with none it applies on the next frame; with one, the engine interpolates each grade parameter from the old values (none counts as identity) to the new over that time, which is why the attribute effect carries ms. A gain change ramps over 50 ms in the engine to avoid clicks, an engine detail and not state.
 
-**Transport.** `play`, `pause` and `stop` change `transport`; `stop` also resets the playhead by setting `startedAtFrame` to the landing frame and `transport: stopped`, which the engine renders as the poster frame. `play` after `pause` resumes from the engine's playhead; `startedAtFrame` is reset only by a write or `stop`. `end loop | hold | clear` sets `endBehavior`. These are `noop` on non-media content.
+**Transport.** `play`, `pause` and `stop` change `transport`; `stop` also resets the playhead by setting `startedAtFrame` to the landing frame and `transport: stopped`, which the engine renders as the poster frame. `play` after `pause` resumes from the engine's playhead; `startedAtFrame` is reset only by a write or `stop`. `seek DURATION` moves the engine's playhead to that position past the in-point, which the engine holds inside the media, as only it knows the length (Spec 4 §6); it emits a `seek` effect with the position and changes nothing in the state but a `stopped` transport, which becomes `paused` so the frame sought shows; a playing instance plays on from there and a paused one stays paused. `end loop | hold | clear` sets `endBehavior`. These are `noop` on non-media content; `seek` is also `noop` on missing media and on a still (added 2026-11-30, Spec 10 choice U-5).
 
 **Popups** write `popups[N]`; the effect is `variable` so boxes that opted into transitioning on change can do so.
 
@@ -130,6 +130,7 @@ func project(_ state: ShowState,
 | `variable` | popup slot, text, `clearAfterMs` (when the write set one) | Engine re-rasterizes affected boxes; the scheduler clears the slot after `clearAfterMs`, since timers are not state |
 | `boundary` | list entered, `reset` (bool: false when the list has `trackThrough`) | UI shows the reset in the strip |
 | `pointer` | old, new, armed | UI moves the live marker; the scheduler arms or disarms its timer |
+| `seek` | channel, position in ms past the in-point | Engine moves the instance's playhead there (Spec 4 §6); logged as `ok` |
 | `steppedOn` | channel, dropped ref | Engine cuts the content; strip flashes; log records it |
 | `blocked` | channel, command | Log records it; the strip shows a lock glint |
 | `applied` | command | State changed with nothing to animate (transport, end behavior, lock, freeze, a text write's provenance alone, §4); logged as `ok` |
@@ -194,6 +195,8 @@ Each row is one unit test, written before the projection. Frames are at 60 fps; 
 | 22 | Channel 1 playing A | `channel 1 stop` | `transport: stopped`, `startedAtFrame` = landing frame; a text channel given `stop` yields `noop` |
 | 23 | Any state | `timer 1 set 5:00` | `passthrough` effect; state unchanged |
 | 24 | Any state and context | Same inputs twice | Identical outputs (determinism) |
+| 25 | Channel 1 playing video A | `channel 1 seek 1:00` | `seek` effect {1, 60000}; state unchanged; a text channel, an empty one, missing media or a still given `seek` yields `noop` |
+| 26 | Channel 1 stopped video A | `channel 1 seek 0:30` | `transport: paused`, `startedAtFrame` unchanged; `seek` effect {1, 30000} |
 
 ## 10. The Swift shape
 

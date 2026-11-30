@@ -51,6 +51,9 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
     public let inMs: Double
     public let outMs: Double?
     public let loop: Bool
+    /// Spec 4 §6 as corrected 2026-11-30, Seeking — where the first pass starts, past the in-point; nil starts at the
+    /// in-point. Later passes of a loop start at the in-point.
+    public let startMs: Double?
     public let queue: FrameQueue
     private let device: MTLDevice?
     private let demuxer: any Demuxer
@@ -92,11 +95,12 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
     }
 
     public init(url: URL, inMs: Double, outMs: Double?, loop: Bool, device: MTLDevice?, demuxer: any Demuxer = AVAssetReaderDemuxer(),
-                queueCapacity: Int = 6, log: EngineLog? = nil) {
+                queueCapacity: Int = 6, log: EngineLog? = nil, startMs: Double? = nil) {
         self.url = url
         self.inMs = max(0, inMs)
         self.outMs = outMs
         self.loop = loop
+        self.startMs = startMs
         self.device = device
         self.demuxer = demuxer
         self.log = log
@@ -162,8 +166,9 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
 
     private func decodeLoop() {
         var reader: Reader
+        let firstStart = max(inMs, startMs ?? inMs)
         do {
-            reader = Reader(session: try demuxer.open(url, startMs: inMs), offsetMs: 0)
+            reader = Reader(session: try demuxer.open(url, startMs: firstStart), offsetMs: 0)
         } catch {
             log?.error("cannot open \(url.lastPathComponent): \(error)")
             failed.store(true, ordering: .releasing)
@@ -201,10 +206,31 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
                 prerollMs = max(prerollMs, Double(MonotonicClock.now().nanoseconds - prerollStart) / 1e6)
             }
         }
+        // Spec 4 §6 as corrected 2026-11-30, Seeking — "The first frame the reader publishes is the one showing at the
+        // position, the latest at or before it". This pass starts here; a frame before it waits in `before` until a
+        // frame at or past the start comes, so only the last such goes on. Later passes start at the in-point.
+        var passStart = end.isFinite ? min(firstStart, max(inMs, end - 0.001)) : firstStart
+        var before: DecodedFrame?
+        func handOn(_ frame: DecodedFrame, offsetMs: Double) {
+            if frame.presentationMs - offsetMs < passStart - 0.001 {
+                before = frame
+                return
+            }
+            if let shown = before {
+                before = nil
+                keep(shown, offsetMs: offsetMs)
+            }
+            keep(frame, offsetMs: offsetMs)
+        }
         // The current reader is done (its end, or its out point): every frame it held goes on, in order.
         func drainReader(offsetMs: Double) {
-            while let frame = order.drain() { keep(frame, offsetMs: offsetMs) }
+            while let frame = order.drain() { handOn(frame, offsetMs: offsetMs) }
+            if let shown = before {
+                before = nil
+                keep(shown, offsetMs: offsetMs)
+            }
             order.newReader()
+            passStart = inMs
         }
 
         while running.load(ordering: .relaxed) {
@@ -260,7 +286,7 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
                 guard inPass >= inMs - 0.001, !end.isFinite || inPass < end - 0.001 else { continue }
                 order.hold(frame, at: frame.presentationMs)
             }
-            while let frame = order.next() { keep(frame, offsetMs: reader.offsetMs) }
+            while let frame = order.next() { handOn(frame, offsetMs: reader.offsetMs) }
             if order.dropped > reportedDrops {
                 // Spec 4 §12 — a decoder fault is skipped and counted, with a log line; never pushed out of order.
                 if reportedDrops == 0 {

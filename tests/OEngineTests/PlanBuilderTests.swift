@@ -377,6 +377,9 @@ final class PlanBuilderTests: XCTestCase {
         XCTAssertEqual(pass.incoming.source, .texture(engine.posterHandle(for: EngineFixtures.dawn)))
     }
 
+    /// Spec 4 §6 as corrected 2026-11-30, Loops — "the media time it is read at keeps rising ...; only the position
+    /// the app and OSC are told wraps". The plan's time had wrapped too, and a real decoder's queue, whose second pass
+    /// is timed after the first, held its last frame from then on.
     func test_loopingMediaWrapsItsMediaTime() throws {
         // dawn is 2000 ms long and loops by its pool default.
         engine.send("channel 1 write media \(EngineFixtures.dawn)")
@@ -384,7 +387,8 @@ final class PlanBuilderTests: XCTestCase {
         engine.tick(count: 150)   // 2500 ms in
         let pass = try XCTUnwrap(engine.lastPlan?.channelPasses.first)
         guard case .instance(_, let mediaTime) = pass.incoming.source else { return XCTFail() }
-        XCTAssertEqual(mediaTime, 500, accuracy: 0.01)
+        XCTAssertEqual(mediaTime, 2500, accuracy: 0.01, "the source is read at a time that keeps rising")
+        XCTAssertEqual(engine.control.mediaTimings(at: engine.frame)[1]?.positionMs, 500, "the position wraps")
     }
 
     func test_endBehaviorHoldKeepsTheLastFrame() throws {

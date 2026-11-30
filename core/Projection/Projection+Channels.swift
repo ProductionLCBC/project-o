@@ -337,6 +337,22 @@ extension Fold {
         return true
     }
 
+    /// Spec 3 §4 as corrected 2026-11-30 — "`seek DURATION` moves the engine's playhead to that position past the
+    /// in-point ... it emits a `seek` effect with the position and changes nothing in the state but a `stopped`
+    /// transport, which becomes `paused` so the frame sought shows ... `seek` is also `noop` on missing media and on a
+    /// still."
+    mutating func seek(_ number: Int, ms: Int) -> Bool {
+        guard var channel = state.channels[number], var media = channel.content.media, !media.missing else { return false }
+        if MediaResolver.resolve(media.ref, library: context.library, machine: context.machine)?.entry.kind == .image { return false }
+        if media.transport == .stopped {
+            media.transport = .paused
+            channel.content = .media(media)
+            state.channels[number] = channel
+        }
+        effects.append(.seek(channel: number, ms: max(0, ms)))
+        return true
+    }
+
     /// Spec 3 §4 — "`end loop | hold | clear` sets `endBehavior`. These are
     /// `noop` on non-media content."
     mutating func endBehavior(_ number: Int, _ mode: EndBehavior, command: Command) -> Bool {

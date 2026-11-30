@@ -13,14 +13,18 @@ public struct SourceRequest: Equatable, Sendable {
     public var outMs: Double?
     public var loop: Bool
     public var handle: InstanceHandle
+    /// Spec 4 §6 as corrected 2026-11-30, Seeking — the reader's first pass starts here, past the in-point; nil
+    /// starts at the in-point.
+    public var startMs: Double?
 
-    public init(url: URL, entry: MediaEntry, inMs: Double, outMs: Double?, loop: Bool, handle: InstanceHandle) {
+    public init(url: URL, entry: MediaEntry, inMs: Double, outMs: Double?, loop: Bool, handle: InstanceHandle, startMs: Double? = nil) {
         self.url = url
         self.entry = entry
         self.inMs = inMs
         self.outMs = outMs
         self.loop = loop
         self.handle = handle
+        self.startMs = startMs
     }
 
     /// Spec 4 §6 — a prefetch matches a write by media and in-point.

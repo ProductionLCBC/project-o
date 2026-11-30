@@ -200,7 +200,7 @@ public final class ControlLoop: @unchecked Sendable {
     public internal(set) var model: ControlModel
     let queue = CommandQueue()
     private var handlePool: [Int32]
-    private var pendingSourceRemovals: [(handle: InstanceHandle, releasedAt: Int64)] = []
+    var pendingSourceRemovals: [(handle: InstanceHandle, releasedAt: Int64)] = []
     /// Spec 4 §3 — the frame the newest plan the render thread has taken was
     /// built for; the engine sets it over its render loop. Nil (a control
     /// loop on its own, in a test) counts every published plan as taken.
@@ -703,9 +703,14 @@ public final class ControlLoop: @unchecked Sendable {
                     rt.live = .media(m)
                 }
             }
+            // Spec 4 §6 as corrected 2026-11-30, Seeking — a waiting seek's reader with its first frame: cut to it.
+            if case .media(var m) = rt.live, m.pendingSeek?.source.isReady == true {
+                completeSeek(&m, channel: channel, frame: frame)
+                rt.live = .media(m)
+            }
             if case .media(var m) = rt.live, !m.missing, !m.ready, let source = m.source, source.isReady {
                 m.ready = true
-                m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: m.transport == .playing)
+                m.clock = MediaClock(anchorFrame: frame, anchorMs: m.startMs ?? m.inMs, playing: m.transport == .playing)
                 // The decoder knows the stream now: its layout and size replace the index's guess.
                 m.layout = source.layout
                 m.size = source.size.pixelCount > 0 ? source.size : m.size
@@ -1093,6 +1098,8 @@ public final class ControlLoop: @unchecked Sendable {
         switch effect {
         case .transition(let e):
             handleTransition(e, frame: frame)
+        case .seek(let channel, let ms):
+            seek(channel: channel, positionMs: Double(ms), frame: frame)
         case .steppedOn(let channel, let dropped):
             // Spec 3 §4 — "the engine cuts that content out immediately".
             guard var rt = model.channels[channel] else { return }
@@ -1300,6 +1307,7 @@ public final class ControlLoop: @unchecked Sendable {
         for channel in model.channels.keys {
             guard var rt = model.channels[channel], case .media(var m) = rt.live,
                   let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref else { continue }
+            var restart = false
             if instance.transport != m.transport {
                 switch instance.transport {
                 case .paused:
@@ -1309,12 +1317,15 @@ public final class ControlLoop: @unchecked Sendable {
                     if m.transport == .stopped {
                         m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: true)
                         m.clearIssued = false
-                        // Spec 4 §11 — after `stop`, play resumes from the in-point: a fresh decoder.
+                        // Spec 4 §11 — after `stop`, play resumes from the in-point: a fresh decoder. Spec 4 §6 as
+                        // corrected 2026-11-30 — "`play` after `stop` is a seek to the in-point: the reader starts
+                        // there again, its sound with it", unless a seek in the same group already placed it.
                         releaseAudio(of: &m)
-                        if let url = mediaURL(for: instance.ref) { attachAudio(to: &m, channel: channel, instance: instance, url: url) }
+                        restart = m.pendingSeek == nil
                     } else {
                         m.clock.resume(at: frame)
-                        if let a = m.audio { audio?.setPlaying(true, for: a) }
+                        // While a seek waits, the sound comes back with its reader.
+                        if let a = m.audio, m.pendingSeek == nil { audio?.setPlaying(true, for: a) }
                     }
                 case .stopped:
                     m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: false)
@@ -1326,12 +1337,19 @@ public final class ControlLoop: @unchecked Sendable {
             m.endBehavior = instance.endBehavior
             rt.live = .media(m)
             model.channels[channel] = rt
+            // A reader that couldn't open leaves the instance as before 2026-11-30: its sound from the in-point now.
+            if restart, !beginSeek(channel: channel, targetMs: m.inMs, holdsPoster: true, frame: frame),
+               var rt = model.channels[channel], case .media(var m) = rt.live {
+                attachAudio(to: &m, channel: channel, atMs: m.inMs)
+                rt.live = .media(m)
+                model.channels[channel] = rt
+            }
         }
     }
 
     // MARK: - Runtimes
 
-    private func allocateHandle() -> InstanceHandle? {
+    func allocateHandle() -> InstanceHandle? {
         guard let raw = handlePool.popLast() else { return nil }
         return InstanceHandle(rawValue: raw)
     }
@@ -1471,7 +1489,30 @@ public final class ControlLoop: @unchecked Sendable {
     /// The ramp a moved sound comes in with, in milliseconds: Spec 4 §11's mute ramp.
     static let audioMoveRampMs = 20
 
-    private func releaseAudio(of runtime: inout MediaRuntime) {
+    /// Spec 4 §6 as corrected 2026-11-30, Seeking — the instance's sound attached again at a position (media time),
+    /// "ramped in as a moved sound is (Spec 5 §2)": a decoder started there, a loop returning to the in-point.
+    func attachAudio(to runtime: inout MediaRuntime, channel: Int, atMs position: Double) {
+        releaseAudio(of: &runtime)
+        guard let audio, let entry = runtime.entry, entry.hasAudio, entry.kind != .image, let url = mediaURL(for: runtime.ref) else { return }
+        let outputs = library.channel(channel)?.audioOutputs ?? []
+        let rings = audio.ringCount(forOutputs: outputs)
+        guard rings > 0 else { return }
+        let decoder = AudioFileDecoder(url: url, inMs: runtime.inMs, outMs: runtime.outMs.isFinite ? runtime.outMs : nil,
+                                       loop: runtime.endBehavior == .loop, channels: 2, ringCount: rings, log: log, startMs: position)
+        decoder.start()
+        let gain = (model.channels[channel]?.gainDb ?? model.state.channels[channel]?.attributes.gain.value ?? 0) + (runtime.gainOverride ?? 0)
+        guard let attachment = audio.attach(handle: runtime.handle, rings: decoder.rings, outputs: outputs, inMs: position,
+                                            syncOffsetMs: runtime.syncOffsetMs, gainDb: gain, playing: runtime.transport == .playing,
+                                            channel: channel) else {
+            decoder.stop()
+            return
+        }
+        audio.startTransition(outgoing: nil, incoming: attachment, type: .crossfade, ms: ControlLoop.audioMoveRampMs, offsetMs: 0, easing: .linear)
+        runtime.audio = attachment
+        runtime.audioDecoder = decoder
+    }
+
+    func releaseAudio(of runtime: inout MediaRuntime) {
         if let attachment = runtime.audio { audio?.detach(attachment) }
         runtime.audioDecoder?.stop()
         for ring in runtime.audioDecoder?.rings ?? [] { ring.flush() }
@@ -1482,6 +1523,8 @@ public final class ControlLoop: @unchecked Sendable {
     func release(_ content: ContentRuntime, frame: Int64) {
         guard case .media(var m) = content else { return }
         releaseAudio(of: &m)
+        // Spec 4 §6 as corrected 2026-11-30 — "a write or a clear meanwhile drops it".
+        dropPendingSeek(of: &m, frame: frame)
         guard let source = m.source else { return }
         source.release()
         pendingSourceRemovals.append((m.handle, frame))
@@ -1500,6 +1543,7 @@ public final class ControlLoop: @unchecked Sendable {
             pendingSourceRemovals.append((m.handle, frame))
             m.source = nil
         }
+        dropPendingSeek(of: &m, frame: frame)
         rt.soundTails.append(SoundTail(media: m, until: until))
     }
 
@@ -1508,14 +1552,13 @@ public final class ControlLoop: @unchecked Sendable {
     /// Spec 4 §2 — "Instances without audio run a media clock derived from the
     /// tick"; Spec 4 §6 — loops wrap, `hold` keeps the last frame, `stop`
     /// shows the poster.
+    /// The position, which wraps for a loop (Spec 4 §6 as corrected 2026-11-30); `sourceTime` is what the queue is read
+    /// at. While a seek waits, the position is the one sought: "The `channels` topic reports the position sought from
+    /// the tick the seek lands."
     func mediaTime(_ m: MediaRuntime, at frame: Int64) -> Double {
+        if let pending = m.pendingSeek { return pending.targetMs }
         guard m.ready, m.transport != .stopped, !m.isStill else { return m.inMs }
-        var raw = m.clock.mediaTime(at: frame, millisecondsPerTick: pacing.millisecondsPerTick)
-        if let audio, let attachment = m.audio {
-            // Spec 4 §2 — "A/V sync is anchored to the audio device clock"; Spec 4 §11 — a
-            // negative sync offset "delays video ... by advancing the instance's media time reference".
-            raw = audio.mediaTimeMs(of: attachment) + Double(min(0, m.syncOffsetMs))
-        }
+        let raw = rawMediaTime(m, at: frame)
         guard m.outMs.isFinite else { return raw }
         if m.loops {
             let length = m.outMs - m.inMs
@@ -1527,12 +1570,16 @@ public final class ControlLoop: @unchecked Sendable {
 
     func binding(for content: ContentRuntime, at frame: Int64) -> SourceBinding? {
         guard case .media(let m) = content, !m.missing else { return nil }
-        if m.transport == .stopped || !m.ready {
+        // Spec 4 §6 as corrected 2026-11-30, Seeking — "the channel keeps what it showed, the instance held at its
+        // media time or a stopped one's poster, until the new reader's first frame".
+        let holdsPoster = m.pendingSeek?.holdsPoster ?? false
+        if m.transport == .stopped || !m.ready || holdsPoster {
             guard !m.poster.isNone else { return nil }
             let size = m.size.pixelCount > 0 ? m.size : PixelSize(.hd)
             return SourceBinding(source: .texture(m.poster), layout: .bgra8sRGB, matrix: .bt709, range: .full, size: size)
         }
-        return SourceBinding(source: .instance(m.handle, mediaTimeMs: mediaTime(m, at: frame)), layout: m.layout,
+        let time = m.pendingSeek?.heldMs ?? sourceTime(m, at: frame)
+        return SourceBinding(source: .instance(m.handle, mediaTimeMs: time), layout: m.layout,
                              matrix: m.matrix, range: m.range, size: m.size)
     }
 

@@ -273,10 +273,129 @@ final class ShowWindowTests: XCTestCase {
         tabs.show(.transport)
         XCTAssertEqual(tabs.labels.map(\.stringValue), ["No transport"])
         rig.model.selectOnly(1)
-        XCTAssertEqual(tabs.controls.map(\.title), ["Pause", "Stop", "Loop", "Hold", "Clear"])
+        // Spec 10 §7 as corrected 2026-11-30 — "Start ..., Back 10 ..., Play or Pause ..., Ahead 10 ... and Stop; then
+        // its end behavior as Loop, Hold and Clear".
+        XCTAssertEqual(tabs.controls.map(\.title), ["Start", "Back 10 seconds", "Pause", "Ahead 10 seconds", "Stop", "Loop", "Hold", "Clear"])
+        XCTAssertEqual(tabs.controls[5].isOn, true, "the recorded state's channel 1 loops")
+        tabs.controls[2].press()
+        tabs.controls[6].press()
         tabs.controls[0].press()
-        tabs.controls[3].press()
-        XCTAssertEqual(rig.commands, [["channel 1 pause"], ["channel 1 end hold"]])
+        XCTAssertEqual(rig.commands, [["channel 1 pause"], ["channel 1 end hold"], ["channel 1 seek 0:00"]])
+    }
+
+    /// Spec 10 §7 as corrected 2026-11-30 — "The tab's controls are made once and updated in place as the engine
+    /// reports and the position counts, so a press is never lost to a redraw." Adam's try of 2026-11-30: presses
+    /// sometimes did nothing, the tab having been drawn anew four times a second while media played.
+    func test_theTransportsControlsOutliveTheClockAndTheEnginesReports() throws {
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        let tabs = rig.view.tabs
+        tabs.show(.transport)
+        rig.model.selectOnly(1)
+        let before = tabs.controls
+        let scrubber = tabs.transport.scrubber
+        for _ in 0..<4 {
+            rig.view.tick()
+            tabs.refresh()
+            rig.view.drawPictures()
+        }
+        XCTAssertEqual(tabs.controls.count, before.count)
+        XCTAssertTrue(zip(before, tabs.controls).allSatisfy { $0 === $1 }, "the same buttons, not new ones")
+        XCTAssertTrue(before.allSatisfy { $0.window === rig.view.window }, "still in the window")
+        XCTAssertTrue(scrubber === tabs.transport.scrubber)
+    }
+
+    /// Spec 10 §7 as corrected 2026-11-30 — "A click on the scrubber moves the head there and sends `channel N seek`;
+    /// a drag moves the head and shows the time under it, and sends one seek where it is let go"; "To VoiceOver the
+    /// scrubber is a slider, its arrow keys moving five seconds". Channel 1's media is 2000 ms in the recorded state.
+    func test_theScrubberSeeksWhereItIsClickedOrLetGo() throws {
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        let tabs = rig.view.tabs
+        tabs.show(.transport)
+        rig.model.selectOnly(1)
+        rig.view.layoutSubtreeIfNeeded()
+        let scrubber = tabs.transport.scrubber
+        XCTAssertGreaterThan(scrubber.bounds.width, 100)
+        XCTAssertEqual(scrubber.accessibilityRole(), .slider)
+        XCTAssertEqual(scrubber.accessibilityLabel(), "Position")
+
+        scrubber.pressDown(atFraction: 0.5)
+        scrubber.letGo(atFraction: 0.5)
+        XCTAssertEqual(rig.commands, [["channel 1 seek 0:01"]], "a click")
+
+        scrubber.pressDown(atFraction: 0.1)
+        scrubber.drag(toFraction: 0.3)
+        scrubber.drag(toFraction: 0.6)
+        XCTAssertEqual(rig.commands.count, 1, "nothing sent while the head is held")
+        XCTAssertEqual(tabs.transport.elapsed.stringValue, "0:01", "the time under the head shows while it is dragged")
+        scrubber.letGo(atFraction: 0.75)
+        XCTAssertEqual(rig.commands.last, ["channel 1 seek 0:01.5"], "one seek, where it is let go")
+
+        XCTAssertTrue(scrubber.accessibilityPerformIncrement())
+        XCTAssertEqual(rig.commands.last, ["channel 1 seek 0:01.999"], "five seconds on, held inside the media")
+    }
+
+    /// Adam's try of 2026-11-30 — presses on the strip's Play, Pause and Stop sometimes did nothing: each `channels`
+    /// event, once a second while media plays, drew the strip anew, and a button taken away between its mouse-down and
+    /// its mouse-up never saw the press end. While a press is held the redraw waits, and comes on the next tick after
+    /// it. The Clears tiles the same.
+    func test_aPressHeldAcrossAnEngineReportIsNotLost() throws {
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        rig.view.layoutSubtreeIfNeeded()
+        let window = try XCTUnwrap(rig.view.window)
+        func mouse(_ type: NSEvent.EventType, on button: FlatButton) throws -> NSEvent {
+            let point = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+            return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                    context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        func report() throws {
+            // Channel 1's `channels` event again, as the engine sends it once a second while its media plays.
+            let channel = try XCTUnwrap(try Rig.load("state").items("events")?.compactMap(\.objectValue)
+                .first { $0.text("topic") == "channels" && $0["channel"] == .number(1) })
+            rig.store.apply(event: "channels", channel, now: rig.model.now)
+        }
+
+        let pause = try XCTUnwrap(rig.view.strip.cells[0].buttons.first { $0.title == "Pause" })
+        pause.mouseDown(with: try mouse(.leftMouseDown, on: pause))
+        try report()
+        XCTAssertTrue(pause.window === window, "the held button is still there after the report")
+        pause.mouseUp(with: try mouse(.leftMouseUp, on: pause))
+        XCTAssertEqual(rig.commands, [["channel 1 pause"]], "the press went through")
+        rig.view.tick()
+        XCTAssertFalse(rig.view.strip.cells[0].buttons.contains { $0 === pause }, "the strip drew anew once it was let go")
+
+        rig.view.tabs.show(.clears)
+        let clearAll = try XCTUnwrap(rig.view.tabs.controls.first)
+        clearAll.mouseDown(with: try mouse(.leftMouseDown, on: clearAll))
+        try report()
+        XCTAssertTrue(clearAll.window === window)
+        clearAll.mouseUp(with: try mouse(.leftMouseUp, on: clearAll))
+        XCTAssertEqual(rig.commands.last, ["system clearall"])
+    }
+
+    /// The tab drawn, for a look at it: with one channel, and with the head held mid-drag. Written only with
+    /// `O_RENDER_DIR` set.
+    func test_theTransportTabDraws() throws {
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        let tabs = rig.view.tabs
+        tabs.show(.transport)
+        rig.model.selectOnly(1)
+        rig.view.layoutSubtreeIfNeeded()
+        func png(_ view: NSView) throws -> Data {
+            let picture = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: picture)
+            return try XCTUnwrap(picture.representation(using: .png, properties: [:]))
+        }
+        let playing = try png(tabs)
+        XCTAssertGreaterThan(playing.count, 4_000, "something was drawn")
+        guard let folder = ProcessInfo.processInfo.environment["O_RENDER_DIR"] else { return }
+        try playing.write(to: URL(fileURLWithPath: folder).appendingPathComponent("transport-one.png"))
+        tabs.transport.scrubber.pressDown(atFraction: 0.62)
+        try png(tabs).write(to: URL(fileURLWithPath: folder).appendingPathComponent("transport-held.png"))
+        tabs.transport.scrubber.letGo(atFraction: 0.62)
+        rig.model.selectAll()
+        rig.view.layoutSubtreeIfNeeded()
+        try png(tabs).write(to: URL(fileURLWithPath: folder).appendingPathComponent("transport-several.png"))
+        try png(rig.view).write(to: URL(fileURLWithPath: folder).appendingPathComponent("transport-window.png"))
     }
 
     func test_thePopupsTabSendsADraftAndClearsASlot() throws {

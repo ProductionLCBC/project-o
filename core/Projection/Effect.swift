@@ -73,6 +73,9 @@ public enum Effect: Equatable, Sendable {
     case boundary(list: UUID, reset: Bool)
     /// UI moves the live marker; the scheduler arms or disarms its timer.
     case pointer(old: LivePointer?, new: LivePointer?, armed: ArmedTrigger?)
+    /// Spec 3 §6 as corrected 2026-11-30 — `seek`: "channel, position in ms past the in-point. Engine moves the
+    /// instance's playhead there (Spec 4 §6); logged as `ok`".
+    case seek(channel: Int, ms: Int)
     /// Engine cuts the content; strip flashes; log records it.
     case steppedOn(channel: Int, dropped: String)
     /// Log records it; the strip shows a lock glint.

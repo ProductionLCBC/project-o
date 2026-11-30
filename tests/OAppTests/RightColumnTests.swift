@@ -103,6 +103,24 @@ final class TransportPanelTests: XCTestCase {
         XCTAssertEqual(looping, .one(channel: 1, positionMs: 500, durationMs: 60_000, isPlaying: true, endBehavior: "loop"), "a loop goes round")
     }
 
+    /// Spec 10 §7 as corrected 2026-11-30 — "Back 10 (... ten seconds before the position, held at the start) ...
+    /// Ahead 10 (ten seconds after it, held inside the media)".
+    func test_backAndAheadTenSecondsAreHeldInsideTheMedia() {
+        XCTAssertEqual(TransportPanel.jump(from: 25_000, by: -10_000, durationMs: 60_000), 15_000)
+        XCTAssertEqual(TransportPanel.jump(from: 4_000, by: -10_000, durationMs: 60_000), 0, "held at the start")
+        XCTAssertEqual(TransportPanel.jump(from: 25_000, by: 10_000, durationMs: 60_000), 35_000)
+        XCTAssertEqual(TransportPanel.jump(from: 55_000, by: 10_000, durationMs: 60_000), 59_999, "held inside the media, so it never ends it")
+    }
+
+    /// "A click on the scrubber moves the head there": a point's share of the bar is its share of the media.
+    func test_aPointOnTheScrubberNamesItsShareOfTheMedia() {
+        XCTAssertEqual(TransportPanel.position(atFraction: 0.25, durationMs: 60_000), 15_000)
+        XCTAssertEqual(TransportPanel.position(atFraction: -0.2, durationMs: 60_000), 0)
+        XCTAssertEqual(TransportPanel.position(atFraction: 1.4, durationMs: 60_000), 59_999)
+        XCTAssertEqual(TransportPanel.fraction(positionMs: 15_000, durationMs: 60_000), 0.25)
+        XCTAssertEqual(TransportPanel.fraction(positionMs: 5, durationMs: 0), 0, "no length, no share")
+    }
+
     func test_severalChannelsShowTheButtonsForAllOfThem() {
         XCTAssertEqual(TransportPanel.make(selection: [3, 1], channels: [1: media(position: 0)]), .several([1, 3]))
     }

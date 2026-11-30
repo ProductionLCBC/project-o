@@ -925,6 +925,30 @@
         }
       }
     },
+    "command.channel.seek" : {
+      "comment" : "Plain name of `channel N seek DURATION`. %1$lld is the channel, %2$@ a position in its media, as 1:30.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel %1$lld to %2$@"
+          }
+        }
+      }
+    },
+    "command.channel.seek.all" : {
+      "comment" : "Plain name of `channel all seek DURATION`. %@ is a position in the media, as 0:00.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every channel to %@"
+          }
+        }
+      }
+    },
     "command.channel.stop" : {
       "comment" : "Plain name of `channel N stop`.",
       "extractionState" : "manual",
@@ -2461,6 +2485,18 @@
         }
       }
     },
+    "edit.browser.position" : {
+      "comment" : "A field of the command browser: a position in the media, as 1:30 from its start.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position"
+          }
+        }
+      }
+    },
     "edit.browser.preflight" : {
       "comment" : "The command browser: `system preflight`.",
       "extractionState" : "manual",
@@ -2517,6 +2553,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Section"
+          }
+        }
+      }
+    },
+    "edit.browser.seek" : {
+      "comment" : "The command browser: move a channel's media to a position (`channel N seek`).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to a Position…"
           }
         }
       }
@@ -18673,6 +18721,42 @@
         }
       }
     },
+    "transport.ahead" : {
+      "comment" : "A button, drawn as a glyph: ten seconds ahead in the media.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahead 10 seconds"
+          }
+        }
+      }
+    },
+    "transport.atEnd" : {
+      "comment" : "Before Loop, Hold and Clear in the Transport tab: what the media does when it reaches its end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the end"
+          }
+        }
+      }
+    },
+    "transport.back" : {
+      "comment" : "A button, drawn as a glyph: ten seconds back in the media.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back 10 seconds"
+          }
+        }
+      }
+    },
     "transport.channels" : {
       "comment" : "In the Transport tab with several channels selected.",
       "extractionState" : "manual",
@@ -18777,6 +18861,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "transport.remaining" : {
+      "comment" : "The time left in the media, at the right end of the scrubber: a minus sign, then a clock such as 0:48.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%@"
+          }
+        }
+      }
+    },
+    "transport.scrubber" : {
+      "comment" : "The VoiceOver label of the Transport tab's scrubber, a slider whose value is the position in the media.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position"
+          }
+        }
+      }
+    },
+    "transport.start" : {
+      "comment" : "A button, drawn as a glyph: back to the start of the media (its in-point).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
           }
         }
       }

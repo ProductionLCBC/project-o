@@ -203,6 +203,10 @@ final class FlatButton: NSControl {
     private var isHovered = false
     private var tracking: NSTrackingArea?
 
+    /// Whether a press is under way: the mouse went down on it and hasn't come up. A region that draws itself anew
+    /// waits while one of its buttons is held (`NSView.holdsPress`), or the press would be lost with the button.
+    var isHeld: Bool { isDown }
+
     init(_ title: String = "", style: Style = .plain, onPress: (() -> Void)? = nil) {
         super.init(frame: .zero)
         self.style = style
@@ -231,6 +235,21 @@ final class FlatButton: NSControl {
     var dropMenu: NSMenu? { didSet { needsDisplay = true } }
     /// Whether the chevron shows: not on a row's ⋯, which says it already.
     var chevron = true { didSet { needsDisplay = true } }
+
+    /// A glyph drawn in place of the title, by its SF Symbols name (the Transport tab's buttons, Spec 10 §7). The title
+    /// stays the button's name, which VoiceOver reads and its tooltip shows.
+    var symbol: String? { didSet { toolTip = symbol == nil ? nil : title; needsDisplay = true } }
+    var symbolSize: CGFloat = 13 { didSet { needsDisplay = true } }
+
+    private func drawSymbol(_ name: String, color: NSColor) -> Bool {
+        let configuration = NSImage.SymbolConfiguration(pointSize: symbolSize, weight: .semibold)
+            .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: title)?.withSymbolConfiguration(configuration) else { return false }
+        let size = image.size
+        image.draw(in: NSRect(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height),
+                   from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        return true
+    }
 
     private func drawAsTag(_ tag: TagView.Style) {
         var fill = Palette.raisedHigh
@@ -376,6 +395,7 @@ final class FlatButton: NSControl {
             path.lineWidth = 2 * Look.outlineScale
             path.stroke()
         }
+        if let symbol, drawSymbol(symbol, color: text) { return }
         let attributes: [NSAttributedString.Key: Any] = [.font: font_, .foregroundColor: text]
         let size = (title as NSString).size(withAttributes: attributes)
         let chevronWidth: CGFloat = dropMenu == nil || title.isEmpty || !chevron ? 0 : 14
@@ -400,7 +420,19 @@ final class FlatButton: NSControl {
 
     /// Whether the title fits the button as it is laid out; the clipping test reads it (Spec 10 §18).
     var titleFits: Bool {
-        (title as NSString).size(withAttributes: [.font: font_]).width <= bounds.width - 8
+        // A glyph stands in for the title: what is drawn is the glyph, which fits its button.
+        if let symbol, NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil { return symbolSize + 8 <= bounds.width }
+        return (title as NSString).size(withAttributes: [.font: font_]).width <= bounds.width - 8
+    }
+}
+
+extension NSView {
+    /// Whether a button in here is held down. Adam's try of 2026-11-30: presses on the strip's buttons sometimes did
+    /// nothing, as each `channels` event drew the strip anew between a button's mouse-down and its mouse-up, and the
+    /// mouse-up went to a new button that hadn't seen the press begin.
+    @MainActor var holdsPress: Bool {
+        if let button = self as? FlatButton, button.isHeld { return true }
+        return subviews.contains { $0.holdsPress }
     }
 }
 

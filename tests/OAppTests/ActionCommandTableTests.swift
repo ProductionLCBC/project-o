@@ -41,6 +41,10 @@ final class ActionCommandTableTests: XCTestCase {
             Row(action: "Play, one channel", sending: Actions.transport(.play, channels: [1]), text: ["channel 1 play"], group: false),
             Row(action: "Pause, several channels", sending: Actions.transport(.pause, channels: [3, 1]), text: ["channel 1 pause", "channel 3 pause"], group: true),
             Row(action: "Stop, one channel", sending: Actions.transport(.stop, channels: [1]), text: ["channel 1 stop"], group: false),
+            // §7, Transport, as corrected 2026-11-30: the scrubber, Start, Back 10 and Ahead 10.
+            Row(action: "a click on the scrubber", sending: Actions.seek(channel: 1, to: 90_500), text: ["channel 1 seek 1:30.5"], group: false),
+            Row(action: "Start, one channel", sending: Actions.seek(channel: 1, to: 0), text: ["channel 1 seek 0:00"], group: false),
+            Row(action: "Start, several channels", sending: Actions.seek(to: 0, channels: [3, 1]), text: ["channel 1 seek 0:00", "channel 3 seek 0:00"], group: true),
             Row(action: "end behavior Loop", sending: Actions.end(.loop, channel: 1), text: ["channel 1 end loop"], group: false),
             Row(action: "end behavior Hold", sending: Actions.end(.hold, channel: 1), text: ["channel 1 end hold"], group: false),
             Row(action: "end behavior Clear", sending: Actions.end(.clear, channel: 1), text: ["channel 1 end clear"], group: false),

@@ -54,6 +54,9 @@ final class OSCMappingTests: XCTestCase {
         row(.channelTransport(channel: .number(1), mode: .play), "/o/channel/1/play"),
         row(.channelTransport(channel: .number(1), mode: .pause), "/o/channel/1/pause"),
         row(.channelTransport(channel: .number(1), mode: .stop), "/o/channel/1/stop"),
+        // Spec 2 §6 as corrected 2026-11-30 — `/o/channel/2/seek` `s:"1:30"`, `i:90` or `f:90.5` (seconds).
+        row(.channelSeek(channel: .number(2), ms: 90_000), "/o/channel/2/seek", [i(90)]),
+        row(.channelSeek(channel: .number(2), ms: 90_500), "/o/channel/2/seek", [f(90.5)]),
         row(.channelEndBehavior(channel: .number(1), mode: .loop), "/o/channel/1/end", [s("loop")]),
         row(.channelLock(channel: .number(1), locked: true), "/o/channel/1/lock"),
         row(.channelLock(channel: .number(1), locked: false), "/o/channel/1/unlock"),
@@ -150,6 +153,8 @@ final class OSCMappingTests: XCTestCase {
         same(OSCMessage("/o/popup/3/set", [s("\"Nursery\"")]), OSCMessage("/o/popup/3/set", [s("Nursery")]))
         same(OSCMessage("/o/channel/2/grade", [s("5 2.0")]), OSCMessage("/o/channel/2/grade", [i(5), f(2)]))
         same(OSCMessage("/o/channel/2/grade", [s("5 0:02")]), OSCMessage("/o/channel/2/grade", [i(5), i(2)]))
+        // Spec 2 §6 as corrected 2026-11-30 — `channel 2 seek 1:30` as `s:"1:30"` or `i:90`.
+        same(OSCMessage("/o/channel/2/seek", [s("1:30")]), OSCMessage("/o/channel/2/seek", [i(90)]))
         same(OSCMessage("/o/output/1/stack", [s("4")]), OSCMessage("/o/output/1/stack", [i(4)]))
         same(OSCMessage("/o/channel/2/gain", [s("-6")]), OSCMessage("/o/channel/2/gain", [f(-6)]))
         same(OSCMessage("/o/channel/2/gain", [i(-6)]), OSCMessage("/o/channel/2/gain", [.double(-6)]))

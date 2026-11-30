@@ -750,7 +750,9 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         }
         grid.tick()
         strip.tick()
-        if case .one = model.transport, tabs.tab == .transport, !tabs.isCollapsed { tabs.refresh() }
+        // Spec 10 §7 as corrected 2026-11-30 — the Transport tab's times, in place: never its controls made again.
+        tabs.refreshTransport()
+        tabs.redrawIfWaiting()
     }
 
     func drawPictures() {
@@ -762,6 +764,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         }
         preview.draw()
         strip.draw()
+        // The seek head moves at the display's pace while media plays, not four times a second.
+        tabs.transport.stepHead()
     }
 
     // MARK: - Layout (Spec 10 §4)

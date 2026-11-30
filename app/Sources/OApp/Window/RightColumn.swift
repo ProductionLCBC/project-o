@@ -98,6 +98,23 @@ public enum TransportPanel: Equatable, Sendable {
                     isPlaying: playing, endBehavior: endBehavior)
     }
 
+    /// Spec 10 §7 as corrected 2026-11-30 — "Back 10 (`channel N seek` ten seconds before the position, held at the
+    /// start) ... Ahead 10 (ten seconds after it, held inside the media)": a millisecond short of the end, as the
+    /// engine holds a seek (Spec 4 §6), so a jump never ends the item.
+    public static func jump(from positionMs: Int, by deltaMs: Int, durationMs: Int) -> Int {
+        min(max(0, positionMs + deltaMs), max(0, durationMs - 1))
+    }
+
+    /// "A click on the scrubber moves the head there": the position a point names, by its share of the bar.
+    public static func position(atFraction fraction: Double, durationMs: Int) -> Int {
+        min(max(0, Int((fraction * Double(durationMs)).rounded())), max(0, durationMs - 1))
+    }
+
+    /// Where the head stands on the bar, 0 to 1.
+    public static func fraction(positionMs: Int, durationMs: Int) -> Double {
+        durationMs > 0 ? min(1, max(0, Double(positionMs) / Double(durationMs))) : 0
+    }
+
     /// Spec 10 §3 — the events come once a second, and the app counts on its
     /// own clock between them: the position now, held inside the media's
     /// length, and round again from the start for a loop.

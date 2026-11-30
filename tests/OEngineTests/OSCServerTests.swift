@@ -85,6 +85,19 @@ final class OSCServerTests: XCTestCase {
         XCTAssertTrue(received.contains("/o/live/cue"))
     }
 
+    /// Spec 2 §6 — `/o/channel/N/state` goes out on "Transport or content changes": a seek on a stopped clip leaves it
+    /// paused (Spec 3 §4 as corrected 2026-11-30), and a console hears it.
+    func test_aSeekOnAStoppedClipSendsItsStateAsPaused() throws {
+        engine.send("channel 1 write media \(EngineFixtures.dawn)")
+        engine.tick()
+        engine.send("channel 1 stop")
+        engine.tick()
+        engine.send("channel 1 seek 0:01")
+        engine.tick()
+        let messages = OSCFeedbackDeriver.messages(for: engine.lastExecuted, state: engine.state, library: engine.engine.library, machine: engine.engine.machine)
+        XCTAssertTrue(messages.contains(OSCFeedback.channelState(1, .paused)), "\(messages.map(\.address))")
+    }
+
     func test_registrationExpiresAfterSixtySeconds() throws {
         let clock = FakeMonotonic()
         let server = OSCServer(port: 0, targets: [], mediaIDs: [], log: engine.log, now: { clock.now }) { _ in }

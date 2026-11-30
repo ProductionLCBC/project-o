@@ -454,6 +454,11 @@ final class StripView: Surface {
 
     /// Draws the strip again, keeping the keyboard's focus on the control it was on (Spec 10 §15).
     func refresh() {
+        // While a button is held the strip stays as it is; the next tick after the press draws it (`tick`).
+        if holdsPress {
+            redrawWaiting = true
+            return
+        }
         FocusKeeper.keeping(in: self) { redraw() }
         focus.place()
     }
@@ -583,8 +588,16 @@ final class StripView: Surface {
     private var originUntil: [Int: TimeInterval] = [:]
 
     func tick() {
+        // A redraw that waited for a press: the press is over.
+        if redrawWaiting, !holdsPress {
+            redrawWaiting = false
+            refresh()
+        }
         for cell in cells { cell.tick() }
     }
+
+    /// A redraw asked for while a button was held (`holdsPress`), to make on the next tick after it is let go.
+    private var redrawWaiting = false
 
     func draw() {
         for cell in cells { cell.draw(mach: mach) }

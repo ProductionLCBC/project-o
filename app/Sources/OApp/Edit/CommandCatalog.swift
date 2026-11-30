@@ -52,7 +52,7 @@ public enum CommandValue: Equatable, Sendable {
 public struct CommandLeaf: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case next, previous, cue, listCue, itemCue, itemSection, playlist, disarm
-        case writeMedia, writeText, clear, reset, transport, endBehavior, lock, freeze, grade, transition, audioTransition, gain
+        case writeMedia, writeText, clear, reset, transport, seek, endBehavior, lock, freeze, grade, transition, audioTransition, gain
         case outputStack, blackout, mute
         case audioMute
         case macro(Int)
@@ -131,6 +131,8 @@ public enum CommandCatalog {
                 leaf(.clear, .editPaletteClear, [channel]),
                 leaf(.reset, .editPaletteReset, [channel]),
                 leaf(.transport, .editBrowserTransport, [channel, field("mode", .editBrowserMode, .transport)]),
+                // Spec 2 §3 as corrected 2026-11-30 — `channel N seek DURATION`.
+                leaf(.seek, .editBrowserSeek, [channel, field("position", .editBrowserPosition, .seconds)]),
                 leaf(.endBehavior, .editBrowserEndBehavior, [channel, field("mode", .editBrowserAtEnd, .endBehavior)]),
                 leaf(.lock, .editBrowserLock, [channel, field("locked", .editFormState, .lock)]),
                 leaf(.freeze, .editBrowserFreeze, [channel, field("state", .editFormState, .state)]),
@@ -246,6 +248,9 @@ public enum CommandCatalog {
         case .transport:
             guard let channel, let mode = text("mode").flatMap(TransportMode.init(rawValue:)) else { return nil }
             return .channelTransport(channel: channel, mode: mode)
+        case .seek:
+            guard let channel, let ms = int("position") else { return nil }
+            return .channelSeek(channel: channel, ms: ms)
         case .endBehavior:
             guard let channel, let mode = text("mode").flatMap(EndBehavior.init(rawValue:)) else { return nil }
             return .channelEndBehavior(channel: channel, mode: mode)

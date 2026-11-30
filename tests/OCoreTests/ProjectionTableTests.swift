@@ -435,6 +435,48 @@ final class ProjectionTableTests: XCTestCase {
         XCTAssertEqual(up.undoClass, .none)
     }
 
+    /// Row 25 (Spec 3 §9 as corrected 2026-11-30) — Channel 1 playing video A: `channel 1 seek 1:00`. `seek` effect {1,
+    /// 60000}; state unchanged; a text channel, an empty one, missing media or a still given `seek` yields `noop`.
+    func test_row25_seekMovesTheEnginesPlayheadAndIsNoopWithoutVideo() {
+        let still = "sha256:" + String(repeating: "5e", count: 32)
+        var library = F.library
+        library.mediaIndex.add(MediaEntry(id: still, path: "still.png", kind: .image, size: 1))
+        var before = F.fresh()
+        before.channels[1]?.content = media(F.mediaA, startedAt: 100)
+        before.channels[2]?.content = text("y")
+        before.channels[4]?.content = .media(MediaInstance(ref: F.mediaB, startedAtFrame: 100, missing: true))
+        before.channels[5]?.content = media(still, startedAt: 100)
+
+        let seeks = [1, 2, 3, 4, 5].map { Command.channelSeek(channel: .number($0), ms: 60_000) }
+        let (state, effects) = run(before, seeks, frame: 300, library: library)
+        XCTAssertEqual(state, before, "a seek changes nothing in the state of a playing instance")
+        XCTAssertEqual(effects, [.seek(channel: 1, ms: 60_000)] + seeks.dropFirst().map { Effect.noop($0) })
+
+        // Paused stays paused; the lock never applies (Spec 2 §3, `passes`); the class is runtime.
+        before.channels[1]?.content = media(F.mediaA, startedAt: 100, transport: .paused)
+        before.channels[1]?.lock = true
+        let (paused, pausedEffects) = run(before, [seeks[0]], frame: 300, source: .cue)
+        XCTAssertEqual(paused.channels[1]?.content, media(F.mediaA, startedAt: 100, transport: .paused))
+        XCTAssertEqual(pausedEffects, [.seek(channel: 1, ms: 60_000)])
+        XCTAssertEqual(seeks[0].lockClass, .passes)
+        XCTAssertEqual(seeks[0].undoClass, .runtime)
+    }
+
+    /// Row 26 (Spec 3 §9 as corrected 2026-11-30) — Channel 1 stopped video A: `channel 1 seek 0:30`.
+    /// `transport: paused`, `startedAtFrame` unchanged; `seek` effect {1, 30000}. With `all`, each media channel.
+    func test_row26_aSeekLeavesAStoppedInstancePausedThere() {
+        var before = F.fresh()
+        before.channels[1]?.content = media(F.mediaA, startedAt: 100, transport: .stopped)
+        before.channels[3]?.content = media(F.mediaB, startedAt: 120)
+        let seek = Command.channelSeek(channel: .number(1), ms: 30_000)
+        let (state, effects) = run(before, [seek], frame: 300)
+        XCTAssertEqual(channel(1, in: state).content, media(F.mediaA, startedAt: 100, transport: .paused))
+        XCTAssertEqual(effects, [.seek(channel: 1, ms: 30_000)])
+
+        let (_, all) = run(before, [.channelSeek(channel: .all, ms: 0)], frame: 300)
+        XCTAssertEqual(all.filter { if case .seek = $0 { return true } else { return false } }, [.seek(channel: 1, ms: 0), .seek(channel: 3, ms: 0)])
+    }
+
     /// Row 24 — Any state and context: same inputs twice. Identical outputs.
     func test_row24_determinism() {
         var before = F.fresh()
