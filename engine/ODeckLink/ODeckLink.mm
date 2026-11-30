@@ -509,6 +509,16 @@ odl_status_t odl_hardware_time(odl_device_t *device, int64_t time_scale, int64_t
     return ODL_OK;
 }
 
+odl_status_t odl_stream_time(odl_device_t *device, int64_t time_scale, int64_t *out_time) {
+    if (out_time) *out_time = 0;
+    if (!device || !device->playing.load()) return ODL_ERR_STATE;
+    BMDTimeValue stream = 0;
+    double speed = 0;
+    if (!succeeded(device->output->GetScheduledStreamTime(time_scale, &stream, &speed)) || speed <= 0) return ODL_ERR_STATE;
+    if (out_time) *out_time = stream;
+    return ODL_OK;
+}
+
 odl_status_t odl_reference_locked(odl_device_t *device, bool *out_locked) {
     if (out_locked) *out_locked = false;
     if (!device) return ODL_ERR_STATE;

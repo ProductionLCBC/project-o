@@ -31,14 +31,12 @@ final class PresentLatencyTests: XCTestCase {
         XCTAssertEqual(records.last?.rePresented, true)
     }
 
-    /// Spec 4 §13 — the DeckLink sink's latency is the scheduled slot minus
-    /// the tick's reference when the card's clock is the master, else the
-    /// time to the slot.
-    func test_deckLinkLatencyIsSlotMinusReferenceWhenTheCardIsTheMaster() {
-        XCTAssertEqual(DeckLinkSink.presentLatency(scheduledNs: 1_050_000_000, referenceNs: 1_000_000_000, nowNs: 1_030_000_000, referenceIsStreamTime: true), 50_000_000)
-        XCTAssertEqual(DeckLinkSink.presentLatency(scheduledNs: 1_050_000_000, referenceNs: 7, nowNs: 1_030_000_000, referenceIsStreamTime: false), 20_000_000,
-                       "another master: the time from now to the slot")
-        XCTAssertEqual(DeckLinkSink.presentLatency(scheduledNs: 900, referenceNs: 1000, nowNs: 950, referenceIsStreamTime: true), 0, "never negative")
+    /// Spec 4 §13 — the DeckLink sink's latency is from the tick's reference
+    /// (Mac time, whichever clock is the master) to the scheduled slot (stream
+    /// time), joined at now; DeckLinkScheduleTests holds the cases.
+    func test_deckLinkLatencyIsTheTickToTheSlot() {
+        XCTAssertEqual(DeckLinkSink.presentLatency(slotNs: 1_050_000_000, streamNowNs: 1_030_000_000, macNowNs: 9_010_000_000, referenceNs: 9_000_000_000),
+                       30_000_000)
     }
 
     /// Spec 4 §10 and §13 — the display sink's latency is the vsync it targets minus the tick's reference.
@@ -183,6 +181,37 @@ final class MinuteNotesTests: XCTestCase {
         XCTAssertEqual(run.minutes.last?.thumbnailCacheHitRate, 1, "nothing was asked of a cache that did not exist")
     }
 
+    /// Spec 4 §13 — "Per output, per presented frame", for the sinks as they
+    /// stand: an output an edit adds counts from its first frame, and one an
+    /// edit retires counts its last frames (Adam's answer of 2026-11-29: the
+    /// black box read only the sinks made at launch).
+    func test_recorderFollowsTheSinksAsEditsAddAndRetireThem() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("oengine-sinks-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let first = PresentRing(capacity: 64)
+        let added = PresentRing(capacity: 64)
+        let current = RingList([first])
+        let recorder = BlackBoxRecorder(box: BlackBox(folder: folder), ticks: MetricsRing(capacity: 16), currentPresents: { current.rings },
+                                        tickNanoseconds: 16_666_667, sources: BlackBoxRecorder.MinuteSources(), log: EngineLog(category: "test"))
+        func present(_ ring: PresentRing, output: Int, frame: Int64) {
+            ring.write(PresentRecord(output: output, frame: frame, rePresented: false, latencyNs: 1, completion: nil, dropsSinceStart: 0))
+        }
+        present(first, output: 1, frame: 0)
+        recorder.drain()
+        current.rings = [first, added]           // an edit adds output 2
+        present(added, output: 2, frame: 1)
+        present(first, output: 1, frame: 1)
+        recorder.drain()
+        present(added, output: 2, frame: 2)      // written just before an edit retires output 2's sink
+        current.rings = [first]
+        recorder.drain()
+        present(added, output: 2, frame: 3)      // after its last drain: nothing reads it any more
+        recorder.drain()
+        let outputs = recorder.snapshot(uptimeSeconds: 1).outputs
+        XCTAssertEqual(outputs.first { $0.output == 1 }?.presented, 2)
+        XCTAssertEqual(outputs.first { $0.output == 2 }?.presented, 2, "frames 1 and 2 of the added output, its last one included")
+    }
+
     func test_recorderFillsTheNotesFromItsSourcesAndBuildsTheSnapshot() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("oengine-notes-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -227,5 +256,20 @@ final class MinuteNotesTests: XCTestCase {
         XCTAssertTrue(report.contains("present latency p50 16.00 ms"), report)
         XCTAssertTrue(report.contains("thermal state above nominal in 1 minute"), report)
         XCTAssertTrue(report.contains("memory pressure above normal in 1 minute"), report)
+    }
+}
+
+/// The sinks' present rings as a test changes them, read from the recorder's thread.
+final class RingList: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [PresentRing]
+
+    init(_ rings: [PresentRing]) {
+        held = rings
+    }
+
+    var rings: [PresentRing] {
+        get { lock.lock(); defer { lock.unlock() }; return held }
+        set { lock.lock(); held = newValue; lock.unlock() }
     }
 }

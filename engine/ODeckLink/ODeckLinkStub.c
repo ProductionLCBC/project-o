@@ -64,6 +64,12 @@ odl_status_t odl_hardware_time(odl_device_t *device, int64_t time_scale, int64_t
     return ODL_ERR_UNAVAILABLE;
 }
 
+odl_status_t odl_stream_time(odl_device_t *device, int64_t time_scale, int64_t *out_time) {
+    (void)device; (void)time_scale;
+    if (out_time) *out_time = 0;
+    return ODL_ERR_UNAVAILABLE;
+}
+
 odl_status_t odl_reference_locked(odl_device_t *device, bool *out_locked) {
     (void)device;
     if (out_locked) *out_locked = false;

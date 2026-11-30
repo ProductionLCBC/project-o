@@ -34,30 +34,43 @@ public final class V210Buffers: @unchecked Sendable {
 }
 
 /// Spec 4 §2 — "The DeckLink hardware clock, locked to reference" or
-/// "free-running". A timer thread paces itself on the card's stream time.
+/// "free-running". A timer thread paces itself on the card's hardware clock;
+/// "All engine time is monotonic (mach absolute time)", so each tick's
+/// reference is the Mac time of the card's frame boundary, as the display
+/// link's is its vsync's (the loopback run of 2026-11-22 found the card's own
+/// count standing in for it, and the watchdog reading the Mac's uptime as a
+/// stall).
 public final class DeckLinkClock: MasterClock, @unchecked Sendable {
     public let name = "decklink"
     public static let timeScale: Int64 = 1_000_000_000
     private let device: OpaquePointer?
+    private let cardTime: (@Sendable () -> Int64?)?
     private var thread: Thread?
     private let running = Atomic<Bool>(false)
 
-    init(device: OpaquePointer?) {
+    /// `cardTime` stands in for the card's hardware clock in the tests.
+    init(device: OpaquePointer?, cardTime: (@Sendable () -> Int64?)? = nil) {
         self.device = device
+        self.cardTime = cardTime
     }
 
-    public func now() -> MonotonicTime {
-        guard let time = hardwareNow() else { return MonotonicClock.now() }
-        return MonotonicTime(nanoseconds: time)
-    }
+    /// Spec 4 §2 — engine time, the Mac's monotonic clock.
+    public func now() -> MonotonicTime { MonotonicClock.now() }
 
     /// The card's hardware reference time in nanoseconds, or nil when the
     /// card does not answer; the stream time embedded audio is scheduled on.
     public func hardwareNow() -> Int64? {
+        if let cardTime { return cardTime() }
         var time: Int64 = 0
         var ticksPerFrame: Int64 = 0
         guard let device, odl_hardware_time(device, DeckLinkClock.timeScale, &time, &ticksPerFrame) == ODL_OK else { return nil }
         return time
+    }
+
+    /// The Mac time a card time `cardTarget` fell on, from a reading of both
+    /// clocks taken together.
+    public static func macTime(ofCard cardTarget: Int64, cardNow: Int64, macNow: Int64) -> Int64 {
+        macNow - (cardNow - cardTarget)
     }
 
     /// Spec 4 §10 — "Reference lock status is read from the card and reported".
@@ -68,22 +81,27 @@ public final class DeckLinkClock: MasterClock, @unchecked Sendable {
     }
 
     public func start(rate: FrameRate, handler: @escaping @Sendable (TickTime) -> Void) {
-        guard device != nil, !running.exchange(true, ordering: .acquiringAndReleasing) else { return }
+        guard let first = hardwareNow(), !running.exchange(true, ordering: .acquiringAndReleasing) else { return }
         let period = rate.nanosecondsPerFrame
         let thread = Thread { [self] in
             RealtimeThread.promote(periodNs: period)
             var tick: Int64 = 0
-            var target = now().nanoseconds + period
+            var target = first + period
             while running.load(ordering: .relaxed) {
-                // Sleep on the machine clock until the card's next frame boundary, then read the card.
-                let offset = target - now().nanoseconds
-                RealtimeThread.sleep(until: MonotonicClock.now().nanoseconds + offset)
-                guard running.load(ordering: .relaxed) else { break }
-                let reference = now()
-                autoreleasepool { handler(TickTime(tick: tick, reference: reference, wake: MonotonicClock.now())) }
+                // Sleep on the Mac's clock until the card's next frame boundary, then read the card.
+                guard let card = hardwareNow() else {
+                    // Spec 4 §2 — no reading, no tick: the scheduler falls back within a second.
+                    RealtimeThread.sleep(until: MonotonicClock.now().nanoseconds + period)
+                    continue
+                }
+                RealtimeThread.sleep(until: MonotonicClock.now().nanoseconds + max(0, target - card))
+                guard running.load(ordering: .relaxed), let cardAt = hardwareNow() else { continue }
+                let macAt = MonotonicClock.now()
+                let reference = MonotonicTime(nanoseconds: DeckLinkClock.macTime(ofCard: target, cardNow: cardAt, macNow: macAt.nanoseconds))
+                autoreleasepool { handler(TickTime(tick: tick, reference: reference, wake: macAt)) }
                 tick += 1
                 target += period
-                if reference.nanoseconds > target + period { target = reference.nanoseconds + period }
+                if cardAt > target + period { target = cardAt + period }
             }
         }
         thread.name = "o.engine.clock.decklink"
@@ -139,25 +157,24 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
         return buffers?.buffers.reduce(0) { $0 + $1.length } ?? 0
     }
 
-    private var scheduledTick: Int64 = -1
     private var streamTime: Int64 = 0
     private var dropsSinceStart: Int64 = 0
     public private(set) var clock: DeckLinkClock?
-    private var lastScheduledSlot: Int?
-    /// Spec 4 §13 — set by the engine when this card's clock is the master:
-    /// the tick's reference is then stream time, and the present latency is
-    /// the scheduled slot minus it.
-    public var referenceIsStreamTime: Bool {
-        get { lock.lock(); defer { lock.unlock() }; return referenceOnStream }
-        set { lock.lock(); referenceOnStream = newValue; lock.unlock() }
-    }
-    private var referenceOnStream = false
 
-    /// Spec 4 §13 — "present latency (... to scheduled slot)": the slot minus
-    /// the tick's reference when both are on the card's clock, else the time
-    /// from now to the slot. Never negative.
-    public static func presentLatency(scheduledNs: Int64, referenceNs: Int64, nowNs: Int64, referenceIsStreamTime: Bool) -> Int64 {
-        max(0, scheduledNs - (referenceIsStreamTime ? referenceNs : nowNs))
+    /// Spec 4 §13 — "present latency (tick to ... scheduled slot)": from the
+    /// tick's reference to now on the Mac's clock (every tick's reference is
+    /// Mac time, Spec 4 §2), then from now to the slot on the card's stream
+    /// clock. Without a reference, from now. Never negative.
+    public static func presentLatency(slotNs: Int64, streamNowNs: Int64, macNowNs: Int64, referenceNs: Int64) -> Int64 {
+        let sinceTick = referenceNs > 0 ? max(0, macNowNs - referenceNs) : 0
+        return max(0, slotNs - streamNowNs + sinceTick)
+    }
+
+    /// Spec 4 §10 — where playback is on the card's stream clock; nil while it isn't running.
+    func streamNow() -> Int64? {
+        guard let device else { return nil }
+        var time: Int64 = 0
+        return odl_stream_time(device, DeckLinkClock.timeScale, &time) == ODL_OK ? time : nil
     }
 
     public init(output: Int, persistentID: String, format: VideoFormat, audioChannels: Int, backend: MetalBackend, log: EngineLog) {
@@ -257,7 +274,8 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
             Unmanaged<DeckLinkSink>.fromOpaque(context).takeUnretainedValue().playbackStopped()
         }, context)
         clock = DeckLinkClock(device: opened)
-        streamTime = clock?.now().nanoseconds ?? 0
+        // Stream time starts at the card's hardware time, the axis the embedded audio is scheduled on (Spec 4 §11).
+        streamTime = clock?.hardwareNow() ?? 0
         guard odl_start_playback(opened, streamTime, DeckLinkClock.timeScale) == ODL_OK else {
             setPhase(.unavailable)
             log.error("DeckLink output \(output): playback did not start")
@@ -322,65 +340,69 @@ public final class DeckLinkSink: OutputSink, @unchecked Sendable {
 
     // MARK: - Scheduling (the sink's own thread)
 
-    /// Spec 4 §10 — scheduled two ahead on stream time; the previous frame
-    /// re-scheduled when the render thread misses a tick.
-    private var lastReferenceNs: Int64 = 0
-
+    /// Spec 4 §10 — "Frames are scheduled two to three ahead on the card's
+    /// stream time ... If the render thread misses a tick, the sink
+    /// re-schedules the previous frame so the card never starves": each
+    /// published frame once and in tick order, waiting while the card has
+    /// slack, the previous one again only when one is left
+    /// (`DeckLinkSchedule.next`), and never into a slot the stream has passed
+    /// (`DeckLinkSchedule.catchUp`).
     private func scheduleLoop() {
         let rate = format.rate
         let start = streamTime
         let quarterFrame = Double(DeckLinkSink.frameDuration(frame: 0, rate: rate)) / 4_000_000_000
         var frame: Int64 = 0
+        var last: (tick: Int64, slot: Int, referenceNs: Int64)?
         while running.load(ordering: .relaxed), currentPhase == .running {
-            let newest = ring.newest
-            let ready = newest.flatMap { frame -> CompletedFrame? in
-                guard let completion = backend.completion(of: frame.receipt), !completion.failed else { return nil }
-                return frame
-            }
             guard let device, let buffers else { break }
             var buffered: UInt32 = 0
             _ = odl_buffered_video_frames(device, &buffered)
-            if buffered >= 3 {
+            if buffered >= UInt32(DeckLinkSchedule.depth) {
                 Thread.sleep(forTimeInterval: quarterFrame)
                 continue
             }
-            let slot: Int
-            let tick: Int64
-            var rePresented = false
-            var referenceNs: Int64 = 0
-            if let ready, ready.tick != scheduledTick {
-                slot = ready.destination
-                tick = ready.tick
-                scheduledTick = ready.tick
-                referenceNs = ready.referenceNs
-                lastReferenceNs = referenceNs
-            } else if let last = lastScheduledSlot {
-                slot = last
-                tick = scheduledTick
-                referenceNs = lastReferenceNs
+            let (older, newer) = ring.newestTwo
+            let published = [older, newer].compactMap { $0 }
+            let candidates = published.map { frame -> DeckLinkCandidate in
+                // The receipt answers only once the tick's GPU work has ended (Spec 4 §4 step 4).
+                guard let completion = backend.completion(of: frame.receipt) else { return DeckLinkCandidate(tick: frame.tick, state: .pending) }
+                return DeckLinkCandidate(tick: frame.tick, state: completion.failed ? .failed : .ready)
+            }
+            let chosen: (tick: Int64, slot: Int, referenceNs: Int64)
+            let rePresented: Bool
+            switch DeckLinkSchedule.next(buffered: Int(buffered), lastTick: last?.tick, candidates: candidates) {
+            case .wait:
+                Thread.sleep(forTimeInterval: 0.0005)
+                continue
+            case .schedule(let tick):
+                guard let picked = published.first(where: { $0.tick == tick }) else { continue }
+                chosen = (picked.tick, picked.destination, picked.referenceNs)
+                rePresented = false
+            case .resend:
+                guard let last else { continue }
+                chosen = last
                 rePresented = true
                 dropsSinceStart += 1
-            } else {
-                Thread.sleep(forTimeInterval: 0.001)
-                continue
             }
-            let buffer = buffers.buffer(forSlot: slot)
+            let streamNow = streamNow()
+            if let streamNow { frame = DeckLinkSchedule.catchUp(frame: frame, start: start, streamNow: streamNow, rate: rate) }
+            let buffer = buffers.buffer(forSlot: chosen.slot)
             let due = DeckLinkSink.streamTime(start: start, frame: frame, rate: rate)
             let duration = DeckLinkSink.frameDuration(frame: frame, rate: rate)
             let status = odl_schedule_video(device, buffer.contents(), Int32(buffers.rowBytes), due, duration, DeckLinkClock.timeScale,
-                                            UnsafeMutableRawPointer(bitPattern: Int(tick + 1)))
+                                            UnsafeMutableRawPointer(bitPattern: Int(chosen.tick + 1)))
             if status != ODL_OK {
                 log.error("DeckLink output \(output): schedule refused (\(DeckLinkSink.describe(status))); pausing")
                 setPhase(.paused)
                 break
             }
-            lastScheduledSlot = slot
-            let latency = DeckLinkSink.presentLatency(scheduledNs: due, referenceNs: referenceNs, nowNs: clock?.now().nanoseconds ?? due,
-                                                      referenceIsStreamTime: referenceIsStreamTime)
+            last = chosen
+            let macNow = MonotonicClock.now().nanoseconds
+            let latency = DeckLinkSink.presentLatency(slotNs: due, streamNowNs: streamNow ?? due, macNowNs: macNow, referenceNs: chosen.referenceNs)
             frame += 1
-            presents.write(PresentRecord(output: output, frame: tick, rePresented: rePresented, latencyNs: latency,
+            presents.write(PresentRecord(output: output, frame: chosen.tick, rePresented: rePresented, latencyNs: latency,
                                          completion: nil, dropsSinceStart: dropsSinceStart))
-            lastPresentNs.store(MonotonicClock.now().nanoseconds, ordering: .releasing)
+            lastPresentNs.store(macNow, ordering: .releasing)
         }
     }
 

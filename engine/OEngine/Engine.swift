@@ -163,11 +163,6 @@ public final class Engine: @unchecked Sendable {
             byOutput[sink.output] = sink
             // Spec 4 §10 — a display sink refreshes one frame behind the master tick it can name.
             (sink as? DisplaySink)?.configure(masterRate: pacing.masterRate, ticksPerFrame: pacing.ticksPerFrame(output: sink.output))
-            // Spec 4 §13 — a DeckLink sink whose clock is the master measures its latency on stream time.
-            if let deckLink = sink as? DeckLinkSink, let sinkClock = deckLink.clock,
-               sinkClock === (clock as AnyObject) || sinkClock === ((clock as? AdoptableClock)?.current as AnyObject?) {
-                deckLink.referenceIsStreamTime = true
-            }
         }
         // Spec 4 §5 — "from pools sized for the current show", and an edit can add a channel to the show (Spec 5
         // §2): the tables the render thread reads without a lock are sized once, for every channel the texture table
@@ -553,10 +548,14 @@ public final class Engine: @unchecked Sendable {
         thermal.start()
 
         if let blackBox {
-            let presentRings = sinks.values.compactMap { sink -> PresentRing? in
-                (sink as? DisplaySink)?.presents ?? (sink as? DeckLinkSink)?.presents ?? (sink as? CapturingSink)?.presents
+            // Spec 4 §13 — the sinks as they stand at each drain, so an output an edit adds or remakes counts.
+            let outputSinks = self.outputSinks
+            let presentRings: @Sendable () -> [PresentRing] = {
+                outputSinks.all.sorted { $0.key < $1.key }.compactMap { _, sink -> PresentRing? in
+                    (sink as? DisplaySink)?.presents ?? (sink as? DeckLinkSink)?.presents ?? (sink as? CapturingSink)?.presents
+                }
             }
-            let recorder = BlackBoxRecorder(box: blackBox, ticks: metrics, presents: presentRings, tickNanoseconds: pacing.tickNanoseconds,
+            let recorder = BlackBoxRecorder(box: blackBox, ticks: metrics, currentPresents: presentRings, tickNanoseconds: pacing.tickNanoseconds,
                                             sources: minuteSources, log: log, onMinute: { [weak self] record, _ in self?.recordMinute(record) })
             self.recorder = recorder
             recorder.start()

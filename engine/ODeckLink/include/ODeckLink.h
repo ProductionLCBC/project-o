@@ -126,6 +126,11 @@ odl_status_t odl_schedule_audio(odl_device_t *device, const int32_t *samples, ui
 odl_status_t odl_hardware_time(odl_device_t *device, int64_t time_scale, int64_t *out_time,
                                int64_t *out_ticks_per_frame);
 
+/// Spec 4 §10 — "Frames are scheduled ... on the card's stream time": where
+/// playback is on that clock now, in `time_scale` units. ODL_ERR_STATE while
+/// playback isn't running.
+odl_status_t odl_stream_time(odl_device_t *device, int64_t time_scale, int64_t *out_time);
+
 /// Spec 4 §10 — "Reference lock status is read from the card and reported".
 odl_status_t odl_reference_locked(odl_device_t *device, bool *out_locked);
 

@@ -60,7 +60,6 @@ extension Engine {
                 // Spec 4 §2 — "the master clock is adopted again at the same rate" when its card's sink is made again.
                 if let master = self.clock as? AdoptableClock, master.output == output.uuid, let deckLink = sink as? DeckLinkSink,
                    let cardClock = deckLink.clock {
-                    deckLink.referenceIsStreamTime = true
                     master.adopt(cardClock)
                     self.scheduler?.returnToFirst()
                     self.log.info("output \(output.number): the master clock follows its new sink's card clock")

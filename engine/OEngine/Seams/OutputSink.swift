@@ -67,6 +67,9 @@ public final class FrameRing: @unchecked Sendable {
     public static let depth = 3
     private let slots: UnsafeMutablePointer<CompletedFrame?>
     private let head = Atomic<Int64>(-1)
+    /// The tick published before `head`, so a sink that schedules each frame
+    /// in order can find the one after the last it took (Spec 4 §10).
+    private let previous = Atomic<Int64>(-1)
     private let published = Atomic<Int64>(0)
 
     public init() {
@@ -83,8 +86,20 @@ public final class FrameRing: @unchecked Sendable {
     public func publish(_ frame: CompletedFrame) {
         let index = Int(frame.tick % Int64(FrameRing.depth))
         slots[index] = frame
+        previous.store(head.load(ordering: .relaxed), ordering: .relaxed)
         head.store(frame.tick, ordering: .releasing)
         published.add(1, ordering: .relaxed)
+    }
+
+    /// Sink side: the two newest published frames, older first. The third
+    /// slot is the one the render thread writes next, so it is never read.
+    public var newestTwo: (older: CompletedFrame?, newer: CompletedFrame?) {
+        let newest = head.load(ordering: .acquiring)
+        guard newest >= 0 else { return (nil, nil) }
+        let before = previous.load(ordering: .relaxed)
+        let newer = frame(forTick: newest)
+        let older = before >= 0 && before != newest ? frame(forTick: before) : nil
+        return before > newest ? (newer, older) : (older, newer)
     }
 
     /// Sink side: the newest published frame, if any.
