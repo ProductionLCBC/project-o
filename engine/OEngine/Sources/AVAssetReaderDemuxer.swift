@@ -99,8 +99,25 @@ final class AVAssetReaderSession: DemuxSession, @unchecked Sendable {
         description = DemuxedStream(size: PixelSize(width: Int(size.width.rounded()), height: Int(size.height.rounded())),
                                     durationMs: asset.duration.seconds * 1000, rate: Double(track.nominalFrameRate),
                                     hasAudio: !asset.tracks(withMediaType: .audio).isEmpty,
-                                    codec: codec.map(AVAssetReaderSession.fourCC) ?? "")
+                                    codec: codec.map(AVAssetReaderSession.fourCC) ?? "", leadMs: AVAssetReaderSession.leadMs(of: track))
         guard reader.startReading() else { throw DemuxError.cannotStart(reader.error.map { "\($0)" } ?? "unknown") }
+    }
+
+    /// Spec 4 §6, the frame queue — the most a sample of `track` is shown
+    /// before its decode time, read from the file's sample table without
+    /// reading the media (about 10 ms for 125,000 samples, a 35-minute 59.94
+    /// file); zero for a track that needs no reordering, nil when the file
+    /// can't give a sample cursor. Runs where the reader opens, never on the
+    /// render thread.
+    static func leadMs(of track: AVAssetTrack) -> Double? {
+        guard track.requiresFrameReordering else { return 0 }
+        guard track.canProvideSampleCursors, let cursor = track.makeSampleCursorAtFirstSampleInDecodeOrder() else { return nil }
+        var lead = 0.0
+        repeat {
+            let decode = cursor.decodeTimeStamp, presentation = cursor.presentationTimeStamp
+            if decode.isNumeric, presentation.isNumeric { lead = max(lead, (decode - presentation).seconds * 1000) }
+        } while cursor.stepInDecodeOrder(byCount: 1) == 1
+        return lead
     }
 
     static func fourCC(_ code: FourCharCode) -> String {
@@ -108,20 +125,36 @@ final class AVAssetReaderSession: DemuxSession, @unchecked Sendable {
         return String(bytes: bytes, encoding: .ascii) ?? ""
     }
 
+    /// Spec 4 §6 — the next sample, with its times on the file's timeline:
+    /// where its edit list puts them, as the decoder stamps its frames and as
+    /// the reader's time range and the asset's duration count, not the media's
+    /// own times (a third of a second ahead in Adam's message video, the
+    /// playback found 2026-11-30); and its decode time, which the frame order
+    /// reads (`PresentationOrder`).
     func nextVideoSample() -> CompressedSample? {
-        guard !finished, let sample = output.copyNextSampleBuffer() else {
+        var next: CMSampleBuffer?
+        while !finished, let candidate = output.copyNextSampleBuffer() {
+            // The reader marks an edit's start with a buffer that holds no sample ("EditBoundary"); it is nothing to
+            // decode, and the decoder counted it an error.
+            if CMSampleBufferGetNumSamples(candidate) > 0 {
+                next = candidate
+                break
+            }
+        }
+        guard let sample = next else {
             finished = true
             return nil
         }
-        let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+        let pts = CMSampleBufferGetOutputPresentationTimeStamp(sample)
+        let dts = CMSampleBufferGetOutputDecodeTimeStamp(sample)
         let duration = CMSampleBufferGetDuration(sample)
         var keyframe = true
         if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[CFString: Any]],
            let first = attachments.first, let notSync = first[kCMSampleAttachmentKey_NotSync] as? Bool {
             keyframe = !notSync
         }
-        return CompressedSample(presentationMs: pts.seconds * 1000, durationMs: duration.isNumeric ? duration.seconds * 1000 : 0,
-                                isKeyframe: keyframe, payload: sample)
+        return CompressedSample(presentationMs: pts.seconds * 1000, decodeMs: dts.isNumeric ? dts.seconds * 1000 : nil,
+                                durationMs: duration.isNumeric ? duration.seconds * 1000 : 0, isKeyframe: keyframe, payload: sample)
     }
 
     func close() {

@@ -32,26 +32,36 @@ public struct DemuxedStream: Equatable, Sendable {
     public var rate: Double
     public var hasAudio: Bool
     public var codec: String
+    /// Spec 4 §6, the frame queue — the most any sample of the stream is
+    /// shown before its decode time, in milliseconds (`PresentationOrder`);
+    /// nil when the container can't say without reading the stream.
+    public var leadMs: Double?
 
-    public init(size: PixelSize, durationMs: Double, rate: Double, hasAudio: Bool, codec: String) {
+    public init(size: PixelSize, durationMs: Double, rate: Double, hasAudio: Bool, codec: String, leadMs: Double? = nil) {
         self.size = size
         self.durationMs = durationMs
         self.rate = rate
         self.hasAudio = hasAudio
         self.codec = codec
+        self.leadMs = leadMs
     }
 }
 
-/// A compressed sample with its presentation time; the payload is the
-/// demuxer's own object (a CMSampleBuffer for AVFoundation).
+/// A compressed sample with its presentation and decode times, on the file's
+/// timeline (where its edit list puts them, as the decoder stamps its frames);
+/// the payload is the demuxer's own object (a CMSampleBuffer for AVFoundation).
 public struct CompressedSample: @unchecked Sendable {
     public var presentationMs: Double
+    /// When the sample is decoded; nil when the container gives no decode
+    /// times, which means it stores its frames in presentation order.
+    public var decodeMs: Double?
     public var durationMs: Double
     public var isKeyframe: Bool
     public var payload: Any
 
-    public init(presentationMs: Double, durationMs: Double, isKeyframe: Bool, payload: Any) {
+    public init(presentationMs: Double, decodeMs: Double? = nil, durationMs: Double, isKeyframe: Bool, payload: Any) {
         self.presentationMs = presentationMs
+        self.decodeMs = decodeMs
         self.durationMs = durationMs
         self.isKeyframe = isKeyframe
         self.payload = payload

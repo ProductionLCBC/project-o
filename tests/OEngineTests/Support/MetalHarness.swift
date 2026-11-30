@@ -119,6 +119,14 @@ enum ClipFixtures {
     static let proRes = FixtureMedia.Clip(name: "prores-2s", codec: .proRes422Proxy, seconds: 2)
     static let proRes4444 = FixtureMedia.Clip(name: "prores4444-2s", codec: .proRes4444, seconds: 2)
     static let clapper = FixtureMedia.Clip(name: "clapper", codec: .h264, seconds: 3, audio: .click(atMs: 1000), flashFrame: 30)
+    // The playback found 2026-11-30: B-frames, and an edit list cutting the file's first frames, as in Adam's media.
+    static let h264BFrames = FixtureMedia.Clip(name: "h264-bframes-60p-2s", codec: .h264, fps: 60, seconds: 2, keyframeInterval: 30,
+                                               frameReordering: true)
+    static let hevcBFrames = FixtureMedia.Clip(name: "hevc-bframes-60p-2s", codec: .hevc, fps: 60, seconds: 2, keyframeInterval: 30,
+                                               frameReordering: true)
+    static let h264LeadIn = FixtureMedia.Clip(name: "h264-leadin10-1s", codec: .h264, seconds: 1, keyframeInterval: 30, leadInFrames: 10)
+    static let h264BFramesLeadIn = FixtureMedia.Clip(name: "h264-bframes-leadin20-60p-2s", codec: .h264, fps: 60, seconds: 2,
+                                                     keyframeInterval: 30, frameReordering: true, leadInFrames: 20)
 }
 
 extension XCTestCase {
