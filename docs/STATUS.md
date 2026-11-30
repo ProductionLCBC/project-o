@@ -22,7 +22,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 4 | Engine spike (`engine/`): headless OEngine over OSC, two channels, two stacks, three hours clean | `specs/4-render-pipeline.md` §15 | merged | Adam's `approved` on 2026-10-31; `area/spike` merged (e735052); the soak fixes (2074bd6) and the §13 memory breakdown (87011b2) merged on his `approved`. Every display-side criterion of §15 held at the soak of 2026-11-02; the DeckLink criteria wait for the bench run with a card, which Adam has deferred to a window he sets aside. The display-only soak of 2026-11-16, the first of everything merged since, holds the display, GPU, audio and watchdog lines and fails late text and the two memory lines, both fixed on `main` since Area 14. |
 | 5 | Render pipeline, the rest: 1080i weave, text cache, thumbnails, multiviewer, measurement | `specs/4-render-pipeline.md` | merged | Adam's `approved` on 2026-11-03 with every recommendation taken; Spec 4 §2, §10, §13, Spec 2 §6 and Spec 1 §5 corrected (e8e1e3f); `area/render` merged into `main` with `--no-ff` (5b3f6ed), branch and worktree removed, task `shipped`. The weave's capture-rig check (§16) joins the bench run. |
 | 6 | Stacks and presets: slots, boxes, text styles, resolution order, blackout and mute, offset +1 | `specs/6-presets-and-text.md` | merged | Adam's `approved` on 2026-11-11 as built, with every reading in the brief and its recommended answers; the Spec 3 §6 correction and ADR 0008's acceptance on the branch (85b4e88), `area/presets` merged into `main` with `--no-ff` (af3c948), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Spec 1 §2's `weight` went into Area 11's block. |
-| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | in progress | In progress on `area/sinks` since 2026-11-22, as bench verification and fixes (Adam's answer of 2026-11-04). That day a DeckLink SDI 4K went into the bench Mac with its SDI output cabled to its input, and a loopback test passed in every mode tried; its block in `docs/build-order.md` was written from that test and Adam said go the same day, taking every recommendation. **Paused on 2026-11-22** while Adam moves the card's chassis; it resumes when he has reconnected it. On the branch (fb607d1, pushed): three of the loopback's faults fixed with tests, the frame stamp, `oengine capture`, the bench machine root and `soak.sh --capture`. The first ten-minute run with capture, at 1080p60, passed A/V and failed frame accuracy, and found a fifth and a sixth fault in the engine, not yet fixed. The sinks, the encode pass and the switch and blackout mixes are on `main` since Area 4, the weave since Area 5, the embedded audio feed since Area 16. Areas 17 and 18, merged on 2026-11-29, touched the engine process and the control loop beside the same files, additively, so `area/sinks` rebases on `main` when it resumes. |
+| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | in progress | In progress on `area/sinks` since 2026-11-22, as bench verification and fixes (Adam's answer of 2026-11-04). That day a DeckLink SDI 4K went into the bench Mac with its SDI output cabled to its input, and a loopback test passed in every mode tried; its block in `docs/build-order.md` was written from that test and Adam said go the same day, taking every recommendation. Paused on 2026-11-22 while Adam moved the card's chassis; resumed on 2026-11-30 with the card reconnected. **At its stop for review since 2026-11-30** (a1b2e29; Now): faults 5 to 7, the display's latch beside a card master and the embedded audio's clock fixed with tests, the bars and clapper checks added, and the final runs on the loop clean for SDI frame accuracy, the bars and A/V at 1080p60, 1080i60 and 2160p30. On the branch (fb607d1, pushed): three of the loopback's faults fixed with tests, the frame stamp, `oengine capture`, the bench machine root and `soak.sh --capture`. The first ten-minute run with capture, at 1080p60, passed A/V and failed frame accuracy, and found a fifth and a sixth fault in the engine, not yet fixed. The sinks, the encode pass and the switch and blackout mixes are on `main` since Area 4, the weave since Area 5, the embedded audio feed since Area 16. Areas 17 and 18, merged on 2026-11-29, touched the engine process and the control loop beside the same files, additively, so `area/sinks` rebases on `main` when it resumes. |
 | 8 | Media pool: hash IDs, index, import by copy, poster frames, missing state | `specs/8-media-pool.md` | merged | Adam's `approved` on 2026-11-14 as built, with every reading in the brief and its recommended answers, and no spec correction proposed; `area/media` merged into `main` with `--no-ff` (2c1b3d6), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 9 | Cues, lists and playlists: write/clear/hold, Go and Time triggers, sections, linked items, live pointer, next | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief and its recommended answers; `area/playlists` merged into `main` with `--no-ff` (af2209e), with its Spec 1 §4, §5 and Spec 5 §2, §4 corrections (e538f2b); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. The gaps it named are accepted: a folder operation that fails on disk is only logged, and Area 12 takes the kept copies when it restores the last state. |
 | 10 | Text editor: whole-list text document with cue breaks | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, given once pasted cues were named by their text (G-53), with the brief's recommended answers (its readings as built, Find in the text editor waiting for v1.5, G-54); every spec correction (G-46 to G-54, with Spec 10 §4 and §8) went on the branch before its code; `area/text` merged into `main` with `--no-ff` (6a47cc8), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -40,6 +40,29 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
+**Area 7, output sinks, is at its stop for review since 2026-11-30**, on `area/sinks`
+(a1b2e29, rebased on `main` and pushed; `swift test` green but for one fixture-order failure fixed in that commit), the card reconnected and the session resumed that
+night. Fixed on the branch, each with tests: the sink sent the previous frame again while
+the card still held two, and skipped the next (fault 5; now each frame once, in order, and
+again only with under a frame of slack, counted in time); the card's clock gave the
+engine's ticks its own time, so the watchdog read the Mac's uptime as a stall (fault 6;
+the card paces the ticks, with Mac time as their reference); the run's first frames went
+to slots already past (fault 7); the confidence screen, stepped on its own vsync beside a
+card master, drifted into showing every second frame twice for minutes (now stepped on the
+master's timeline, as Spec 4 §10 says); the embedded audio timed on the card's hardware
+clock with a fixed three-frame lead (now its stream clock, leading by the picture's
+measured latency); and the black box follows sinks an edit adds or remakes (Adam's answer
+of 2026-11-29). The capture check gained the bars still (Spec 4 §16, Colour) and a
+clapper scenario of 45 claps. The final runs on the loop, with ScreenConnect quiet: SDI
+frame accuracy clean at 1080p60, 1080i60 (every woven frame's fields in order) and
+2160p30, nothing dropped or late on the card, no watchdog event; the bars exact (0 codes
+off) at all three; A/V within a frame at all three (−6 to +11 ms at 1080p60, −23 to +11
+at 1080i60, −7 to +17 at 2160p30). Still open: 2160p30 over the GPU budget on this iMac,
+as on `main`; display re-presents at this card's drift (about one per 2.3 minutes, above
+Spec 4 §13's "about one per five minutes"); and three one-off events named in the stop's
+report. Records in the worktree's `.build/bench/`. The three-hour run with capture waits
+for a window Adam sets, with the Mac to itself.
+
 **Area 18, the operator lock, shipped on 2026-11-29** (f83da7b, on `main` and pushed), on
 Adam's `approved`, given after he tried the lock by hand in the try-out app built from the
 branch. `main` now has the lock whole: the passcode as a salted PBKDF2 hash with its
@@ -51,10 +74,7 @@ Authorization Services; `machine.json` watched so a hand edit can't unlock; Area
 checks run in the engine at last; and in the app Lock Station and Unlock Station… (⌃⌘L),
 the unlock and passcode sheets, the lock tag, the Roles and lock page, the token's row,
 and Settings' edits disabled under the lock while its other actions keep working. His
-try-out app is rebuilt from `main`. **No area is in progress but Area 7, paused on
-`area/sinks`** (fb607d1) since 2026-11-22 while Adam moves the card's chassis; faults 5
-and 6 and the runs at 1080p60, 1080i60 and 2160p30 wait for the card. Every other v1 area
-is merged.
+try-out app is rebuilt from `main`. Every other v1 area is merged.
 
 ## Needs Adam
 
