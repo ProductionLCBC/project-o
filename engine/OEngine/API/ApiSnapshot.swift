@@ -10,11 +10,14 @@ public struct MediaTiming: Equatable, Sendable {
     public var durationMs: Int
     public var positionMs: Int
     public var playing: Bool
+    /// Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
+    public var soundFailed: Bool
 
-    public init(durationMs: Int, positionMs: Int, playing: Bool) {
+    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false) {
         self.durationMs = durationMs
         self.positionMs = positionMs
         self.playing = playing
+        self.soundFailed = soundFailed
     }
 }
 

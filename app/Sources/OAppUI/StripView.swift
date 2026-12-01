@@ -73,6 +73,8 @@ final class StripCellView: Surface {
         if cell.isLocked { tags.append(TagView(Strings.text(.tagLocked), style: model.isBlocked(cell.number) ? .red : .quiet)) }
         if let grade = cell.grade { tags.append(TagView(grade, style: .quiet)) }
         if cell.isMissing { tags.append(TagView(Strings.text(.tagMissing), style: .dashedRed)) }
+        // Spec 10 §7 as corrected 2026-11-30 — "a red "No sound" while its clip plays on silent".
+        if cell.soundFailed { tags.append(TagView(Strings.text(.tagNoSound), style: .red)) }
         if model.showsReset { tags.append(TagView(Strings.text(.stripReset), style: .amber)) }
         for button in cell.buttons {
             let made: FlatButton

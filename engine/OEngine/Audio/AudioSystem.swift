@@ -551,6 +551,18 @@ public final class AudioSystem: @unchecked Sendable {
         return clock.graph.mediaTimeMs(of: clock.instance)
     }
 
+    /// Spec 4 §11 as corrected 2026-11-30 — the clock device's host time now, nil with no clock device.
+    public func hostTimeNowNs(of attachment: AudioAttachment) -> Int64? {
+        attachment.clock?.graph.hostTimeNowNs
+    }
+
+    /// Spec 4 §11 as corrected 2026-11-30 — the instance's media time at a host time on its clock device: "The video
+    /// pass reads that clock at the time of the frame it draws".
+    public func mediaTimeMs(of attachment: AudioAttachment, atHostNs hostNs: Int64) -> Double {
+        guard let clock = attachment.clock else { return 0 }
+        return clock.instance.mediaTimeMs(atHostNs: hostNs)
+    }
+
     // MARK: - Measurement (Spec 4 §13)
 
     public var underruns: Int64 { graphs.reduce(0) { $0 + $1.underruns } }

@@ -125,6 +125,9 @@ enum ClipFixtures {
     static let hevcBFrames = FixtureMedia.Clip(name: "hevc-bframes-60p-2s", codec: .hevc, fps: 60, seconds: 2, keyframeInterval: 30,
                                                frameReordering: true)
     static let h264LeadIn = FixtureMedia.Clip(name: "h264-leadin10-1s", codec: .h264, seconds: 1, keyframeInterval: 30, leadInFrames: 10)
+    /// Adam's baptism clip's sound, 2026-11-30: 16-bit integer stereo, its stereo layout padded to 64 bytes.
+    static let clapperWithLayout = FixtureMedia.Clip(name: "clapper-layout", codec: .h264, seconds: 3, audio: .click(atMs: 1000), flashFrame: 30,
+                                                      paddedStereoLayout: true)
     static let h264BFramesLeadIn = FixtureMedia.Clip(name: "h264-bframes-leadin20-60p-2s", codec: .h264, fps: 60, seconds: 2,
                                                      keyframeInterval: 30, frameReordering: true, leadInFrames: 20)
 }

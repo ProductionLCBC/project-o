@@ -38,6 +38,7 @@ final class ShowWordingTests: XCTestCase {
         XCTAssertEqual([TopBarTag.audioMuted, .audioLost, .popup(1), .engine(badges: 1), .engine(badges: 2), .saving(.unsaved(3)), .saving(.diskLow),
                         .saving(.diskFull)].map { ShowWording.tag($0) },
                        ["Audio muted", "Audio lost", "Popup 1", "1 engine notice", "2 engine notices", "Unsaved (3)", "Disk low", "Disk full: changes not saved"])
+        XCTAssertEqual(ShowWording.tag(.errors(3)), "Errors (3)", "Spec 10 §8 as corrected 2026-11-30")
         XCTAssertEqual(ShowWording.note(.noOutputs), "No outputs")
         XCTAssertEqual(ShowWording.note(.mirrored), "Screens are mirrored: the room sees this window")
     }

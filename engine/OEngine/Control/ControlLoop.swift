@@ -66,6 +66,9 @@ public final class ControlLoop: @unchecked Sendable {
     public let commandLog = CommandLog()
     /// Each audio instance's underruns as last read, so a rise is said once.
     private var underrunsSeen: [ObjectIdentifier: Int64] = [:]
+    /// Spec 4 §11 as corrected 2026-11-30 — each sounding instance's clock-device host time as read at a frame, which
+    /// later frames advance one tick each; keyed by its clock instance, dropped with its sound and on a resume.
+    var frameLocks: [ObjectIdentifier: FrameLock] = [:]
     /// Spec 5 §2 — the `library` events of this build, in order, for the
     /// engine to publish once the plan is built. Reset every build.
     public internal(set) var lastLibraryEvents: [LibraryEvent] = []
@@ -708,6 +711,15 @@ public final class ControlLoop: @unchecked Sendable {
                 completeSeek(&m, channel: channel, frame: frame)
                 rt.live = .media(m)
             }
+            // Spec 4 §12 as corrected 2026-11-30 — "A file's sound can't be read": the picture plays on, silent.
+            if case .media(var m) = rt.live, m.audioDecoder?.isFailed == true {
+                soundCantBeRead(&m, channel: channel, frame: frame)
+                rt.live = .media(m)
+            }
+            if case .content(.media(var m))? = rt.outgoing, m.audioDecoder?.isFailed == true {
+                soundCantBeRead(&m, channel: channel, frame: frame)
+                rt.outgoing = .content(.media(m))
+            }
             if case .media(var m) = rt.live, !m.missing, !m.ready, let source = m.source, source.isReady {
                 m.ready = true
                 m.clock = MediaClock(anchorFrame: frame, anchorMs: m.startMs ?? m.inMs, playing: m.transport == .playing)
@@ -1325,7 +1337,11 @@ public final class ControlLoop: @unchecked Sendable {
                     } else {
                         m.clock.resume(at: frame)
                         // While a seek waits, the sound comes back with its reader.
-                        if let a = m.audio, m.pendingSeek == nil { audio?.setPlaying(true, for: a) }
+                        if let a = m.audio, m.pendingSeek == nil {
+                            // Spec 4 §11 as corrected 2026-11-30 — the host time is read again after a pause.
+                            forgetFrameLock(of: a)
+                            audio?.setPlaying(true, for: a)
+                        }
                     }
                 case .stopped:
                     m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: false)
@@ -1465,8 +1481,8 @@ public final class ControlLoop: @unchecked Sendable {
     /// on, and attached again from where it is, its media time going on from
     /// the same moment, with a short ramp in so the move doesn't click.
     func resumeAudio(_ runtime: inout MediaRuntime, channel: Int, frame: Int64) {
-        guard let audio, let url = mediaURL(for: runtime.ref) else { return }
-        let raw = runtime.audio.map { audio.mediaTimeMs(of: $0) } ?? mediaTime(runtime, at: frame)
+        guard let audio, !runtime.soundFailed, let url = mediaURL(for: runtime.ref) else { return }
+        let raw = runtime.audio.map { audioMediaTime($0, at: frame) } ?? mediaTime(runtime, at: frame)
         let position = mediaTime(runtime, at: frame)
         releaseAudio(of: &runtime)
         let outputs = library.channel(channel)?.audioOutputs ?? []
@@ -1493,7 +1509,9 @@ public final class ControlLoop: @unchecked Sendable {
     /// "ramped in as a moved sound is (Spec 5 §2)": a decoder started there, a loop returning to the in-point.
     func attachAudio(to runtime: inout MediaRuntime, channel: Int, atMs position: Double) {
         releaseAudio(of: &runtime)
-        guard let audio, let entry = runtime.entry, entry.hasAudio, entry.kind != .image, let url = mediaURL(for: runtime.ref) else { return }
+        // Spec 4 §12 as corrected 2026-11-30 — a sound that couldn't be read stays off for the write: "log once per write".
+        guard let audio, !runtime.soundFailed, let entry = runtime.entry, entry.hasAudio, entry.kind != .image,
+              let url = mediaURL(for: runtime.ref) else { return }
         let outputs = library.channel(channel)?.audioOutputs ?? []
         let rings = audio.ringCount(forOutputs: outputs)
         guard rings > 0 else { return }
@@ -1512,7 +1530,21 @@ public final class ControlLoop: @unchecked Sendable {
         runtime.audioDecoder = decoder
     }
 
+    /// Spec 4 §12 as corrected 2026-11-30 — "A file's sound can't be read | The audio reader refuses it | The picture
+    /// plays on, silent, on the tick's media clock (§11); the channel reports `soundFailed` and the `errors` badge
+    /// lists it (Spec 10 §3); log once per write". The tick's clock takes over at the time the picture was read at, so
+    /// the picture goes on without a jump; with no sound a sync offset has nothing to align.
+    func soundCantBeRead(_ m: inout MediaRuntime, channel: Int, frame: Int64) {
+        let position = max(m.inMs, rawMediaTime(m, at: frame))
+        releaseAudio(of: &m)
+        if m.ready { m.clock = MediaClock(anchorFrame: frame, anchorMs: position, playing: m.transport == .playing) }
+        m.soundFailed = true
+        let name = m.entry.map { URL(fileURLWithPath: $0.path).lastPathComponent } ?? m.ref
+        log.error("channel \(channel): the sound of \(name) can't be read, so it plays silent")
+    }
+
     func releaseAudio(of runtime: inout MediaRuntime) {
+        forgetFrameLock(of: runtime.audio)
         if let attachment = runtime.audio { audio?.detach(attachment) }
         runtime.audioDecoder?.stop()
         for ring in runtime.audioDecoder?.rings ?? [] { ring.flush() }
@@ -1900,7 +1932,8 @@ public final class ControlLoop: @unchecked Sendable {
             guard case .media(let m) = runtime.live, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
             let duration = max(0, Int((m.outMs - m.inMs).rounded()))
             let position = min(duration, max(0, Int((mediaTime(m, at: frame) - m.inMs).rounded())))
-            timings[channel] = MediaTiming(durationMs: duration, positionMs: position, playing: m.ready && m.transport == .playing)
+            timings[channel] = MediaTiming(durationMs: duration, positionMs: position, playing: m.ready && m.transport == .playing,
+                                           soundFailed: m.soundFailed)
         }
         return timings
     }

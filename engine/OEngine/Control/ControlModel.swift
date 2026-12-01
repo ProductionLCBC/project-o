@@ -75,6 +75,9 @@ public struct MediaRuntime: Sendable {
     public var startMs: Double?
     /// Spec 4 §6 as corrected 2026-11-30, Seeking — a seek waiting for its reader's first frame.
     public var pendingSeek: PendingSeek?
+    /// Spec 4 §12 as corrected 2026-11-30 — the file's sound couldn't be read: the picture plays on, silent, on the
+    /// tick's media clock, and the channel reports `soundFailed` (Spec 10 §3) until another write.
+    public var soundFailed = false
 
     public var isStill: Bool { entry?.kind == .image }
     public var loops: Bool { endBehavior == .loop && outMs.isFinite }

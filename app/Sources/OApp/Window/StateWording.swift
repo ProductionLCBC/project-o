@@ -42,8 +42,25 @@ public enum StateWording {
         case "gpu": return Strings.text(.badgeGpu)
         case "clock": return Strings.text(.badgeClock)
         case "keychain": return Strings.text(.badgeKeychain)
+        // Spec 10 §14 as corrected 2026-11-30 — the `errors` badge has its own tag; where badges are listed, its words.
+        case "errors": return Strings.text(.topTagErrors, max(badge.count, badge.recent.count))
         default: return Strings.text(.badgeOther, badge.kind)
         }
+    }
+
+    // MARK: The Errors tag (Spec 10 §8 and §14, as corrected 2026-11-30)
+
+    /// "its list gives each error's time of day and the engine's words, newest first": one line, the time as the Mac's
+    /// region writes it, or the engine's ISO time when that doesn't read.
+    public static func loggedError(_ error: EngineStatus.Badge.LoggedError, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+        Strings.text(.errorsLine, timeOfDay(error.at, locale: locale, timeZone: timeZone) ?? error.at, error.text)
+    }
+
+    /// The Errors tag's list: each listed error, newest first, then how many more the five minutes hold.
+    public static func errors(_ badge: EngineStatus.Badge, locale: Locale = .current, timeZone: TimeZone = .current) -> [String] {
+        var lines = badge.recent.map { loggedError($0, locale: locale, timeZone: timeZone) }
+        if badge.count > badge.recent.count { lines.append(Strings.counted(.errorsEarlier, badge.count - badge.recent.count)) }
+        return lines
     }
 
     // MARK: The last state

@@ -263,7 +263,7 @@ public struct EditStatus: Equatable, Sendable {
         for tag in tags {
             switch tag {
             case .saving(let tag): saving = tag
-            case .engine:
+            case .engine, .errors:
                 badge = true
                 others.append(tag)
             default: others.append(tag)

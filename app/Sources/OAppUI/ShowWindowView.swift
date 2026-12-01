@@ -159,6 +159,13 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         topBar.onRevealMachine = { [weak self] in
             if let root = self?.machineRoot { self?.reveal?(root) }
         }
+        // Spec 10 §8 as corrected 2026-11-30 — "Show Log, which reveals the engine's logs in the Finder": the machine
+        // root's `logs` folder (Spec 9 §8), or the root while no log has been written.
+        topBar.onShowLog = { [weak self] in
+            guard let root = self?.machineRoot else { return }
+            let logs = root.appendingPathComponent("logs", isDirectory: true)
+            self?.reveal?(FileManager.default.fileExists(atPath: logs.path) ? logs : root)
+        }
         leftDivider.onBegin = { [weak self] in self?.dragStart = self?.model.settings.leftColumnWidth ?? 0 }
         leftDivider.onDrag = { [weak self] delta in
             guard let self else { return }

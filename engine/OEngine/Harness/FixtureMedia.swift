@@ -72,10 +72,15 @@ public enum FixtureMedia {
         /// ahead of its timeline, as in files cut from a longer recording (the playback found 2026-11-30). They
         /// carry `leadInIndex` plus their number, never a frame index of the clip.
         public var leadInFrames: Int
+        /// The sound described as Adam's baptism clip's is (2026-11-30): 16-bit integer stereo, with a stereo channel
+        /// layout in a 'chan' atom padded to 64 bytes, which AVFoundation refuses to convert to two channels unless the
+        /// reader names a layout too (paramErr, -50).
+        public var paddedStereoLayout: Bool
 
         public init(name: String, codec: Codec, width: Int = 320, height: Int = 180, fps: Int = 30, seconds: Double = 2,
                     audio: Audio? = nil, flashFrame: Int? = nil, keyframeInterval: Int = 60, frameReordering: Bool = false,
-                    leadInFrames: Int = 0) {
+                    leadInFrames: Int = 0, paddedStereoLayout: Bool = false) {
+            self.paddedStereoLayout = paddedStereoLayout
             self.name = name
             self.codec = codec
             self.width = width
@@ -170,8 +175,8 @@ public enum FixtureMedia {
                 AVFormatIDKey: kAudioFormatLinearPCM,
                 AVSampleRateKey: sampleRate,
                 AVNumberOfChannelsKey: 2,
-                AVLinearPCMBitDepthKey: 32,
-                AVLinearPCMIsFloatKey: true,
+                AVLinearPCMBitDepthKey: clip.paddedStereoLayout ? 16 : 32,
+                AVLinearPCMIsFloatKey: !clip.paddedStereoLayout,
                 AVLinearPCMIsBigEndianKey: false,
                 AVLinearPCMIsNonInterleaved: false,
             ])
@@ -289,6 +294,45 @@ public enum FixtureMedia {
         if writer.status != .completed {
             throw WriteError.failed(writer.error.map { "\($0)" } ?? "status \(writer.status.rawValue)")
         }
+        if clip.paddedStereoLayout, clip.audio != nil { try addPaddedStereoLayout(to: url) }
+    }
+
+    /// `Clip.paddedStereoLayout` — AVAssetWriter writes no 'chan' atom for linear PCM, so the written movie's sound
+    /// sample description gets one: a stereo layout tag padded to 64 bytes, as in Adam's baptism clip. The movie header
+    /// follows the media data in the files the writer makes, so growing it moves no chunk offset.
+    static func addPaddedStereoLayout(to url: URL) throws {
+        var bytes = [UInt8](try Data(contentsOf: url))
+        func word(_ at: Int) -> Int { bytes[at..<at + 4].reduce(0) { $0 << 8 | Int($1) } }
+        func setWord(_ value: Int, _ at: Int) { for i in 0..<4 { bytes[at + i] = UInt8(truncatingIfNeeded: value >> (8 * (3 - i))) } }
+        func kind(_ at: Int) -> String { String(decoding: bytes[at + 4..<at + 8], as: UTF8.self) }
+        let containers: Set<String> = ["moov", "trak", "mdia", "minf", "stbl"]
+        // The boxes enclosing the sound's sample entry, outermost first, and the end of that entry.
+        func find(_ start: Int, _ end: Int, _ chain: [Int]) -> (chain: [Int], end: Int)? {
+            var at = start
+            while at + 8 <= end {
+                let size = word(at)
+                guard size >= 8, at + size <= end else { return nil }
+                if containers.contains(kind(at)), let found = find(at + 8, at + size, chain + [at]) { return found }
+                if kind(at) == "stsd", at + 24 <= end, ["lpcm", "sowt", "twos"].contains(kind(at + 16)) {
+                    return (chain + [at, at + 16], at + 16 + word(at + 16))
+                }
+                at += size
+            }
+            return nil
+        }
+        var topLevel: [String: Int] = [:]
+        var at = 0
+        while at + 8 <= bytes.count, word(at) >= 8 {
+            topLevel[kind(at)] = topLevel[kind(at)] ?? at
+            at += word(at)
+        }
+        guard let moov = find(0, bytes.count, []), let mdat = topLevel["mdat"], let header = moov.chain.first, header > mdat else {
+            throw WriteError.failed("no sound sample description after the media data to add a layout to")
+        }
+        let chan: [UInt8] = [0, 0, 0, 64] + Array("chan".utf8) + [0, 0, 0, 0] + [0, 0x65, 0, 2] + [UInt8](repeating: 0, count: 48)
+        bytes.insert(contentsOf: chan, at: moov.end)
+        for box in moov.chain { setWord(word(box) + chan.count, box) }
+        try Data(bytes).write(to: url)
     }
 
     /// A counter one serial callback queue owns.
