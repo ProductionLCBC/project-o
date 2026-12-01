@@ -91,6 +91,23 @@ final class EmbeddedAudioFeedTests: XCTestCase {
         XCTAssertEqual(device.hostTimeNowNs, 1_020_000_000, "the device's clock is the card's stream time")
     }
 
+    /// Spec 4 §11 as corrected 2026-11-30 — "The video pass reads that clock
+    /// at the time of the frame it draws": the host time read at a build is the
+    /// card's stream time now, and a frame drawn now goes out the sink's lead
+    /// later, so a block is stamped the stream time it plays at less the lead.
+    /// The media time read at now is then the sound that plays as that frame
+    /// shows. The 1080p60 clapper run of 2026-12-01, on `main`'s reading,
+    /// had every click 50 to 56 ms ahead of its flash.
+    func test_theSoundReadAtABuildIsTheSoundThatPlaysWithItsFrame() throws {
+        let card = FakeCard(streamTimeNowNs: 1_000_000_000, leadNs: 50_000_000)
+        let (device, _, instance) = try feed(card: card)
+        device.step()
+        XCTAssertEqual(card.blocks.first?.streamTime, 1_000_000_000, "blocks still land on the card's stream time")
+        XCTAssertEqual(instance.mediaTimeMs(atHostNs: 1_000_000_000), 50, accuracy: 0.01,
+                       "read now: the sound scheduled for now + the lead, when the frame drawn now shows")
+        XCTAssertEqual(instance.mediaTimeMs(nowNs: 1_000_000_000), 60, accuracy: 0.01, "the clamped reading is unchanged")
+    }
+
     func test_aCardThatIsNotRunningIsConsumedOnTheMachineClockAndJoinedWhenItStarts() throws {
         let card = FakeCard(streamTimeNowNs: nil)
         let clock = SettableNanoClock(nowNs: 7_000_000_000)

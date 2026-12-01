@@ -360,9 +360,12 @@ public struct SinkPass: Equatable, Codable, Sendable {
     /// Spec 4 §10 as corrected 2026-11-28 — the output's color range, limited or full; nil is the kind's default
     /// (Spec 1 §3, "full for displays, limited for SDI"), as a plan saved before Area 17 reads.
     public var limited: Bool?
+    /// Spec 4 §15 — the ticks a v210 encode stamps into each field's first
+    /// line for the capture check, in a run that asks for it; nil otherwise.
+    public var stamp: SinkStamp?
 
     public init(output: Int, stack: TextureHandle, second: SecondTexture, mix: Float, encode: EncodeKind, destination: Int,
-                firstField: FieldSources? = nil, limited: Bool? = nil) {
+                firstField: FieldSources? = nil, limited: Bool? = nil, stamp: SinkStamp? = nil) {
         self.output = output
         self.stack = stack
         self.second = second
@@ -371,6 +374,7 @@ public struct SinkPass: Equatable, Codable, Sendable {
         self.destination = destination
         self.firstField = firstField
         self.limited = limited
+        self.stamp = stamp
     }
 
     /// Spec 4 §10 — whether this pass weaves two stack frames into one.

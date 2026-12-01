@@ -185,6 +185,8 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
     private var masterRate = FrameRate(num: 60)
     private var screenRefreshRate: Double = 60
     private var lastRefreshTimestamp: CFTimeInterval = 0
+    /// The master tick the previous refresh fell on, read from the published frames' references.
+    private var lastMasterTick: Double?
     private var layer: CAMetalLayer?
     private var link: CADisplayLink?
 
@@ -355,6 +357,7 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         self.link = link
         screenRefreshRate = screen.maximumFramesPerSecond > 0 ? Double(screen.maximumFramesPerSecond) : 60
         lastRefreshTimestamp = 0
+        lastMasterTick = nil
         matchScreenToOutput()
         lock.unlock()
         linkAlive = token
@@ -439,6 +442,13 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         max(0, targetNs - referenceNs)
     }
 
+    /// Spec 4 §10 — where the master's tick count stands at Mac time `atNs`,
+    /// from a published frame's tick and the Mac time of its tick (Spec 4 §2:
+    /// every tick's reference is Mac time, whichever clock is the master).
+    public static func masterTick(atNs: Int64, newestTick: Int64, newestReferenceNs: Int64, masterRate: FrameRate) -> Double {
+        Double(newestTick) + Double(atNs - newestReferenceNs) / 1_000_000_000 * masterRate.perSecond
+    }
+
     // MARK: - Refresh (the sink's own cadence)
 
     @objc func refresh(_ link: CADisplayLink) {
@@ -456,13 +466,28 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         let ring = self.ring
         let backend = self.backend
         let isComplete: (Int64) -> Bool = { tick in
-            guard let frame = ring.frame(forTick: tick), let completion = backend.completion(of: frame.receipt) else { return false }
-            return !completion.failed
+            // Spec 4 §10 — done once the textures it encodes from are drawn, not the tick's card encode and previews.
+            guard let frame = ring.frame(forTick: tick) else { return false }
+            return backend.picturesReady(of: frame.receipt)
         }
         lock.lock()
-        let elapsedTicks = lastRefreshTimestamp > 0 ? (link.timestamp - lastRefreshTimestamp) * masterRate.perSecond : 1
+        // Spec 4 §10 — "steps that tick by the master time between refreshes": on the master's own timeline, read
+        // from the newest frame's tick and reference (Mac time, Spec 4 §2), so a master on another clock (a card)
+        // and this screen's vsync drifting apart cost one repeat or skip as they cross, not minutes of every other
+        // frame shown twice (the runs of 2026-11-30). Without a reference, this screen's time stands in.
+        let newest = ring.newest
+        let elapsedTicks: Double
+        if let newest, newest.referenceNs > 0 {
+            let masterTick = DisplaySink.masterTick(atNs: Int64(link.timestamp * 1_000_000_000), newestTick: newest.tick,
+                                                    newestReferenceNs: newest.referenceNs, masterRate: masterRate)
+            elapsedTicks = lastMasterTick.map { masterTick - $0 } ?? 1
+            lastMasterTick = masterTick
+        } else {
+            elapsedTicks = lastRefreshTimestamp > 0 ? (link.timestamp - lastRefreshTimestamp) * masterRate.perSecond : 1
+            lastMasterTick = nil
+        }
         lastRefreshTimestamp = link.timestamp
-        let action = state.refresh(newestPublished: ring.newest?.tick, elapsedTicks: elapsedTicks, isComplete: isComplete)
+        let action = state.refresh(newestPublished: newest?.tick, elapsedTicks: elapsedTicks, isComplete: isComplete)
         let lastTick = state.lastPresentedTick
         lock.unlock()
         let now = MonotonicClock.now()

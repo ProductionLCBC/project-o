@@ -43,6 +43,8 @@ public enum OEngineCommandLine {
                 return devices()
             case "mach-watch":
                 return try machWatch(rest)
+            case "capture":
+                return try capture(rest)
             default:
                 fail("unknown command \(first)\n" + usage)
                 return 2
@@ -74,10 +76,12 @@ public enum OEngineCommandLine {
            --relaunch says the engine before this one ended: the last state is put back whatever
            restoreLastState says, and no startup macro runs; a run that ended without a stop since the Mac
            started makes a relaunch without it; --released keeps every output on that screen closed;
+           --stamp-sdi writes each frame's tick into the first line of each field of every SDI output (the first
+           16 pixels), for `oengine capture` on the capture rig; never in a show;
            exits with status 3 when another engine holds the machine root, 4 when the roots don't load
       soak --library <root> --machine <root> --scenario <file> [--minutes N] [--blackbox <folder>] [--osc-port N] [--no-audio] [--no-lan]
            [--edit-seconds N]
-           [--screens display:<uuid>,display:<uuid>]
+           [--screens display:<uuid>,display:<uuid>] [--stamp-sdi]
            run, with the scenario sent over OSC for N minutes (180 by default), then the Spec 4 §13 thresholds; exit 1 on a failure;
            its display outputs take the screens --screens names, in order, or every screen of this Mac left to right,
            and a client of its own holds the Mach channel throughout, so the previews and channel pictures are in its GPU time
@@ -99,6 +103,12 @@ public enum OEngineCommandLine {
            hold a running engine's Mach channel (the name its hello gives) for N seconds, 3 by default, and say
            what arrived: each stack's preview surfaces and each channel's pictures, how many frames a second
            were named, whether the newest hold a picture, and the meters; exit 1 when nothing arrived
+      capture --format 1920x1080p60 [--device decklink:<id>] [--tick-rate 60] [--audio-channels 2] [--seconds N] [--out <folder>] [--expect-bars]
+           read the card's input (its SDI output cabled to it) until --seconds or Ctrl-C and judge what an engine run with
+           --stamp-sdi sent (Spec 4 §15): every frame once and in order, both fields from one pair, nothing unstamped between
+           the first stamp and the last, each clapper's click within a frame of its flash; an interlaced format names its
+           field rate (1920x1080i59.94); every frame of the spike's bars still within 2 codes of the CPU reference (--expect-bars:
+           and some were captured); capture.json and capture-events.txt into --out; exit 1 on a failure, 2 when it can't capture
     A display output opens only on the screen its device names (display:<uuid>); while that screen isn't there
     the output is absent, and it opens when the screen appears.
     """
@@ -208,6 +218,8 @@ public enum OEngineCommandLine {
         options.relaunch = args.flag("--relaunch")
         options.bootedAtMs = BootTime.wallMilliseconds()
         options.released = args.all("--released")
+        // Spec 4 §15 — the frame stamp `oengine capture` checks, for a run on the capture rig only.
+        options.stampSDI = args.flag("--stamp-sdi")
         // Spec 10 §2 and §12 — the LAN API: the system's WebSocket listener; the token and the passcode from the login
         // keychain. A run with --no-lan opens no listener and never touches the Keychain: it keeps both in memory.
         if !args.flag("--no-lan") {

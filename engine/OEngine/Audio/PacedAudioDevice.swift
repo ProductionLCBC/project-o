@@ -183,7 +183,10 @@ public final class PacedAudioDevice: AudioDevice, @unchecked Sendable {
         let frames = PacedAudioDevice.blockFrames
         let channels = channelCount
         while due <= now + lead {
-            render(floats, frames, due)
+            // Spec 4 §11 as corrected 2026-11-30 — the video pass reads this clock "at the time of the frame it draws",
+            // and a frame drawn at stream time t goes out the lead later (the lead is the picture's own delay, Spec 4
+            // §10): a block for stream time `due` is the sound of the frame drawn at `due - lead`, and is stamped so.
+            render(floats, frames, due - lead)
             if onStream, let destination {
                 for i in 0..<(frames * channels) { ints[i] = PacedAudioDevice.sample24in32(floats[i]) }
                 let written = destination.scheduleAudio(UnsafeBufferPointer(start: ints, count: frames * channels), frames: frames, streamTime: due)

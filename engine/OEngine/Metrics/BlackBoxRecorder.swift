@@ -64,7 +64,11 @@ public final class BlackBoxRecorder: @unchecked Sendable {
 
     public let box: BlackBox
     private let ticks: MetricsRing
-    private let presents: [PresentRing]
+    /// The present rings of the sinks as they stand (Area 17 remakes and adds
+    /// outputs while the engine runs), read at every drain.
+    private let presents: @Sendable () -> [PresentRing]
+    /// The rings the last drain read: a sink an edit retired is drained once more, so its last frames count.
+    private var drainedRings: [PresentRing] = []
     private let sources: MinuteSources
     private let log: EngineLog
     private let lock = NSLock()
@@ -84,11 +88,20 @@ public final class BlackBoxRecorder: @unchecked Sendable {
     /// engine log: `onMinute` takes each record as it is written.
     private let onMinute: (@Sendable (MinuteRecord, Date) -> Void)?
 
-    public init(box: BlackBox, ticks: MetricsRing, presents: [PresentRing], tickNanoseconds: Int64, sources: MinuteSources, log: EngineLog,
-                onMinute: (@Sendable (MinuteRecord, Date) -> Void)? = nil) {
+    public convenience init(box: BlackBox, ticks: MetricsRing, presents: [PresentRing], tickNanoseconds: Int64, sources: MinuteSources, log: EngineLog,
+                            onMinute: (@Sendable (MinuteRecord, Date) -> Void)? = nil) {
+        self.init(box: box, ticks: ticks, currentPresents: { presents }, tickNanoseconds: tickNanoseconds, sources: sources, log: log, onMinute: onMinute)
+    }
+
+    /// Spec 4 §13 — "Per output, per presented frame": `currentPresents`
+    /// gives the present rings of the sinks as they stand at each drain, so an
+    /// output an edit adds or remakes counts in the black box (Adam's answer,
+    /// 2026-11-29, for Area 7).
+    public init(box: BlackBox, ticks: MetricsRing, currentPresents: @escaping @Sendable () -> [PresentRing], tickNanoseconds: Int64,
+                sources: MinuteSources, log: EngineLog, onMinute: (@Sendable (MinuteRecord, Date) -> Void)? = nil) {
         self.box = box
         self.ticks = ticks
-        self.presents = presents
+        self.presents = currentPresents
         self.sources = sources
         self.log = log
         self.onMinute = onMinute
@@ -107,7 +120,11 @@ public final class BlackBoxRecorder: @unchecked Sendable {
         var records: [TickRecord] = []
         ticks.drain { records.append($0) }
         var presented: [PresentRecord] = []
-        for ring in presents {
+        let current = presents()
+        var rings = current
+        for ring in drainedRings where !current.contains(where: { $0 === ring }) { rings.append(ring) }
+        drainedRings = current
+        for ring in rings {
             ring.drain { presented.append($0) }
         }
         lock.lock()

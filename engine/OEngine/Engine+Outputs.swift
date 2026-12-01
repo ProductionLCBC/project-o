@@ -49,6 +49,8 @@ extension Engine {
                 }
                 // Spec 4 §10 — a display sink refreshes one frame behind the master tick it can name.
                 (sink as? DisplaySink)?.configure(masterRate: pacing.masterRate, ticksPerFrame: pacing.ticksPerFrame(output: output.number))
+                // Spec 4 §11 — the embedded audio's lead counts the tick a plan is built ahead of its frame.
+                (sink as? DeckLinkSink)?.masterTickNs = pacing.tickNanoseconds
                 // A card's port takes one output at a time: the DeckLink sink it replaces lets the port go first, and
                 // the card holds its last frame meanwhile. A display's goes on presenting until the new window is up.
                 if sink is DeckLinkSink, let held = self.outputSinks[output.number], held is DeckLinkSink { held.stop() }
@@ -60,7 +62,6 @@ extension Engine {
                 // Spec 4 §2 — "the master clock is adopted again at the same rate" when its card's sink is made again.
                 if let master = self.clock as? AdoptableClock, master.output == output.uuid, let deckLink = sink as? DeckLinkSink,
                    let cardClock = deckLink.clock {
-                    deckLink.referenceIsStreamTime = true
                     master.adopt(cardClock)
                     self.scheduler?.returnToFirst()
                     self.log.info("output \(output.number): the master clock follows its new sink's card clock")
