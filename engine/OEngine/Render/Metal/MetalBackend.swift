@@ -306,6 +306,24 @@ public final class MetalBackend: RenderBackend, @unchecked Sendable {
         return EncodeReceipt(tick: tick.tick, token: token)
     }
 
+    /// Spec 4 §10 — a display sink "falls back to the newest completed frame"
+    /// when the due one "is still on the GPU": for a display, a frame is done
+    /// once its tick's channel and stack passes are, which draw the textures
+    /// its encode reads. The tick's sink buffer (a DeckLink output's v210
+    /// encode, the previews) isn't the display's to wait for: beside a card at
+    /// 2160p30 that buffer took 13 to 15 ms, and waiting for it made the
+    /// confidence screen repeat on every tick the card was due on (Adam's try
+    /// of 2026-11-30; 8,445 repeats in ten minutes on the loop).
+    public func picturesReady(of receipt: EncodeReceipt) -> Bool {
+        guard let slot = receipts.slot(for: receipt.token) else { return false }
+        return MetalBackend.picturesReady(in: slot)
+    }
+
+    /// The channel and stack buffers of a tick finished without error; a tick without one doesn't wait for it.
+    static func picturesReady(in slot: ReceiptSlot) -> Bool {
+        [slot.channel, slot.stack].allSatisfy { $0 == nil || $0?.status == .completed }
+    }
+
     public func completion(of receipt: EncodeReceipt) -> GPUCompletion? {
         guard let slot = receipts.slot(for: receipt.token) else { return nil }
         var failed = false

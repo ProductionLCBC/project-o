@@ -189,6 +189,38 @@ final class RecoveryTests: XCTestCase {
         XCTAssertLessThanOrEqual(run(onMasterTimeline: true), 4)
     }
 
+    /// Spec 4 §10 — a display frame is ready once its tick's channel and stack
+    /// passes are, whatever the tick's sink buffer (a card's 4K encode, the
+    /// previews) is still doing: beside a card at 2160p30 the confidence
+    /// screen waited on that buffer and repeated on every tick the card was due.
+    func test_aDisplayFrameIsReadyWithoutWaitingForTheCardsEncode() throws {
+        let backend = try MetalHarness.backend()
+        let device = backend.device
+        guard let event = device.makeSharedEvent(), let held = device.makeCommandQueue(), let queue = device.makeCommandQueue(),
+              let stack = queue.makeCommandBuffer(), let sink = held.makeCommandBuffer() else { throw XCTSkip("no command queue") }
+        stack.commit()
+        stack.waitUntilCompleted()
+        sink.encodeWaitForEvent(event, value: 1)   // the card's encode, still running
+        sink.commit()
+        defer {
+            event.signaledValue = 1
+            sink.waitUntilCompleted()
+        }
+        var slot = ReceiptSlot(token: 9001)
+        slot.stack = stack
+        slot.sink = sink
+        XCTAssertNotEqual(sink.status, .completed)
+        XCTAssertTrue(MetalBackend.picturesReady(in: slot), "the display draws from the stack texture, which is done")
+
+        guard let channel = held.makeCommandBuffer() else { throw XCTSkip("no command buffer") }
+        channel.encodeWaitForEvent(event, value: 1)
+        channel.commit()
+        var waiting = ReceiptSlot(token: 9002)
+        waiting.channel = channel
+        waiting.stack = stack
+        XCTAssertFalse(MetalBackend.picturesReady(in: waiting), "a channel pass still running is still the display's to wait for")
+    }
+
     func test_theMasterTickIsReadFromAFramesReference() {
         XCTAssertEqual(DisplaySink.masterTick(atNs: 1_010_000_000, newestTick: 600, newestReferenceNs: 1_000_000_000, masterRate: FrameRate(num: 60)),
                        600.6, accuracy: 1e-9)

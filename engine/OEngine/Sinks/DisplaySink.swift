@@ -466,8 +466,9 @@ public final class DisplaySink: NSObject, OutputSink, @unchecked Sendable {
         let ring = self.ring
         let backend = self.backend
         let isComplete: (Int64) -> Bool = { tick in
-            guard let frame = ring.frame(forTick: tick), let completion = backend.completion(of: frame.receipt) else { return false }
-            return !completion.failed
+            // Spec 4 §10 — done once the textures it encodes from are drawn, not the tick's card encode and previews.
+            guard let frame = ring.frame(forTick: tick) else { return false }
+            return backend.picturesReady(of: frame.receipt)
         }
         lock.lock()
         // Spec 4 §10 — "steps that tick by the master time between refreshes": on the master's own timeline, read
