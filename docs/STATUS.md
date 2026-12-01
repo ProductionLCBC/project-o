@@ -22,7 +22,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 4 | Engine spike (`engine/`): headless OEngine over OSC, two channels, two stacks, three hours clean | `specs/4-render-pipeline.md` §15 | merged | Adam's `approved` on 2026-10-31; `area/spike` merged (e735052); the soak fixes (2074bd6) and the §13 memory breakdown (87011b2) merged on his `approved`. Every display-side criterion of §15 held at the soak of 2026-11-02; the DeckLink criteria wait for the bench run with a card, which Adam has deferred to a window he sets aside. The display-only soak of 2026-11-16, the first of everything merged since, holds the display, GPU, audio and watchdog lines and fails late text and the two memory lines, both fixed on `main` since Area 14. |
 | 5 | Render pipeline, the rest: 1080i weave, text cache, thumbnails, multiviewer, measurement | `specs/4-render-pipeline.md` | merged | Adam's `approved` on 2026-11-03 with every recommendation taken; Spec 4 §2, §10, §13, Spec 2 §6 and Spec 1 §5 corrected (e8e1e3f); `area/render` merged into `main` with `--no-ff` (5b3f6ed), branch and worktree removed, task `shipped`. The weave's capture-rig check (§16) joins the bench run. |
 | 6 | Stacks and presets: slots, boxes, text styles, resolution order, blackout and mute, offset +1 | `specs/6-presets-and-text.md` | merged | Adam's `approved` on 2026-11-11 as built, with every reading in the brief and its recommended answers; the Spec 3 §6 correction and ADR 0008's acceptance on the branch (85b4e88), `area/presets` merged into `main` with `--no-ff` (af3c948), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Spec 1 §2's `weight` went into Area 11's block. |
-| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | in progress | In progress on `area/sinks` since 2026-11-22, as bench verification and fixes (Adam's answer of 2026-11-04). That day a DeckLink SDI 4K went into the bench Mac with its SDI output cabled to its input, and a loopback test passed in every mode tried; its block in `docs/build-order.md` was written from that test and Adam said go the same day, taking every recommendation. Paused on 2026-11-22 while Adam moved the card's chassis; resumed on 2026-11-30 with the card reconnected. **At its stop for review since 2026-11-30** (a1b2e29; Now): faults 5 to 7, the display's latch beside a card master and the embedded audio's clock fixed with tests, the bars and clapper checks added, and the final runs on the loop clean for SDI frame accuracy, the bars and A/V at 1080p60, 1080i60 and 2160p30. On the branch since fb607d1: three of the loopback's faults fixed with tests, the frame stamp, `oengine capture`, the bench machine root and `soak.sh --capture`; the first ten-minute run with capture found the fifth and sixth faults, fixed since. The sinks, the encode pass and the switch and blackout mixes are on `main` since Area 4, the weave since Area 5, the embedded audio feed since Area 16. Adam's try of 2026-11-30, on the app built from the branch with the card at 2160p30 as the master, found his second screen repeating about one refresh in four for minutes (Decisions); traced next on the branch, with the watchdog lines for output 2 his try of the A/V clock fix showed, after the branch rebases on `main` for the three fixes merged that day. |
+| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-01 ("approved for everything"), after the stop for review and a one-hour run with capture in place of three hours on his word, his second screen's repeats beside the card fixed on the branch first, as he had chosen on 2026-11-30; Spec 4 §15 corrected on the branch for the bench's 6G card; `area/sinks` merged into `main` with `--no-ff` (f799f96), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Built as bench verification and fixes (his answer of 2026-11-04) on a DeckLink SDI 4K whose SDI output is cabled to its own input. The display re-presents at the card's drift (about one per three minutes) accepted as they are; 2160p30 over the GPU budget on this iMac, as on `main` before. |
 | 8 | Media pool: hash IDs, index, import by copy, poster frames, missing state | `specs/8-media-pool.md` | merged | Adam's `approved` on 2026-11-14 as built, with every reading in the brief and its recommended answers, and no spec correction proposed; `area/media` merged into `main` with `--no-ff` (2c1b3d6), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 9 | Cues, lists and playlists: write/clear/hold, Go and Time triggers, sections, linked items, live pointer, next | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief and its recommended answers; `area/playlists` merged into `main` with `--no-ff` (af2209e), with its Spec 1 §4, §5 and Spec 5 §2, §4 corrections (e538f2b); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. The gaps it named are accepted: a folder operation that fails on disk is only logged, and Area 12 takes the kept copies when it restores the last state. |
 | 10 | Text editor: whole-list text document with cue breaks | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, given once pasted cues were named by their text (G-53), with the brief's recommended answers (its readings as built, Find in the text editor waiting for v1.5, G-54); every spec correction (G-46 to G-54, with Spec 10 §4 and §8) went on the branch before its code; `area/text` merged into `main` with `--no-ff` (6a47cc8), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
@@ -40,91 +40,57 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Three fixes from Adam's tries of 2026-11-30 are on `main`**, each merged on his
-`approved` after a try of the app built from its branch, with its brief's readings and its
-spec corrections as built:
+**Area 7, output sinks, shipped on 2026-12-01** (f799f96, on `main` and pushed), on Adam's
+`approved` ("approved for everything"), given after its stop for review and a one-hour run
+with capture he set in place of three hours. With it every v1 area is merged. It was built
+as bench verification and fixes on the bench Mac's DeckLink SDI 4K (`decklink:154e100e`,
+6G), whose SDI output is cabled to its own input: the engine stamps each SDI frame with its
+tick under `--stamp-sdi`, and `oengine capture` reads the card's input and judges every
+frame, the fields of 1080i, a clapper's click against its flash and a bars still's code
+values (`scripts/bench-machine.py` makes the bench machine root, `soak.sh --capture` runs
+both). Fixed on the way, each with tests: 1080i played at half rate; the sink sent a frame
+again while the card still held two, and skipped the next; the run's first frames went to
+slots already past; the card's clock stood in for engine time, so the watchdog read the
+Mac's uptime as a stall; a display beside a card master drifted into showing frames twice
+for minutes, and waited for the card's 4K encode before showing a frame it had finished
+(Adam's second screen repeating one refresh in four at 2160p30 on 2026-11-30); SDI
+embedded audio sat on the card's hardware clock with a fixed lead (and, once `main` read
+the sound clock at the frame's time, 50 to 56 ms ahead); the black box read only the sinks
+made at launch. The one-hour run at 1080p60, on the merged code but the last display fix:
+nothing dropped, late or sent again on the card, every frame captured once and in order,
+A/V within −9 to +1 ms on every clap, GPU p99 6.7 ms, both memory lines flat (+4.2% and
++1.2%), no underrun and no watchdog event; the second screen's 21 re-presents accepted.
+The display fix's own ten minutes at 2160p30: the second screen's repeats from 8,445 to 2,
+the capture passing. The bench records and the run scripts are kept, uncommitted, in the
+main checkout's `.build/area-sinks-scratch/`.
 
-- *The A/V clock fix* (b5cdaee): his baptism clip's sound opens (its padded 'chan' layout
-  atom made AVFoundation refuse a two-channel read that named no layout); a clip with sound
-  reads its clock at the frame's time, not the build's, so its frames no longer hold one
-  tick and three by turns; a clip played again after a pause no longer reads ahead; a sound
-  that can't be read plays silent on the tick's clock, reported as `soundFailed` and logged
-  once; the engine's `errors` badge, and in the app the red "Errors (N)" tag with Show Log
-  and "No sound" on the strip cell (Spec 4 §11 and §12, Spec 10 §3, §7, §8 and §14). His
-  try showed the Errors tag at work: watchdog lines for output 2 (Decisions).
-- *The transport rework* (7c4a7c5): `channel N seek DURATION`, the Transport tab with its
-  scrubber, and the fixes for a looping video frozen after its first pass, play after stop
-  holding its frame, and presses lost to redraws (choice U-5's alternative; Spec 2 §3 and
-  §6, Spec 3 §4, §6 and §9, Spec 4 §6, Spec 10 §7 and §19).
-- *The decoder fix* (ca8d96a): frames put back in presentation order on the decode thread,
-  so files with B-frames (his message video and backgrounds) no longer get a new frame on
-  about one tick in four; the demuxer's times on the file's timeline after its edit list;
-  the reader's empty edit marker no longer decoded (Spec 4 §6, as written).
-
-`swift test` green on each merged tree; the branches and worktrees removed; his try-out app
-rebuilt from `main`, which the Desktop shortcut opens.
-
-**Area 7, output sinks, is at its stop for review since 2026-11-30**, on `area/sinks`
-(a1b2e29, rebased on `main` and pushed; `swift test` green but for one fixture-order
-failure fixed in that commit), the card reconnected and the session resumed that night.
-Fixed on the branch, each with tests: the sink sent the previous frame again while the card
-still held two, and skipped the next (fault 5; now each frame once, in order, and again
-only with under a frame of slack, counted in time); the card's clock gave the engine's
-ticks its own time, so the watchdog read the Mac's uptime as a stall (fault 6; the card
-paces the ticks, with Mac time as their reference); the run's first frames went to slots
-already past (fault 7); the confidence screen, stepped on its own vsync beside a card
-master, drifted into showing every second frame twice for minutes (now stepped on the
-master's timeline, as Spec 4 §10 says); the embedded audio timed on the card's hardware
-clock with a fixed three-frame lead (now its stream clock, leading by the picture's
-measured latency); and the black box follows sinks an edit adds or remakes (Adam's answer
-of 2026-11-29). The capture check gained the bars still (Spec 4 §16, Colour) and a clapper
-scenario of 45 claps. The final runs on the loop, with ScreenConnect quiet: SDI frame
-accuracy clean at 1080p60, 1080i60 (every woven frame's fields in order) and 2160p30,
-nothing dropped or late on the card, no watchdog event; the bars exact (0 codes off) at all
-three; A/V within a frame at all three (−6 to +11 ms at 1080p60, −23 to +11 at 1080i60, −7
-to +17 at 2160p30). Still open: 2160p30 over the GPU budget on this iMac, as on `main`;
-display re-presents at this card's drift (about one per 2.3 minutes, above Spec 4 §13's
-"about one per five minutes"); three one-off events named in the stop's report; and, from
-Adam's try of 2026-11-30, his second screen repeating about one refresh in four beside the
-card at 2160p30 (Decisions). Records in the worktree's `.build/bench/`. The three-hour run
-with capture waits for a window Adam sets, with the Mac to itself. The branch predates the
-three fixes merged on 2026-11-30 and rebases on `main` before its next work.
-
-Every other v1 area is merged, Area 18 the last on 2026-11-29 (f83da7b).
+`main` also has the three fixes from Adam's tries of 2026-11-30, each merged on his
+`approved`: the A/V clock fix (b5cdaee), the transport rework with seeking (7c4a7c5) and
+the decoder fix for files with B-frames (ca8d96a).
 
 ## Needs Adam
 
 ### Briefs waiting for approval
 
-None. The A/V clock fix's, the transport rework's and the decoder fix's briefs were
-answered with `approved` on 2026-11-30, each after Adam's try of the app built from its
-branch. Area 7's stop waits for its next work (Next).
+None. Area 7's brief (the final message of its session, 2026-12-01) was answered with
+`approved` before it was written ("approved for everything"), its recommended answers
+taken, and Area 7 merged (f799f96). The A/V clock fix's, the transport rework's and the
+decoder fix's were answered with `approved` on 2026-11-30.
 
 ### Decisions
 
-- **Output 2 repeating beside a card master** (Adam's try of 2026-11-30). With output 1 on
-  the card at 2160p30, the card is the master clock, and his second screen (output 2,
-  1080p60) re-presented about one refresh in four for minutes from the moment the message
-  video went up, each repeat followed by a jump of two ticks and standing in for a tick the
-  card's output is due on; until then it had shown every tick. The black box rules out the
-  ticks' GPU time and wobble in the card clock's tick stamps; the likelier cause is that
-  tick's frame not finished on the GPU at the refresh that wants it, the card's 4K work
-  queued before it, which needs the frames' completion times to show. His choice: traced
-  right after the decoder fix, now merged, on `area/sinks` as part of Area 7's review,
-  tests first. Until then, removing output 1 and relaunching makes the screen the master.
-  His try of the A/V clock fix's build that evening, with no card in the machine, logged
-  watchdog lines for output 2 (presenting nothing for 41 to 49 ms, no recovery) about a
-  dozen times in forty-five minutes, which the new Errors tag showed him; he found the logs
-  otherwise good. They join the same trace.
+- **Output 2's watchdog lines** (Adam's try of the A/V clock fix, 2026-11-30, no card in
+  the machine): the external screen presenting nothing for 41 to 49 ms, about a dozen
+  times in forty-five minutes, no recovery. They are the kind every soak since 2026-11-02
+  has counted a few of. Area 7's one-hour run counted none and its ten minutes at 2160p30
+  one. His second screen's repeats beside the card, which he chose to have traced with
+  them, were the display waiting on the card's 4K encode, fixed with Area 7 (38d97d9).
+  Nothing more is planned unless they come back more often.
 
 - **The soak Area 17 owes.** It touched the frame path (the encode pass, the sinks, the
   frame plan), so the definition of done wants a green soak; Adam delayed it to a graphics
   fix session he is planning and had the merge not wait for it (2026-11-29). It runs only
   on his word. Area 18 is off the frame path and owes none.
-
-- **The black box's sinks.** It reads the presents of the sinks made at launch, so a run
-  that remakes or adds an output doesn't count that output's frames there (the run's end
-  summary reads the current sinks). Adam's answer: fixed when Area 7 resumes on the sinks.
 
 - **Pausing and seeking in the app** (Adam's try of 2026-11-18, on `/tmp/o-try`). He had
   problems with both and said they can be tracked down later.
@@ -163,29 +129,16 @@ branch. Area 7's stop waits for its next work (Next).
   `edit machine mediaRoot` refuses such a root with it, in the running engine since Area
   18 filled the checks.
 
-- **When the bench run happens.** Deferred by Adam on 2026-11-03 ("later") to a window he
-  sets aside: the bench machine root (a copy of `tests/fixtures/spike/machine/` with the
-  main output at the LED wall's format, as a DeckLink output if the bench has 12G) and
-  `scripts/soak.sh tests/soak/spike.json`. He can run it without a session; its record
-  answers the DeckLink criteria of §15, sets the §13 median window, shows whether the
-  purgeable zone caps and what the thumbnail job costs, checks the weave on the capture
-  rig, and the embedded audio feed against the clapper. The bench machine root is copied
-  again from the spike fixtures first (Spec 6 §2): Area 6 changed the stacks, and in an
-  older copy stack 2's default preset is preset 2, now the Clock, so the confidence screen
-  would show only the time. Since Area 8, `soak.sh` runs the spike on APFS clones of both
-  roots with `libraryMode` writable (Adam's answer to Area 8's plan), so the launch walk
-  lands each generated file on its fixed id; the bench run is the first end-to-end run of
-  that script change. Since Area 12, an `oengine run` on that root also writes its
-  logs, its hourly black box, its snapshots and `state/last.json` there; the soak keeps its
-  own black box folder. Adam lifted the gate for Areas 13, 14, 10, 17 and 18 on his word
-  (Area 18's on 2026-11-29); Area 7's bench verification still waits on it. Since Area 19
-  a display output opens only on the screen its device names, so `oengine soak` gives its
-  display outputs the screens `--screens` names, or every screen of the Mac left to right;
-  it holds the engine's Mach channel with a client of its own for the whole run, so the
-  previews and the channel pictures are in the GPU time it judges, and fails the run when
-  that client was sent nothing; and it reads the login keychain and opens the LAN listener
-  unless `--no-lan` is given. The spike fixtures have no B-frames, so the bench run does
-  not exercise the decoder fix; the real-file check does (Housekeeping).
+- **The bench run with the card** happened with Area 7 (2026-11-30 to 2026-12-01), on the
+  bench machine root `scripts/bench-machine.py` makes from the spike fixtures (stack 1 on
+  the card at 1080p60 in place of the wall, Spec 4 §15 as corrected), with capture: an
+  hour on Adam's word in place of three. Still never run here: §15's wall at the LED
+  wall's own format (this card is 6G; at 2160p30 this iMac is over the GPU budget, as on
+  `main` before) and a genlocked card (nothing on Ref In). A three-hour run with capture
+  is `scripts/soak.sh tests/soak/spike.json --machine <bench root> --capture --no-lan`,
+  with the remote-control session closed: its screen capture spoils the GPU line. The
+  spike fixtures have no B-frames, so it does not exercise the decoder fix; the
+  real-file check does (Housekeeping).
 
 ### The attended run
 
@@ -282,14 +235,14 @@ branch. Area 7's stop waits for its next work (Next).
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Debug -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (the A/V clock fix's on 2026-11-30); its engine reads and writes
+  rebuilt after each merge (Area 7's on 2026-12-01); its engine reads and writes
   the real login keychain. A debug engine misses frames under his 1080p backgrounds, so
   the app carries the release engine and no performance reading is taken from a debug
   one. A branch's own build, for a try before its merge, is in its worktree's
-  `.build/xcode` (the `area/sinks` one he ran on 2026-11-30 is there still). He opens it
+  `.build/xcode`, which goes with the worktree when its branch merges. He opens it
   from the Desktop shortcut "Project O (test build)", a Finder alias that
   `.build/desktop-icon/make <app>` in the main checkout repoints; it opens `main`'s build
-  again since the A/V clock fix merged on 2026-11-30.
+  again since the A/V clock fix merged on 2026-11-30, now with Area 7's engine.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -333,8 +286,8 @@ branch. Area 7's stop waits for its next work (Next).
 - **The Build tracker mirrors `docs/build-order.md`** (5291cef, 2026-11-08): every task
   whose area has a block holds the common preamble and that block verbatim, with its
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
-  2026-11-28 and Areas 17 and 18 since 2026-11-29, each with its merge commit linked;
-  Area 7's is `in progress`. The decoder fix, the transport rework and the A/V clock fix
+  2026-11-28, Areas 17 and 18 since 2026-11-29 and Area 7 since 2026-12-01, each with its
+  merge commit linked. The decoder fix, the transport rework and the A/V clock fix
   are not areas and have no task.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
@@ -342,6 +295,16 @@ branch. Area 7's stop waits for its next work (Next).
   or anyone with a GitHub account can open them.
 - **Licence:** LCBC to choose before contributions open; set up a contributor agreement
   first.
+- **The DeckLink loop on the bench Mac** (since 2026-11-22): a DeckLink SDI 4K
+  (`decklink:154e100e`) in the Sonnet chassis, its SDI output cabled to its own input.
+  `python3 -I scripts/bench-machine.py make <dest>` makes a bench machine root (output 1
+  on the card, `--format` 1920x1080p60 by default, its audio embedded); `scripts/soak.sh
+  <scenario> --machine <dest> --capture` runs the engine with `--stamp-sdi` beside
+  `oengine capture`, whose failures fail the run (`--capture-bars` with
+  `tests/soak/bars.json`; `tests/soak/clapper.json` claps every four seconds). Keep the
+  remote-control session closed for a run: ScreenConnect's screen capture put GPU p99 at
+  20 ms at 1080p60 and spoiled the frame line. Area 7's records and run scripts are in
+  the main checkout's `.build/area-sinks-scratch/`.
 - **The bench Mac is the only place the hardware tests run.** Since 962dd4b the hosted test
   step sets `O_HOSTED_RUNNER`, which makes the Metal and codec tests skip there with a
   visible message, because the runner's virtual GPU or VideoToolbox stalled some runs in a
@@ -366,9 +329,9 @@ branch. Area 7's stop waits for its next work (Next).
 
 ### Spec interpretations made so far
 
-The A/V clock fix's, the transport rework's and the decoder fix's were answered with their
-`approved` on 2026-11-30; they are the first rows below, then Area 18's, answered with its
-`approved` on 2026-11-29. Area
+Area 7's were answered with its `approved` on 2026-12-01; they are the first rows below.
+Then the A/V clock fix's, the transport rework's and the decoder fix's, answered with their
+`approved` on 2026-11-30, then Area 18's, answered with its `approved` on 2026-11-29. Area
 18's plan's readings
 and decisions, answered in his form of 2026-11-29, are in Spec 10's text (9db1ec4); his
 answers at its first stop (an administrator's authorization good for one reset; a
@@ -385,6 +348,17 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 4 §10, "scheduled two to three ahead ... the sink re-schedules the previous frame so the card never starves" | When the last frame is sent again | Only once the next empty slot is under a frame away on the card's stream clock; until then the sink waits for the next frame, each frame going out once, in tick order (Area 7, approved 2026-12-01) | Counting frames queued, which sent a frame again while the next was a few milliseconds from done, and showed every run's first frame twice |
+| Spec 4 §10, a slot the stream has passed | What the sink does when its next slot is under half a frame away | Moves on to the slot two frames ahead, so the card never gets a frame for the past (Area 7, approved 2026-12-01) | Scheduling it anyway, which the card drops or shows late |
+| Spec 4 §2, "All engine time is monotonic", with a card as the master | What a tick's reference is | The Mac time of the card's frame boundary; the card's own time only for the card (Area 7, approved 2026-12-01) | The card's time, which the watchdog and the display read as the Mac's |
+| Spec 4 §10, a display's tick "stepped by the master time between refreshes" | How the master time is read | From the published frames' ticks and their Mac-time references, so a display beside a card slips once as the clocks cross (Area 7, approved 2026-12-01) | The screen's own vsync time at the master's nominal rate, which drifted into minutes of repeats |
+| Spec 4 §10, "If the due frame is still on the GPU" | Which of the tick's GPU work a display waits for | Its channel and stack passes, which draw what it shows; not the tick's sink buffer, a card's encode and the previews (Area 7, approved 2026-12-01) | All of the tick's work, which made a display beside a 4K card repeat one refresh in four |
+| Spec 4 §10 and §11, SDI embedded audio "scheduled against the same stream time as the video" | Its clock and how far ahead | The card's stream clock; ahead by the picture's measured tick-to-slot delay, one tick, and one field at 1080i (three frames until measured), each block stamped with the stream time of the frame it sounds with (Area 7, approved 2026-12-01) | The card's hardware clock and a fixed three frames |
+| Spec 4 §15, "frame-accurate against the capture" | What the capture counts | Every tick once, in order, at the output's step; both fields from one pair at 1080i; nothing unstamped between the first stamp and the run's highest tick; what the card holds after the engine stops not judged; the stamp in the first sixteen pixels of each field's first line, only under `--stamp-sdi` (Area 7, approved 2026-12-01) | A comparison of whole pictures, which can't tell a repeated still from a stall |
+| Spec 4 §15, "A/V sync within one frame on a clapper fixture" | How many claps | 45 a run with the clapper scenario (a clap every four seconds), the click against the start of its flash frame (Area 7, approved 2026-12-01) | The spike's four claps in ten minutes, too few to see the spread |
+| Spec 4 §16, Colour, on the capture | The bars and the tolerance | Eight 100% bars over black, 18% and 50% grey and white, twelve points within two codes of the CPU reference (every run read 0) (Area 7, approved 2026-12-01) | SMPTE bars, which need more than a still |
+| Spec 4 §13, display re-presents "about one per five minutes" | Beside a card master, whose rate differs from the screen's by more | Accepted at the card's drift, about one per three minutes, with §13 left as it is: the displays are to become outputs on the card's clock later (Adam, 2026-12-01) | §13 judged against the drift measured in the run |
+| Spec 4 §15, "Three hours on the test bench" | The length of the green run with the card | One hour with capture, on Adam's word of 2026-12-01 | Three hours |
 | Spec 4 §11 as corrected 2026-11-30, "advanced one tick per frame" | Which tick: the master's nominal period, or the time each tick's clock stamps | The master rate's nominal period, held per sounding instance; half a tick of drift from the device's clock reads it again, so a master a hair off its nominal rate shows as one uneven step now and then, as any rate mismatch does (A/V clock fix, approved 2026-11-30) | The master clock's own tick stamps, which share no timebase with a device on the card's stream clock or a software device |
 | Spec 4 §11 as corrected 2026-11-30, "read again ... after a pause" | Whether a resumed sound's clock goes on from the last delivery or from the resume | From the resume: the device's host time is stamped as the sound plays again, so its media time stands where it paused (it had read ahead by the pause until the next buffer, a fault found on the way) (A/V clock fix, approved 2026-11-30) | Left as it was, the first frames after `play` running ahead for a buffer |
 | Spec 4 §12 as corrected 2026-11-30, "A file's sound can't be read" | Where the tick's clock takes over, and whether the sound is tried again | At the time the picture was read at, so it goes on without a jump; the sound stays off for the rest of the write, a seek, a play after stop or an output edit not opening it again, so it is logged once; the reader's technical line is a warning and the control loop's sentence the one error (A/V clock fix, approved 2026-11-30) | Each seek trying the sound again, and logging again |
@@ -424,7 +398,10 @@ on 2026-11-03, and Area 4's in 7032182.
 
 ### Spec corrections proposed
 
-The A/V clock fix's corrections were made on `fix/av-clock` before the code, on Adam's word
+Area 7's correction was made on its branch before the code, on Adam's answer to its plan
+(2026-11-22) and is on `main` with its merge: Spec 4 §15, the bench's 6G card with stack 1
+on the DeckLink at 1080p60 in place of the wall's display. Its other readings left the
+spec's words standing (the table above). The A/V clock fix's corrections were made on `fix/av-clock` before the code, on Adam's word
 of 2026-11-30 (f9b7494), and are on `main` with its merge: Spec 4 §11, the audio clock read at
 the frame's time and a sound that can't be read playing silent on the tick's clock; Spec 4
 §12's row for it; Spec 10 §3's `soundFailed` and `errors` badge, §7's "No sound" tag, §8's
@@ -441,59 +418,15 @@ before the code they govern, on Adam's word: Spec 4 §15 and Spec 10 §16, the g
 
 ## Next
 
-**Area 7 — Output sinks** (branch `area/sinks`) is the one v1 area not yet merged. It is
-at its stop for review since 2026-11-30; its next work, on Adam's choice of that day, is
-tracing his second screen's repeats beside the card and the watchdog lines for output 2
-his try of the A/V clock fix showed, tests first, after rebasing on `main`, which has the
-decoder fix, the transport rework and the A/V clock fix since that day. It runs from the
-common preamble in
-`docs/build-order.md` and its own block there, verbatim:
+**No v1 area is left: every one is merged**, Area 7 the last on 2026-12-01 (f799f96).
+`docs/build-order.md` names no next area, so there is no prompt block to copy here; the
+next sessions are these, each on Adam's word:
 
-```
-Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
-docs/build-order.md, named below. Set its task in the Build tracker to "in
-progress". Read its spec in full and only the sections of other specs you need.
-Propose a plan before writing code and wait for my OK. Then tests first, then the
-implementation, in small commits that name the spec section. Every public function
-gets a doc comment quoting the spec section it implements. When the spec is silent
-or ambiguous, ask me before guessing. When swift test is green, run /wrap-up, which
-commits the CHANGELOG.md line, the area's "in review" status and docs/STATUS.md on
-main and leaves the code on the branch, then end with the brief as your final
-message under the four headings in CLAUDE.md. Then stop. Merge only when I write
-"approved".
-```
-
-```
-Area: 7, output sinks, as bench verification and fixes (Adam's answer of 2026-11-04),
-written from the loopback test of 2026-11-22. Spec: docs/specs/4-render-pipeline.md §10
-and §15's DeckLink, capture and A/V lines, with §2 for the DeckLink clock, §11 for
-embedded audio, §12's DeckLink row and §16's weave and colour tests; Spec 1 §3 for an
-output's format. The bench Mac's DeckLink SDI 4K (decklink:154e100e; 6G, no 12G) has
-its SDI output cabled to its own input: that loop is the capture rig. On main: the
-display and DeckLink sinks, the encode pass with the switch and blackout mixes and the
-weave, the embedded audio feed, and the soak command. Fix first, tests first, what the
-loopback found: an interlaced output's frames scheduled for two frame periods, so 1080i
-plays at half rate; embedded audio timed on the card's hardware clock while the picture
-plays on its stream clock, a frame apart after the engine's start; a stop the sink asked
-for reported as the card stopping; the card's mode rates listed unreduced. Then the
-capture check: input capture in the DeckLink module's C face; a frame stamp the v210
-encode writes into each field's first line, only under a test option; oengine capture,
-which checks every stamp once and in order, the fields' order and pairing, a clapper
-fixture's flash against its click, and a bars still's code values; soak.sh --capture.
-Then the bench machine root, copied again from the spike fixtures with output 1 (stack
-1) on the card at 1080p60 in place of the wall's display, since §15's wall assumed 12G
-(Adam's answer of 2026-11-22; §15 corrected on the branch first), and short runs on the
-loop at 1080p60, 1080i60 and 2160p30. Stop for review there. The three-hour run with
-capture waits for a window Adam sets, with the Mac to itself.
-```
-
-**Besides Area 7:**
-
-- **The bench run with the card** happens whenever Adam sets a window, with the bench
-  machine root copied again from the spike fixtures first. It must pass before Area 7's
-  bench verification; its DeckLink and capture lines are owed before the pilot.
-- **The screen sessions Areas 13, 17 and 18 owe** (Decisions) and **the soak Area 17
-  owes** run on Adam's word, each in a session of its own.
+- **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
+  the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
+- **The soak Area 17 owes**, in the graphics fix session he is planning; Area 7's
+  one-hour run with capture covered Area 17's frame path too, on the card.
+- **The real-file check** of the decoder fix (Housekeeping), with his own files.
 - **v1.5** waits for the pilot to be scheduled: each of its rows needs a spec first.
 - **Spec 5 has no area of its own.** Its engine side landed with Area 9 (the edit path, the
   writer and changes on disk), Area 8 (the media edits and the defaults edits), Area 12

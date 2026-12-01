@@ -14,7 +14,7 @@ To start an area: open its task in the Build tracker and start a new Nimbalyst w
 | 4 | Engine spike (`engine/`): headless OEngine over OSC, two channels, two stacks, three hours clean | `specs/4-render-pipeline.md` §15 | shipped |
 | 5 | Render pipeline, the rest: 1080i weave, text cache, thumbnails, multiviewer, measurement | `specs/4-render-pipeline.md` | shipped |
 | 6 | Stacks and presets: slots, boxes, text styles, resolution order, blackout and mute, offset +1 | `specs/6-presets-and-text.md` | shipped |
-| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | in progress |
+| 7 | Output sinks: display per screen, DeckLink with weave, output transitions | `specs/4-render-pipeline.md` §10 | shipped |
 | 8 | Media pool: hash IDs, index, import by copy, poster frames, missing state | `specs/8-media-pool.md` | shipped |
 | 9 | Cues, lists and playlists: write/clear/hold, Go and Time triggers, sections, linked items, live pointer, next | `specs/7-cues-lists-and-playlists.md` | shipped |
 | 10 | Text editor: whole-list text document with cue breaks | `specs/11-edit-mode.md` | shipped |
@@ -28,7 +28,7 @@ To start an area: open its task in the Build tracker and start a new Nimbalyst w
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | shipped |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | shipped |
 
-Gate between 4 and 5: nothing in `app/` starts until the spike passes every criterion in Spec 4 §15. Lifted for Area 13 on Adam's word, 2026-11-17, for Area 14 on his word, 2026-11-18, for Area 10 on his word, 2026-11-28, for Area 17 on his word the same day, and for Area 18 on his word, 2026-11-29 (Spec 4 §15); Area 7's bench verification still waits for the bench run.
+Gate between 4 and 5: nothing in `app/` starts until the spike passes every criterion in Spec 4 §15. Lifted for Area 13 on Adam's word, 2026-11-17, for Area 14 on his word, 2026-11-18, for Area 10 on his word, 2026-11-28, for Area 17 on his word the same day, and for Area 18 on his word, 2026-11-29 (Spec 4 §15). The bench run with the card was Area 7's own, with capture, an hour on his word of 2026-12-01.
 
 ## v1.5 — after the pilot
 
