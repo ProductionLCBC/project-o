@@ -30,6 +30,21 @@ To start an area: open its task in the Build tracker and start a new Nimbalyst w
 
 Gate between 4 and 5: nothing in `app/` starts until the spike passes every criterion in Spec 4 §15. Lifted for Area 13 on Adam's word, 2026-11-17, for Area 14 on his word, 2026-11-18, for Area 10 on his word, 2026-11-28, for Area 17 on his word the same day, and for Area 18 on his word, 2026-11-29 (Spec 4 §15). The bench run with the card was Area 7's own, with capture, an hour on his word of 2026-12-01.
 
+## v1, from Adam's tries — before the pilot
+
+Adam's tries of 2026-11-30 asked for these. None has a spec of its own: each area corrects the specs it names, proposed in its plan and put on its branch before its code, as Areas 10, 14 and 17 did. The areas that change the format or the engine (24, 25, 27) stop for review on the correction alone, before any code. The areas that change what the app looks like draw it first as a Nimbalyst mockup in `nimbalyst-local/mockups/` (the main checkout's) and stop for Adam's look. Order: 20 first, with 21 alongside it whenever Adam sets the bench Mac aside; 22 after 20, so the look goes onto the views that stay; 23 to 26 after 22; 27 after 26.
+
+| # | Area | Spec | Status |
+| --- | --- | --- | --- |
+| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | not started |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started |
+| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | not started |
+| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started |
+| 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | not started |
+| 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started |
+| 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started |
+| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started |
+
 ## v1.5 — after the pilot
 
 | Area | Status |
@@ -43,7 +58,10 @@ Gate between 4 and 5: nothing in `app/` starts until the spike passes every crit
 | Optimize on import: transcode, sync check, audio sets | spec needed |
 | Macro guards and the scheduler | spec needed |
 | Lookahead and multiviewer polish: negative offsets, ring buffer | spec needed |
-| Distribution conventions: Syncthing layout, local-copy reports | spec needed |
+| Distribution: Syncthing run by Project O, the folder layout, pausing a location's updates, local-copy reports | spec needed |
+| Export and import: lists and playlists with what they use, media included | spec needed |
+
+For the last two specs, from Adam's tries of 2026-11-30: a location computer must be able to stop taking content updates from central, and take them again later ("pause syncing"); he asked whether Project O could run Syncthing itself and manage all of it, which the spec decides with an ADR for the dependency. And "export and import", which today exists only for key bindings (Spec 10 §11): what a file carries, how media goes with it (ids are content hashes, Spec 8), and what an import does with a uuid already here.
 
 ## v2
 
@@ -492,6 +510,212 @@ the first-run writer of §13 with output detection and --campus; the relaunch ru
 channel; and the fixture's clear-all binding moved to shift+escape (§16). Tests first
 from §18. Stop for review after the Mach proof, after the socket and §3, and after first
 run. Nothing in app/.
+```
+
+**Area 20 — UI performance** (branch `area/ui-performance`)
+
+```
+Area: 20, UI performance. Spec: docs/specs/10-show-mode-ui.md §3–§8 and §10 and
+docs/specs/11-edit-mode.md §2–§4, for what each region shows and when: what the app
+shows stays as the specs say, and only what it costs changes. From Adam's tries of
+2026-11-30: "UI performance is a problem", "UI is pretty bad", "we need to look for
+major optimizations overall". Start by asking Adam which moments feel slow (firing
+cues, scrolling the grid, switching playlists, opening edit mode, typing, dragging),
+then measure before changing anything: a benchmark in the app's tests over a fixture
+with a long playlist, timing the main thread's work for a fire, a batch of thumbnails,
+a channel update, a list edit and a switch between modes; and a Time Profiler run
+(xctrace) of the try-out app through the moments he names. A read of main on 2026-11-30
+found these suspects, to confirm or rule out: ShowModel.storeChanged rebuilds the grid's
+model on any live, thumbnail, media, engine or list change, and GridModel.make folds
+every list it shows from its top (CueFold.steps) each time; GridView's document.set
+removes and remakes every header and cue cell; the strip and some of the right column's
+tabs remake their cells on each update; in edit mode every store change also raises
+.edit, and refreshEdit refreshes all eight of edit mode's regions. Stop for review with
+the numbers, a ranked list of fixes and the target you propose for each moment. Then fix
+in that order, for example: cells updated in place, with only what changed remade; a
+list's fold kept until its document, the catalog or the media it reads change; the strip
+and the tabs updated in place; edit mode refreshing only the regions a change touches.
+Tests first: that a fire, a thumbnail and a channel update touch only their own cells,
+that each input of the fold's cache invalidates it, and the benchmark, with its before
+and after numbers in the brief. Stop for review again after the grid. App only: if the
+measurement points into core/ or engine/, stop and ask before touching it.
+```
+
+**Area 21 — Output performance and quality** (branch `area/output-performance`)
+
+```
+Area: 21, output performance and quality. Spec: docs/specs/4-render-pipeline.md, with
+§1's five guarantees and §3's thread rules unchanged, §2 for pacing, §12 for failures and
+§13 for the measurement, and §15 and §16 for the soak and the capture rig. From Adam's
+tries of 2026-11-30: "output could def be better". Start by asking Adam what he sees and
+where: stutter or repeats, tearing, softness or scaling, color, text, latency; on which
+output, at which format, with which media. Then measure before changing anything: the
+soak on the bench Mac with its metrics and, on the card's loop, capture
+(scripts/soak.sh tests/soak/spike.json --machine <bench root> --capture --no-lan, the
+root from scripts/bench-machine.py), and a short run with his own media. That run is also
+the soak Area 17 owes (docs/STATUS.md, Decisions). Known already: at 2160p30 this iMac is
+over the GPU budget; a display beside the card re-presents at the card's drift, about
+once in three minutes, accepted with Area 7; on 2026-11-30, with no card in the machine,
+output 2 showed watchdog lines of 41 to 49 ms about a dozen times in forty-five minutes.
+Stop for review with the numbers and a ranked list of causes and fixes; Adam picks which
+go in. Then each fix tests first, with golden images where a render changes, and a green
+soak before the brief. It runs on the bench Mac in windows Adam sets aside, independent of
+the app areas. Nothing here runs unattended. Nothing in app/.
+```
+
+**Area 22 — Look and consistency** (branch `area/look`)
+
+```
+Area: 22, look and consistency. Spec: docs/specs/10-show-mode-ui.md §4 ("Appearance") and
+docs/specs/11-edit-mode.md §2 and §10, the rules every page follows. Starts after Area 20
+is merged, so the views it reworks are the ones that stay. From Adam's tries of
+2026-11-30: "overall UI/design consistency", "UI is pretty bad", "the area around the
+playhead is rough". On main: Palette, with the four colors that carry meaning, the
+surfaces and the section hues; Kit; AppFonts; and views that still make their own colors
+and font sizes. First write the design reference as a Spec 10 §4 correction: the spacing
+and type scales; control sizes and their states (rest, hover, pressed, disabled,
+selected, focus); how panels, headers, buttons, segmented controls, fields, chips,
+scrubbers and the seek head draw; the four colors keeping their meanings. Draw it as
+Nimbalyst mockups in ~/Developer/project-o/nimbalyst-local/mockups/: the show window,
+edit mode's Cues page and the Transport tab's scrubber with its seek head, each as it is
+and as proposed. Stop for Adam's look; on his OK the correction goes on the branch before
+any code. Then Palette, Kit and AppFonts carry the tokens and the shared components, and
+every view moves onto them: show mode, edit mode and the settings window, with a test
+that fails on a color or a font size made outside them. Fix the playhead area: the
+Transport tab's scrubber and seek head (redrawn 2026-11-30) and the playhead on the
+Objects page's stage; ask Adam if he meant another. Screenshots of each region before
+and after go in the brief. Stop for review after the reference and again after show
+mode. App only.
+```
+
+**Area 23 — Tracking lanes per channel** (branch `area/lanes`)
+
+```
+Area: 23, tracking lanes per channel. Spec: docs/specs/11-edit-mode.md §4 (the Tracking
+switch, G-45, and the Channel column's attribute chips), with Spec 3 §2 and §3 for the
+tracked attributes. Starts after Area 22 is merged. From Adam's tries of 2026-11-30:
+normal channel content in the cue grid is fine, but transition, grade, audio transition
+and the rest should be reached on each channel "rather than only being added from the
+bottom right menu"; "I basically just mean the lanes but as a toggle for a channel and
+showing default"; "it should track as it currently does"; transitions and grades track.
+On main: one Tracking switch for every list; lanes only for the attributes some cue of
+the list sets; the channel's default shown as nothing; a click on a block selects the cue
+that set it; values set only through the attribute chips in the inspector's Channel
+column. Propose the Spec 11 §4 correction in the plan: a toggle on each channel row's
+header opens that channel's lanes, one per tracked attribute (transition, audio
+transition, grade, gain) whether or not a cue sets it; each lane's header shows the
+channel's default; blocks and lines track as now; a click on a lane's cell opens the same
+popover as the attribute chip and sends the same edit.cueChannel. Ask Adam whether the
+grid-wide switch stays, and whether the toggles are kept by channel number for every
+list, as hidden rows are. Draw it first as a Nimbalyst mockup in
+~/Developer/project-o/nimbalyst-local/mockups/ and stop for his look; on his OK the
+correction goes on the branch before the code. Tests first, from §13's Tracking tests,
+extended. App only: the edits it sends exist.
+```
+
+**Area 24 — Cue tiles** (branch `area/cue-tiles`)
+
+```
+Area: 24, cue tiles. Spec: docs/specs/10-show-mode-ui.md §6 (a cue cell's thumbnail and
+chips, and the View menu's Compact) and docs/specs/4-render-pipeline.md §10 (the thumbnail
+job and its cache), with Spec 11 §3's render query and its hide list. Starts after Area 22
+is merged. From Adam's tries of 2026-11-30: the chips under each cue are "too much, or at
+least cannot show blank channels that it is just holding as it gets too full";
+"resizable cues on the show view"; "a way to view only what a cue adds on the thumbnail",
+and "aren't cue thumbnails static images? So that's only a 1 time render". On main: a
+chip for every channel in number order, a held one outlined in gray even when it holds
+nothing, and "+N" past eight; tiles a fixed 212 points wide, Compact dropping the
+thumbnails; edit mode's cue grid sized by its zoom slider and a pinch. Propose in the
+plan, as Spec 10 §6 and Spec 4 §10 corrections: chips only for what the cue changes (new
+content, clears, redundant writes, attribute writes), asking Adam whether held channels
+go entirely or only the empty ones; a tile size set like edit mode's zoom and kept in
+view.json, with Compact kept; and a View menu toggle for changes-only thumbnails, the
+cue's projected state with only the channels it writes new content to, rendered once per
+cue and cached like the full thumbnail. Propose how the engine makes them (a variant of
+the thumbnail job with its own cache key, or the render query's hide list) with the
+trade-off. Draw the tile first as a Nimbalyst mockup in
+~/Developer/project-o/nimbalyst-local/mockups/ and stop for Adam's look and the
+corrections; on his OK they go on the branch before any code. Tests first, from Spec 10
+§18's grid tests and Spec 11 §13's render tests, extended, beside the engine's thumbnail
+tests. Stop for review after the engine side. Nothing in the engine runs unattended.
+```
+
+**Area 25 — Sections** (branch `area/sections`)
+
+```
+Area: 25, sections. Spec: docs/specs/7-cues-lists-and-playlists.md (sections), Spec 1 §2
+(a cue's section), Spec 5 §4 (edit.section: duplicate, move, remove), Spec 3 §5 (section
+jumps), Spec 10 §6 (the edge and its hues) and Spec 11 §4 and §5 (the cue grid's section
+band; the text editor's margin, its section lines and repeats). Starts after Area 22 is
+merged. From Adam's tries of 2026-11-30: "ability to change color of section markers";
+"more clarity on how sections are marked (perhaps bolding the origin section track
+origin)"; "ability to copy sections and for them to be able to be distinguished from one
+next to it". On main: a section is a run of consecutive cues that share a section label,
+so Duplicate Section, which puts the copy just after the original under the same label,
+makes one section of the two (one band, one color, and the next duplicate, move or remove
+takes both), as a pasted repeat in the text editor does; the hues come from a fixed
+palette of eight, common names always the same hue and other names a hue by a hash; a
+jump fires the first cue whose section matches. This changes the format and the edit
+path, so the first stage is the spec correction alone: a section with a start of its own,
+so two adjacent sections with one label stay two (for example a flag on the cue that
+starts a section, or the label kept only on that cue), with the migration of existing
+lists; Duplicate Section and repeats making distinct sections; a section's start drawn
+in bold in the show grid, the cue grid and the text editor's margin; colors that can be
+changed, by name across the library, per section, or both (ask Adam); what a jump does
+with two sections of one label. Draw the marking as a Nimbalyst mockup in
+~/Developer/project-o/nimbalyst-local/mockups/. Stop for review; on Adam's OK the
+correction goes on the branch before any code. Then core (the format, the migration, the
+fold) and the engine's edit path, tests first; stop for review; then the app. Nothing in
+core/ or engine/ runs unattended.
+```
+
+**Area 26 — Seek step and the in/out inspector** (branch `area/in-out`)
+
+```
+Area: 26, seek step and the in/out inspector. Spec: docs/specs/10-show-mode-ui.md §7 (the
+Transport tab) and §6 (a pool tile's Defaults…), docs/specs/11-edit-mode.md §4 (the
+content popover's trim and loop, choice A-6), and Spec 8 §2 for an item's defaults.
+Starts after Area 22 is merged. From Adam's tries of 2026-11-30: "ability to change seek
+jump amount by right clicking" and "a better way to set in/out points (some kind of
+inspector)". On main: Back 10 and Ahead 10, ten seconds as approved on 2026-11-30 with
+"other steps, or a setting" as the alternative (docs/STATUS.md, Spec 10 §7, the steps);
+in and out typed as seconds in a cue's content popover and in a tile's Defaults….
+Propose the Spec 10 §7 and Spec 11 §4 corrections in the plan: a right-click on Back or
+Ahead offers the step (ask Adam for the list), the choice kept for the station in
+view.json and shown on the buttons; one media inspector for both a cue's media write and
+an item's defaults: the scrubber with in and out handles, the frame at the head, In and
+Out set at the head with I and O, the typed fields and loop kept. Where its frames come
+from is a plan question (the engine's posters and render query, or the app reading the
+file): propose with the trade-off and ask; a new engine query stops for review before its
+code. Draw it as a Nimbalyst mockup in ~/Developer/project-o/nimbalyst-local/mockups/
+and stop for Adam's look; on his OK the corrections go on the branch before the code.
+Tests first. Leave room in the inspector for Area 27's end action.
+```
+
+**Area 27 — End actions with an offset** (branch `area/end-actions`)
+
+```
+Area: 27, end actions with an offset. Spec: docs/specs/4-render-pipeline.md §6 ("End of
+media"), docs/specs/3-channel-state-and-projection.md §3 and §4 (endBehavior, the clear
+and its transition), Spec 2 §3 (channel N end), Spec 1 §2 and §6 (the media write), Spec
+8 §2 (an item's defaults), Spec 10 §7 and Spec 11 §4. Starts after Area 26 is merged,
+whose inspector it adds to. From Adam's tries of 2026-11-30: "ability to set video
+transitions on end (fade to black etc)", and "we need to be able to add an offset for
+cases like a 5 second dissolve; needs to start 5 seconds before the media ends". On main:
+a media instance's endBehavior is loop, hold or clear, starting as loop when the write
+says loop and as hold otherwise; a cue's media write can say only loop; channel N end sets
+it live from the Transport tab; at the out-point, clear issues channel N clear from
+source engine, which dissolves with the channel's tracked transition, so the dissolve
+fades a held last frame. The first stage is the spec correction alone: the end action
+set in a cue's media write, in an item's defaults and live; a transition for the clear;
+an offset before the out-point that defaults to that transition's duration, so the end
+finishes on the last frame, and can be set; the engine starting the end action at the
+out-point less the offset; what a pause, a seek or a scrub into or past that point does;
+what "fade to black" means when there is content below. Stop for review; on Adam's OK the
+correction goes on the branch before any code. Then core (the format, the commands, the
+projection) and the engine, tests first, with harness tests that the end starts on the
+frame at the out-point less the offset; stop for review; then the Transport tab and the
+inspector. Nothing in core/ or engine/ runs unattended.
 ```
 
 **Areas marked `spec needed`**: open Cowork with this repo folder connected and ask for the spec first; it is written in `docs/specs/` and reviewed before its prompt is added here.

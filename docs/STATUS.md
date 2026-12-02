@@ -32,41 +32,38 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 14 | Edit mode, minimal: the Cues page with the inspector and palette, stack editor, channel sheet, preset editor with text styles, small editors for grades, transitions, audio transitions and macros; the render and uses queries | `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-11-28, with a twenty-minute soak of ef279ac accepted in place of a green three-hour run; every spec correction (G-8 to G-45, Specs 3, 4 and 9, American spelling) went on the branch before its code; `area/edit` merged into `main` with `--no-ff` (a08c5d2), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 15 | Macros, basic: command lists without guards, the clears tab | `specs/2-commands.md` | merged | Adam's `approved` on 2026-11-10 as built, with every reading in the brief; `area/macros` merged into `main` with `--no-ff` (8ae03ef), with its Spec 2 §3, §5, §6, §9 and Spec 1 §2 corrections (1894f17); `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 16 | Audio, basic: routing to numbered outputs, gain | `specs/4-render-pipeline.md` §11 | merged | Adam's `approved` on 2026-11-04 with every reading as built; `area/audio` merged into `main` with `--no-ff` (89641e9), branch and worktree removed, task `shipped`. The hardware path (a real device unplugged, a card) waits for the bench. |
-| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Owed: the soak, in a graphics fix session Adam is planning; the black box's launch-only sinks, with Area 7. Its edit checks run in the engine since Area 18 filled them. |
+| 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Owed: the soak, which Area 21's block makes its first measuring run. The black box's launch-only sinks came with Area 7; its edit checks run in the engine since Area 18 filled them. |
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
-| v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution conventions | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker. |
+| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | not started | Added 2026-12-02 from Adam's tries of 2026-11-30, with Areas 21 to 27; no spec of its own, it corrects the specs it names on its branch before its code. First in order; its prompt is in Next. |
+| 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start alongside Area 20 whenever Adam sets the bench Mac aside; its first measuring run is the soak Area 17 owes. |
+| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | not started | Added 2026-12-02. Waits for Area 20's merge, so the look goes onto the views that stay. |
+| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge. |
+| 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | not started | Added 2026-12-02, its tests' citation corrected before the commit on Adam's answer. Waits for Area 22's merge; stops for review on its corrections before any code. |
+| 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Waits for Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
+| 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
+| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. |
+| v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
 
-**Area 7, output sinks, shipped on 2026-12-01** (f799f96, on `main` and pushed), on Adam's
-`approved` ("approved for everything"), given after its stop for review and a one-hour run
-with capture he set in place of three hours. With it every v1 area is merged. It was built
-as bench verification and fixes on the bench Mac's DeckLink SDI 4K (`decklink:154e100e`,
-6G), whose SDI output is cabled to its own input: the engine stamps each SDI frame with its
-tick under `--stamp-sdi`, and `oengine capture` reads the card's input and judges every
-frame, the fields of 1080i, a clapper's click against its flash and a bars still's code
-values (`scripts/bench-machine.py` makes the bench machine root, `soak.sh --capture` runs
-both). Fixed on the way, each with tests: 1080i played at half rate; the sink sent a frame
-again while the card still held two, and skipped the next; the run's first frames went to
-slots already past; the card's clock stood in for engine time, so the watchdog read the
-Mac's uptime as a stall; a display beside a card master drifted into showing frames twice
-for minutes, and waited for the card's 4K encode before showing a frame it had finished
-(Adam's second screen repeating one refresh in four at 2160p30 on 2026-11-30); SDI
-embedded audio sat on the card's hardware clock with a fixed lead (and, once `main` read
-the sound clock at the frame's time, 50 to 56 ms ahead); the black box read only the sinks
-made at launch. The one-hour run at 1080p60, on the merged code but the last display fix:
-nothing dropped, late or sent again on the card, every frame captured once and in order,
-A/V within −9 to +1 ms on every clap, GPU p99 6.7 ms, both memory lines flat (+4.2% and
-+1.2%), no underrun and no watchdog event; the second screen's 21 re-presents accepted.
-The display fix's own ten minutes at 2160p30: the second screen's repeats from 8,445 to 2,
-the capture passing. The bench records and the run scripts are kept, uncommitted, in the
-main checkout's `.build/area-sinks-scratch/`.
-
-`main` also has the three fixes from Adam's tries of 2026-11-30, each merged on his
-`approved`: the A/V clock fix (b5cdaee), the transport rework with seeking (7c4a7c5) and
-the decoder fix for files with B-frames (ca8d96a).
+**No area is in progress; Area 20, UI performance, is next** (`area/ui-performance`, not
+yet made). The docs session of 2026-12-02, on `main` in the main checkout, committed the
+section of `docs/build-order.md` Adam had made in Cowork that day, "v1, from Adam's tries —
+before the pilot": Areas 20 to 27 with their prompt blocks, from his tries of 2026-11-30,
+each correcting the specs it names on its branch before its code; and in v1.5, the
+Distribution row widened (Syncthing run by Project O, pausing a location's updates) and an
+Export and import row added. Area 24's block was corrected before the commit, on his
+answer: its tests come from Spec 10 §18's grid tests and Spec 11 §13's render tests beside
+the engine's thumbnail tests, since Spec 4 §16 lists none. The Build tracker has a task
+for each new area, with its prompt checked byte for byte against the file and its
+dependencies, and v1.5's Distribution and Export and import tasks. The last area merged is Area 7, output sinks
+(f799f96, 2026-12-01, with the bench run with the card; its records and run scripts are
+kept, uncommitted, in the main checkout's `.build/area-sinks-scratch/`). `main` also has
+the three fixes from Adam's tries of 2026-11-30, each merged on his `approved`: the A/V
+clock fix (b5cdaee), the transport rework with seeking (7c4a7c5) and the decoder fix for
+files with B-frames (ca8d96a). Nothing waits on a branch.
 
 ## Needs Adam
 
@@ -85,12 +82,23 @@ decoder fix's were answered with `approved` on 2026-11-30.
   has counted a few of. Area 7's one-hour run counted none and its ten minutes at 2160p30
   one. His second screen's repeats beside the card, which he chose to have traced with
   them, were the display waiting on the card's 4K encode, fixed with Area 7 (38d97d9).
-  Nothing more is planned unless they come back more often.
+  Area 21's block names them among what is known when it measures the outputs.
 
 - **The soak Area 17 owes.** It touched the frame path (the encode pass, the sinks, the
   frame plan), so the definition of done wants a green soak; Adam delayed it to a graphics
-  fix session he is planning and had the merge not wait for it (2026-11-29). It runs only
-  on his word. Area 18 is off the frame path and owes none.
+  fix session he is planning and had the merge not wait for it (2026-11-29). Area 21's
+  block, added 2026-12-02, makes its first measuring run that soak. It runs only on his
+  word. Area 18 is off the frame path and owes none.
+
+- **Where the mockups of Areas 22 to 26 are kept.** Their blocks put each mockup in the
+  main checkout's `nimbalyst-local/mockups/`, which git doesn't track, while Spec 11 §14
+  keeps the drawing it was rewritten from committed, as
+  `docs/mockups/edit-mode-cue-grid.mockup.html`; a correction drawn from a mockup (Area
+  22's design reference above all) would point at a file only this Mac holds. Adam's
+  answer of 2026-12-02: the blocks stay as written, and each area asks at its look stop
+  whether the approved mockup is committed to `docs/mockups/` with its correction. A
+  worktree session can't write into the main checkout until it leaves its worktree, so it
+  draws in its own worktree and copies the file across, or leaves the worktree to write it.
 
 - **Pausing and seeking in the app** (Adam's try of 2026-11-18, on `/tmp/o-try`). He had
   problems with both and said they can be tracked down later.
@@ -288,7 +296,14 @@ decoder fix's were answered with `approved` on 2026-11-30.
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
   2026-11-28, Areas 17 and 18 since 2026-11-29 and Area 7 since 2026-12-01, each with its
   merge commit linked. The decoder fix, the transport rework and the A/V clock fix
-  are not areas and have no task.
+  are not areas and have no task. Areas 20 to 27 have tasks since 2026-12-02 (`not
+  started`, release v1), their prompts proved verbatim by the read-only script in the main
+  checkout's `.build/tracker-check/` (`python3 -I check.py <build-order.md> <the Nimbalyst
+  database> [area …]`); the v1.5 Distribution task carries the widened row, and Export and
+  import has its own (v1.5, `spec needed`). The v1.5 Audio transitions task still has its
+  title of 2026-10-27 (crossfade, fade through silence, J and L offsets, sync offset), where
+  the row reads "the sync-offset UI and the strip's split transition bar"; to align in a
+  docs session.
 - **Interaction limit expires 2027-04-30** (16:00 UTC). Until then only collaborators can
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
@@ -329,7 +344,8 @@ decoder fix's were answered with `approved` on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 7's were answered with its `approved` on 2026-12-01; they are the first rows below.
+The docs session of 2026-12-02 made none. Area 7's were answered with its `approved` on
+2026-12-01; they are the first rows below.
 Then the A/V clock fix's, the transport rework's and the decoder fix's, answered with their
 `approved` on 2026-11-30, then Area 18's, answered with its `approved` on 2026-11-29. Area
 18's plan's readings
@@ -416,16 +432,70 @@ instance's media time" is what the old code broke. Area 18's corrections were ea
 before the code they govern, on Adam's word: Spec 4 §15 and Spec 10 §16, the gate lifted
 (2081a74); Spec 10 §3, §11 and §12, on its answers to the plan (9db1ec4).
 
+Found by the docs session of 2026-12-02, neither from its change, each for the next
+session that corrects that spec:
+
+- Spec 11 §13's Area 14 row says the cue grid's zoom runs from 24 to 240 points; §4, G-9
+  and the code (`CueGridZoom.range`) say 72 to 480. The fix: §13's row reads
+  72 to 480.
+- Spec 9 §7 and Spec 10 §1 name v1.5's "distribution conventions"; the row is now
+  "Distribution" (2026-12-02). The fix: the new name, when the Distribution spec is
+  written.
+
 ## Next
 
-**No v1 area is left: every one is merged**, Area 7 the last on 2026-12-01 (f799f96).
-`docs/build-order.md` names no next area, so there is no prompt block to copy here; the
-next sessions are these, each on Adam's word:
+**Area 20, UI performance** (branch `area/ui-performance`), in its own Nimbalyst worktree
+session. Its prompt, verbatim from `docs/build-order.md`:
+
+```
+Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
+docs/build-order.md, named below. Set its task in the Build tracker to "in
+progress". Read its spec in full and only the sections of other specs you need.
+Propose a plan before writing code and wait for my OK. Then tests first, then the
+implementation, in small commits that name the spec section. Every public function
+gets a doc comment quoting the spec section it implements. When the spec is silent
+or ambiguous, ask me before guessing. When swift test is green, run /wrap-up, which
+commits the CHANGELOG.md line, the area's "in review" status and docs/STATUS.md on
+main and leaves the code on the branch, then end with the brief as your final
+message under the four headings in CLAUDE.md. Then stop. Merge only when I write
+"approved".
+```
+
+```
+Area: 20, UI performance. Spec: docs/specs/10-show-mode-ui.md §3–§8 and §10 and
+docs/specs/11-edit-mode.md §2–§4, for what each region shows and when: what the app
+shows stays as the specs say, and only what it costs changes. From Adam's tries of
+2026-11-30: "UI performance is a problem", "UI is pretty bad", "we need to look for
+major optimizations overall". Start by asking Adam which moments feel slow (firing
+cues, scrolling the grid, switching playlists, opening edit mode, typing, dragging),
+then measure before changing anything: a benchmark in the app's tests over a fixture
+with a long playlist, timing the main thread's work for a fire, a batch of thumbnails,
+a channel update, a list edit and a switch between modes; and a Time Profiler run
+(xctrace) of the try-out app through the moments he names. A read of main on 2026-11-30
+found these suspects, to confirm or rule out: ShowModel.storeChanged rebuilds the grid's
+model on any live, thumbnail, media, engine or list change, and GridModel.make folds
+every list it shows from its top (CueFold.steps) each time; GridView's document.set
+removes and remakes every header and cue cell; the strip and some of the right column's
+tabs remake their cells on each update; in edit mode every store change also raises
+.edit, and refreshEdit refreshes all eight of edit mode's regions. Stop for review with
+the numbers, a ranked list of fixes and the target you propose for each moment. Then fix
+in that order, for example: cells updated in place, with only what changed remade; a
+list's fold kept until its document, the catalog or the media it reads change; the strip
+and the tabs updated in place; edit mode refreshing only the regions a change touches.
+Tests first: that a fire, a thumbnail and a channel update touch only their own cells,
+that each input of the fold's cache invalidates it, and the benchmark, with its before
+and after numbers in the brief. Stop for review again after the grid. App only: if the
+measurement points into core/ or engine/, stop and ask before touching it.
+```
+
+**What could start independently:** Area 21, output performance and quality
+(`area/output-performance`), alongside Area 20 whenever Adam sets the bench Mac aside; it
+is engine-only, nothing in it runs unattended, and its first measuring run is the soak
+Area 17 owes. Area 22 waits for Area 20's merge; Areas 23 to 26 for Area 22's; Area 27 for
+Area 26's. Besides the areas, each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
-- **The soak Area 17 owes**, in the graphics fix session he is planning; Area 7's
-  one-hour run with capture covered Area 17's frame path too, on the card.
 - **The real-file check** of the decoder fix (Housekeeping), with his own files.
 - **v1.5** waits for the pilot to be scheduled: each of its rows needs a spec first.
 - **Spec 5 has no area of its own.** Its engine side landed with Area 9 (the edit path, the
