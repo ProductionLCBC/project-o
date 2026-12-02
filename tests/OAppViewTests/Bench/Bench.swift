@@ -54,6 +54,8 @@ final class Bench {
     static var warmUps: Int { isFull ? max(0, Int(ProcessInfo.processInfo.environment["O_BENCH_WARMUPS"] ?? "") ?? 2) : 0 }
 
     init() throws {
+        // Each line reaches the log as it is printed, so a run that is stopped keeps what it measured.
+        setvbuf(stdout, nil, _IOLBF, 0)
         model = ShowModel(store: store, clock: clock)
         mach = MachLink(source: machSource, clock: clock, offMain: { work, done in MainActor.assumeIsolated { done(work()) } })
         window = MainWindowController(model: model, mach: mach, clock: clock)
@@ -84,16 +86,22 @@ final class Bench {
     /// The conversation run until it is quiet, every picture read, the window laid out and drawn: where every run starts.
     func settle() {
         for _ in 0..<30 {
-            engine.exchange()
-            let messages = engine.takeArrived()
-            warm(messages)
-            for message in messages { session?.receive(message) }
-            if messages.isEmpty, !engine.hasRequests { break }
+            let quiet: Bool = autoreleasepool {
+                engine.exchange()
+                let messages = engine.takeArrived()
+                warm(messages)
+                // Each message in a pool of its own, as the run loop gives each event one.
+                for message in messages { autoreleasepool { session?.receive(message) } }
+                return messages.isEmpty && !engine.hasRequests
+            }
+            if quiet { break }
         }
-        view.layoutSubtreeIfNeeded()
-        warmShownPictures()
-        view.layoutSubtreeIfNeeded()
-        display()
+        autoreleasepool {
+            view.layoutSubtreeIfNeeded()
+            warmShownPictures()
+            view.layoutSubtreeIfNeeded()
+            display()
+        }
     }
 
     /// AppKit's display pass and Core Animation's commit.
@@ -138,10 +146,11 @@ final class Bench {
             self.bench = bench
         }
 
-        /// Timed main-thread work: an action, a key, a press.
+        /// Timed main-thread work: an action, a key, a press. In an autorelease pool of its own, as the run loop
+        /// gives each event one: what the pass let go of is freed at its end, and the freeing counts in its time.
         func act(_ work: () -> Void) {
             let start = Bench.now()
-            work()
+            autoreleasepool { work() }
             let spent = Bench.ms(since: start)
             run.apply += spent
             round += spent
@@ -152,10 +161,13 @@ final class Bench {
         /// then the window is laid out and drawn, timed. Repeated while the app has more to ask, up to `rounds`.
         func converse(rounds: Int = 12, ticks: Int = 1) {
             for index in 0..<rounds {
-                bench.engine.exchange(ticks: index == 0 ? ticks : 1)
-                let messages = bench.engine.takeArrived()
+                let messages: [Incoming] = autoreleasepool {
+                    bench.engine.exchange(ticks: index == 0 ? ticks : 1)
+                    let arrived = bench.engine.takeArrived()
+                    bench.warm(arrived)
+                    return arrived
+                }
                 if messages.isEmpty, !bench.engine.hasRequests { break }
-                bench.warm(messages)
                 deliver(messages)
                 frame()
             }
@@ -180,13 +192,15 @@ final class Bench {
         /// The run loop's turn ends: layout and display, timed.
         func frame() {
             let start = Bench.now()
-            bench.view.layoutSubtreeIfNeeded()
+            autoreleasepool { bench.view.layoutSubtreeIfNeeded() }
             let laid = Bench.ms(since: start)
             run.layout += laid
             // What AppKit will draw, counted by class outside the timing; the time is the display pass's.
-            for marked in bench.marked() { run.drawn[marked, default: 0] += 1 }
+            autoreleasepool {
+                for marked in bench.marked() { run.drawn[marked, default: 0] += 1 }
+            }
             let shown = Bench.now()
-            bench.display()
+            autoreleasepool { bench.display() }
             let drawn = Bench.ms(since: shown)
             run.draw += drawn
             run.longest = max(run.longest, round + laid + drawn)
@@ -198,23 +212,25 @@ final class Bench {
     func moment(_ name: String, group: String, runs: Int = Bench.runs, setUp: () throws -> Void = {}, _ body: (Measure) throws -> Void) throws {
         var measured: [Run] = []
         for index in 0..<(Self.warmUps + runs) {
-            try setUp()
-            settle()
-            let before = allViews(view)
-            let measure = Measure(bench: self)
-            try body(measure)
-            measure.frame()
-            let after = allViews(view)
-            let beforeIds = Set(before.map(ObjectIdentifier.init))
-            let afterIds = Set(after.map(ObjectIdentifier.init))
-            measure.run.made = afterIds.subtracting(beforeIds).count
-            measure.run.removed = beforeIds.subtracting(afterIds).count
-            withExtendedLifetime(before) {}
-            if index >= Self.warmUps { measured.append(measure.run) }
+            try autoreleasepool {
+                try setUp()
+                settle()
+                // Each view there now is tagged, holding no reference to it, so the views the moment lets go of are
+                // freed inside its passes, as in the app, and still counted.
+                let before = tagAll()
+                let measure = Measure(bench: self)
+                try body(measure)
+                measure.frame()
+                let (kept, untagged) = countTags()
+                measure.run.made = untagged
+                measure.run.removed = before - kept
+                if index >= Self.warmUps { measured.append(measure.run) }
+            }
         }
-        let result = Result(name: name, group: group, runs: measured)
+        var result = Result(name: name, group: group, runs: measured)
+        result.footprintMB = Self.footprintMB()
         results.append(result)
-        print("bench: " + result.line)
+        print("bench: " + result.line + String(format: "\tfootprint %.0f MB", result.footprintMB))
         if !result.kinds.isEmpty { print("bench:   by message: " + result.kindsLine) }
         if !result.drawn.isEmpty { print("bench:   marked for redraw: " + result.drawnLine) }
     }
@@ -232,6 +248,47 @@ final class Bench {
         guard !view.isHidden else { return }
         if view.needsDisplay, view.visibleRect.width >= 1, view.visibleRect.height >= 1 { out.append(String(describing: type(of: view))) }
         for subview in view.subviews { collectMarked(subview, into: &out) }
+    }
+
+    // MARK: - Counting views
+
+    private static var tagKey: UInt8 = 0
+    private var runTag = 0
+
+    /// Tags every view in the window with this run's number; returns how many there are.
+    private func tagAll() -> Int {
+        runTag += 1
+        let tag = NSNumber(value: runTag)
+        var count = 0
+        withUnsafePointer(to: &Self.tagKey) { key in
+            for view in allViews(view) {
+                objc_setAssociatedObject(view, key, tag, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// How many of the window's views carry this run's tag, and how many don't (made since).
+    private func countTags() -> (tagged: Int, untagged: Int) {
+        var tagged = 0
+        var untagged = 0
+        withUnsafePointer(to: &Self.tagKey) { key in
+            for view in allViews(view) {
+                if (objc_getAssociatedObject(view, key) as? NSNumber)?.intValue == runTag { tagged += 1 } else { untagged += 1 }
+            }
+        }
+        return (tagged, untagged)
+    }
+
+    /// The process's memory footprint, as Activity Monitor counts it, in megabytes.
+    static func footprintMB() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(task_self_trap(), task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : 0
     }
 
     func allViews(_ root: NSView) -> [NSView] {
@@ -299,6 +356,8 @@ final class Bench {
         var name: String
         var group: String
         var runs: [Run]
+        /// The process's footprint once the moment's runs are done: a view or a model that is never freed shows here.
+        var footprintMB = 0.0
 
         static func stats(_ values: [Double]) -> (median: Double, p90: Double, max: Double) {
             guard !values.isEmpty else { return (0, 0, 0) }
@@ -360,7 +419,7 @@ final class Bench {
                             "apply": phase(apply), "layout": phase(layout), "draw": phase(draw), "longest": phase(longest),
                             "passes": .number(Double(passes)), "made": .number(Double(made)), "removed": .number(Double(removed)),
                             "kinds": .array(kinds.map { .object(["kind": .string($0.kind), "count": .number(Double($0.count)), "ms": .number($0.ms)]) }),
-                            "marked": .number(Double(markedTotal)),
+                            "marked": .number(Double(markedTotal)), "footprintMB": .number(footprintMB.rounded()),
                             "markedByView": .array(drawn.map { .object(["view": .string($0.kind), "count": .number(Double($0.count))]) })])
         }
     }
