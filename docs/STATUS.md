@@ -35,7 +35,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Owed: the soak, which Area 21's block makes its first measuring run. The black box's launch-only sinks came with Area 7; its edit checks run in the engine since Area 18 filled them. |
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
-| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | not started | Added 2026-12-02 from Adam's tries of 2026-11-30, with Areas 21 to 27; no spec of its own, it corrects the specs it names on its branch before its code. First in order; its prompt is in Next. |
+| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | in progress | Added 2026-12-02 from Adam's tries of 2026-11-30, with Areas 21 to 27; no spec of its own, it corrects the specs it names on its branch before its code. Started 2026-12-02 on `area/ui-performance`, its plan approved: stage 1 measures, then stops for review. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start alongside Area 20 whenever Adam sets the bench Mac aside; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | not started | Added 2026-12-02. Waits for Area 20's merge, so the look goes onto the views that stay. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge. |
@@ -48,8 +48,16 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**No area is in progress; Area 20, UI performance, is next** (`area/ui-performance`, not
-yet made). The docs session of 2026-12-02, on `main` in the main checkout, committed the
+**Area 20, UI performance, is in progress** on `area/ui-performance`, in the worktree
+`.claude/worktrees/area-ui-performance`, started 2026-12-02. Adam answered the plan's
+questions that day (the slow moments: switching playlists or lists, opening and leaving
+edit mode, selecting cues in edit mode, dragging, typing; a long Sunday of about 15 items
+and 250 cues as the fixture; Debug and Release both measured) and approved the plan.
+Stage 1 adds the benchmark and its fixture under `tests/OAppViewTests/Bench/`, with no
+change to the app's code, then stops for review with the numbers, a ranked list of fixes
+and a target for each moment.
+
+Before it, the docs session of 2026-12-02, on `main` in the main checkout, committed the
 section of `docs/build-order.md` Adam had made in Cowork that day, "v1, from Adam's tries —
 before the pilot": Areas 20 to 27 with their prompt blocks, from his tries of 2026-11-30,
 each correcting the specs it names on its branch before its code; and in v1.5, the
