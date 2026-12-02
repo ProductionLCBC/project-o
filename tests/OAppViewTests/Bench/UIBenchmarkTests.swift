@@ -318,6 +318,11 @@ final class UIBenchmarkTests: XCTestCase {
             ("tabs", { view.tabs.refresh() }), ("preview", { view.preview.refresh() }), ("next row", { view.nextRow.refresh() }),
             ("top bar", { view.topBar.refresh() }), ("left column", { view.left.refresh() }),
         ]
+        // The model alone, without a view: what a pass spends folding the grid's lists (`GridModel.make`, Spec 10 §6) before
+        // any view is touched. xctrace couldn't run on this Mac, so this split stands in for the profile.
+        try bench.moment("model only: the grid's model (GridModel.make)", group: "regions") { m in
+            m.act { _ = bench.model.gridModel(for: bench.model.grid.context) }
+        }
         for (name, refresh) in show {
             try bench.moment("refresh: \(name)", group: "regions") { m in
                 m.act(refresh)
@@ -325,6 +330,9 @@ final class UIBenchmarkTests: XCTestCase {
             }
         }
         bench.enterEdit(.cues)
+        try bench.moment("model only: edit mode's rebuild (Cues page)", group: "regions (edit)") { m in
+            m.act { bench.model.editing.rebuild() }
+        }
         let edit: [(String, () -> Void)] = [
             ("Browser", { view.browser.refresh() }), ("left column (edit)", { view.left.refresh() }), ("workspace", { view.workspace.refresh() }),
             ("Preview monitor", { view.previewPanel.refresh() }), ("Program monitor", { view.programPanel.refresh() }),

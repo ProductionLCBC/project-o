@@ -6,9 +6,11 @@ import OCore
 @testable import OAppUI
 
 /// Area 20 — the UI benchmark's harness: the window at 1440 by 900 points,
-/// on no screen, over the long Sunday and the engine behind it
-/// (`BenchEngine`), with a clock the benchmark moves (`StepClock`) and a Mach
-/// channel whose meters move (`BenchMach`).
+/// over the long Sunday and the engine behind it (`BenchEngine`), with a
+/// clock the benchmark moves (`StepClock`) and a Mach channel whose meters
+/// move (`BenchMach`). The window is ordered in, so AppKit displays it as it
+/// does in the app, but fully transparent and letting every click through:
+/// AppKit puts a window ordered in on a screen, and nothing may show there.
 ///
 /// A moment is measured as the main thread's work, split three ways:
 ///
@@ -17,16 +19,14 @@ import OCore
 ///   models and the regions' refreshes;
 /// - **layout**: `layoutSubtreeIfNeeded` after each round trip, as the run
 ///   loop lays the window out once its passes are done;
-/// - **draw**: each view AppKit marked as needing display and that shows,
-///   its own content drawn (`draw(_:)`) over the part of it that shows. Every
-///   view of a window has its own layer on macOS, so a refresh redraws a
-///   view's own content and not its subviews'; a view out of sight stays
-///   marked until it shows, as AppKit leaves it.
+/// - **draw**: AppKit's own display pass, `displayIfNeeded` and Core
+///   Animation's commit (`CATransaction.flush`), where the views marked as
+///   needing display draw into their layers and the layers made and removed
+///   are committed. The views marked are counted by class beforehand.
 ///
-/// The engine's own work, the files and the pictures read off the main
-/// thread, and Core Animation's commit of the layers are outside the timing.
-/// The views made and removed are counted by walking the window's views
-/// outside the timing too.
+/// The engine's own work and the files and pictures read off the main
+/// thread are outside the timing. The views made and removed are counted by
+/// walking the window's views outside the timing too.
 ///
 /// With `O_BENCH=1` each moment runs on the long Sunday, `O_BENCH_WARMUPS`
 /// times to warm up (2 by default), then `O_BENCH_RUNS` times (10 by
@@ -64,13 +64,18 @@ final class Bench {
         view.reveal = { _ in }
         view.frame = NSRect(x: 0, y: 0, width: 1440, height: 900)
         try engine.connect(model: model, mach: mach)
+        // Ordered in so AppKit displays it, invisible and deaf to the pointer wherever AppKit puts it, never key.
+        let shown = window.window
+        shown.alphaValue = 0
+        shown.ignoresMouseEvents = true
+        shown.collectionBehavior = [.transient, .ignoresCycle]
+        shown.orderFront(nil)
         view.refreshAll()
         settle()
-        // The draw phase counts each view's own drawing, which holds only where every view has its own layer.
-        print("bench: layer-backed: window \(view.layer != nil), a grid cell \(view.grid.document.cells.first?.layer != nil)")
     }
 
     func stop() {
+        window.window.orderOut(nil)
         engine.stop()
     }
 
@@ -88,7 +93,13 @@ final class Bench {
         view.layoutSubtreeIfNeeded()
         warmShownPictures()
         view.layoutSubtreeIfNeeded()
-        _ = drawDirty()
+        display()
+    }
+
+    /// AppKit's display pass and Core Animation's commit.
+    func display() {
+        window.window.displayIfNeeded()
+        CATransaction.flush()
     }
 
     /// Moves the app's clock, running what falls due (the app's own timers: typing's sends, notices), untimed.
@@ -110,9 +121,8 @@ final class Bench {
         /// The passes of each kind of message (`event live`, `answer list`, `result`…): how many, and their milliseconds.
         var kinds: [String: Int] = [:]
         var kindMs: [String: Double] = [:]
-        /// The views drawn, by their class: how many draws, and their milliseconds.
+        /// The views marked as needing display before each display pass, by their class.
         var drawn: [String: Int] = [:]
-        var drawnMs: [String: Double] = [:]
         var total: Double { apply + layout + draw }
     }
 
@@ -173,10 +183,11 @@ final class Bench {
             bench.view.layoutSubtreeIfNeeded()
             let laid = Bench.ms(since: start)
             run.layout += laid
-            let drawn = bench.drawDirty { name, ms in
-                self.run.drawn[name, default: 0] += 1
-                self.run.drawnMs[name, default: 0] += ms
-            }
+            // What AppKit will draw, counted by class outside the timing; the time is the display pass's.
+            for marked in bench.marked() { run.drawn[marked, default: 0] += 1 }
+            let shown = Bench.now()
+            bench.display()
+            let drawn = Bench.ms(since: shown)
             run.draw += drawn
             run.longest = max(run.longest, round + laid + drawn)
             round = 0
@@ -205,58 +216,22 @@ final class Bench {
         results.append(result)
         print("bench: " + result.line)
         if !result.kinds.isEmpty { print("bench:   by message: " + result.kindsLine) }
-        if !result.drawn.isEmpty { print("bench:   by view drawn: " + result.drawnLine) }
+        if !result.drawn.isEmpty { print("bench:   marked for redraw: " + result.drawnLine) }
     }
 
     // MARK: - Drawing
 
-    /// Draws the own content of every view AppKit marked as needing display that shows now, over the part that
-    /// shows, as a layer-backed window's refresh does; returns the milliseconds the drawing took. A view out of sight
-    /// keeps its mark and is drawn when it shows.
-    func drawDirty(each: (String, Double) -> Void = { _, _ in }) -> Double {
-        var dirty: [NSView] = []
-        collectDirty(view, into: &dirty)
-        guard let context = canvas else { return 0 }
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        var spent = 0.0
-        for marked in dirty {
-            guard !marked.isHiddenOrHasHiddenAncestor else { continue }
-            let shown = marked.visibleRect
-            guard shown.width >= 1, shown.height >= 1 else { continue }
-            context.saveGraphicsState()
-            // The view's own coordinates, as AppKit sets them up for its layer.
-            let transform = NSAffineTransform()
-            if marked.isFlipped {
-                transform.translateX(by: -shown.minX, yBy: shown.maxY)
-                transform.scaleX(by: 1, yBy: -1)
-            } else {
-                transform.translateX(by: -shown.minX, yBy: -shown.minY)
-            }
-            transform.concat()
-            NSBezierPath(rect: shown).setClip()
-            let start = Self.now()
-            marked.draw(shown)
-            let ms = Self.ms(since: start)
-            spent += ms
-            each(String(describing: type(of: marked)), ms)
-            context.restoreGraphicsState()
-            marked.needsDisplay = false
-        }
-        NSGraphicsContext.restoreGraphicsState()
-        return spent
+    /// The class of each view marked as needing display that shows now: what the display pass will draw.
+    func marked() -> [String] {
+        var out: [String] = []
+        collectMarked(view, into: &out)
+        return out
     }
 
-    /// A bitmap as large as the window, which each view draws into in turn.
-    private lazy var canvas: NSGraphicsContext? = {
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2880, pixelsHigh: 1800, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
-                                         isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
-        return NSGraphicsContext(bitmapImageRep: rep)
-    }()
-
-    private func collectDirty(_ view: NSView, into dirty: inout [NSView]) {
-        if view.needsDisplay { dirty.append(view) }
-        for subview in view.subviews { collectDirty(subview, into: &dirty) }
+    private func collectMarked(_ view: NSView, into out: inout [String]) {
+        guard !view.isHidden else { return }
+        if view.needsDisplay, view.visibleRect.width >= 1, view.visibleRect.height >= 1 { out.append(String(describing: type(of: view))) }
+        for subview in view.subviews { collectMarked(subview, into: &out) }
     }
 
     func allViews(_ root: NSView) -> [NSView] {
@@ -359,21 +334,22 @@ final class Bench {
             kinds.map { String(format: "%@ %d× %.2f ms", $0.kind, $0.count, $0.ms) }.joined(separator: "; ")
         }
 
-        /// The views drawn by class: the median count and milliseconds, costliest first, the top eight.
-        var drawn: [(kind: String, count: Int, ms: Double)] {
+        /// The views marked for redraw by class: the median count, the most first, the top eight, and the total.
+        var drawn: [(kind: String, count: Int)] {
             let names = Set(runs.flatMap { $0.drawn.keys })
-            var out: [(kind: String, count: Int, ms: Double)] = []
+            var out: [(kind: String, count: Int)] = []
             for name in names {
                 let counts: [Double] = runs.map { Double($0.drawn[name] ?? 0) }
-                let times: [Double] = runs.map { $0.drawnMs[name] ?? 0 }
-                out.append((name, Int(Self.stats(counts).median), Self.stats(times).median))
+                out.append((name, Int(Self.stats(counts).median)))
             }
-            out.sort { $0.ms > $1.ms }
-            return Array(out.prefix(8))
+            out.sort { $0.count > $1.count }
+            return out
         }
 
+        var markedTotal: Int { Int(Self.stats(runs.map { Double($0.drawn.values.reduce(0, +)) }).median) }
+
         var drawnLine: String {
-            drawn.map { String(format: "%@ %d× %.2f ms", $0.kind, $0.count, $0.ms) }.joined(separator: "; ")
+            "\(markedTotal) in all: " + drawn.prefix(8).map { "\($0.kind) \($0.count)" }.joined(separator: "; ")
         }
 
         var json: JSONValue {
@@ -384,7 +360,8 @@ final class Bench {
                             "apply": phase(apply), "layout": phase(layout), "draw": phase(draw), "longest": phase(longest),
                             "passes": .number(Double(passes)), "made": .number(Double(made)), "removed": .number(Double(removed)),
                             "kinds": .array(kinds.map { .object(["kind": .string($0.kind), "count": .number(Double($0.count)), "ms": .number($0.ms)]) }),
-                            "drawn": .array(drawn.map { .object(["view": .string($0.kind), "count": .number(Double($0.count)), "ms": .number($0.ms)]) })])
+                            "marked": .number(Double(markedTotal)),
+                            "markedByView": .array(drawn.map { .object(["view": .string($0.kind), "count": .number(Double($0.count))]) })])
         }
     }
 
@@ -397,7 +374,7 @@ final class Bench {
         for result in results {
             print("bench: " + result.line)
             if !result.kinds.isEmpty { print("bench:   by message: " + result.kindsLine) }
-            if !result.drawn.isEmpty { print("bench:   by view drawn: " + result.drawnLine) }
+            if !result.drawn.isEmpty { print("bench:   marked for redraw: " + result.drawnLine) }
         }
         guard Self.isFull, let path = ProcessInfo.processInfo.environment["O_BENCH_OUT"], !path.isEmpty else { return }
         let url = URL(fileURLWithPath: path)
