@@ -159,9 +159,13 @@ package.targets += [
         dependencies: ["OApp", "OAppScripted", "OCore", "OMach", "OEngine", "OFormats"],
         path: "tests/OAppTests"
     ),
+    // OEngine and OMach are here for the UI benchmark alone (Area 20): the
+    // headless engine's control side and API hub behind an in-memory
+    // connection, so the app's passes are measured against what the engine
+    // sends; and the Mach channel's state, for the meters.
     .testTarget(
         name: "OAppViewTests",
-        dependencies: ["OAppUI", "OApp", "OAppScripted", "OCore"],
+        dependencies: ["OAppUI", "OApp", "OAppScripted", "OCore", "OEngine", "OMach"],
         path: "tests/OAppViewTests"
     ),
 ]
