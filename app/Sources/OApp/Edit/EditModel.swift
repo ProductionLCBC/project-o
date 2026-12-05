@@ -393,7 +393,7 @@ public final class EditModel {
         section = shown.sections.first { $0.kind == .list && $0.listUuid == listUuid && (itemUuid == nil || $0.itemUuid == itemUuid) }
             ?? shown.sections.first { $0.kind == .list && $0.listUuid == listUuid }
         grid = CueGridModel.make(document: listUuid.flatMap { store.lists[$0] }, section: section, catalog: catalog, media: store.media,
-                                 folds: model.settings.foldedRows)
+                                 folds: model.settings.foldedRows, cache: model.folds)
         let hidden = Set(model.settings.hiddenRows)
         for index in grid.rows.indices { grid.rows[index].isHidden = hidden.contains(grid.rows[index].channel) }
         let order = grid.headers.map(\.uuid)

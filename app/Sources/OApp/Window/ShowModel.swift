@@ -123,6 +123,9 @@ public final class ShowModel {
 
     /// The grid as it stands; rebuilt when what it shows changes.
     public private(set) var grid = GridModel()
+    /// Spec 10 §18 as corrected 2026-12-05 (Area 20) — the lists' folds, kept for the show grid, edit mode's grid and
+    /// the Cues and Text pages alike.
+    public let folds = FoldCache()
 
     public init(store: ShowStore, clock: any AppClock) {
         self.store = store
@@ -287,6 +290,7 @@ public final class ShowModel {
         inputs.media = store.media
         inputs.live = store.live
         inputs.updated = updated
+        inputs.folds = folds
         return GridModel.make(inputs)
     }
 
@@ -299,6 +303,7 @@ public final class ShowModel {
         inputs.search = gridSearch
         inputs.updated = updated
         inputs.removed = removed
+        inputs.folds = folds
         let before = grid
         grid = GridModel.make(inputs)
         // Spec 7 §4 — remember the live item's section, so it can stay at its place if the item is removed.

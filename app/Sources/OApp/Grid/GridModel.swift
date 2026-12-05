@@ -214,6 +214,8 @@ public struct GridInputs: Sendable {
     public var updated: Set<String> = []
     /// The live item's section as it was before the item was removed, and where it stood (Spec 7 §4).
     public var removed: (index: Int, section: GridSection)?
+    /// Where the lists' folds are kept between builds (Spec 10 §18, Area 20); with none, each build folds afresh.
+    public var folds: FoldCache?
 
     public init(context: GridContext?, catalog: Catalog?) {
         self.context = context
@@ -265,7 +267,8 @@ extension GridModel {
         let textChannel = catalog.channels.sorted { $0.number < $1.number }.first { $0.usualContent == .text }?.number
 
         func cells(of document: ListDocument, section: GridSection) -> [CueCell] {
-            let steps = CueFold.steps(of: document.list, catalog: catalog, media: inputs.media)
+            let steps = inputs.folds?.steps(of: document.list, catalog: catalog, media: inputs.media)
+                ?? CueFold.steps(of: document.list, catalog: catalog, media: inputs.media)
             let files = inputs.thumbnails[document.uuid] ?? [:]
             let needle = inputs.search.trimmingCharacters(in: .whitespacesAndNewlines)
             return document.list.cues.enumerated().map { index, cue in

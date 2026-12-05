@@ -155,7 +155,9 @@ public final class TextEditor {
         }
         guard let list else { return }
         let uuid = list.uuid.uuidString.lowercased()
+        // The fold the show grid and the Cues page keep (Spec 11 §13 as corrected 2026-12-05, Area 20).
         document = TextDocument.make(list: list, channel: channel, catalog: catalog, media: store.media,
+                                     steps: editing.model.folds.steps(of: list, catalog: catalog, media: store.media),
                                      thumbnails: store.thumbnails[uuid] ?? [:], live: editing.textLive(list: list))
         let changed = source != lastList
         lastList = source

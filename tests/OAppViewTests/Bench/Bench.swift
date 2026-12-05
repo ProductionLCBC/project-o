@@ -53,14 +53,15 @@ final class Bench {
     static var runs: Int { isFull ? max(1, Int(ProcessInfo.processInfo.environment["O_BENCH_RUNS"] ?? "") ?? 10) : 1 }
     static var warmUps: Int { isFull ? max(0, Int(ProcessInfo.processInfo.environment["O_BENCH_WARMUPS"] ?? "") ?? 2) : 0 }
 
-    init() throws {
+    /// The window over a Sunday with lists of `counts` cues: the long one under `O_BENCH=1`, else the small one.
+    init(counts: [Int]? = nil) throws {
         // Each line reaches the log as it is printed, so a run that is stopped keeps what it measured.
         setvbuf(stdout, nil, _IOLBF, 0)
         model = ShowModel(store: store, clock: clock)
         mach = MachLink(source: machSource, clock: clock, offMain: { work, done in MainActor.assumeIsolated { done(work()) } })
         window = MainWindowController(model: model, mach: mach, clock: clock)
         model.confirm = { _, reply in reply(true) }
-        engine = try BenchEngine(store: store, clock: clock, counts: Self.isFull ? LongSunday.long : LongSunday.small)
+        engine = try BenchEngine(store: store, clock: clock, counts: counts ?? (Self.isFull ? LongSunday.long : LongSunday.small))
         view.machineRoot = engine.sunday.machineRoot
         view.chooseFiles = { _, answer in answer([]) }
         view.reveal = { _ in }
