@@ -63,10 +63,11 @@ final class KeyboardPathTests: XCTestCase {
         grid.keyDown(with: try press(.up, .option))
         XCTAssertEqual((grid.focus.ringedView as? CueCellView)?.cell.number, 1)
         XCTAssertEqual(rig.sent.count, 0, "moving the focus fires nothing")
-        // The focus outlasts the grid being drawn again.
+        // The focus outlasts the grid being drawn again; since Area 20 the grid is updated in place, so the cell is the
+        // same view (Spec 10 §18 as corrected 2026-12-05).
         grid.refresh()
         let again = try XCTUnwrap(grid.focus.ringedView as? CueCellView)
-        XCTAssertFalse(again === first)
+        XCTAssertTrue(again === first)
         XCTAssertEqual(again.cell.uuid, first.cell.uuid)
         XCTAssertNotNil(again.window)
         // ⌃Return opens the cue's menu, without firing it.

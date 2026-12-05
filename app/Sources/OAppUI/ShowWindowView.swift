@@ -47,6 +47,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     let inspectorDivider = DividerView(axis: .rows, label: Strings.text(.editDividerInspector))
     /// What a divider's column or panel measured when its drag began.
     private var dragStart = 0.0
+    /// The show grid changed while edit mode hid it, and is refreshed when it shows again (Spec 11 §13, Area 20).
+    private var gridIsStale = false
     /// The pool's height while its divider is being dragged; it snaps to a state when the drag ends.
     private var poolDragHeight: CGFloat?
     private var outputPopover: NSPopover?
@@ -695,8 +697,14 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         if changes.contains(.top) { topBar.refresh() }
         if changes.contains(.left) { left.refresh() }
         if changes.contains(.grid) {
-            grid.refresh()
+            // Spec 11 §13 as corrected 2026-12-05 (Area 20) — "While edit mode is open the show grid it hides isn't
+            // refreshed, and it is refreshed once on the way back".
+            if editing { gridIsStale = true } else { grid.refresh() }
             topBar.refresh()
+        }
+        if !editing, gridIsStale {
+            gridIsStale = false
+            grid.refresh()
         }
         if changes.contains(.pool) { pool.refresh() }
         if changes.contains(.right) {

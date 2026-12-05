@@ -166,9 +166,11 @@ final class CueCellView: Surface {
         (settings.showsThumbnails ? 110 : 0) + (settings.showsChips ? 24 : 0) + 30 + (settings.showsNotes ? 16 : 0)
     }
 
-    let cell: CueCell
-    let section: GridSection
+    /// What the cell shows, and the section it belongs to; `apply` changes both in place (Spec 10 §18, Area 20).
+    private(set) var cell: CueCell
+    private(set) var section: GridSection
     private let model: ShowModel
+    private let machineRoot: URL?
     private let picture = NSImageView()
     private let text = Kit.content(Kit.label(size: 11.5, weight: .medium))
     private var chips: [NSView] = []
@@ -176,7 +178,12 @@ final class CueCellView: Surface {
     let trigger = Kit.label(size: 11, mono: true)
     private let note = Kit.content(Kit.label(size: 10.5))
     private var tags: [TagView] = []
-    private let settings: ViewSettings
+    /// The view settings the cell was made for: which parts it has. The grid makes its cells again when they change.
+    let settings: ViewSettings
+    /// The thumbnail's file the picture shows or waits for.
+    private var pictureFile: String?
+    /// The parts that come and go (chips, the note, tags), as placed now.
+    private var placed: [NSView] = []
     var onMenu: ((CueCellView, NSEvent) -> Void)?
     /// Spec 10 §6, "Double-click" — the second press of a double-click, which fired nothing.
     var onDoubleClick: ((CueCellView) -> Void)?
@@ -195,17 +202,10 @@ final class CueCellView: Surface {
         self.cell = cell
         self.section = section
         self.model = model
+        self.machineRoot = machineRoot
         settings = model.settings
         super.init(frame: .zero)
         radius = 9
-        fill = cell.matchesSearch ? Palette.selection.withAlphaComponent(0.20).blended(withFraction: 0.5, of: Palette.raised) : Palette.raised
-        // "a red outline on the live cue, with no tag, and nothing else in the grid drawn as an outline of its weight".
-        if cell.isLive {
-            outline = Palette.live
-            outlineWidth = 2.5
-        }
-        alphaValue = section.refusal != nil || section.isRemoved ? 0.5 : 1
-
         picture.imageScaling = .scaleProportionallyUpOrDown
         picture.wantsLayer = true
         picture.layer?.backgroundColor = Palette.well.cgColor
@@ -217,21 +217,65 @@ final class CueCellView: Surface {
         text.alignment = .center
         text.cell?.wraps = true
         text.cell?.truncatesLastVisibleLine = true
-        text.stringValue = cell.text ?? ""
         text.setAccessibilityElement(false)
         if settings.showsThumbnails {
             addSubview(picture)
             addSubview(text)
-            if let file = cell.thumbnail, let root = machineRoot {
-                let shown = PictureStore.shared.picture(at: root.appendingPathComponent(file)) { [weak self] picture in
-                    self?.picture.image = picture
-                    self?.text.isHidden = true
-                }
-                picture.image = shown
-                text.isHidden = shown != nil
-            }
         }
-        if settings.showsChips {
+        addSubview(label)
+        trigger.alignment = .right
+        if settings.showsTriggers { addSubview(trigger) }
+        note.textColor = Palette.dimText
+        dropNote.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
+        addSubview(dropNote)
+        registerForDraggedTypes(Dragging.withFiles)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+        show(cell, in: section, was: nil)
+    }
+
+    /// Spec 10 §18 as corrected 2026-12-05 (Area 20) — "a fire updates
+    /// exactly the cells whose live or armed state changed, and every other
+    /// cell ... stays the same view, untouched": the cell takes what it shows
+    /// now, changing only the parts that differ, and keeps its picture, its
+    /// focus and its drop note. Says whether anything it shows changed.
+    @discardableResult
+    func apply(_ cell: CueCell, in section: GridSection) -> Bool {
+        let was = (cell: self.cell, section: self.section)
+        self.cell = cell
+        self.section = section
+        // The section's other fields (its live dot, its count) are the header's; a cell shows only these.
+        guard cell != was.cell || section.refusal != was.section.refusal || section.isRemoved != was.section.isRemoved else {
+            refreshNote()
+            return false
+        }
+        show(cell, in: section, was: was)
+        return true
+    }
+
+    /// Shows `cell`, making again only the parts that differ from what was shown (`was`), or every part the first time.
+    private func show(_ cell: CueCell, in section: GridSection, was: (cell: CueCell, section: GridSection)?) {
+        let old = was?.cell
+        if old?.matchesSearch != cell.matchesSearch {
+            fill = cell.matchesSearch ? Palette.selection.withAlphaComponent(0.20).blended(withFraction: 0.5, of: Palette.raised) : Palette.raised
+        }
+        // "a red outline on the live cue, with no tag, and nothing else in the grid drawn as an outline of its weight".
+        if old?.isLive != cell.isLive {
+            outline = cell.isLive ? Palette.live : nil
+            outlineWidth = cell.isLive ? 2.5 : 1
+        }
+        let alpha: CGFloat = section.refusal != nil || section.isRemoved ? 0.5 : 1
+        if alphaValue != alpha { alphaValue = alpha }
+        var relayout = old == nil
+        if settings.showsThumbnails {
+            if old?.text != cell.text {
+                text.stringValue = cell.text ?? ""
+                relayout = true
+            }
+            if old?.thumbnail != cell.thumbnail || old == nil { showPicture(cell.thumbnail) }
+        }
+        var parts = false
+        if settings.showsChips, old?.chips != cell.chips {
             let shown = cell.shownChips
             chips = shown.chips.map { ChipView($0, label: model.channelLabel($0.channel)) }
             if shown.more > 0 {
@@ -239,42 +283,75 @@ final class CueCellView: Surface {
                 more.toolTip = ListFormatter.localizedString(byJoining: cell.chips.dropFirst(8).map { ShowWording.chip($0, label: model.channelLabel($0.channel)) })
                 chips.append(more)
             }
-            for chip in chips { addSubview(chip) }
+            parts = true
         }
-        label.stringValue = cell.label
-        addSubview(label)
-        trigger.alignment = .right
-        if settings.showsTriggers { addSubview(trigger) }
-        refreshTrigger()
-        if settings.showsNotes, !cell.note.isEmpty {
+        if old?.label != cell.label || old?.note != cell.note {
+            // "a note glyph, with the note on hover", when the notes aren't shown.
+            label.stringValue = !settings.showsNotes && !cell.note.isEmpty ? cell.label + "  ✎" : cell.label
             note.stringValue = cell.note
-            note.textColor = Palette.dimText
-            addSubview(note)
-        } else if !cell.note.isEmpty {
-            // "a note glyph, with the note on hover".
-            label.stringValue = cell.label + "  ✎"
+            parts = true
         }
-        if cell.missingMedia { tags.append(TagView(Strings.text(.tagMissing), style: .dashedRed)) }
-        if cell.keptUnknown { tags.append(TagView(Strings.text(.tagUnknownCommand), style: .amber)) }
-        for tag in tags { addSubview(tag) }
-        dropNote.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
-        addSubview(dropNote)
+        if old?.trigger != cell.trigger || old?.advanceAfterMs != cell.advanceAfterMs || old?.isArmed != cell.isArmed || old == nil {
+            refreshTrigger()
+            relayout = true
+        }
+        if old?.missingMedia != cell.missingMedia || old?.keptUnknown != cell.keptUnknown {
+            tags = []
+            if cell.missingMedia { tags.append(TagView(Strings.text(.tagMissing), style: .dashedRed)) }
+            if cell.keptUnknown { tags.append(TagView(Strings.text(.tagUnknownCommand), style: .amber)) }
+            parts = true
+        }
+        if parts {
+            placeParts()
+            relayout = true
+        }
         refreshNote()
-        registerForDraggedTypes(Dragging.withFiles)
+        if old?.hue != cell.hue { needsDisplay = true }
 
         var help: [String] = []
         if let refusal = section.refusal { help.append(ShowWording.refusal(refusal)) }
         if !cell.note.isEmpty { help.append(cell.note) }
-        toolTip = help.isEmpty ? nil : help.joined(separator: "\n")
-        setAccessibilityElement(true)
-        setAccessibilityRole(.button)
+        let tip = help.isEmpty ? nil : help.joined(separator: "\n")
+        if toolTip != tip { toolTip = tip }
         // Spec 10 §15 — "cells say their number, label, section, trigger, and "live" or "armed"".
         let sectionWords = (cell.section ?? "").isEmpty ? "" : Strings.text(.gridCueSection, cell.section ?? "")
         let armed = cell.isArmed ? Strings.text(.gridCueArmed) : ""
         setAccessibilityLabel(([ShowWording.cue(cell), sectionWords, trigger.stringValue, armed] + tags.map(\.text)).filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilityHelp(help.joined(separator: ". "))
         setAccessibilityEnabled(section.refusal == nil)
+        if relayout { needsLayout = true }
     }
+
+    /// The parts that come and go, in one order whatever changed: the chips, the note when the notes are shown and
+    /// there is one, the tags; under the drop's word, which lies over them.
+    private func placeParts() {
+        for view in placed { view.removeFromSuperview() }
+        placed = chips + (settings.showsNotes && !cell.note.isEmpty ? [note] : []) + tags
+        for view in placed { addSubview(view, positioned: .below, relativeTo: dropNote) }
+    }
+
+    /// The thumbnail: shown at once when it has been read; otherwise the
+    /// picture already shown stays until the new one is read, and the cue's
+    /// text shows only while there is none. A picture that arrives for a file
+    /// the cell no longer names is dropped.
+    private func showPicture(_ file: String?) {
+        pictureFile = file
+        guard let file, let root = machineRoot else {
+            picture.image = nil
+            text.isHidden = false
+            return
+        }
+        let shown = PictureStore.shared.picture(at: root.appendingPathComponent(file)) { [weak self] read in
+            guard let self, self.pictureFile == file else { return }
+            self.picture.image = read
+            self.text.isHidden = true
+        }
+        if let shown { picture.image = shown }
+        text.isHidden = picture.image != nil
+    }
+
+    /// The picture shown now, for the tests.
+    var shownPicture: NSImage? { picture.image }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
@@ -317,8 +394,14 @@ final class CueCellView: Surface {
 
     /// The trigger's words; the armed cue's count down (Spec 10 §6: "Auto 0:08" in amber).
     func refreshTrigger() {
-        trigger.stringValue = ShowWording.trigger(cell, armedMs: cell.isArmed ? model.countdownMs : nil)
-        trigger.textColor = cell.isArmed ? Palette.browsing : Palette.faintText
+        let words = ShowWording.trigger(cell, armedMs: cell.isArmed ? model.countdownMs : nil)
+        let color = cell.isArmed ? Palette.browsing : Palette.faintText
+        // The trigger shows whole, and the label takes what is left: words of another width lay the cell out again.
+        if trigger.stringValue != words {
+            trigger.stringValue = words
+            needsLayout = true
+        }
+        if trigger.textColor != color { trigger.textColor = color }
     }
 
     override func layout() {
@@ -423,7 +506,8 @@ final class ListHeaderView: Surface {
     let title = Kit.content(Kit.label(size: 13.5, weight: .semibold))
     let detail = Kit.label(size: 11.5)
     private var tags: [TagView] = []
-    let section: GridSection
+    /// The section the header names; `apply` changes it in place (Spec 10 §18, Area 20).
+    private(set) var section: GridSection
     /// Spec 10 §6, "A list header" — its menu.
     var makeMenu: (() -> NSMenu?)?
 
@@ -431,6 +515,31 @@ final class ListHeaderView: Surface {
         self.section = section
         super.init(frame: .zero)
         dot.color = Palette.live
+        detail.textColor = Palette.faintText
+        for view in [dot, title, detail] as [NSView] { addSubview(view) }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        registerForDraggedTypes(Dragging.own)
+        show(section)
+    }
+
+    /// Spec 10 §18 as corrected 2026-12-05 (Area 20) — "a list's edit touches
+    /// only that list's cells and its header": the header takes its section as
+    /// it is now, and changes only when what it shows differs (its cues aren't
+    /// what it shows). Says whether anything changed.
+    @discardableResult
+    func apply(_ section: GridSection) -> Bool {
+        var old = self.section
+        var new = section
+        old.cells = []
+        new.cells = []
+        self.section = section
+        guard old != new else { return false }
+        show(section)
+        return true
+    }
+
+    private func show(_ section: GridSection) {
         dot.isHidden = !section.isLive
         title.stringValue = section.title.isEmpty && section.isMissing ? Strings.text(.tagMissing) : section.title
         title.textColor = section.isMissing ? Palette.live : (section.isRemoved ? Palette.dimText : Palette.text)
@@ -438,18 +547,17 @@ final class ListHeaderView: Surface {
         if !section.isMissing { parts.append(Strings.counted(.gridCues, section.cueCount)) }
         if !section.ccli.isEmpty { parts.append(Strings.text(.gridCcli, section.ccli)) }
         detail.stringValue = parts.joined(separator: " · ")
-        detail.textColor = Palette.faintText
+        for tag in tags { tag.removeFromSuperview() }
+        tags = []
         if section.isRemoved { tags.append(TagView(Strings.text(.gridRemoved), style: .amber)) }
         if section.isLocal { tags.append(TagView(Strings.text(.tagLocal), style: .quiet)) }
         if section.isUpdated { tags.append(TagView(Strings.text(.tagUpdated), style: .amber)) }
         if section.isMissing, !section.title.isEmpty { tags.append(TagView(Strings.text(.tagMissing), style: .red)) }
         if let refusal = section.refusal { tags.append(TagView(ShowWording.refusal(refusal), style: .amber)) }
-        for view in [dot, title, detail] as [NSView] + tags { addSubview(view) }
-        setAccessibilityElement(true)
-        setAccessibilityRole(.staticText)
+        for tag in tags { addSubview(tag) }
         setAccessibilityLabel(([title.stringValue] + (section.isLive ? [Strings.text(.tagLive)] : []) + tags.map(\.text) + [detail.stringValue])
             .filter { !$0.isEmpty }.joined(separator: ", "))
-        registerForDraggedTypes(Dragging.own)
+        needsLayout = true
     }
 
     @available(*, unavailable)
@@ -579,45 +687,112 @@ final class GridDocument: Surface {
              headerDrop: @escaping (DragPayload, _ item: String?) -> DropPlan, performDrop: @escaping (DropPlan) -> Void,
              cueDrop: @escaping (CueCellView, DragPayload) -> DropPlan, landOnCue: @escaping (CueCellView, DropPlan) -> Void) {
         self.model = model
-        speakAsCollection()
+        if !isSpeaking {
+            speakAsCollection()
+            registerForDraggedTypes(Dragging.own)
+            isSpeaking = true
+        }
         planPastEnd = { headerDrop($0, nil) }
         self.performDrop = performDrop
-        registerForDraggedTypes(Dragging.own)
+        // The cells' parts follow the view settings, and their chips name the channels: when either changes, or the
+        // machine root the pictures are read from, every cell is made again.
+        let labels = model.store.catalog?.channels.map { "\($0.number) \($0.label)" } ?? []
+        if model.settings != settings || labels != channelLabels || machineRoot != self.machineRoot {
+            for (view, _) in headers { view.removeFromSuperview() }
+            for cell in cells { cell.removeFromSuperview() }
+            headers = []
+            cells = []
+        }
         settings = model.settings
-        for (view, _) in headers { view.removeFromSuperview() }
-        for cell in cells { cell.removeFromSuperview() }
-        headers = []
-        cells = []
+        channelLabels = labels
+        self.machineRoot = machineRoot
+
+        // Spec 10 §18 as corrected 2026-12-05 (Area 20) — "the grid updated in place": what is there already, by the
+        // playlist item (or the library's list) and the cue, takes what it shows now; only what is new is made, and
+        // only what has gone is removed.
+        var oldHeaders: [String: (view: NSView, section: GridSection)] = [:]
+        for header in headers { oldHeaders[Self.key(header.section)] = header }
+        var oldCells: [String: CueCellView] = [:]
+        for cell in cells { oldCells[Self.key(cell.section) + "/" + cell.cell.uuid] = cell }
+        var newHeaders: [(view: NSView, section: GridSection)] = []
+        var newCells: [CueCellView] = []
         for section in grid.sections {
             switch section.kind {
             case .header:
-                let heading = Kit.heading(section.title)
-                addSubview(heading)
-                headers.append((heading, section))
+                if let old = oldHeaders.removeValue(forKey: Self.key(section)), let heading = old.view as? NSTextField {
+                    if old.section.title != section.title { heading.stringValue = section.title }
+                    newHeaders.append((heading, section))
+                } else {
+                    let heading = Kit.heading(section.title)
+                    addSubview(heading)
+                    newHeaders.append((heading, section))
+                }
             case .list:
-                let header = ListHeaderView(section)
-                // Spec 10 §6, "A list header" — its menu.
-                header.makeMenu = { [weak header] in header.flatMap(headerMenu) }
+                let header: ListHeaderView
+                if let old = oldHeaders.removeValue(forKey: Self.key(section))?.view as? ListHeaderView {
+                    header = old
+                    header.apply(section)
+                } else {
+                    header = ListHeaderView(section)
+                    // Spec 10 §6, "A list header" — its menu.
+                    header.makeMenu = { [weak header] in header.flatMap(headerMenu) }
+                    addSubview(header)
+                }
                 // A list from the Library lands above the header it is let go on.
                 if let item = section.itemUuid, !section.isRemoved {
                     header.planDrop = { headerDrop($0, item) }
                     header.performDrop = performDrop
+                } else {
+                    header.planDrop = nil
+                    header.performDrop = nil
                 }
-                addSubview(header)
-                headers.append((header, section))
+                newHeaders.append((header, section))
                 for cell in section.cells {
+                    if let view = oldCells.removeValue(forKey: Self.key(section) + "/" + cell.uuid) {
+                        view.apply(cell, in: section)
+                        newCells.append(view)
+                        continue
+                    }
                     let view = CueCellView(cell: cell, section: section, model: model, machineRoot: machineRoot)
                     view.onMenu = onMenu
                     view.onDoubleClick = onDoubleClick
                     view.planDrop = cueDrop
                     view.performDrop = landOnCue
                     addSubview(view)
-                    cells.append(view)
+                    newCells.append(view)
                 }
             }
         }
+        for (_, header) in oldHeaders { header.view.removeFromSuperview() }
+        for (_, cell) in oldCells { cell.removeFromSuperview() }
+        headers = newHeaders
+        cells = newCells
+        // Spec 10 §15 — the grid is a collection read in its order: the views stand in the grid's order whatever was
+        // kept or made, each header before its cells, then anything else the grid holds (the focus ring).
+        var ordered: [NSView] = []
+        var next = 0
+        for header in newHeaders {
+            ordered.append(header.view)
+            for _ in header.section.cells where header.section.kind == .list && next < newCells.count {
+                ordered.append(newCells[next])
+                next += 1
+            }
+        }
+        let placedNow = Set(ordered.map(ObjectIdentifier.init))
+        ordered += subviews.filter { !placedNow.contains(ObjectIdentifier($0)) }
+        if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
         arrange(width: superview?.bounds.width ?? bounds.width)
     }
+
+    /// Where a section belongs, which its views are kept by: the playlist item, or the library's list, or a header's words.
+    private static func key(_ section: GridSection) -> String {
+        (section.kind == .header ? "h:" : "l:") + (section.itemUuid ?? section.listUuid ?? section.title)
+    }
+
+    /// Spec 10 §6 — what makes every cell again: the channels the chips name, and where the pictures are read from.
+    private var channelLabels: [String] = []
+    private var machineRoot: URL?
+    private var isSpeaking = false
 
     /// Lays everything out for a width and takes the height that needs.
     func arrange(width: CGFloat) {

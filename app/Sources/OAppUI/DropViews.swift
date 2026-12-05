@@ -40,8 +40,13 @@ final class DropNoteView: Surface {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    /// What it shows now, so showing the same again touches nothing (Spec 10 §18 as corrected 2026-12-05, Area 20).
+    private var shown: (text: String?, row: Int?, name: String, live: Bool)?
+
     /// Shows words, or nothing. `row` offers Cancel for that import; `live` draws it in the live red (Spec 10 §7).
     func show(_ text: String?, row: Int? = nil, name: String = "", live: Bool = false) {
+        if let shown, shown.text == text, shown.row == row, shown.name == name, shown.live == live { return }
+        shown = (text, row, name, live)
         let changed = text != label.stringValue || isHidden != (text == nil)
         self.row = row
         label.stringValue = text ?? ""
