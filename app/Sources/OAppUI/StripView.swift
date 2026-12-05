@@ -59,25 +59,16 @@ final class StripCellView: Surface {
         super.init(frame: .zero)
         radius = 9
         fill = Palette.raised
-        // Blue for selection (Spec 10 §4); the badge says it too, so color is never the only signal.
-        if cell.isSelected {
-            outline = Palette.selection
-            outlineWidth = 1.5
-        }
-        let away = model.store.cannotSend
-        badge.title = "\(cell.number)"
+        outlineWidth = 1.5
+        let number = cell.number
+        badge.title = "\(number)"
         badge.isOnRaised = true
-        badge.isOn = cell.isSelected
         badge.fontSize = 12
-        badge.setAccessibilityLabel(Strings.text(.stripSelect, cell.number))
-        badge.setAccessibilityValue(cell.isSelected ? "1" : "0")
+        badge.setAccessibilityLabel(Strings.text(.stripSelect, number))
         // "the number badge toggles a channel in or out".
-        badge.onPress = { [weak model] in model?.toggleSelection(cell.number) }
-        label.stringValue = cell.label
-        kind.stringValue = ShowWording.kind(cell.kind)
+        badge.onPress = { [weak model] in model?.toggleSelection(number) }
         kind.textColor = Palette.faintText
         detail.textColor = Palette.dimText
-        detail.stringValue = cell.contentLabel
         remaining.textColor = Palette.dimText
         remaining.alignment = .right
         text.maximumNumberOfLines = 4
@@ -86,38 +77,97 @@ final class StripCellView: Surface {
         text.cell?.truncatesLastVisibleLine = true
         text.alignment = .center
         text.setAccessibilityElement(false)
+        picture.setAccessibilityElement(false)
+        // Spec 10 §15 — "The strip's meters and transition bars are left out of the spoken order."
+        meter.setAccessibilityElement(false)
+        transition.isHidden = true
+        transition.setAccessibilityElement(false)
+        for view in [picture, text, badge, label, kind, detail, remaining, meter, transition] as [NSView] { addSubview(view) }
+        dropNote.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
+        addSubview(dropNote)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        show(cell)
+        tick()
+    }
+
+    /// What the cell's tags, buttons and dots were made for: each set is made again only when it changes, and
+    /// otherwise brought up to date where it stands (Area 20: the strip in place).
+    private var tagsMade: [(text: String, style: TagView.Style)] = []
+    private var buttonsMade: [StripCell.Button] = []
+    private var dotsMade: [Int] = []
+
+    /// Shows `cell` in the cell's views, making again only the tags, buttons or dots whose set changed.
+    private func show(_ cell: StripCell) {
+        let number = cell.number
+        let away = model.store.cannotSend
+        // Blue for selection (Spec 10 §4); the badge says it too, so color is never the only signal.
+        outline = cell.isSelected ? Palette.selection : nil
+        badge.isOn = cell.isSelected
+        badge.setAccessibilityValue(cell.isSelected ? "1" : "0")
+        label.stringValue = cell.label
+        kind.stringValue = ShowWording.kind(cell.kind)
         switch cell.picture {
         case .text(let body): text.stringValue = body
         case .audio: text.stringValue = "♪"
         case .live, .none: text.stringValue = ""
         }
-        picture.setAccessibilityElement(false)
-        if cell.isLocked { tags.append(TagView(Strings.text(.tagLocked), style: model.isBlocked(cell.number) ? .red : .quiet)) }
-        if let grade = cell.grade { tags.append(TagView(grade, style: .quiet)) }
-        if cell.isMissing { tags.append(TagView(Strings.text(.tagMissing), style: .dashedRed)) }
+        var wanted: [(text: String, style: TagView.Style)] = []
+        if cell.isLocked { wanted.append((Strings.text(.tagLocked), model.isBlocked(number) ? .red : .quiet)) }
+        if let grade = cell.grade { wanted.append((grade, .quiet)) }
+        if cell.isMissing { wanted.append((Strings.text(.tagMissing), .dashedRed)) }
         // Spec 10 §7 as corrected 2026-11-30 — "a red "No sound" while its clip plays on silent".
-        if cell.soundFailed { tags.append(TagView(Strings.text(.tagNoSound), style: .red)) }
-        if model.showsReset { tags.append(TagView(Strings.text(.stripReset), style: .amber)) }
-        for button in cell.buttons {
-            let made: FlatButton
-            switch button {
-            case .play: made = FlatButton(Strings.text(.transportPlay)) { [weak model] in model?.send(Actions.transport(.play, channels: [cell.number])) }
-            case .pause: made = FlatButton(Strings.text(.transportPause)) { [weak model] in model?.send(Actions.transport(.pause, channels: [cell.number])) }
-            case .stop: made = FlatButton(Strings.text(.transportStop)) { [weak model] in model?.send(Actions.transport(.stop, channels: [cell.number])) }
-            case .clear: made = FlatButton(Strings.text(.transportClear)) { [weak model] in model?.send(Actions.clear(channel: cell.number)) }
+        if cell.soundFailed { wanted.append((Strings.text(.tagNoSound), .red)) }
+        if model.showsReset { wanted.append((Strings.text(.stripReset), .amber)) }
+        if wanted.map(\.text) != tagsMade.map(\.text) || wanted.map(\.style) != tagsMade.map(\.style) {
+            tagsMade = wanted
+            tags.forEach { $0.removeFromSuperview() }
+            tags = wanted.map { TagView($0.text, style: $0.style) }
+            tags.forEach { addSubview($0, positioned: .below, relativeTo: dropNote) }
+        }
+        if cell.buttons != buttonsMade {
+            buttonsMade = cell.buttons
+            buttons.forEach { $0.removeFromSuperview() }
+            buttons = cell.buttons.map { button in
+                let made: FlatButton
+                switch button {
+                case .play: made = FlatButton(Strings.text(.transportPlay)) { [weak model] in model?.send(Actions.transport(.play, channels: [number])) }
+                case .pause: made = FlatButton(Strings.text(.transportPause)) { [weak model] in model?.send(Actions.transport(.pause, channels: [number])) }
+                case .stop: made = FlatButton(Strings.text(.transportStop)) { [weak model] in model?.send(Actions.transport(.stop, channels: [number])) }
+                case .clear: made = FlatButton(Strings.text(.transportClear)) { [weak model] in model?.send(Actions.clear(channel: number)) }
+                }
+                made.fontSize = 10.5
+                made.isOnRaised = true
+                return made
             }
-            made.fontSize = 10.5
-            made.isOnRaised = true
-            made.isEnabled = away == nil
-            made.reason = ShowWording.unavailable(away)
-            buttons.append(made)
+            buttons.forEach { addSubview($0, positioned: .below, relativeTo: dropNote) }
+        }
+        for button in buttons {
+            button.isEnabled = away == nil
+            button.reason = ShowWording.unavailable(away)
         }
         // "Stack dots: one per stack, in stack order ... a hit area of at least 16 points".
-        for dot in cell.dots {
-            let button = FlatButton(style: .bare)
-            let mark = DotView()
+        if cell.dots.map(\.stack) != dotsMade {
+            dotsMade = cell.dots.map(\.stack)
+            dots.forEach { $0.removeFromSuperview() }
+            dots = []
+            dotMarks = []
+            for dot in cell.dots {
+                let button = FlatButton(style: .bare)
+                let mark = DotView()
+                let stack = dot.stack
+                button.onPress = { [weak model] in model?.send(Actions.stackMute(stack: stack, channel: number)) }
+                button.addSubview(mark)
+                addSubview(button, positioned: .below, relativeTo: dropNote)
+                dots.append(button)
+                dotMarks.append(mark)
+            }
+        }
+        for (dot, (button, mark)) in zip(cell.dots, zip(dots, dotMarks)) {
             switch dot.state {
-            case .showing: mark.color = Palette.outputting
+            case .showing:
+                mark.color = Palette.outputting
+                mark.isHollow = false
             case .muted:
                 mark.color = Palette.browsing
                 mark.isHollow = true
@@ -130,25 +180,15 @@ final class StripCellView: Surface {
             // "hollow gray and inert where the stack doesn't hold the channel".
             button.isEnabled = dot.state != .absent && away == nil
             button.reason = dot.state == .absent ? ShowWording.dot(dot) : ShowWording.unavailable(away)
-            button.onPress = { [weak model] in model?.send(Actions.stackMute(stack: dot.stack, channel: cell.number)) }
-            button.addSubview(mark)
-            dots.append(button)
-            dotMarks.append(mark)
         }
         meter.isHidden = !cell.hasMeter
-        // Spec 10 §15 — "The strip's meters and transition bars are left out of the spoken order."
-        meter.setAccessibilityElement(false)
-        transition.isHidden = true
-        transition.setAccessibilityElement(false)
-        for view in [picture, text, badge, label, kind, detail, remaining, meter, transition] as [NSView] + tags + buttons + dots { addSubview(view) }
-        dropNote.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
-        addSubview(dropNote)
-        tick()
+        // The parts in one order, whichever were made again: VoiceOver's order within the cell.
+        let ordered: [NSView] = [picture, text, badge, label, kind, detail, remaining, meter, transition] + tags + buttons + dots + [dropNote]
+        if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
         // Spec 10 §15 — "Every control has a label and its state ("Channel 2 Foreground, text, "Great is Thy
         // faithfulness", locked, in stacks 1 and 2")."
-        setAccessibilityElement(true)
-        setAccessibilityRole(.group)
         setAccessibilityLabel(spoken)
+        needsLayout = true
     }
 
     /// The channel in words: its number and label, the kind of what it holds, that in quotation marks, its lock and the stacks that show it.
@@ -220,6 +260,19 @@ final class StripCellView: Surface {
         } else if !transition.isHidden {
             transition.isHidden = true
         }
+    }
+
+    /// Takes the channel's cell as it stands now, in place (Area 20, Adam's order of 2026-12-05): built the same, only
+    /// its remaining time and provenance; else its words, tags, buttons and dots too, each set made again only when
+    /// it changed.
+    func apply(_ cell: StripCell, showsOriginUntil: TimeInterval) {
+        let now = Built(cell, model: model)
+        guard now != built else { return keep(cell, showsOriginUntil: showsOriginUntil) }
+        built = now
+        self.cell = cell
+        self.showsOriginUntil = showsOriginUntil
+        show(cell)
+        tick()
     }
 
     /// Takes a cell built the same (`Built`): only its remaining time, and how long it shows its provenance, can differ.
@@ -552,17 +605,14 @@ final class StripView: Surface {
             view.lastItem?.tag = stack.number
         }
         view.selectItem(withTag: model.settings.stripStack ?? 0)
-        // In place (Area 20, Adam's order of 2026-12-05): a channel's cell keeps its views while it is built the same,
-        // and shows its new remaining time; a cell that changed otherwise is made again.
+        // In place (Area 20, Adam's order of 2026-12-05): a channel's cell keeps its view and takes what it shows now,
+        // its parts brought up to date where they stand.
         var kept = Dictionary(cells.map { ($0.cell.number, $0) }, uniquingKeysWith: { first, _ in first })
         cells = model.stripCells.map { cell in
             let origin = originUntil[cell.number] ?? 0
             if let view = kept.removeValue(forKey: cell.number) {
-                if view.built == StripCellView.Built(cell, model: model) {
-                    view.keep(cell, showsOriginUntil: origin)
-                    return view
-                }
-                view.removeFromSuperview()
+                view.apply(cell, showsOriginUntil: origin)
+                return view
             }
             let view = StripCellView(cell, model: model, showsOriginUntil: origin)
             // "A click on the thumbnail also shows, for five seconds under the label, what put the content there".

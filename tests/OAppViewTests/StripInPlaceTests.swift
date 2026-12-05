@@ -52,19 +52,23 @@ final class StripInPlaceTests: XCTestCase {
         XCTAssertNotEqual(shown.remaining.stringValue, wasRemaining, "and shows its new remaining time")
     }
 
-    func test_aCellThatChangesOtherwiseIsMadeAgainAlone() throws {
+    func test_aCellThatChangesShowsItInItsOwnViews() throws {
         let rig = try Rig()
         let before = rig.view.strip.cells
+        let two = try XCTUnwrap(before.first { $0.cell.number == 2 })
+        let label = two.label
+        XCTAssertFalse(two.buttons.isEmpty, "channel 2 holds content: it has its buttons")
         rig.store.apply(event: "channels", try event("channels.empty"), now: rig.clock.now)
         let after = rig.view.strip.cells
-        XCTAssertEqual(after.count, before.count)
-        XCTAssertEqual(zip(before, after).filter { $0 !== $1 }.map(\.1.cell.number), [2], "channel 2's cell alone")
-        // Selecting a channel changes its cell, and the one selected before.
+        XCTAssertEqual(after.map(ObjectIdentifier.init), before.map(ObjectIdentifier.init), "every cell is the same view")
+        XCTAssertTrue(two.label === label, "its label the same field")
+        XCTAssertEqual(two.cell.kind, .empty)
+        XCTAssertTrue(two.buttons.isEmpty, "an empty channel shows no buttons")
+        // Selecting a channel outlines its cell, in place.
         rig.model.selectOnly(3)
-        let selected = rig.view.strip.cells
-        let flipped = zip(after, selected).filter { $0.cell.isSelected != $1.cell.isSelected }.map(\.1.cell.number)
-        XCTAssertTrue(flipped.contains(3))
-        XCTAssertEqual(zip(after, selected).filter { $0 !== $1 }.map(\.1.cell.number), flipped, "the cells whose selection flipped, alone")
+        XCTAssertEqual(rig.view.strip.cells.map(ObjectIdentifier.init), before.map(ObjectIdentifier.init))
+        XCTAssertEqual(rig.view.strip.cells.filter(\.cell.isSelected).map(\.cell.number), [3])
+        XCTAssertEqual(rig.view.strip.cells.filter { $0.badge.isOn }.map(\.cell.number), [3])
     }
 
     /// Area 20 — "meters redraw only on level change": read at the display's pace, a meter is drawn again only when its
@@ -108,5 +112,8 @@ final class StripInPlaceTests: XCTestCase {
         fresh.refresh()
         fresh.layoutSubtreeIfNeeded()
         XCTAssertEqual(rig.view.strip.cells.map(described), fresh.cells.map(described))
+        // Each cell's parts in the same order, VoiceOver's, however they were brought up to date.
+        func order(_ cell: StripCellView) -> [String] { cell.subviews.map { String(describing: type(of: $0)) } }
+        XCTAssertEqual(rig.view.strip.cells.map(order), fresh.cells.map(order))
     }
 }
