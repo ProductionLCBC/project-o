@@ -236,8 +236,7 @@ final class TopBarView: Surface {
             }
             button.isHidden = inactive
         }
-        if let outputsNote = OutputsNote.make(outputs: model.store.catalog?.outputs ?? [], screensAreMirrored: Self.screensAreMirrored),
-           model.store.catalog != nil, !editing {
+        if let outputsNote = outputsNote, model.store.catalog != nil, !editing {
             note.stringValue = ShowWording.note(outputsNote)
             note.isHidden = inactive
         } else {
@@ -322,6 +321,14 @@ final class TopBarView: Surface {
         if !badges.isEmpty, !model.outputDots.isEmpty { menu.addItem(.separator()) }
         for badge in badges { menu.addItem(line(StateWording.badge(badge))) }
         return menu
+    }
+
+    /// Spec 10 §8 — the note beside the outputs' dots. The screens are asked whether they mirror only when there are no
+    /// outputs, the one case the note speaks of (Area 20: the bar is drawn at every tick, and asking takes a while).
+    private var outputsNote: OutputsNote? {
+        let outputs = model.store.catalog?.outputs ?? []
+        guard outputs.isEmpty else { return nil }
+        return OutputsNote.make(outputs: outputs, screensAreMirrored: Self.screensAreMirrored)
     }
 
     /// Spec 10 §13 — a Mac "whose screens are mirrored, which macOS reports as one screen".
@@ -539,7 +546,7 @@ final class TopBarView: Surface {
 extension TopBarView {
     /// Spec 10 §8 — "No outputs ... opens Settings ▸ Outputs"; the mirrored screens' note is only said.
     @objc func noteClicked() {
-        guard OutputsNote.make(outputs: model.store.catalog?.outputs ?? [], screensAreMirrored: Self.screensAreMirrored) == .noOutputs else { return }
+        guard outputsNote == .noOutputs else { return }
         SettingsEntry.open?(.outputs)
     }
 }

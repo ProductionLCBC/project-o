@@ -91,8 +91,47 @@ enum ChipDrawing {
     static let size = NSSize(width: 20, height: 16)
     private static let font = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold)
 
-    /// Draws one chip in `bounds`, in the cell's flipped coordinates.
+    /// What a chip looks like: drawn once into a picture for each (Area 20, Adam's order of 2026-12-05: "chips' drawing
+    /// cached"), since laying out its number as text was most of what a cell's drawing cost.
+    private struct Kind: Hashable {
+        var channel: Int
+        var state: ChipState
+        var dotted: Bool
+        var contrast: Bool
+        var scale: CGFloat
+    }
+
+    private static var pictures: [Kind: NSImage] = [:]
+
+    /// Draws one chip in `bounds`, in the cell's flipped coordinates, from its picture.
     static func draw(_ chip: CueChip, in bounds: NSRect) {
+        let scale = max(1, abs(NSGraphicsContext.current?.cgContext.userSpaceToDeviceSpaceTransform.a ?? 2))
+        let kind = Kind(channel: chip.channel, state: chip.state, dotted: !chip.attributes.isEmpty, contrast: Look.increasesContrast, scale: scale)
+        guard let picture = pictures[kind] ?? render(chip, scale: scale) else { return drawShapes(chip, in: bounds) }
+        pictures[kind] = picture
+        picture.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    }
+
+    /// The chip drawn into a picture at the screen's scale, in the same flipped coordinates as a cell's.
+    private static func render(_ chip: CueChip, scale: CGFloat) -> NSImage? {
+        let width = Int((size.width * scale).rounded(.up))
+        let height = Int((size.height * scale).rounded(.up))
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: 0, y: size.height)
+        context.scaleBy(x: 1, y: -1)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        drawShapes(chip, in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let image = context.makeImage() else { return nil }
+        return NSImage(cgImage: image, size: size)
+    }
+
+    /// Draws one chip's shapes and number in `bounds`, in flipped coordinates.
+    static func drawShapes(_ chip: CueChip, in bounds: NSRect) {
         let rect = bounds.insetBy(dx: 1, dy: 1)
         let path = NSBezierPath(roundedRect: rect, xRadius: 3.5, yRadius: 3.5)
         var text = Palette.dimText
@@ -224,9 +263,21 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         var note = ""
         var text = ""
         var tags: [(text: String, style: TagView.Style, width: CGFloat)] = []
-        var chips: [(chip: CueChip, words: String)] = []
-        var more: (text: String, help: String, width: CGFloat)?
+        /// The chips drawn; what each says is worked out when a tooltip or VoiceOver asks (`chipWords`), not as the
+        /// cell is shown (Area 20: most chips are never asked about).
+        var chips: [CueChip] = []
+        var more: (text: String, width: CGFloat)?
         var help: String?
+    }
+
+    /// Spec 10 §6 — what a chip says to its tooltip and VoiceOver.
+    private func chipWords(_ chip: CueChip) -> String {
+        ShowWording.chip(chip, label: model.channelLabel(chip.channel))
+    }
+
+    /// The chips past the eighth, in words, for the "+N more" mark's tooltip.
+    private var moreHelp: String {
+        ListFormatter.localizedString(byJoining: cell.chips.dropFirst(8).map(chipWords))
     }
 
     /// Where each part is drawn, worked out when the cell is laid out.
@@ -328,11 +379,10 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         words.more = nil
         if settings.showsChips {
             let shown = cell.shownChips
-            words.chips = shown.chips.map { ($0, ShowWording.chip($0, label: model.channelLabel($0.channel))) }
+            words.chips = shown.chips
             if shown.more > 0 {
                 let more = Strings.text(.gridMore, shown.more)
-                let help = ListFormatter.localizedString(byJoining: cell.chips.dropFirst(8).map { ShowWording.chip($0, label: model.channelLabel($0.channel)) })
-                words.more = (more, help, Self.measure(more, font: Self.moreFont))
+                words.more = (more, Self.measure(more, font: Self.moreFont))
             }
         }
         if settings.showsThumbnails, old?.thumbnail != cell.thumbnail || old == nil { showPicture(cell.thumbnail) }
@@ -499,7 +549,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
             }
         }
         for (index, tag) in words.tags.enumerated() where index < places.tags.count { TagDrawing.draw(tag.text, style: tag.style, in: places.tags[index]) }
-        for (index, chip) in words.chips.enumerated() where index < places.chips.count { ChipDrawing.draw(chip.chip, in: places.chips[index]) }
+        for (index, chip) in words.chips.enumerated() where index < places.chips.count { ChipDrawing.draw(chip, in: places.chips[index]) }
         if let more = words.more, let rect = places.more { Self.drawLine(more.text, in: rect, font: Self.moreFont, color: Palette.dimText) }
         Self.drawLine(words.label, in: places.label, font: Self.labelFont, color: Palette.text)
         if settings.showsTriggers {
@@ -558,8 +608,8 @@ final class CueCellView: Surface, NSViewToolTipOwner {
 
     /// The help the pointer finds at a point of the cell: a chip's words over a chip, else the cell's.
     func help(at point: NSPoint) -> String? {
-        for (index, rect) in places.chips.enumerated() where rect.contains(point) && index < words.chips.count { return words.chips[index].words }
-        if let more = words.more, let rect = places.more, rect.contains(point) { return more.help }
+        for (index, rect) in places.chips.enumerated() where rect.contains(point) && index < words.chips.count { return chipWords(words.chips[index]) }
+        if words.more != nil, let rect = places.more, rect.contains(point) { return moreHelp }
         return words.help
     }
 
@@ -573,7 +623,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         for (index, chip) in words.chips.enumerated() where index < places.chips.count {
             let element = NSAccessibilityElement()
             element.setAccessibilityRole(.image)
-            element.setAccessibilityLabel(chip.words)
+            element.setAccessibilityLabel(chipWords(chip))
             element.setAccessibilityParent(self)
             element.setAccessibilityFrameInParentSpace(places.chips[index])
             children.append(element)
@@ -601,7 +651,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
 
     /// Where each chip is on the cell, and what it says (Spec 10 §6, "The chips").
     var chipPlaces: [(rect: NSRect, words: String)] {
-        zip(places.chips, words.chips).map { ($0, $1.words) }
+        zip(places.chips, words.chips).map { ($0, chipWords($1)) }
     }
 
     // "Clicking a cue fires it, on the press".

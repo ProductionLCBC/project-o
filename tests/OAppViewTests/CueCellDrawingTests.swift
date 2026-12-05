@@ -79,6 +79,55 @@ final class CueCellDrawingTests: XCTestCase {
         try XCTUnwrap(close.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: folder).appendingPathComponent("cells.png"))
     }
 
+    /// Area 20 — "chips' drawing cached": a chip drawn from its picture looks as the chip drawn afresh, in every state,
+    /// with and without its dot, at both of the Mac's scales. `O_RENDER_DIR` writes `chips.png`, the fresh row over
+    /// the cached one.
+    func test_aChipFromItsPictureLooksAsTheChipDrawnAfresh() throws {
+        final class Canvas: NSView {
+            var paint: (() -> Void)?
+            override var isFlipped: Bool { true }
+            override func draw(_ dirtyRect: NSRect) { paint?() }
+        }
+        let gain = CueChip.AttributeWrite(attribute: .gain, value: .gain(-6), isRedundant: false)
+        let chips = [ChipState.new, .held, .redundant, .clear].flatMap { state in
+            [CueChip(channel: 2, state: state), CueChip(channel: 12, state: state, attributes: [gain])]
+        }
+        let size = ChipDrawing.size
+        func places() -> [NSRect] { chips.indices.map { NSRect(x: CGFloat($0) * (size.width + 4) + 4, y: 4, width: size.width, height: size.height) } }
+        func picture(_ draw: @escaping (CueChip, NSRect) -> Void, scale: CGFloat) throws -> NSBitmapImageRep {
+            let canvas = Canvas(frame: NSRect(x: 0, y: 0, width: CGFloat(chips.count) * (size.width + 4) + 4, height: size.height + 8))
+            canvas.paint = { for (chip, rect) in zip(chips, places()) { draw(chip, rect) } }
+            let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(canvas.bounds.width * scale), pixelsHigh: Int(canvas.bounds.height * scale),
+                                                     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                                     bytesPerRow: 0, bitsPerPixel: 0))
+            rep.size = canvas.bounds.size
+            canvas.cacheDisplay(in: canvas.bounds, to: rep)
+            return rep
+        }
+        for scale in [1, 2] as [CGFloat] {
+            let fresh = try picture({ ChipDrawing.drawShapes($0, in: $1) }, scale: scale)
+            let cached = try picture({ ChipDrawing.draw($0, in: $1) }, scale: scale)
+            var far = 0
+            var largest = 0
+            for x in 0..<fresh.pixelsWide {
+                for y in 0..<fresh.pixelsHigh {
+                    guard let a = fresh.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), let b = cached.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                    let difference = Int(255 * max(abs(a.redComponent - b.redComponent), abs(a.greenComponent - b.greenComponent),
+                                                   abs(a.blueComponent - b.blueComponent), abs(a.alphaComponent - b.alphaComponent)))
+                    largest = max(largest, difference)
+                    if difference > 24 { far += 1 }
+                }
+            }
+            let pixels = fresh.pixelsWide * fresh.pixelsHigh
+            XCTAssertLessThan(Double(far) / Double(pixels), 0.01, "at \(scale)×: \(far) of \(pixels) pixels differ by more than 24 (largest \(largest))")
+            if scale == 2, let folder = ProcessInfo.processInfo.environment["O_RENDER_DIR"] {
+                for (name, rep) in [("chips-fresh.png", fresh), ("chips-cached.png", cached)] {
+                    try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+                }
+            }
+        }
+    }
+
     func test_editingInPlaceStillLiesOverThePicture() throws {
         let rig = try Rig()
         rig.view.layoutSubtreeIfNeeded()
