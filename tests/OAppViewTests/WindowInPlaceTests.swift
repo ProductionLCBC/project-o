@@ -100,6 +100,48 @@ final class WindowInPlaceTests: XCTestCase {
         }
     }
 
+    /// Spec 10 §18, Area 22 — "The right column's divider: a step lays out only the center and the right column, places
+    /// no cue cell again while the grid keeps its column count, and redraws neither the whole window nor edit mode's
+    /// regions". Area 20's review found a step at 16.6 ms against its 16 ms target, much of it these.
+    func test_aStepOfTheRightColumnsDividerLaysOutOnlyWhatItMoves() throws {
+        let bench = try Bench(counts: LongSunday.small)
+        defer { bench.stop() }
+        try bench.goLive()
+        bench.settle()
+        let view = bench.view
+        view.layoutSubtreeIfNeeded()
+        bench.display()
+        let modes = view.placements
+        let document = view.grid.document
+        let cells = document.placements
+        let columns = GridDocument.columns(width: document.frame.width)
+        let divider = view.rightDivider
+        divider.onBegin?()
+        for step in 1...3 {
+            divider.onDrag?(CGFloat(-step))
+            view.layoutSubtreeIfNeeded()
+            let marked = bench.marked()
+            XCTAssertEqual(view.placements, modes, "step \(step): no region shown or hidden again")
+            if GridDocument.columns(width: document.frame.width) == columns {
+                XCTAssertEqual(document.placements, cells, "step \(step): no cue cell placed again while the columns stay")
+            }
+            XCTAssertFalse(marked.contains("ShowWindowView"), "step \(step): the whole window isn't drawn again: \(marked)")
+            for region in ["WorkspaceView", "BrowserView", "InspectorView", "PreviewPanelView", "ProgramPanelView"] {
+                XCTAssertFalse(marked.contains(region), "step \(step): edit mode's \(region) is left alone")
+            }
+            bench.display()
+        }
+        divider.onEnd?()
+        // A width that changes the column count does place the cells again.
+        bench.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.max }
+        view.layoutSubtreeIfNeeded()
+        bench.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.min }
+        view.layoutSubtreeIfNeeded()
+        if GridDocument.columns(width: document.frame.width) != columns {
+            XCTAssertGreaterThan(document.placements, cells, "a new column count places them")
+        }
+    }
+
     /// The panel's fold set to what it is already doesn't draw the tab again; the window draws it once per change.
     func test_theTabIsDrawnOncePerChange() throws {
         // Tall enough that the tabbed panel is open (Spec 10 §7: under a thousand points it is its bar).

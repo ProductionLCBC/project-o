@@ -146,6 +146,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         model.onRevealCue = { [weak self] item, list, cue in self?.grid.scrollTo(cue: cue, item: item, list: list) }
         model.editing.onLocked = { [weak self] in self?.offerUnsentText() }
         commandBar.isHidden = !keys.showsCommandBar
+        // Each mode's regions shown or hidden from the start, so a change that leaves the mode alone places nothing.
+        placeModes()
         // The window opens the fields in place and the panels the regions' edits ask for (Spec 10 §10).
         left.host = self
         grid.host = self
@@ -654,8 +656,25 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         }
     }
 
+    /// What `placeModes` decided from, last time: a change that leaves it the same shows and hides nothing (Area 22: a
+    /// divider's step showed and hid every region again).
+    private struct Placed: Equatable {
+        var mode: WindowMode
+        var page: EditPage
+        var commandBar: Bool
+        var browserTab: BrowserTab
+    }
+
+    private var placed: Placed?
+    /// How many times the regions were placed: what the test that a divider's step places none reads.
+    private(set) var placements = 0
+
     /// Shows or hides each mode's regions, and tells the left column which tab of the Browser it is.
     private func placeModes() {
+        let now = Placed(mode: model.mode, page: model.editing.page, commandBar: keys.showsCommandBar, browserTab: model.settings.browserTab)
+        guard now != placed else { return }
+        placed = now
+        placements += 1
         let editing = model.mode == .edit
         for view in [grid, pool, preview, nextRow, tabs, strip, leftDivider, rightDivider, poolDivider, tabsDivider] as [NSView] { view.isHidden = editing }
         commandBar.isHidden = editing || !keys.showsCommandBar
@@ -773,7 +792,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
                 left.needsLayout = true
                 left.needsDisplay = true
             }
-            needsDisplay = true
+            // The ground is one fill under the panels: moving them asks nothing of it (Area 22: each step of a divider
+            // marked the whole window).
         }
         needsLayout = true
     }

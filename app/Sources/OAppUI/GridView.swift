@@ -972,7 +972,7 @@ final class GridDocument: Surface {
         let placedNow = Set(ordered.map(ObjectIdentifier.init))
         ordered += subviews.filter { !placedNow.contains(ObjectIdentifier($0)) }
         if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
-        arrange(width: superview?.bounds.width ?? bounds.width)
+        arrange(width: superview?.bounds.width ?? bounds.width, contentChanged: true)
     }
 
     /// Where a section belongs, which its views are kept by: the playlist item, or the library's list, or a header's words.
@@ -985,11 +985,32 @@ final class GridDocument: Surface {
     private var machineRoot: URL?
     private var isSpeaking = false
 
-    /// Lays everything out for a width and takes the height that needs.
-    func arrange(width: CGFloat) {
+    /// How many cells a row holds at `width`.
+    static func columns(width: CGFloat) -> Int {
+        max(1, Int((width - 2 * 20 + 12) / (CueCellView.width + 12)))
+    }
+
+    /// The column count and the cells' height the cells were last placed for: a width that keeps both moves no cell.
+    private var placedFor: (columns: Int, cellHeight: CGFloat)?
+    /// How many times the cells were placed: what the test that a divider's step places none reads (Area 22).
+    private(set) var placements = 0
+
+    /// Lays everything out for a width and takes the height that needs. A change of width alone that keeps the column
+    /// count only widens the list headers: no cue cell is placed again (Area 22, "the right column's divider": "a step
+    /// ... places no cue cell again while the grid keeps its column count").
+    func arrange(width: CGFloat, contentChanged: Bool = false) {
         let margin: CGFloat = 20
         let gap: CGFloat = 12
         let cellHeight = CueCellView.height(settings: settings)
+        let columns = Self.columns(width: width)
+        if !contentChanged, let placedFor, placedFor.columns == columns, placedFor.cellHeight == cellHeight {
+            for (view, _) in headers where view.frame.width != width - margin * 2 { view.frame.size.width = width - margin * 2 }
+            let size = NSSize(width: width, height: max(contentBottom + 18 + 8, superview?.bounds.height ?? 0))
+            if frame.size != size { frame.size = size }
+            return
+        }
+        placedFor = (columns, cellHeight)
+        placements += 1
         var y: CGFloat = 12
         var index = 0
         for (view, section) in headers {
