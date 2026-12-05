@@ -349,21 +349,24 @@ final class ShowWindowTests: XCTestCase {
             return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
                                                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         }
-        func report() throws {
+        func report(state: String = "playing") throws {
             // Channel 1's `channels` event again, as the engine sends it once a second while its media plays.
-            let channel = try XCTUnwrap(try Rig.load("state").items("events")?.compactMap(\.objectValue)
+            var channel = try XCTUnwrap(try Rig.load("state").items("events")?.compactMap(\.objectValue)
                 .first { $0.text("topic") == "channels" && $0["channel"] == .number(1) })
+            channel["state"] = .string(state)
             rig.store.apply(event: "channels", channel, now: rig.model.now)
         }
 
         let pause = try XCTUnwrap(rig.view.strip.cells[0].buttons.first { $0.title == "Pause" })
         pause.mouseDown(with: try mouse(.leftMouseDown, on: pause))
-        try report()
+        // A report that changes the cell (Area 20: a cell otherwise the same keeps its buttons).
+        try report(state: "paused")
         XCTAssertTrue(pause.window === window, "the held button is still there after the report")
         pause.mouseUp(with: try mouse(.leftMouseUp, on: pause))
         XCTAssertEqual(rig.commands, [["channel 1 pause"]], "the press went through")
+        XCTAssertTrue(rig.view.strip.cells[0].buttons.contains { $0 === pause }, "the redraw waits for the next tick")
         rig.view.tick()
-        XCTAssertFalse(rig.view.strip.cells[0].buttons.contains { $0 === pause }, "the strip drew anew once it was let go")
+        XCTAssertTrue(rig.view.strip.cells[0].buttons.contains { $0.title == "Play" }, "the strip drew the report once the press was let go")
 
         rig.view.tabs.show(.clears)
         let clearAll = try XCTUnwrap(rig.view.tabs.controls.first)

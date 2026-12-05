@@ -9,8 +9,29 @@ import OCore
 final class StripCellView: Surface {
     static let height: CGFloat = 78
 
-    let cell: StripCell
+    private(set) var cell: StripCell
     private let model: ShowModel
+
+    /// What a cell's views are made from, apart from its remaining time, which `tick` shows: a cell whose `Built` is
+    /// the same keeps its views (Area 20, Adam's order of 2026-12-05: the strip in place).
+    struct Built: Equatable {
+        var cell: StripCell
+        var away: Unavailable?
+        var blocked: Bool
+        var reset: Bool
+
+        @MainActor
+        init(_ cell: StripCell, model: ShowModel) {
+            var still = cell
+            still.remaining = nil
+            self.cell = still
+            away = model.store.cannotSend
+            blocked = model.isBlocked(cell.number)
+            reset = model.showsReset
+        }
+    }
+
+    private(set) var built: Built
     let badge = FlatButton(style: .plain)
     private let picture = SurfaceView()
     private let text = Kit.content(Kit.label(size: 9.5, weight: .medium))
@@ -34,6 +55,7 @@ final class StripCellView: Surface {
         self.cell = cell
         self.model = model
         self.showsOriginUntil = showsOriginUntil
+        built = Built(cell, model: model)
         super.init(frame: .zero)
         radius = 9
         fill = Palette.raised
@@ -198,6 +220,16 @@ final class StripCellView: Surface {
         } else if !transition.isHidden {
             transition.isHidden = true
         }
+    }
+
+    /// Takes a cell built the same (`Built`): only its remaining time, and how long it shows its provenance, can differ.
+    func keep(_ cell: StripCell, showsOriginUntil: TimeInterval) {
+        let wasRemaining = remaining.stringValue
+        self.cell = cell
+        self.showsOriginUntil = showsOriginUntil
+        tick()
+        // The remaining time's width places the tags and the content's line beside it.
+        if remaining.stringValue.count != wasRemaining.count { needsLayout = true }
     }
 
     /// Shows what put the content there, as a click on the thumbnail does.
@@ -487,9 +519,19 @@ final class StripView: Surface {
             view.lastItem?.tag = stack.number
         }
         view.selectItem(withTag: model.settings.stripStack ?? 0)
-        for cell in cells { cell.removeFromSuperview() }
+        // In place (Area 20, Adam's order of 2026-12-05): a channel's cell keeps its views while it is built the same,
+        // and shows its new remaining time; a cell that changed otherwise is made again.
+        var kept = Dictionary(cells.map { ($0.cell.number, $0) }, uniquingKeysWith: { first, _ in first })
         cells = model.stripCells.map { cell in
-            let view = StripCellView(cell, model: model, showsOriginUntil: originUntil[cell.number] ?? 0)
+            let origin = originUntil[cell.number] ?? 0
+            if let view = kept.removeValue(forKey: cell.number) {
+                if view.built == StripCellView.Built(cell, model: model) {
+                    view.keep(cell, showsOriginUntil: origin)
+                    return view
+                }
+                view.removeFromSuperview()
+            }
+            let view = StripCellView(cell, model: model, showsOriginUntil: origin)
             // "A click on the thumbnail also shows, for five seconds under the label, what put the content there".
             view.onThumbnail = { [weak self] channel in
                 guard let self else { return }
@@ -497,7 +539,10 @@ final class StripView: Surface {
             }
             return view
         }
-        for cell in cells { document.addSubview(cell) }
+        kept.values.forEach { $0.removeFromSuperview() }
+        // The cells in the strip's order among the document's views, which is VoiceOver's and the keyboard's order too.
+        let ordered: [NSView] = cells + document.subviews.filter { !($0 is StripCellView) }
+        if !document.subviews.elementsEqual(ordered, by: ===) { document.subviews = ordered }
         refreshNotes()
         needsLayout = true
         draw()

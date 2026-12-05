@@ -1,0 +1,91 @@
+import AppKit
+import XCTest
+import OCore
+@testable import OApp
+@testable import OAppUI
+
+/// Spec 10 §7, the channel strip, and Area 20's stage 3 (Adam's order of
+/// 2026-12-05): the strip is kept in place. A channel's report that moves
+/// only its remaining time keeps its cell's views and shows the new time; a
+/// cell that changed otherwise is made again, alone; the strip updated in
+/// place equals the strip built fresh.
+@MainActor
+final class StripInPlaceTests: XCTestCase {
+    typealias Rig = DropsViewTests.Rig
+
+    override func setUp() async throws {
+        try await MainActor.run { try ViewStrings.install() }
+    }
+
+    private func event(_ name: String) throws -> [String: JSONValue] {
+        try XCTUnwrap(try ShowWindowTests.Rig.load("events")[name]?.objectValue)
+    }
+
+    /// A cell as the operator meets it: its words, tags, buttons, where it sits and what VoiceOver says.
+    private func described(_ cell: StripCellView) -> String {
+        "\(cell.cell.number)|\(cell.label.stringValue)|\(cell.kind.stringValue)|\(cell.detail.stringValue)|\(cell.remaining.stringValue)|"
+            + "\(cell.shownTags)|\(cell.buttons.map { "\($0.title) \($0.isEnabled)" })|\(cell.dots.map(\.isEnabled))|\(cell.frame)|"
+            + "\(cell.accessibilityLabel() ?? "")|\(cell.badge.isOn)"
+    }
+
+    func test_aReportThatMovesOnlyTheRemainingTimeKeepsTheCellsViews() throws {
+        let rig = try Rig()
+        var playing = try event("channels.media")
+        playing["state"] = .string("playing")
+        // A minute's clip that holds at its end, so its remaining time counts.
+        var content = try XCTUnwrap(playing["content"]?.objectValue)
+        content["loop"] = .bool(false)
+        content["endBehavior"] = .string("hold")
+        content["durationMs"] = .number(60_000)
+        playing["content"] = .object(content)
+        rig.store.apply(event: "channels", playing, now: rig.clock.now)
+        rig.view.layoutSubtreeIfNeeded()
+        let before = rig.view.strip.cells
+        let shown = try XCTUnwrap(before.first { $0.cell.number == 1 })
+        let wasRemaining = shown.remaining.stringValue
+        // The same content, a second on.
+        content["positionMs"] = .number(1000)
+        playing["content"] = .object(content)
+        rig.store.apply(event: "channels", playing, now: rig.clock.now)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rig.view.strip.cells.map(ObjectIdentifier.init), before.map(ObjectIdentifier.init), "every cell is the same view")
+        XCTAssertNotEqual(shown.remaining.stringValue, wasRemaining, "and shows its new remaining time")
+    }
+
+    func test_aCellThatChangesOtherwiseIsMadeAgainAlone() throws {
+        let rig = try Rig()
+        let before = rig.view.strip.cells
+        rig.store.apply(event: "channels", try event("channels.empty"), now: rig.clock.now)
+        let after = rig.view.strip.cells
+        XCTAssertEqual(after.count, before.count)
+        XCTAssertEqual(zip(before, after).filter { $0 !== $1 }.map(\.1.cell.number), [2], "channel 2's cell alone")
+        // Selecting a channel changes its cell, and the one selected before.
+        rig.model.selectOnly(3)
+        let selected = rig.view.strip.cells
+        let flipped = zip(after, selected).filter { $0.cell.isSelected != $1.cell.isSelected }.map(\.1.cell.number)
+        XCTAssertTrue(flipped.contains(3))
+        XCTAssertEqual(zip(after, selected).filter { $0 !== $1 }.map(\.1.cell.number), flipped, "the cells whose selection flipped, alone")
+    }
+
+    func test_theStripUpdatedInPlaceEqualsTheStripBuiltFresh() throws {
+        let rig = try Rig()
+        var playing = try event("channels.media")
+        playing["steppedOn"] = .bool(true)
+        rig.store.apply(event: "channels", playing, now: rig.clock.now)
+        rig.store.apply(event: "channels", try event("channels.empty"), now: rig.clock.now)
+        rig.store.apply(event: "channels", try event("channels.locked"), now: rig.clock.now)
+        rig.model.selectOnly(1)
+        rig.model.toggleSelection(3)
+        var content = try XCTUnwrap(playing["content"]?.objectValue)
+        content["positionMs"] = .number(1500)
+        playing["content"] = .object(content)
+        playing["steppedOn"] = nil
+        rig.store.apply(event: "channels", playing, now: rig.clock.now)
+        rig.view.layoutSubtreeIfNeeded()
+        let fresh = StripView(model: rig.model, mach: nil)
+        fresh.frame = rig.view.strip.frame
+        fresh.refresh()
+        fresh.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rig.view.strip.cells.map(described), fresh.cells.map(described))
+    }
+}

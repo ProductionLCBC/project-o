@@ -164,8 +164,14 @@ final class KeyboardPathTests: XCTestCase {
         XCTAssertEqual(rig.commands.last, ["channel 1 clear"])
         clear.keyDown(with: try press(.space, .option))
         XCTAssertEqual(rig.commands.count, 2)
-        // A channel changes: the strip draws its cells again, and the focus is on the same button of the same cell.
+        // A redraw that changes nothing keeps the cell, its button and the focus (Area 20: the strip in place).
         rig.view.strip.refresh()
+        XCTAssertTrue(window.firstResponder === clear)
+        // Channel 1 changes: its cell is made again, and the focus is on the same button of the same cell.
+        var channel = try XCTUnwrap(try ShowWindowTests.Rig.load("state").items("events")?.compactMap(\.objectValue)
+            .first { $0.text("topic") == "channels" && $0["channel"] == .number(1) })
+        channel["state"] = .string("paused")
+        rig.store.apply(event: "channels", channel, now: rig.model.now)
         let after = try XCTUnwrap(window.firstResponder as? FlatButton)
         XCTAssertFalse(after === clear)
         XCTAssertTrue(after === (try rig.stripCell(1).buttons.last))
