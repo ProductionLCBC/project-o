@@ -273,6 +273,12 @@ A/V clock fix's, the transport rework's and the decoder fix's on 2026-11-30.
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
   keyboard, the mouse and the screen, so they run only on his go.
+- **A contract test that failed once on the hosted runner.** `EngineContractTests`'
+  queries test failed on Area 20's merge push (622e5a0, 2026-12-05): channel 1's
+  `startedAtFrame` read 4 where `tests/fixtures/api-v1/state.json` records 3, the tick a
+  command landed on in a slow runner. The same code had passed it on the branch and in the
+  full local run, and the rerun of the job passed. If it comes back, `startedAtFrame` joins
+  the fields the recording blanks (`RecordedAPI.volatile`), in a tooling session.
 - **A thumbnail test that timed out once.** `ThumbnailTests`' warm-the-live-list test waits
   for the thumbnail job on a real GPU; in one full local run during Area 12 it gave up
   before the job finished, and it passed on the next full run and alone. It didn't recur
