@@ -164,6 +164,28 @@ final class FoldCacheTests: XCTestCase {
         XCTAssertEqual(rig.model.grid, after)
     }
 
+    /// Adam's order of 2026-12-05 — a burst refreshes each region once. A thumbnail that comes with a channel's report
+    /// still changes its one cell and builds no grid.
+    func test_aThumbnailInABurstWithAChannelsReportChangesItsOneCellAndBuildsNothing() throws {
+        let rig = try Rig()
+        rig.model.browse(.playlist(Recorded.sunday))
+        let builds = rig.model.gridBuilds
+        rig.changes = []
+        let file = "thumbnails/1/\(Recorded.cues42[1])-31.png"
+        let channel = try RecordedAPI.event("channels.media")
+        rig.store.batch {
+            rig.store.apply(event: "thumbnails", ["topic": .string("thumbnails"), "stack": .number(1), "list": .number(42), "listUuid": .string(Recorded.list42),
+                                                  "cue": .string(Recorded.cues42[1]), "file": .string(file)], now: rig.clock.now)
+            rig.store.apply(event: "channels", channel, now: rig.clock.now)
+            rig.store.apply(event: "thumbnails", ["topic": .string("thumbnails"), "stack": .number(1), "list": .number(99), "listUuid": .string("a9f00000-0000-4000-8000-000000000099"),
+                                                  "cue": .string("99990000-0000-4000-8000-000000000001"), "file": .string("thumbnails/1/x-1.png")], now: rig.clock.now)
+        }
+        XCTAssertEqual(rig.model.gridBuilds, builds, "no grid built")
+        XCTAssertEqual(rig.model.grid, rig.model.gridModel(for: rig.model.grid.context), "the same as the grid's model built afresh")
+        XCTAssertTrue(rig.model.grid.sections.contains { $0.listUuid == Recorded.list42 && $0.cells.contains { $0.thumbnail == file } })
+        XCTAssertEqual(rig.changes, [[.grid, .strip, .right, .top]], "each region refreshed once")
+    }
+
     func test_editModesPagesShareTheShowGridsFolds() throws {
         let rig = try Rig()
         rig.model.browse(.playlist(Recorded.sunday))

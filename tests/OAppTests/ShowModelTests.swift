@@ -245,6 +245,34 @@ final class ShowModelTests: XCTestCase {
         XCTAssertFalse(rig.model.isSteppedOn(channel))
     }
 
+    /// Adam's order of 2026-12-05 — "Messages that arrive together are applied together, and each region refreshes
+    /// once": once at the burst's end, for what its changes and its moments touched; the moments are read as they come.
+    func test_aBurstRefreshesEachRegionOnce() throws {
+        let rig = try Rig()
+        rig.changes = []
+        var stepped = try RecordedAPI.event("channels.media")
+        stepped["steppedOn"] = .bool(true)
+        let channel = try RecordedAPI.event("channels.media")
+        let timer = try RecordedAPI.event("timers.set")
+        rig.store.batch {
+            rig.store.apply(event: "channels", stepped, now: rig.clock.now)
+            rig.store.apply(event: "timers", timer, now: rig.clock.now)
+            rig.store.apply(event: "channels", channel, now: rig.clock.now)
+            XCTAssertTrue(rig.model.isSteppedOn(1), "the moment was read as it came")
+            XCTAssertEqual(rig.changes, [], "nothing refreshed before the burst ends")
+        }
+        XCTAssertEqual(rig.changes, [[.strip, .right, .top]])
+        // A burst of moments alone, which change nothing the store keeps, refreshes what they touch, once.
+        rig.changes = []
+        let remote: [String: JSONValue] = ["type": .string("event"), "topic": .string("engine"), "remote": .array([.string("osc")])]
+        rig.store.batch {
+            rig.store.apply(event: "engine", remote, now: rig.clock.now)
+            rig.store.apply(event: "engine", remote, now: rig.clock.now)
+        }
+        XCTAssertEqual(rig.changes, [[.top]], "the remote dot")
+        XCTAssertTrue(rig.model.remote.isLit(at: rig.clock.now))
+    }
+
     // MARK: - The pool (Spec 10 §6)
 
     func test_aPoolItemGoesLiveOnItsDropChannelAndJoinsTheRecentStrip() throws {

@@ -128,9 +128,28 @@ public final class ShowStore {
         return nextObserver
     }
 
+    /// Calls `handler` at the end of each burst, after what it changed has been told.
+    @discardableResult
+    public func observeBatchEnd(_ handler: @escaping () -> Void) -> Int {
+        nextObserver += 1
+        batchEndObservers[nextObserver] = handler
+        return nextObserver
+    }
+
     public func stopObserving(_ token: Int) {
         observers[token] = nil
         momentObservers[token] = nil
+        batchEndObservers[token] = nil
+    }
+
+    private var batchEndObservers: [Int: () -> Void] = [:]
+
+    /// Whether a burst is being applied or told.
+    public var isBatching: Bool { false }
+
+    /// Applies a burst of messages that arrived together.
+    public func batch(_ body: () -> Void) {
+        body()
     }
 
     private func changed(_ changes: Set<StoreChange>) {

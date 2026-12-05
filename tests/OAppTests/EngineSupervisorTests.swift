@@ -29,7 +29,7 @@ final class EngineSupervisorTests: XCTestCase {
         var phases: [EngineSupervisor.Phase] = []
         static let helper = URL(fileURLWithPath: "/Applications/Project O.app/Contents/Helpers/oengine")
 
-        init(firstRun: Bool = false) throws {
+        init(firstRun: Bool = false, hop: @escaping MainHop = immediateHop) throws {
             folder = FileManager.default.temporaryDirectory.appendingPathComponent("oapp-supervisor-\(UUID().uuidString)")
             roots = EngineRoots(library: folder.appendingPathComponent("library"), machine: folder.appendingPathComponent("machine"))
             if !firstRun {
@@ -37,7 +37,7 @@ final class EngineSupervisorTests: XCTestCase {
                 try Data("{}".utf8).write(to: roots.machine.appendingPathComponent("machine.json"))
             }
             supervisor = EngineSupervisor(roots: roots, store: store, launcher: launcher, connector: connector, clock: clock,
-                                          settings: .init(executable: Self.helper, appVersion: "0.1.0"), hop: immediateHop)
+                                          settings: .init(executable: Self.helper, appVersion: "0.1.0"), hop: hop)
             supervisor.operatorScreen = { "display:37D8832A" }
             supervisor.onPhase = { [unowned self] in self.phases.append($0) }
         }
@@ -469,5 +469,77 @@ final class EngineSupervisorTests: XCTestCase {
         rig.clock.advance(by: 30)
         XCTAssertEqual(rig.launcher.kills, [])
         XCTAssertEqual(rig.launcher.launches.count, 1)
+    }
+
+    // MARK: - One pass per burst (Area 20, stage 3)
+
+    /// The main thread's work handed over, held until the test runs it, as the main queue holds it until its turn.
+    final class HeldHops: @unchecked Sendable {
+        private let lock = NSLock()
+        private var work: [@MainActor @Sendable () -> Void] = []
+
+        var hop: MainHop {
+            { [self] item in
+                lock.lock()
+                work.append(item)
+                lock.unlock()
+            }
+        }
+
+        var count: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return work.count
+        }
+
+        @MainActor
+        func run() {
+            lock.lock()
+            let items = work
+            work = []
+            lock.unlock()
+            for item in items { item() }
+        }
+    }
+
+    /// Adam's order of 2026-12-05 — "Messages that arrive together are applied together, and each region refreshes
+    /// once. Their order and Spec 10 §3's rule about answers and events stay as they are."
+    func test_linesThatArriveTogetherAreHandedOverInOneHopAndOnePass() throws {
+        let hops = HeldHops()
+        let rig = try Rig(hop: hops.hop)
+        addTeardownBlock { await MainActor.run { rig.remove() } }
+        rig.connector.isListening = true
+        rig.launcher.running(pid: 4182, path: "/somewhere/oengine")
+        rig.supervisor.start()
+        rig.connector.last?.engineSends(Hello.test(pid: 4182).message)
+        hops.run()
+        let transport = try XCTUnwrap(rig.connector.last)
+        transport.engineAnswers(transport.id(of: "query", what: "state"), try RecordedAPI.load("state"))
+        transport.engineAnswers(transport.id(of: "query", what: "catalog"), try RecordedAPI.load("catalog"))
+        transport.engineAnswers(transport.id(of: "query", what: "media"), try RecordedAPI.load("media"))
+        hops.run()
+        XCTAssertTrue(rig.store.hasState)
+
+        var notified: [Set<StoreChange>] = []
+        let token = rig.store.observe { notified.append($0) }
+        defer { rig.store.stopObserving(token) }
+        // Three events arrive together: two of one channel, in order, and a timer.
+        var first = try RecordedAPI.event("channels.media")
+        first["channel"] = .number(1)
+        var second = first
+        second["state"] = .string("paused")
+        transport.engineSends(first)
+        transport.engineSends(second)
+        transport.engineSends(try RecordedAPI.event("timers.set"))
+        XCTAssertEqual(hops.count, 1, "handed to the main thread in one hop")
+        hops.run()
+        XCTAssertEqual(notified.count, 1, "applied in one pass: the store says what changed once")
+        XCTAssertEqual(notified.first, [.channels, .timers])
+        XCTAssertEqual(rig.store.channels[1]?.state, "paused", "in the order they came: the last word stands")
+        // What arrives after the pass is a burst of its own.
+        transport.engineSends(try RecordedAPI.event("timers.set"))
+        XCTAssertEqual(hops.count, 1)
+        hops.run()
+        XCTAssertEqual(notified.count, 2)
     }
 }

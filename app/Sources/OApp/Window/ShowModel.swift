@@ -313,7 +313,11 @@ public final class ShowModel {
         return GridModel.make(inputs)
     }
 
+    /// How many times the grid's model has been built, for the tests that prove a change built none.
+    private(set) var gridBuilds = 0
+
     private func rebuildGrid() {
+        gridBuilds += 1
         var inputs = GridInputs(context: browse.shown, catalog: store.catalog)
         inputs.lists = store.lists
         inputs.thumbnails = store.thumbnails
