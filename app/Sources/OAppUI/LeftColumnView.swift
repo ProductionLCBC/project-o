@@ -113,6 +113,8 @@ final class RowView: Surface, NSDraggingSource {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         Palette.selection.setFill()
+        // Spec 10 §4 — "List row | ... selected, the blue tint with a 2-point blue edge at its left".
+        if content.isSelected { NSRect(x: 0, y: 0, width: 2, height: bounds.height).fill() }
         switch dropMark {
         case .none: break
         case .onto:

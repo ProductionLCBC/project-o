@@ -126,7 +126,8 @@ final class TopBarView: Surface {
         note.textColor = Palette.dimText
         // Spec 10 §8 — "With no outputs the dots' place says "No outputs" and opens Settings ▸ Outputs".
         note.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(noteClicked)))
-        remote.color = Palette.selection
+        // Spec 10 §4 — the remote dot is neutral: blue keeps its meaning.
+        remote.color = Palette.dimText
         remote.setAccessibilityElement(true)
         remote.setAccessibilityRole(.image)
         time.textColor = Palette.dimText
@@ -211,6 +212,7 @@ final class TopBarView: Surface {
         }
         time.stringValue = Self.clockText()
         remote.isHollow = !model.isRemoteLit
+        remote.color = model.isRemoteLit ? Palette.text : Palette.dimText
         remote.setAccessibilityLabel(Strings.text(.topRemote))
 
         // One dot an output; in edit mode only "an output that isn't presenting or is blacked out" (Spec 11 §2).

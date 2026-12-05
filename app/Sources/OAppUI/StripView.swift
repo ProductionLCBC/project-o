@@ -138,7 +138,16 @@ final class StripCellView: Surface {
                 case .stop: made = FlatButton(Strings.text(.transportStop)) { [weak model] in model?.send(Actions.transport(.stop, channels: [number])) }
                 case .clear: made = FlatButton(Strings.text(.transportClear)) { [weak model] in model?.send(Actions.clear(channel: number)) }
                 }
-                made.textSize = .small
+                // Spec 10 §7 as corrected 2026-12-05 — "Play, Pause and Stop are §4's small icon buttons and Clear a small
+                // button, 4 points apart".
+                switch button {
+                case .play: made.symbol = "play.fill"
+                case .pause: made.symbol = "pause.fill"
+                case .stop: made.symbol = "stop.fill"
+                case .clear: break
+                }
+                made.symbolSize = AppFonts.Size.small.points
+                made.textSize = .secondary
                 made.isOnRaised = true
                 return made
             }
@@ -316,9 +325,9 @@ final class StripCellView: Surface {
         detail.frame = NSRect(x: x, y: 31, width: max(20, tagRight - x - 4), height: 14)
         var bx = x
         for button in buttons {
-            let size = button.fitting
-            button.frame = NSRect(x: bx, y: 49, width: size.width - 4, height: Kit.Height.small)
-            bx += size.width
+            let width = button.symbol == nil ? button.fitting.width : Kit.Height.small
+            button.frame = NSRect(x: bx, y: 49, width: width, height: Kit.Height.small)
+            bx += width + Kit.Space.tight
         }
         var dx = right
         for (button, mark) in zip(dots, dotMarks).reversed() {
