@@ -38,6 +38,9 @@ public enum StoreMoment: Equatable, Sendable {
     case library(LibraryChangeEvent)
     /// Spec 2 §9, the `commands` topic — an executed command, which gives a live change its source (Spec 10 §15).
     case command([String: JSONValue])
+    /// Spec 10 §3, the `thumbnails` topic — one cue's thumbnail written, said just before the store's `thumbnails`
+    /// change, so the grid can change that one cell (Spec 10 §18 as corrected 2026-12-05, Area 20).
+    case thumbnail(list: String, cue: String, file: String)
 }
 
 /// Spec 10 §1 — "What the app shows comes from the engine's events and
@@ -253,6 +256,7 @@ public final class ShowStore {
             switch event {
             case .cue(_, let list, let cue, let file):
                 thumbnails[list, default: [:]][cue] = file
+                happened(.thumbnail(list: list, cue: cue, file: file))
                 changed([.thumbnails])
             case .tile(let id, let file):
                 if let index = media.firstIndex(where: { $0.id == id }) {

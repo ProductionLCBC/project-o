@@ -140,6 +140,30 @@ final class FoldCacheTests: XCTestCase {
         XCTAssertEqual(rig.model.folds.folds, settled + 1, "list 42 alone")
     }
 
+    /// Spec 10 §18 as corrected 2026-12-05 — "a `thumbnails` event updates its one cell": in the grid's model too, which
+    /// isn't built again for it, and which then equals the model built afresh.
+    func test_aThumbnailChangesItsOneCellInTheGridsModelAndBuildsNothing() throws {
+        let rig = try Rig()
+        rig.model.browse(.playlist(Recorded.sunday))
+        let before = rig.model.grid
+        let folds = rig.model.folds.folds
+        let file = "thumbnails/1/\(Recorded.cues42[1])-31.png"
+        rig.store.apply(event: "thumbnails", ["topic": .string("thumbnails"), "stack": .number(1), "list": .number(42), "listUuid": .string(Recorded.list42),
+                                              "cue": .string(Recorded.cues42[1]), "file": .string(file)], now: rig.clock.now)
+        let after = rig.model.grid
+        var changed: [String] = []
+        for (old, new) in zip(before.sections, after.sections) {
+            for (a, b) in zip(old.cells, new.cells) where a != b { changed.append("\(new.listUuid ?? "") \(b.uuid) \(b.thumbnail ?? "-")") }
+        }
+        XCTAssertEqual(changed, ["\(Recorded.list42) \(Recorded.cues42[1]) \(file)"], "the one cell of list 42 that shows it")
+        XCTAssertEqual(after, rig.model.gridModel(for: after.context), "the same as the grid's model built afresh")
+        XCTAssertEqual(rig.model.folds.folds, folds)
+        // A cue no list in the grid shows changes nothing.
+        rig.store.apply(event: "thumbnails", ["topic": .string("thumbnails"), "stack": .number(1), "list": .number(99), "listUuid": .string("a9f00000-0000-4000-8000-000000000099"),
+                                              "cue": .string("99990000-0000-4000-8000-000000000001"), "file": .string("thumbnails/1/x-1.png")], now: rig.clock.now)
+        XCTAssertEqual(rig.model.grid, after)
+    }
+
     func test_editModesPagesShareTheShowGridsFolds() throws {
         let rig = try Rig()
         rig.model.browse(.playlist(Recorded.sunday))

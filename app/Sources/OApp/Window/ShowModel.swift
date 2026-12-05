@@ -194,7 +194,12 @@ public final class ShowModel {
             holdLists()
             out.formUnion([.grid, .left, .right, .strip, .top, .pool])
         }
-        if changes.contains(.thumbnails) { out.insert(.grid) }
+        // A cue's thumbnail on its own: the grid's model has that one cell changed already (`happened`), or doesn't show
+        // it, and isn't built again (Spec 10 §18 as corrected 2026-12-05, Area 20: "a `thumbnails` event updates its
+        // one cell").
+        let thumbnailOnly = changes == [.thumbnails] ? thumbnailPatch : nil
+        thumbnailPatch = nil
+        if changes.contains(.thumbnails), thumbnailOnly != false { out.insert(.grid) }
         if changes.contains(.media) { out.formUnion([.grid, .pool, .strip]) }
         if !changes.isDisjoint(with: [.channels, .stacks]) { out.formUnion([.strip, .right, .top]) }
         // "an output that stops presenting" is announced (Spec 10 §15).
@@ -207,7 +212,7 @@ public final class ShowModel {
         if changes.contains(.engine) { out.formUnion([.left, .pool, .grid]) }
         // Spec 10 §12 — the lock's sheets follow the lock (Area 18).
         lock.storeChanged(changes)
-        if out.contains(.grid) { rebuildGrid() }
+        if out.contains(.grid), thumbnailOnly == nil { rebuildGrid() }
         if changes.contains(.live), grid.liveCell != nil { followLiveSoon() }
         // Spec 11 §2 — edit mode follows the store too, and the lock closes it.
         if mode == .edit {
@@ -258,8 +263,21 @@ public final class ShowModel {
         case .command(let event):
             // Spec 10 §15 — the command that moves the pointer gives the next `live` change its source.
             announcer.command(event)
+        case .thumbnail(let list, let cue, let file):
+            // The store's `thumbnails` change follows at once: the one cell, in every section showing that list.
+            var shown = false
+            for s in grid.sections.indices where grid.sections[s].listUuid == list {
+                for c in grid.sections[s].cells.indices where grid.sections[s].cells[c].uuid == cue {
+                    grid.sections[s].cells[c].thumbnail = file
+                    shown = true
+                }
+            }
+            thumbnailPatch = shown
         }
     }
+
+    /// Whether the cue a `thumbnail` moment named is in the grid (its cell changed) or not; nil when none came.
+    private var thumbnailPatch: Bool?
 
     @discardableResult
     private func after(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) -> any ClockTask {
