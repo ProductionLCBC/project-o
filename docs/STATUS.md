@@ -37,7 +37,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
-| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | in progress | Added 2026-12-02; its block carries Area 20's divider step since 2026-12-05. Started 2026-12-05 on `area/look`, its plan approved. Stop 1 the same day (ce4922e, CI green): every region rendered as it is, the benchmark timing each drag step, the draft design reference and four mockups; no app code changed. Adam's answers that day took every recommendation; stage 2 (the corrections, then the kit, tests first) in progress. |
+| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | in progress | Added 2026-12-02; its block carries Area 20's divider step since 2026-12-05. Started 2026-12-05 on `area/look`, its plan approved. Stop 1 the same day (ce4922e, CI green): every region rendered as it is, the benchmark timing each drag step, the draft design reference and four mockups; no app code changed. Adam's answers that day took every recommendation. Stop 2 the same day (31d0152, CI green): the corrections, the kit, and show mode on it, with the right column's divider measured; edit mode and the Settings window (stage 4) wait for Adam's look at show mode. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | not started | Added 2026-12-02, its tests' citation corrected before the commit on Adam's answer. Waits for Area 22's merge; stops for review on its corrections before any code. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Waits for Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
@@ -48,8 +48,30 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 22, look and consistency, is in progress: stage 2**, on `area/look`, in the worktree
-`.claude/worktrees/area-look`. Adam answered stop 1 on 2026-12-05 in a form, taking every
+**Area 22, look and consistency, is stopped for review at stop 2**, on `area/look` at 31d0152
+(pushed, CI green; the app's 1,030 tests green locally), in the worktree
+`.claude/worktrees/area-look`. On the branch since stop 1: the corrections first (b1a0709:
+Spec 10 §4 rewritten as the design reference, §7, §15, §18; Spec 11 §2, §9, §10, §13; the
+four mockups in `docs/mockups/`, proposed side only); the kit (`app/Sources/OAppUI/Kit/`:
+Palette, AppFonts, Kit, Pieces, Scrubber, SwiftUIKit) with `LookRuleTests`, which fails on a
+color or font made outside it (its list of files not yet moved holds only the Settings window
+and edit mode's 19 files, for stage 4) and `KitLookTests`; then every show-mode view on the
+kit, with `RightColumnLookTests`, `TransportLookTests` and `LookAuditTests` (fonts on the
+scale, words at 4.5:1 or better, controls at the reference's sizes, over every rendered state
+of show mode). The right column is four panels; the tabbed panel keeps one height set by its
+new divider (`view.json` `tabsHeight`), so the strip and Clear All stand at the same place in
+all nine states measured (before: 521 to 725 points down); the next row has no band; Next and
+Play are strong neutral buttons; the Transport tab keeps the keyboard's focus through the
+clock's ticks and VoiceOver's value current after a seek. The right column's divider in
+Release, a step: median 14.4 ms, 90th percentile 15.0, worst 17.9 (before: 15.8, 17.1, 33.1),
+after placing the regions only when the mode changes, the grid's cells only on a new column
+count, and the plain panels drawn by their layers in the running app. One CI failure on the
+way, on the hosted runner only (a grid header laid out first at no width), fixed with a test
+(31d0152). The renders after are in the main checkout's
+`.build/area-look-scratch/renders/after-stop2/`, beside `before/`. Waiting for Adam's look at
+show mode; stage 4 (edit mode, the Objects page's stage, the Settings window) follows.
+
+Adam answered stop 1 on 2026-12-05 in a form, taking every
 recommendation ("Generally looks good."): the look as drawn; the type scale with body 13
 (11, 12, 13 and 16 points); the tabbed panel's one height set by a divider above the strip,
 kept in `view.json`, starting at the Transport tab's height; Next and Play as strong neutral
