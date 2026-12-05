@@ -1,0 +1,77 @@
+import AppKit
+import XCTest
+import OCore
+@testable import OApp
+@testable import OAppUI
+
+/// Spec 10 §7, the right column, and Area 20's stage 3 (Adam's order of
+/// 2026-12-05): "the window in place". The tabbed panel is drawn once for a
+/// change, and lets go of what an earlier drawing held.
+@MainActor
+final class WindowInPlaceTests: XCTestCase {
+    typealias Rig = ShowWindowTests.Rig
+
+    override func setUp() async throws {
+        try await MainActor.run { try ViewStrings.install() }
+    }
+
+    /// The plan's stop-1 finding — "each remake also leaks one object per popup slot": the Popups tab's clear-after
+    /// menus each kept a target that no redraw let go.
+    func test_redrawingThePopupsTabKeepsOneMenuTargetPerSlot() throws {
+        // Tall enough that the tabbed panel is open (Spec 10 §7: under a thousand points it is its bar).
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        rig.view.layoutSubtreeIfNeeded()
+        let tabs = rig.view.tabs
+        tabs.show(.popups)
+        let slots = rig.model.store.catalog?.settings?.popups ?? 0
+        XCTAssertGreaterThan(slots, 0)
+        XCTAssertEqual(tabs.keptTargets, slots)
+        for _ in 0..<5 { tabs.refresh() }
+        XCTAssertEqual(tabs.keptTargets, slots, "one per slot, however often it is drawn")
+    }
+
+    /// Spec 10 §7, "The preview" — each stack keeps its tile through a report, a blackout shows on it in place, and
+    /// the multiviewer's tiles equal those built fresh.
+    func test_thePreviewKeepsItsTilesInPlace() throws {
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        rig.view.layoutSubtreeIfNeeded()
+        let preview = rig.view.preview
+        func tiles() -> [ObjectIdentifier] { preview.subviews.filter { $0.accessibilityRole() == .image }.map(ObjectIdentifier.init) }
+        let before = tiles()
+        XCTAssertEqual(before.count, 1)
+        rig.store.apply(event: "channels", try XCTUnwrap(try Rig.load("events")["channels.empty"]?.objectValue), now: rig.model.now)
+        XCTAssertEqual(tiles(), before, "the same tile after a report")
+        rig.model.change { $0.multiviewer = true }
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(preview.shownStacks, (rig.store.catalog?.stacks ?? []).map(\.number).sorted())
+        XCTAssertTrue(tiles().contains(before[0]), "the stack shown before keeps its tile")
+        let fresh = PreviewView(model: rig.model, mach: nil)
+        fresh.frame = preview.frame
+        fresh.refresh()
+        fresh.layoutSubtreeIfNeeded()
+        func described(_ view: PreviewView) -> [String] {
+            view.subviews.filter { $0.accessibilityRole() == .image }.map { tile in
+                "\(tile.frame)|\(tile.accessibilityLabel() ?? "")|\((tile as? Surface)?.outline == nil)|"
+                    + tile.subviews.compactMap { ($0 as? NSTextField).map { "\($0.stringValue) \($0.isHidden)" } }.joined(separator: ",")
+            }
+        }
+        XCTAssertEqual(described(preview), described(fresh))
+    }
+
+    /// The panel's fold set to what it is already doesn't draw the tab again; the window draws it once per change.
+    func test_theTabIsDrawnOncePerChange() throws {
+        // Tall enough that the tabbed panel is open (Spec 10 §7: under a thousand points it is its bar).
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        rig.view.layoutSubtreeIfNeeded()
+        let tabs = rig.view.tabs
+        tabs.show(.clears)
+        let before = tabs.controls
+        XCTAssertFalse(before.isEmpty)
+        let fold = tabs.isCollapsed
+        tabs.isCollapsed = fold
+        XCTAssertTrue(tabs.controls.elementsEqual(before, by: ===), "the same fold draws nothing")
+        // A change the right column hears draws the tab: the Clears tiles follow what the channels hold.
+        rig.store.apply(event: "channels", try XCTUnwrap(try Rig.load("events")["channels.empty"]?.objectValue), now: rig.model.now)
+        XCTAssertFalse(tabs.controls.elementsEqual(before, by: ===), "drawn for the change")
+    }
+}

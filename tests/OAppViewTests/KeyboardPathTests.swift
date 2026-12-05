@@ -176,9 +176,16 @@ final class KeyboardPathTests: XCTestCase {
         XCTAssertFalse(after === clear)
         XCTAssertTrue(after === (try rig.stripCell(1).buttons.last))
         XCTAssertEqual(after.title, clear.title)
-        // The top bar's tags, which are drawn again at every tick of the clock.
+        // The top bar's tags, which are drawn again at every tick of the clock: the same tags keep their buttons and the
+        // focus (Area 20: in place).
         let tag = try XCTUnwrap(rig.view.topBar.tagButtons.first { $0.title == "Popup 1" })
         XCTAssertTrue(window.makeFirstResponder(tag))
+        rig.view.topBar.refresh()
+        XCTAssertTrue(window.firstResponder === tag)
+        // Another tag comes: the tags are made again, and the focus is on Popup 1 still.
+        var second = try XCTUnwrap(try ShowWindowTests.Rig.load("events")["popups.set"]?.objectValue)
+        second["popup"] = .number(2)
+        rig.store.apply(event: "popups", second, now: rig.model.now)
         rig.view.topBar.refresh()
         XCTAssertEqual((window.firstResponder as? FlatButton)?.title, "Popup 1")
         XCTAssertFalse(window.firstResponder === tag)

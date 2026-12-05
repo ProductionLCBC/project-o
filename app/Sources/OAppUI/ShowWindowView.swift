@@ -741,7 +741,9 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         if changes.contains(.right) {
             preview.refresh()
             nextRow.refresh()
-            tabs.isCollapsed = PanelCollapseRule.isCollapsed(windowHeight: Double(bounds.height), setting: model.settings.tabbedPanelCollapsed)
+            // The tab drawn once: by its fold when that changes, else by itself.
+            let collapsed = PanelCollapseRule.isCollapsed(windowHeight: Double(bounds.height), setting: model.settings.tabbedPanelCollapsed)
+            if tabs.isCollapsed != collapsed { tabs.isCollapsed = collapsed } else { tabs.refresh() }
         }
         if changes.contains(.strip) { strip.refresh() }
         // A cell's word about a drop: the cells stay as they are, and say it.
