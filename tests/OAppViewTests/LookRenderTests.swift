@@ -346,11 +346,11 @@ final class LookRenderTests: XCTestCase {
         try swiftUI(LockSheetView(observer: observer), size: NSSize(width: 420, height: 260), "sheet-lock-change")
         lock.close()
         if let screen = NSScreen.screens.first {
-            let before = Set(NSApp.windows.map(ObjectIdentifier.init))
+            let before = Set(NSApplication.shared.windows.map(ObjectIdentifier.init))
             let device = try JSONCoding.encode(GuardedCommand(.edit(EditCommand(.numbered(.output, 2), .set(path: "device", value: .string("display:AB"))))))
             let confirmation = OutputConfirmation(output: 2, applied: [AppliedEdit(command: device, inverse: nil)], now: 0)
             let panel = OutputConfirmationPanel(confirmation: confirmation, screen: screen, clock: StepClock()) { _, _, _ in }
-            if let made = NSApp.windows.first(where: { !before.contains(ObjectIdentifier($0)) }), let content = made.contentView {
+            if let made = NSApplication.shared.windows.first(where: { !before.contains(ObjectIdentifier($0)) }), let content = made.contentView {
                 try alone(content, "panel-output-confirmation")
             }
             _ = panel
