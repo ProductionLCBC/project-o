@@ -142,6 +142,21 @@ final class WindowInPlaceTests: XCTestCase {
         }
     }
 
+    /// The hosted runner's failure of 8b0e524: a grid first laid out at no width gave a header a negative width, AppKit
+    /// moved its origin to make the frame whole, and a later width that kept the columns widened it from there. Its
+    /// headers stand at the margin whatever width came first.
+    func test_aGridFirstLaidOutAtNoWidthPlacesItsHeadersAtTheMargin() throws {
+        let rig = try Rig()
+        let document = rig.view.grid.document
+        document.arrange(width: 0, contentChanged: true)
+        document.arrange(width: 800)
+        XCTAssertFalse(document.headers.isEmpty)
+        for (view, _) in document.headers {
+            XCTAssertEqual(view.frame.minX, 20, "at the margin")
+            XCTAssertEqual(view.frame.width, 760)
+        }
+    }
+
     /// The panel's fold set to what it is already doesn't draw the tab again; the window draws it once per change.
     func test_theTabIsDrawnOncePerChange() throws {
         // Tall enough that the tabbed panel is open (Spec 10 §7: under a thousand points it is its bar).

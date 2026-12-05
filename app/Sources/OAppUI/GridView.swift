@@ -1004,7 +1004,11 @@ final class GridDocument: Surface {
         let cellHeight = CueCellView.height(settings: settings)
         let columns = Self.columns(width: width)
         if !contentChanged, let placedFor, placedFor.columns == columns, placedFor.cellHeight == cellHeight {
-            for (view, _) in headers where view.frame.width != width - margin * 2 { view.frame.size.width = width - margin * 2 }
+            // The whole frame, so a header first laid out at no width (its origin moved by AppKit) comes back to the margin.
+            let headerWidth = max(0, width - margin * 2)
+            for (view, _) in headers where view.frame.minX != margin || view.frame.width != headerWidth {
+                view.frame = NSRect(x: margin, y: view.frame.minY, width: headerWidth, height: view.frame.height)
+            }
             let size = NSSize(width: width, height: max(contentBottom + 18 + 8, superview?.bounds.height ?? 0))
             if frame.size != size { frame.size = size }
             return
@@ -1015,11 +1019,11 @@ final class GridDocument: Surface {
         var index = 0
         for (view, section) in headers {
             if section.kind == .header {
-                view.frame = NSRect(x: margin, y: y + 8, width: width - margin * 2, height: 14)
+                view.frame = NSRect(x: margin, y: y + 8, width: max(0, width - margin * 2), height: 14)
                 y += 30
                 continue
             }
-            view.frame = NSRect(x: margin, y: y, width: width - margin * 2, height: ListHeaderView.height)
+            view.frame = NSRect(x: margin, y: y, width: max(0, width - margin * 2), height: ListHeaderView.height)
             y += ListHeaderView.height + 4
             var x = margin
             var placed = false
