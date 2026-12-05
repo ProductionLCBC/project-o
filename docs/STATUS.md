@@ -35,7 +35,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Owed: the soak, which Area 21's block makes its first measuring run. The black box's launch-only sinks came with Area 7; its edit checks run in the engine since Area 18 filled them. |
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
-| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | in progress | Added 2026-12-02 from Adam's tries of 2026-11-30, with Areas 21 to 27; no spec of its own, it corrects the specs it names on its branch before its code. Started 2026-12-02 on `area/ui-performance`, its plan approved. Stopped for review at stop 1 on 2026-12-02 (49768c6): the benchmark built and run in Debug and Release, no app code changed, `swift test`'s benchmark smoke green and CI green on the branch at 3dc298f. Adam answered stop 1 on 2026-12-05 (Now); stage 2, the grid, done and stopped for review at stop 2 the same day (61b3126, CI green); Adam answered it that day, stage 3 in progress. |
+| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | brief waiting for approval | Stage 3 finished 2026-12-05 on `area/ui-performance` (5509792, `swift test` and CI green): every fix in Adam's order built and measured, every target met but one step of the right column's divider and the thumbnails' single pass; the grid not virtualized (the switch 94 ms); the brief, in its session, waits for `approved`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start alongside Area 20 whenever Adam sets the bench Mac aside; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | not started | Added 2026-12-02. Waits for Area 20's merge, so the look goes onto the views that stay. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge. |
@@ -48,53 +48,38 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 20, UI performance, is stopped for review at stop 1** on `area/ui-performance`
-(49768c6), in the worktree `.claude/worktrees/area-ui-performance`, started 2026-12-02.
-Adam answered the plan's questions that day (the slow moments: switching playlists or
-lists, opening and leaving edit mode, selecting cues in edit mode, dragging, typing; a
-long Sunday of about 15 items and 250 cues as the fixture; Debug and Release both
-measured) and approved the plan. Stage 1 is done, with no change to the app's code: the
-benchmark in `tests/OAppViewTests/Bench/` (the long Sunday; the real headless engine's
-control side and API hub behind an in-memory connection, under the app's own session;
-each moment's main-thread work as apply, layout and AppKit's own display pass; a small
-Sunday for the smoke test `swift test` runs), run in Debug and Release on 2026-12-02, its
-tables and a `sample` profile in the worktree's `.build/area-ui-performance-scratch/`.
-What it found, in Release: a fire costs 688 ms and remakes about 5,200 views, a cue edit
-4.1 s, ten typed characters on the Text page 50 s, a cue header drag 15.5 s; every `live`
-event, `list` and `thumbnails` answer and `thumbnails` event rebuilds the whole show grid,
-in edit mode too where it is hidden; Release is barely faster than Debug, since the time
-is AppKit making, laying out, drawing and freeing views. xctrace is refused on this Mac
-while developer mode is off; `sample` stands in. Adam answered stop 1 on 2026-12-05, every
-recommendation taken: after stage 2 (the grid), the fixes in the order ranked (the pool
-remade only when the media change; a cue or list edit asking again only for the
-thumbnails of the list it names, a preset, grade, channel, stack, text style or media edit
-still every held list's; one pass per burst; edit mode refreshing only what a change
-touches; the rest of the window in place; the layout no longer redrawing the top bar and
-right column; meters; chips); the targets as proposed (Release, this Mac, long Sunday, the
-whole moment: a Next 8 ms; a `channels`, `metrics` or `thumbnails` event 4 ms; a
-selection or one step of a drag, zoom or divider 16 ms; a typed key 16 ms and its round
-trips 50 ms; an edit's round trip 50 ms; a playlist switch, a list opened, Back to Live,
-edit mode opened or left 100 ms; a long Sunday's first 250 thumbnails 250 ms with no pass
-over 16 ms; the idle second 2%), kept in the brief and here, not in a spec; the
-corrections of Spec 10 §6, Spec 10 §18 and Spec 11 §13 on the branch before stage 2's
-code; and his try-out app a Release build from now on.
-
-**Stage 2, the grid, is done and stopped for review at stop 2** (61b3126, CI green, `swift
-test` green: 2,783 tests, 4 skipped). The corrections first (8845a02), then the tests,
-failing against the grid as it stood (3232fae: 249 assertions in 10 tests), then the code:
-a fold cache shared by the show grid, edit mode's grid and the Cues and Text pages
-(6e10a15); the grid updated in place, its cells and headers kept by item and cue, and the
-show grid left alone while edit mode hides it (154b6c7); a `thumbnails` event changing its
-one cell in the grid's model (61b3126). In Release on the long Sunday: a grid refresh 612 →
-0.8 ms; a Next 688 → 89 ms; an edit's 12 thumbnails 2,975 → 33 ms; a list edit 5.6 s →
-0.45 s; a cue edit 4.1 → 0.66 s; ten typed characters 50 → 5.5 s; a header drag 15.5 →
-1.7 s; leaving edit mode 1,026 → 308 ms. Unchanged, since each makes about 15 views per cue
-it shows: switching to the long Sunday (918 ms), Back to Live (571), a list opened (196), a
-playlist's first thumbnails (2.2 s). Adam answered stop 2 on 2026-12-05,
-the recommendations taken: each cue cell draws its own words (label, trigger, chips, note,
-tags) in place of a dozen subviews, first in stage 3, measured, with views only for the
-cells that show left for if it misses 100 ms; then stage 3 in the order of stop 1. Stage 3
-is in progress.
+**Area 20, UI performance, has reached review: its brief waits for `approved`** in its
+session, on `area/ui-performance` (5509792, `swift test` and CI green), in the worktree
+`.claude/worktrees/area-ui-performance`, started 2026-12-02. Stage 1 (2026-12-02) built
+the benchmark in `tests/OAppViewTests/Bench/` (a long Sunday, `LongSunday.long`; the
+real headless engine's control side and API hub behind an in-memory connection, under the
+app's own session; each moment's main-thread work as apply, layout and display) and found,
+in Release, a fire at 688 ms and every `live` event, `list` and `thumbnails` answer
+rebuilding the whole show grid, in edit mode too. Adam answered stop 1 on 2026-12-05 (the
+order of fixes, the narrowed thumbnails re-ask, the targets, the corrections of Spec 10 §6,
+Spec 10 §18 and Spec 11 §13 on the branch first (8845a02), his try-out app a Release
+build) and stop 2 the same day (each cue cell draws its own words; views only for the
+cells that show left for a playlist switch over 100 ms). Stage 2 kept the grid in place
+(a fold cache, cells and headers kept by item and cue, the hidden grid left alone in edit
+mode, one cell for a thumbnail). Stage 3 built the rest in his order: cue cells drawing
+their own words; the pool remade only when the media change; a cue or list edit asking
+again only for its list's thumbnails; the messages that arrive together applied in one
+pass, each region refreshed once, every live change still announced; edit mode refreshing
+only for what it shows and only the regions that show, a zoom or a divider redrawing only
+what it moves; the left column, the strip, the preview, the top bar, the tabs, the
+Browser's media and the inspector's commands kept in place, and the tabs' leak fixed; the
+ground and panels drawn again only when they change; meters drawn only when their level
+moves; chips drawn from cached pictures. In Release on the long Sunday, before → after: a
+Next 688 → 7.9 ms; a list edit's round trip 5.6 s → 12 ms; ten typed characters 50 s →
+0.24 s; a header drag 15.5 s → 41 ms; switching to the long Sunday 1,276 → 94 ms; Back to
+Live 555 → 72 ms; leaving edit mode 1,026 → 34 ms; a `channels` event 34 → 1.8 ms; the idle
+second 72 → 5 ms. Every target is met but two: one step of the right column's divider
+(16.6 ms against 16) and the long Sunday's first thumbnails in one pass (99 ms against no
+pass over 16; 99 ms in all against 250), since the benchmark hands them over as one burst.
+The switch met 100 ms, so the grid was not virtualized. Nothing in `core/` or `engine/`
+was touched; the MachClient change stays out, as it needs his OK. His try-out app is the
+branch's Release build, the Desktop shortcut pointed at it. Nothing of Area 20 is on
+`main` until his `approved`.
 
 Before it, the docs session of 2026-12-02, on `main` in the main checkout, committed the
 section of `docs/build-order.md` Adam had made in Cowork that day, "v1, from Adam's tries —
@@ -110,16 +95,25 @@ dependencies, and v1.5's Distribution and Export and import tasks. The last area
 kept, uncommitted, in the main checkout's `.build/area-sinks-scratch/`). `main` also has
 the three fixes from Adam's tries of 2026-11-30, each merged on his `approved`: the A/V
 clock fix (b5cdaee), the transport rework with seeking (7c4a7c5) and the decoder fix for
-files with B-frames (ca8d96a). Nothing waits on a branch.
+files with B-frames (ca8d96a). Nothing but Area 20 waits on a branch.
 
 ## Needs Adam
 
 ### Briefs waiting for approval
 
-None. Area 7's brief (the final message of its session, 2026-12-01) was answered with
-`approved` before it was written ("approved for everything"), its recommended answers
-taken, and Area 7 merged (f799f96). The A/V clock fix's, the transport rework's and the
-decoder fix's were answered with `approved` on 2026-11-30.
+- **Area 20, UI performance**: the final message of its session (2026-12-05), the code on
+  `area/ui-performance` at 5509792. It asks:
+  - whether the area merges as built, with this session's readings (the table below).
+    Recommended: `approved`.
+  - whether the two targets missed stand: one step of the right column's divider at
+    16.6 ms against 16, and the long Sunday's first thumbnails in one pass of 99 ms, inside
+    the 250 ms in all. Recommended: accepted for now, Area 22 to look again at the
+    divider's layout.
+  - whether to try the branch's Release build first, from the Desktop shortcut.
+    Recommended: a short try before `approved`, as with Areas 17 and 18.
+
+Area 7's brief was answered with `approved` on 2026-12-01 and Area 7 merged (f799f96); the
+A/V clock fix's, the transport rework's and the decoder fix's on 2026-11-30.
 
 ### Decisions
 
@@ -296,8 +290,10 @@ decoder fix's were answered with `approved` on 2026-11-30.
   one. A branch's own build, for a try before its merge, is in its worktree's
   `.build/xcode`, which goes with the worktree when its branch merges. He opens it
   from the Desktop shortcut "Project O (test build)", a Finder alias that
-  `.build/desktop-icon/make <app>` in the main checkout repoints; it opens `main`'s build
-  again since the A/V clock fix merged on 2026-11-30, now with Area 7's engine.
+  `.build/desktop-icon/make <app>` in the main checkout repoints. Since his answer of
+  2026-12-05 it is a Release build (`-configuration Release`, `Build/Products/Release/`);
+  the shortcut opens Area 20's, in its worktree, until that merges, and then `main`'s
+  Release build, rebuilt with the merge.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -391,8 +387,11 @@ decoder fix's were answered with `approved` on 2026-11-30.
 
 ### Spec interpretations made so far
 
-The docs session of 2026-12-02 made none. Area 7's were answered with its `approved` on
-2026-12-01; they are the first rows below.
+Area 20's, made on `area/ui-performance` through 2026-12-05, wait for its brief's answer;
+they are the first rows below. Its stops' answers (the order of fixes, the targets, the
+narrowed thumbnails re-ask, drawn cue cells) are in Spec 10 §6 and §18 and Spec 11 §13 as
+corrected on its branch (8845a02) and in the brief. The docs session of 2026-12-02 made
+none. Area 7's were answered with its `approved` on 2026-12-01; they follow.
 Then the A/V clock fix's, the transport rework's and the decoder fix's, answered with their
 `approved` on 2026-11-30, then Area 18's, answered with its `approved` on 2026-11-29. Area
 18's plan's readings
@@ -411,6 +410,16 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 10 §3, under Adam's order "one pass per burst" (2026-12-05) | What arrives together, and how long a pass runs | The messages that come while a hop waits for the main thread, handed over in that hop in order; what comes during the pass goes in the next hop (Area 20) | Draining until nothing waits, which a flood of messages could keep from drawing |
+| Spec 10 §15, "Every change of the live cue is announced" | Several `live` reports in one burst | Each announced as it came, with the source of the command just before it; the `state` answer's live report is where things stand (Area 20) | One announcement for the burst's last live state |
+| Spec 10 §15, "an output that stops presenting" | An output that stops and starts again within one burst | Not announced: the outputs are read once a burst (Area 20) | A check on every outputs report |
+| Spec 10 §18 as corrected 2026-12-05, "a `thumbnails` event updates its one cell" | A thumbnail in a burst with other reports | Its one cell still, unless the burst also changes what the grid is built from (Area 20) | The grid built again for any mixed burst |
+| Spec 11 §2, under Adam's order "edit mode refreshes only the regions a change touches" | Which of the store's parts edit mode shows | The library, what is live, thumbnails, media, the lock, outputs and stacks, devices and the history; a channel only when its content's kind or label changes; not the metrics, audio, popups, timers or saving (Area 20) | Every store change, as before |
+| Spec 11 §2, the same order | When a region hidden at a change catches up | When it next shows (Area 20) | Refreshed while hidden |
+| Spec 11 §4, "Add inserts the command after the selected one" | Whether a redraw keeps the chosen command row | Kept until it is clicked again or its line changes (Area 20) | Let go at every redraw, as the rows remade before did |
+| Spec 10 §7, the meters | When a meter is drawn again | When its bar moves a whole point, its color zone changes or its sound comes or goes (Area 20) | At every refresh of the display |
+| Spec 10 §6, the chips | How chips are drawn and worded | Each kind drawn once into a picture at the screen's scale and reused; a chip's words made when its tooltip or VoiceOver asks (Area 20) | Drawn and worded afresh in every cell |
+| Spec 10 §8, the mirrored screens' note | When the screens are asked whether they mirror | Only while the machine has no outputs, the one case the note speaks of (Area 20) | At every redraw of the top bar |
 | Spec 4 §10, "scheduled two to three ahead ... the sink re-schedules the previous frame so the card never starves" | When the last frame is sent again | Only once the next empty slot is under a frame away on the card's stream clock; until then the sink waits for the next frame, each frame going out once, in tick order (Area 7, approved 2026-12-01) | Counting frames queued, which sent a frame again while the next was a few milliseconds from done, and showed every run's first frame twice |
 | Spec 4 §10, a slot the stream has passed | What the sink does when its next slot is under half a frame away | Moves on to the slot two frames ahead, so the card never gets a frame for the past (Area 7, approved 2026-12-01) | Scheduling it anyway, which the card drops or shows late |
 | Spec 4 §2, "All engine time is monotonic", with a card as the master | What a tick's reference is | The Mac time of the card's frame boundary; the card's own time only for the card (Area 7, approved 2026-12-01) | The card's time, which the watchdog and the display read as the Mac's |
@@ -479,20 +488,27 @@ instance's media time" is what the old code broke. Area 18's corrections were ea
 before the code they govern, on Adam's word: Spec 4 §15 and Spec 10 §16, the gate lifted
 (2081a74); Spec 10 §3, §11 and §12, on its answers to the plan (9db1ec4).
 
-Found by the docs session of 2026-12-02, neither from its change, each for the next
-session that corrects that spec:
+Area 20's corrections were made on its branch before stage 2's code, on Adam's answers at
+stop 1 (8845a02), and reach `main` with its merge: Spec 10 §6, the thumbnails asked again
+for only the list a cue or list edit names; Spec 10 §18, the grid in place; Spec 11 §13,
+the hidden show grid left alone in edit mode, and the Area 14 row's zoom range made 72 to
+480, as §4, G-9 and the code have it (found by the docs session of 2026-12-02). Stage 3
+proposes none.
 
-- Spec 11 §13's Area 14 row says the cue grid's zoom runs from 24 to 240 points; §4, G-9
-  and the code (`CueGridZoom.range`) say 72 to 480. The fix: §13's row reads
-  72 to 480.
+Found by the docs session of 2026-12-02, for the next session that corrects that spec:
+
 - Spec 9 §7 and Spec 10 §1 name v1.5's "distribution conventions"; the row is now
   "Distribution" (2026-12-02). The fix: the new name, when the Distribution spec is
   written.
 
 ## Next
 
-**Area 20, UI performance** (branch `area/ui-performance`), in its own Nimbalyst worktree
-session. Its prompt, verbatim from `docs/build-order.md`:
+**Area 20's answer**, in its session: on `approved`, the merge into `main` with `--no-ff`,
+`main`'s Release try-out app rebuilt, the task `shipped`, the worktree removed.
+
+**Area 21, output performance and quality** (branch `area/output-performance`), in its own
+Nimbalyst worktree session, whenever Adam sets the bench Mac aside; it runs alongside Area
+20's review, since it is engine-only. Its prompt, verbatim from `docs/build-order.md`:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
@@ -509,37 +525,28 @@ message under the four headings in CLAUDE.md. Then stop. Merge only when I write
 ```
 
 ```
-Area: 20, UI performance. Spec: docs/specs/10-show-mode-ui.md §3–§8 and §10 and
-docs/specs/11-edit-mode.md §2–§4, for what each region shows and when: what the app
-shows stays as the specs say, and only what it costs changes. From Adam's tries of
-2026-11-30: "UI performance is a problem", "UI is pretty bad", "we need to look for
-major optimizations overall". Start by asking Adam which moments feel slow (firing
-cues, scrolling the grid, switching playlists, opening edit mode, typing, dragging),
-then measure before changing anything: a benchmark in the app's tests over a fixture
-with a long playlist, timing the main thread's work for a fire, a batch of thumbnails,
-a channel update, a list edit and a switch between modes; and a Time Profiler run
-(xctrace) of the try-out app through the moments he names. A read of main on 2026-11-30
-found these suspects, to confirm or rule out: ShowModel.storeChanged rebuilds the grid's
-model on any live, thumbnail, media, engine or list change, and GridModel.make folds
-every list it shows from its top (CueFold.steps) each time; GridView's document.set
-removes and remakes every header and cue cell; the strip and some of the right column's
-tabs remake their cells on each update; in edit mode every store change also raises
-.edit, and refreshEdit refreshes all eight of edit mode's regions. Stop for review with
-the numbers, a ranked list of fixes and the target you propose for each moment. Then fix
-in that order, for example: cells updated in place, with only what changed remade; a
-list's fold kept until its document, the catalog or the media it reads change; the strip
-and the tabs updated in place; edit mode refreshing only the regions a change touches.
-Tests first: that a fire, a thumbnail and a channel update touch only their own cells,
-that each input of the fold's cache invalidates it, and the benchmark, with its before
-and after numbers in the brief. Stop for review again after the grid. App only: if the
-measurement points into core/ or engine/, stop and ask before touching it.
+Area: 21, output performance and quality. Spec: docs/specs/4-render-pipeline.md, with
+§1's five guarantees and §3's thread rules unchanged, §2 for pacing, §12 for failures and
+§13 for the measurement, and §15 and §16 for the soak and the capture rig. From Adam's
+tries of 2026-11-30: "output could def be better". Start by asking Adam what he sees and
+where: stutter or repeats, tearing, softness or scaling, color, text, latency; on which
+output, at which format, with which media. Then measure before changing anything: the
+soak on the bench Mac with its metrics and, on the card's loop, capture
+(scripts/soak.sh tests/soak/spike.json --machine <bench root> --capture --no-lan, the
+root from scripts/bench-machine.py), and a short run with his own media. That run is also
+the soak Area 17 owes (docs/STATUS.md, Decisions). Known already: at 2160p30 this iMac is
+over the GPU budget; a display beside the card re-presents at the card's drift, about
+once in three minutes, accepted with Area 7; on 2026-11-30, with no card in the machine,
+output 2 showed watchdog lines of 41 to 49 ms about a dozen times in forty-five minutes.
+Stop for review with the numbers and a ranked list of causes and fixes; Adam picks which
+go in. Then each fix tests first, with golden images where a render changes, and a green
+soak before the brief. It runs on the bench Mac in windows Adam sets aside, independent of
+the app areas. Nothing here runs unattended. Nothing in app/.
 ```
 
-**What could start independently:** Area 21, output performance and quality
-(`area/output-performance`), alongside Area 20 whenever Adam sets the bench Mac aside; it
-is engine-only, nothing in it runs unattended, and its first measuring run is the soak
-Area 17 owes. Area 22 waits for Area 20's merge; Areas 23 to 26 for Area 22's; Area 27 for
-Area 26's. Besides the areas, each on Adam's word:
+**What could start independently:** Area 22, look and consistency (`area/look`), once Area
+20 is merged; Areas 23 to 26 wait for Area 22's merge, and Area 27 for Area 26's. Besides
+the areas, each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
