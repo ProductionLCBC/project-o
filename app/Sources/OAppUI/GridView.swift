@@ -85,28 +85,53 @@ final class PictureStore {
 /// Spec 10 §6, "The chips" — "each state with its own shape: filled blue for
 /// a new value, outlined gray for held, amber with a diagonal stripe for a
 /// redundant write, and struck through for a clear. A dot on a chip marks
-/// attribute writes, listed on hover."
+/// attribute writes, listed on hover." The cue cell draws them (Area 20).
 @MainActor
-final class ChipView: NSView {
+enum ChipDrawing {
     static let size = NSSize(width: 20, height: 16)
-    private let chip: CueChip
+    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold)
 
-    init(_ chip: CueChip, label: String) {
-        self.chip = chip
-        super.init(frame: NSRect(origin: .zero, size: Self.size))
-        let words = ShowWording.chip(chip, label: label)
-        toolTip = words
-        setAccessibilityElement(true)
-        setAccessibilityRole(.image)
-        setAccessibilityLabel(words)
+    /// What a chip looks like: drawn once into a picture for each (Area 20, Adam's order of 2026-12-05: "chips' drawing
+    /// cached"), since laying out its number as text was most of what a cell's drawing cost.
+    private struct Kind: Hashable {
+        var channel: Int
+        var state: ChipState
+        var dotted: Bool
+        var contrast: Bool
+        var scale: CGFloat
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
+    private static var pictures: [Kind: NSImage] = [:]
 
-    override var isFlipped: Bool { true }
+    /// Draws one chip in `bounds`, in the cell's flipped coordinates, from its picture.
+    static func draw(_ chip: CueChip, in bounds: NSRect) {
+        let scale = max(1, abs(NSGraphicsContext.current?.cgContext.userSpaceToDeviceSpaceTransform.a ?? 2))
+        let kind = Kind(channel: chip.channel, state: chip.state, dotted: !chip.attributes.isEmpty, contrast: Look.increasesContrast, scale: scale)
+        guard let picture = pictures[kind] ?? render(chip, scale: scale) else { return drawShapes(chip, in: bounds) }
+        pictures[kind] = picture
+        picture.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    }
 
-    override func draw(_ dirtyRect: NSRect) {
+    /// The chip drawn into a picture at the screen's scale, in the same flipped coordinates as a cell's.
+    private static func render(_ chip: CueChip, scale: CGFloat) -> NSImage? {
+        let width = Int((size.width * scale).rounded(.up))
+        let height = Int((size.height * scale).rounded(.up))
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: 0, y: size.height)
+        context.scaleBy(x: 1, y: -1)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+        drawShapes(chip, in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        guard let image = context.makeImage() else { return nil }
+        return NSImage(cgImage: image, size: size)
+    }
+
+    /// Draws one chip's shapes and number in `bounds`, in flipped coordinates.
+    static func drawShapes(_ chip: CueChip, in bounds: NSRect) {
         let rect = bounds.insetBy(dx: 1, dy: 1)
         let path = NSBezierPath(roundedRect: rect, xRadius: 3.5, yRadius: 3.5)
         var text = Palette.dimText
@@ -137,9 +162,9 @@ final class ChipView: NSView {
             path.stroke()
         }
         let number = "\(chip.channel)" as NSString
-        let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold), .foregroundColor: text]
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: text]
         let size = number.size(withAttributes: attributes)
-        number.draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2), withAttributes: attributes)
+        number.draw(at: NSPoint(x: bounds.minX + (bounds.width - size.width) / 2, y: bounds.minY + (bounds.height - size.height) / 2), withAttributes: attributes)
         if chip.state == .clear {
             // Struck through.
             Palette.dimText.setStroke()
@@ -152,138 +177,271 @@ final class ChipView: NSView {
         if !chip.attributes.isEmpty {
             // "A dot on a chip marks attribute writes".
             Palette.text.setFill()
-            NSBezierPath(ovalIn: NSRect(x: bounds.maxX - 5, y: 0, width: 5, height: 5)).fill()
+            NSBezierPath(ovalIn: NSRect(x: bounds.maxX - 5, y: bounds.minY, width: 5, height: 5)).fill()
         }
     }
 }
 
-/// Spec 10 §6, "A cue cell".
+/// A tag as `TagView` draws one (its fill, its outline, its words), drawn by the cue cell (Area 20).
 @MainActor
-final class CueCellView: Surface {
+enum TagDrawing {
+    static let height: CGFloat = 16
+    private static let font = NSFont.systemFont(ofSize: 10, weight: .medium)
+
+    private static func look(_ style: TagView.Style) -> (fill: NSColor, outline: NSColor?, text: NSColor) {
+        switch style {
+        case .quiet: return (Palette.raisedHigh, nil, Palette.dimText)
+        case .red: return (Palette.live.withAlphaComponent(0.18), nil, Palette.live)
+        case .amber: return (Palette.browsing.withAlphaComponent(0.18), nil, Palette.browsing)
+        case .dashedRed: return (Palette.live.withAlphaComponent(0.10), Palette.live, Palette.live)
+        }
+    }
+
+    /// The tag's width: its words, as a label measures them, and its margins.
+    static func width(_ text: String) -> CGFloat {
+        ceil(NSAttributedString(string: text, attributes: [.font: font]).size().width + 4) + 2 + 10
+    }
+
+    static func draw(_ text: String, style: TagView.Style, in rect: NSRect) {
+        let look = look(style)
+        let width = Look.outlineScale
+        let path = NSBezierPath(roundedRect: rect.insetBy(dx: look.outline == nil ? 0 : width / 2, dy: look.outline == nil ? 0 : width / 2), xRadius: 4, yRadius: 4)
+        look.fill.setFill()
+        path.fill()
+        if let outline = look.outline {
+            outline.setStroke()
+            path.lineWidth = width
+            path.setLineDash([4, 3], count: 2, phase: 0)
+            path.stroke()
+        }
+        CueCellView.drawLine(text, in: NSRect(x: rect.minX + 5, y: rect.minY + 1, width: rect.width - 10, height: 14), font: font, color: look.text)
+    }
+}
+
+/// Spec 10 §6, "A cue cell". Adam's answer at Area 20's second stop
+/// (2026-12-05): the cell draws its picture, its words, its chips and its
+/// tags itself, one view in place of a dozen; the drop's word, which has a
+/// Cancel button, is a view of its own, made the first time the cell has
+/// one. What it shows, says and offers on hover is as before.
+@MainActor
+final class CueCellView: Surface, NSViewToolTipOwner {
     /// Wide enough for a trigger with a time and an advance in a language 40% longer than English (Spec 10 §18).
     static let width: CGFloat = 212
     static func height(settings: ViewSettings) -> CGFloat {
         (settings.showsThumbnails ? 110 : 0) + (settings.showsChips ? 24 : 0) + 30 + (settings.showsNotes ? 16 : 0)
     }
 
-    let cell: CueCell
-    let section: GridSection
+    private static let labelFont = NSFont.systemFont(ofSize: 12.5, weight: .semibold)
+    private static let triggerFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+    private static let noteFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
+    private static let textFont = NSFont.systemFont(ofSize: 11.5, weight: .medium)
+    private static let moreFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium)
+    /// The margin a wrapping label keeps on each side of its words: its cell's two points and its text's.
+    private static let textMargin: CGFloat = 4
+
+    /// What the cell shows, and the section it belongs to; `apply` changes both in place (Spec 10 §18, Area 20).
+    private(set) var cell: CueCell
+    private(set) var section: GridSection
     private let model: ShowModel
-    private let picture = NSImageView()
-    private let text = Kit.content(Kit.label(size: 11.5, weight: .medium))
-    private var chips: [NSView] = []
-    let label = Kit.content(Kit.label(size: 12.5, weight: .semibold))
-    let trigger = Kit.label(size: 11, mono: true)
-    private let note = Kit.content(Kit.label(size: 10.5))
-    private var tags: [TagView] = []
-    private let settings: ViewSettings
+    private let machineRoot: URL?
+    /// The view settings the cell was made for: which parts it has. The grid makes its cells again when they change.
+    let settings: ViewSettings
     var onMenu: ((CueCellView, NSEvent) -> Void)?
     /// Spec 10 §6, "Double-click" — the second press of a double-click, which fired nothing.
     var onDoubleClick: ((CueCellView) -> Void)?
-    /// Spec 10 §6, "Drops on the grid" — what the cell says about a drop: an import's progress with Cancel, or why nothing was written.
-    let dropNote = DropNoteView()
     /// What a drag let go here would do, and doing it.
     var planDrop: ((CueCellView, DragPayload) -> DropPlan)?
     var performDrop: ((CueCellView, DropPlan) -> Void)?
     private(set) var isMarked = false { didSet { needsDisplay = true } }
 
+    /// What the cell draws, worked out from the cue when it changes.
+    private struct Words {
+        var label = ""
+        var trigger = ""
+        var triggerColor: NSColor?
+        var triggerWidth: CGFloat = 0
+        var note = ""
+        var text = ""
+        var tags: [(text: String, style: TagView.Style, width: CGFloat)] = []
+        /// The chips drawn; what each says is worked out when a tooltip or VoiceOver asks (`chipWords`), not as the
+        /// cell is shown (Area 20: most chips are never asked about).
+        var chips: [CueChip] = []
+        var more: (text: String, width: CGFloat)?
+        var help: String?
+    }
+
+    /// Spec 10 §6 — what a chip says to its tooltip and VoiceOver.
+    private func chipWords(_ chip: CueChip) -> String {
+        ShowWording.chip(chip, label: model.channelLabel(chip.channel))
+    }
+
+    /// The chips past the eighth, in words, for the "+N more" mark's tooltip.
+    private var moreHelp: String {
+        ListFormatter.localizedString(byJoining: cell.chips.dropFirst(8).map(chipWords))
+    }
+
+    /// Where each part is drawn, worked out when the cell is laid out.
+    private struct Places {
+        var picture = NSRect.zero
+        var text = NSRect.zero
+        var label = NSRect.zero
+        var trigger = NSRect.zero
+        var note = NSRect.zero
+        var tags: [NSRect] = []
+        var chips: [NSRect] = []
+        var more: NSRect?
+    }
+
+    private var words = Words()
+    private var places = Places()
+    /// The thumbnail, and the file it shows or waits for.
+    private var picture: NSImage?
+    private var pictureFile: String?
+    /// The drop's word, once the cell has had one.
+    private var madeNote: DropNoteView?
+
+    /// Spec 10 §6, "Drops on the grid" — what the cell says about a drop: an
+    /// import's progress with Cancel, or why nothing was written. A view of
+    /// its own, made the first time it is asked for.
+    var dropNote: DropNoteView {
+        if let madeNote { return madeNote }
+        let note = DropNoteView()
+        note.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
+        addSubview(note)
+        madeNote = note
+        needsLayout = true
+        return note
+    }
+
     /// Where a field over the cell goes when its words are edited in place:
     /// over the picture, or over the whole cell when the grid is compact.
-    var editRect: NSRect { settings.showsThumbnails ? picture.frame : bounds }
+    var editRect: NSRect { settings.showsThumbnails ? places.picture : bounds }
 
     init(cell: CueCell, section: GridSection, model: ShowModel, machineRoot: URL?) {
         self.cell = cell
         self.section = section
         self.model = model
+        self.machineRoot = machineRoot
         settings = model.settings
         super.init(frame: .zero)
         radius = 9
-        fill = cell.matchesSearch ? Palette.selection.withAlphaComponent(0.20).blended(withFraction: 0.5, of: Palette.raised) : Palette.raised
-        // "a red outline on the live cue, with no tag, and nothing else in the grid drawn as an outline of its weight".
-        if cell.isLive {
-            outline = Palette.live
-            outlineWidth = 2.5
-        }
-        alphaValue = section.refusal != nil || section.isRemoved ? 0.5 : 1
-
-        picture.imageScaling = .scaleProportionallyUpOrDown
-        picture.wantsLayer = true
-        picture.layer?.backgroundColor = Palette.well.cgColor
-        picture.layer?.cornerRadius = 6
-        picture.layer?.masksToBounds = true
-        picture.setAccessibilityElement(false)
-        text.maximumNumberOfLines = 4
-        text.lineBreakMode = .byWordWrapping
-        text.alignment = .center
-        text.cell?.wraps = true
-        text.cell?.truncatesLastVisibleLine = true
-        text.stringValue = cell.text ?? ""
-        text.setAccessibilityElement(false)
-        if settings.showsThumbnails {
-            addSubview(picture)
-            addSubview(text)
-            if let file = cell.thumbnail, let root = machineRoot {
-                let shown = PictureStore.shared.picture(at: root.appendingPathComponent(file)) { [weak self] picture in
-                    self?.picture.image = picture
-                    self?.text.isHidden = true
-                }
-                picture.image = shown
-                text.isHidden = shown != nil
-            }
-        }
-        if settings.showsChips {
-            let shown = cell.shownChips
-            chips = shown.chips.map { ChipView($0, label: model.channelLabel($0.channel)) }
-            if shown.more > 0 {
-                let more = Kit.label(Strings.text(.gridMore, shown.more), size: 10, weight: .medium, color: Palette.dimText, mono: true)
-                more.toolTip = ListFormatter.localizedString(byJoining: cell.chips.dropFirst(8).map { ShowWording.chip($0, label: model.channelLabel($0.channel)) })
-                chips.append(more)
-            }
-            for chip in chips { addSubview(chip) }
-        }
-        label.stringValue = cell.label
-        addSubview(label)
-        trigger.alignment = .right
-        if settings.showsTriggers { addSubview(trigger) }
-        refreshTrigger()
-        if settings.showsNotes, !cell.note.isEmpty {
-            note.stringValue = cell.note
-            note.textColor = Palette.dimText
-            addSubview(note)
-        } else if !cell.note.isEmpty {
-            // "a note glyph, with the note on hover".
-            label.stringValue = cell.label + "  ✎"
-        }
-        if cell.missingMedia { tags.append(TagView(Strings.text(.tagMissing), style: .dashedRed)) }
-        if cell.keptUnknown { tags.append(TagView(Strings.text(.tagUnknownCommand), style: .amber)) }
-        for tag in tags { addSubview(tag) }
-        dropNote.onCancel = { [weak model] row in model?.imports.cancel(row: row) }
-        addSubview(dropNote)
-        refreshNote()
         registerForDraggedTypes(Dragging.withFiles)
-
-        var help: [String] = []
-        if let refusal = section.refusal { help.append(ShowWording.refusal(refusal)) }
-        if !cell.note.isEmpty { help.append(cell.note) }
-        toolTip = help.isEmpty ? nil : help.joined(separator: "\n")
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        // Spec 10 §15 — "cells say their number, label, section, trigger, and "live" or "armed"".
-        let sectionWords = (cell.section ?? "").isEmpty ? "" : Strings.text(.gridCueSection, cell.section ?? "")
-        let armed = cell.isArmed ? Strings.text(.gridCueArmed) : ""
-        setAccessibilityLabel(([ShowWording.cue(cell), sectionWords, trigger.stringValue, armed] + tags.map(\.text)).filter { !$0.isEmpty }.joined(separator: ", "))
-        setAccessibilityHelp(help.joined(separator: ". "))
-        setAccessibilityEnabled(section.refusal == nil)
+        show(cell, in: section, was: nil)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    /// Spec 10 §18 as corrected 2026-12-05 (Area 20) — "a fire updates
+    /// exactly the cells whose live or armed state changed, and every other
+    /// cell ... stays the same view, untouched": the cell takes what it shows
+    /// now and keeps its picture, its focus and its drop note. Says whether
+    /// anything it shows changed.
+    @discardableResult
+    func apply(_ cell: CueCell, in section: GridSection) -> Bool {
+        let was = (cell: self.cell, section: self.section)
+        self.cell = cell
+        self.section = section
+        // The section's other fields (its live dot, its count) are the header's; a cell shows only these.
+        guard cell != was.cell || section.refusal != was.section.refusal || section.isRemoved != was.section.isRemoved else {
+            refreshNote()
+            return false
+        }
+        show(cell, in: section, was: was)
+        return true
+    }
+
+    /// Works out what the cell shows from `cell`, and has it drawn and laid out again.
+    private func show(_ cell: CueCell, in section: GridSection, was: (cell: CueCell, section: GridSection)?) {
+        let old = was?.cell
+        if old?.matchesSearch != cell.matchesSearch {
+            fill = cell.matchesSearch ? Palette.selection.withAlphaComponent(0.20).blended(withFraction: 0.5, of: Palette.raised) : Palette.raised
+        }
+        // "a red outline on the live cue, with no tag, and nothing else in the grid drawn as an outline of its weight".
+        if old?.isLive != cell.isLive {
+            outline = cell.isLive ? Palette.live : nil
+            outlineWidth = cell.isLive ? 2.5 : 1
+        }
+        let alpha: CGFloat = section.refusal != nil || section.isRemoved ? 0.5 : 1
+        if alphaValue != alpha { alphaValue = alpha }
+
+        // "a note glyph, with the note on hover", when the notes aren't shown.
+        words.label = !settings.showsNotes && !cell.note.isEmpty ? cell.label + "  ✎" : cell.label
+        words.note = settings.showsNotes ? cell.note : ""
+        words.text = cell.text ?? ""
+        words.tags = []
+        if cell.missingMedia { words.tags.append((Strings.text(.tagMissing), .dashedRed, 0)) }
+        if cell.keptUnknown { words.tags.append((Strings.text(.tagUnknownCommand), .amber, 0)) }
+        words.tags = words.tags.map { ($0.text, $0.style, TagDrawing.width($0.text)) }
+        words.chips = []
+        words.more = nil
+        if settings.showsChips {
+            let shown = cell.shownChips
+            words.chips = shown.chips
+            if shown.more > 0 {
+                let more = Strings.text(.gridMore, shown.more)
+                words.more = (more, Self.measure(more, font: Self.moreFont))
+            }
+        }
+        if settings.showsThumbnails, old?.thumbnail != cell.thumbnail || old == nil { showPicture(cell.thumbnail) }
+        refreshTrigger()
+        refreshNote()
+
+        var help: [String] = []
+        if let refusal = section.refusal { help.append(ShowWording.refusal(refusal)) }
+        if !cell.note.isEmpty { help.append(cell.note) }
+        words.help = help.isEmpty ? nil : help.joined(separator: "\n")
+        // Spec 10 §15 — "cells say their number, label, section, trigger, and "live" or "armed"".
+        let sectionWords = (cell.section ?? "").isEmpty ? "" : Strings.text(.gridCueSection, cell.section ?? "")
+        let armed = cell.isArmed ? Strings.text(.gridCueArmed) : ""
+        setAccessibilityLabel(([ShowWording.cue(cell), sectionWords, words.trigger, armed] + words.tags.map(\.text)).filter { !$0.isEmpty }.joined(separator: ", "))
+        setAccessibilityHelp(help.joined(separator: ". "))
+        setAccessibilityEnabled(section.refusal == nil)
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    /// The thumbnail: shown at once when it has been read; otherwise the
+    /// picture already shown stays until the new one is read, and the cue's
+    /// text shows only while there is none. A picture that arrives for a file
+    /// the cell no longer names is dropped.
+    private func showPicture(_ file: String?) {
+        pictureFile = file
+        guard let file, let root = machineRoot else {
+            picture = nil
+            needsDisplay = true
+            return
+        }
+        let shown = PictureStore.shared.picture(at: root.appendingPathComponent(file)) { [weak self] read in
+            guard let self, self.pictureFile == file else { return }
+            self.picture = read
+            self.needsDisplay = true
+        }
+        if let shown { picture = shown }
+        needsDisplay = true
+    }
+
     /// What the cell says about a drop on it, from the model: nothing, most of the time.
     func refreshNote() {
         let note = section.listUuid.flatMap { model.imports.cueNotes[MediaImports.key(list: $0, cue: cell.uuid)] }
+        guard note != nil || madeNote != nil else { return }
         let name = note?.row.flatMap { row in model.imports.rows.first { $0.id == row }?.name } ?? ""
         dropNote.show(note.map { ImportWording.note($0) }, row: note?.row, name: name)
+    }
+
+    /// The trigger's words; the armed cue's count down (Spec 10 §6: "Auto 0:08" in amber).
+    func refreshTrigger() {
+        let trigger = ShowWording.trigger(cell, armedMs: cell.isArmed ? model.countdownMs : nil)
+        let color = cell.isArmed ? Palette.browsing : Palette.faintText
+        guard trigger != words.trigger || color != words.triggerColor else { return }
+        // The trigger shows whole, and the label takes what is left: words of another width lay the cell out again.
+        words.trigger = trigger
+        words.triggerColor = color
+        words.triggerWidth = Self.measure(trigger, font: Self.triggerFont)
+        needsLayout = true
+        needsDisplay = true
     }
 
     // MARK: Drops (Spec 10 §6, "Drops on the grid")
@@ -315,53 +473,54 @@ final class CueCellView: Surface {
         return accept(payload)
     }
 
-    /// The trigger's words; the armed cue's count down (Spec 10 §6: "Auto 0:08" in amber).
-    func refreshTrigger() {
-        trigger.stringValue = ShowWording.trigger(cell, armedMs: cell.isArmed ? model.countdownMs : nil)
-        trigger.textColor = cell.isArmed ? Palette.browsing : Palette.faintText
-    }
+    // MARK: Laying out and drawing
 
     override func layout() {
         super.layout()
         let inset: CGFloat = 8
         var y: CGFloat = inset
+        var placed = Places()
         if settings.showsThumbnails {
-            picture.frame = NSRect(x: inset + 3, y: y, width: bounds.width - inset * 2 - 3, height: 96)
+            placed.picture = NSRect(x: inset + 3, y: y, width: bounds.width - inset * 2 - 3, height: 96)
             // The cue's text sits in the middle of the picture's place, as it would on the screen.
-            let room = picture.frame.insetBy(dx: 8, dy: 8)
-            let needed = text.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: room.width, height: 400)).height ?? room.height
+            // The words wrap within the margins a label keeps on each side (its cell's and its text's).
+            let room = placed.picture.insetBy(dx: 8 + Self.textMargin, dy: 8)
+            let needed = Self.textHeight(words.text, width: room.width)
             let textHeight = min(room.height, ceil(needed))
-            text.frame = NSRect(x: room.minX, y: room.minY + (room.height - textHeight) / 2, width: room.width, height: textHeight)
-            for (index, tag) in tags.enumerated() {
-                let size = tag.fitting
-                tag.frame = NSRect(x: picture.frame.maxX - size.width - 5, y: picture.frame.minY + 5 + CGFloat(index) * 19, width: size.width, height: size.height)
+            placed.text = NSRect(x: room.minX, y: room.minY + (room.height - textHeight) / 2, width: room.width, height: textHeight)
+            for (index, tag) in words.tags.enumerated() {
+                placed.tags.append(NSRect(x: placed.picture.maxX - tag.width - 5, y: placed.picture.minY + 5 + CGFloat(index) * 19, width: tag.width, height: TagDrawing.height))
             }
             y += 104
         } else {
             var right = bounds.width - inset
-            for tag in tags {
-                let size = tag.fitting
-                tag.frame = NSRect(x: right - size.width, y: 2, width: size.width, height: size.height)
-                right -= size.width + 4
+            for tag in words.tags {
+                placed.tags.append(NSRect(x: right - tag.width, y: 2, width: tag.width, height: TagDrawing.height))
+                right -= tag.width + 4
             }
         }
         if settings.showsChips {
             var x = inset + 3
-            for chip in chips {
-                let width = chip is ChipView ? ChipView.size.width : Kit.width(of: chip as? NSTextField ?? NSTextField())
-                chip.frame = NSRect(x: x, y: y + 2, width: width, height: ChipView.size.height)
-                x += width + 4
+            for _ in words.chips {
+                placed.chips.append(NSRect(x: x, y: y + 2, width: ChipDrawing.size.width, height: ChipDrawing.size.height))
+                x += ChipDrawing.size.width + 4
             }
+            if let more = words.more { placed.more = NSRect(x: x, y: y + 2, width: more.width, height: ChipDrawing.size.height) }
             y += 24
         }
         // The trigger is the app's wording and shows whole; the cue's label takes what is left.
-        let triggerWidth = settings.showsTriggers ? min(Kit.width(of: trigger), bounds.width - inset * 2 - 30) : 0
-        trigger.frame = NSRect(x: bounds.width - inset - triggerWidth, y: y + 2, width: triggerWidth, height: 15)
-        label.frame = NSRect(x: inset + 3, y: y, width: bounds.width - inset * 2 - 3 - triggerWidth - (triggerWidth > 0 ? 6 : 0), height: 17)
-        note.frame = NSRect(x: inset + 3, y: y + 18, width: bounds.width - inset * 2 - 3, height: 14)
+        let triggerWidth = settings.showsTriggers ? min(words.triggerWidth, bounds.width - inset * 2 - 30) : 0
+        placed.trigger = NSRect(x: bounds.width - inset - triggerWidth, y: y + 2, width: triggerWidth, height: 15)
+        placed.label = NSRect(x: inset + 3, y: y, width: bounds.width - inset * 2 - 3 - triggerWidth - (triggerWidth > 0 ? 6 : 0), height: 17)
+        placed.note = NSRect(x: inset + 3, y: y + 18, width: bounds.width - inset * 2 - 3, height: 14)
+        places = placed
         // The drop's word lies along the foot of the picture, or along the top of a compact cell, over the chips.
-        dropNote.frame = settings.showsThumbnails ? NSRect(x: picture.frame.minX + 3, y: picture.frame.maxY - 25, width: picture.frame.width - 6, height: 22)
-                                                  : NSRect(x: inset, y: 2, width: bounds.width - inset * 2, height: 22)
+        madeNote?.frame = settings.showsThumbnails ? NSRect(x: placed.picture.minX + 3, y: placed.picture.maxY - 25, width: placed.picture.width - 6, height: 22)
+                                                   : NSRect(x: inset, y: 2, width: bounds.width - inset * 2, height: 22)
+        // The help on hover: the cell's, and each chip's own.
+        removeAllToolTips()
+        addToolTip(bounds, owner: self, userData: nil)
+        for rect in placed.chips + [placed.more].compactMap({ $0 }) { addToolTip(rect, owner: self, userData: nil) }
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -371,6 +530,32 @@ final class CueCellView: Surface {
             hue.setFill()
             NSBezierPath(roundedRect: NSRect(x: 3, y: 8, width: 3, height: bounds.height - 16), xRadius: 1.5, yRadius: 1.5).fill()
         }
+        if settings.showsThumbnails {
+            let well = NSBezierPath(roundedRect: places.picture, xRadius: 6, yRadius: 6)
+            Palette.well.setFill()
+            well.fill()
+            if let picture {
+                NSGraphicsContext.saveGraphicsState()
+                well.addClip()
+                picture.draw(in: Self.fit(picture.size, in: places.picture), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                NSGraphicsContext.restoreGraphicsState()
+            } else if !words.text.isEmpty {
+                // "Until a file arrives, the cell shows the cue's text, if it has any, on black."
+                let style = NSMutableParagraphStyle()
+                style.alignment = .center
+                style.lineBreakMode = .byWordWrapping
+                NSAttributedString(string: words.text, attributes: [.font: Self.textFont, .foregroundColor: Palette.text, .paragraphStyle: style])
+                    .draw(with: places.text, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            }
+        }
+        for (index, tag) in words.tags.enumerated() where index < places.tags.count { TagDrawing.draw(tag.text, style: tag.style, in: places.tags[index]) }
+        for (index, chip) in words.chips.enumerated() where index < places.chips.count { ChipDrawing.draw(chip, in: places.chips[index]) }
+        if let more = words.more, let rect = places.more { Self.drawLine(more.text, in: rect, font: Self.moreFont, color: Palette.dimText) }
+        Self.drawLine(words.label, in: places.label, font: Self.labelFont, color: Palette.text)
+        if settings.showsTriggers {
+            Self.drawLine(words.trigger, in: places.trigger, font: Self.triggerFont, color: words.triggerColor ?? Palette.faintText, alignment: .right)
+        }
+        if !words.note.isEmpty { Self.drawLine(words.note, in: places.note, font: Self.noteFont, color: Palette.dimText) }
         // A drag the cell would take: the selection's blue, inside the live cue's red when it is that one.
         if isMarked {
             Palette.selection.setStroke()
@@ -378,6 +563,95 @@ final class CueCellView: Surface {
             path.lineWidth = 2
             path.stroke()
         }
+    }
+
+    /// One line of words in `rect`, cut short with an ellipsis where it doesn't fit, as a label draws it.
+    static func drawLine(_ text: String, in rect: NSRect, font: NSFont, color: NSColor, alignment: NSTextAlignment = .left) {
+        guard !text.isEmpty, rect.width > 4 else { return }
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        style.alignment = alignment
+        // From the top of its place, as a label draws its line.
+        let line = ceil(font.ascender - font.descender + font.leading)
+        let box = NSRect(x: rect.minX + 2, y: rect.minY, width: rect.width - 4, height: max(line, rect.height))
+        NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
+            .draw(with: box, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+
+    /// The width a line of words takes, as a label measures it.
+    static func measure(_ text: String, font: NSFont) -> CGFloat {
+        guard !text.isEmpty else { return 0 }
+        return ceil(NSAttributedString(string: text, attributes: [.font: font]).size().width + 4) + 2
+    }
+
+    /// The height the cue's text takes over the picture, four lines at most.
+    private static func textHeight(_ text: String, width: CGFloat) -> CGFloat {
+        guard !text.isEmpty, width > 0 else { return 0 }
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineBreakMode = .byWordWrapping
+        let line = textFont.ascender - textFont.descender + textFont.leading
+        let measured = NSAttributedString(string: text, attributes: [.font: textFont, .paragraphStyle: style])
+            .boundingRect(with: NSSize(width: width, height: 10_000), options: [.usesLineFragmentOrigin]).height
+        return min(measured, line * 4)
+    }
+
+    /// A picture's size fitted inside a rectangle, its shape kept and centred.
+    private static func fit(_ size: NSSize, in rect: NSRect) -> NSRect {
+        guard size.width > 0, size.height > 0 else { return rect }
+        let scale = min(rect.width / size.width, rect.height / size.height)
+        let fitted = NSSize(width: size.width * scale, height: size.height * scale)
+        return NSRect(x: rect.midX - fitted.width / 2, y: rect.midY - fitted.height / 2, width: fitted.width, height: fitted.height)
+    }
+
+    // MARK: Help and VoiceOver
+
+    /// The help the pointer finds at a point of the cell: a chip's words over a chip, else the cell's.
+    func help(at point: NSPoint) -> String? {
+        for (index, rect) in places.chips.enumerated() where rect.contains(point) && index < words.chips.count { return chipWords(words.chips[index]) }
+        if words.more != nil, let rect = places.more, rect.contains(point) { return moreHelp }
+        return words.help
+    }
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
+        help(at: point) ?? ""
+    }
+
+    /// Each chip a VoiceOver element of its own, as when each was a view, and the drop's word while it shows.
+    override func accessibilityChildren() -> [Any]? {
+        var children: [Any] = []
+        for (index, chip) in words.chips.enumerated() where index < places.chips.count {
+            let element = NSAccessibilityElement()
+            element.setAccessibilityRole(.image)
+            element.setAccessibilityLabel(chipWords(chip))
+            element.setAccessibilityParent(self)
+            element.setAccessibilityFrameInParentSpace(places.chips[index])
+            children.append(element)
+        }
+        if let madeNote, !madeNote.isHidden { children.append(madeNote) }
+        return children
+    }
+
+    // MARK: What the cell shows, as the tests and the audits read it
+
+    /// The picture shown now.
+    var shownPicture: NSImage? { picture }
+    /// What the cell shows as its label and its trigger, as the operator reads them.
+    var labelWords: String { words.label }
+    var triggerWords: String { words.trigger }
+    var shownTags: [String] { words.tags.map(\.text) }
+
+    /// Spec 10 §18 — "nothing is clipped": the app's own words on the cell (the trigger, the tags) that wouldn't show whole.
+    var clippedWords: [String] {
+        var clipped: [String] = []
+        if settings.showsTriggers, !words.trigger.isEmpty, places.trigger.width + 0.5 < words.triggerWidth { clipped.append(words.trigger) }
+        for (index, tag) in words.tags.enumerated() where index < places.tags.count && places.tags[index].minX < 0 { clipped.append(tag.text) }
+        return clipped
+    }
+
+    /// Where each chip is on the cell, and what it says (Spec 10 §6, "The chips").
+    var chipPlaces: [(rect: NSRect, words: String)] {
+        zip(places.chips, words.chips).map { ($0, chipWords($1)) }
     }
 
     // "Clicking a cue fires it, on the press".
@@ -411,8 +685,6 @@ final class CueCellView: Surface {
     override func accessibilityPerformPress() -> Bool {
         model.press(cue: cell, in: section) == .fire
     }
-
-    var shownTags: [String] { tags.map(\.text) }
 }
 
 /// Spec 10 §6, "A list header".
@@ -423,7 +695,8 @@ final class ListHeaderView: Surface {
     let title = Kit.content(Kit.label(size: 13.5, weight: .semibold))
     let detail = Kit.label(size: 11.5)
     private var tags: [TagView] = []
-    let section: GridSection
+    /// The section the header names; `apply` changes it in place (Spec 10 §18, Area 20).
+    private(set) var section: GridSection
     /// Spec 10 §6, "A list header" — its menu.
     var makeMenu: (() -> NSMenu?)?
 
@@ -431,6 +704,31 @@ final class ListHeaderView: Surface {
         self.section = section
         super.init(frame: .zero)
         dot.color = Palette.live
+        detail.textColor = Palette.faintText
+        for view in [dot, title, detail] as [NSView] { addSubview(view) }
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        registerForDraggedTypes(Dragging.own)
+        show(section)
+    }
+
+    /// Spec 10 §18 as corrected 2026-12-05 (Area 20) — "a list's edit touches
+    /// only that list's cells and its header": the header takes its section as
+    /// it is now, and changes only when what it shows differs (its cues aren't
+    /// what it shows). Says whether anything changed.
+    @discardableResult
+    func apply(_ section: GridSection) -> Bool {
+        var old = self.section
+        var new = section
+        old.cells = []
+        new.cells = []
+        self.section = section
+        guard old != new else { return false }
+        show(section)
+        return true
+    }
+
+    private func show(_ section: GridSection) {
         dot.isHidden = !section.isLive
         title.stringValue = section.title.isEmpty && section.isMissing ? Strings.text(.tagMissing) : section.title
         title.textColor = section.isMissing ? Palette.live : (section.isRemoved ? Palette.dimText : Palette.text)
@@ -438,18 +736,17 @@ final class ListHeaderView: Surface {
         if !section.isMissing { parts.append(Strings.counted(.gridCues, section.cueCount)) }
         if !section.ccli.isEmpty { parts.append(Strings.text(.gridCcli, section.ccli)) }
         detail.stringValue = parts.joined(separator: " · ")
-        detail.textColor = Palette.faintText
+        for tag in tags { tag.removeFromSuperview() }
+        tags = []
         if section.isRemoved { tags.append(TagView(Strings.text(.gridRemoved), style: .amber)) }
         if section.isLocal { tags.append(TagView(Strings.text(.tagLocal), style: .quiet)) }
         if section.isUpdated { tags.append(TagView(Strings.text(.tagUpdated), style: .amber)) }
         if section.isMissing, !section.title.isEmpty { tags.append(TagView(Strings.text(.tagMissing), style: .red)) }
         if let refusal = section.refusal { tags.append(TagView(ShowWording.refusal(refusal), style: .amber)) }
-        for view in [dot, title, detail] as [NSView] + tags { addSubview(view) }
-        setAccessibilityElement(true)
-        setAccessibilityRole(.staticText)
+        for tag in tags { addSubview(tag) }
         setAccessibilityLabel(([title.stringValue] + (section.isLive ? [Strings.text(.tagLive)] : []) + tags.map(\.text) + [detail.stringValue])
             .filter { !$0.isEmpty }.joined(separator: ", "))
-        registerForDraggedTypes(Dragging.own)
+        needsLayout = true
     }
 
     @available(*, unavailable)
@@ -579,45 +876,112 @@ final class GridDocument: Surface {
              headerDrop: @escaping (DragPayload, _ item: String?) -> DropPlan, performDrop: @escaping (DropPlan) -> Void,
              cueDrop: @escaping (CueCellView, DragPayload) -> DropPlan, landOnCue: @escaping (CueCellView, DropPlan) -> Void) {
         self.model = model
-        speakAsCollection()
+        if !isSpeaking {
+            speakAsCollection()
+            registerForDraggedTypes(Dragging.own)
+            isSpeaking = true
+        }
         planPastEnd = { headerDrop($0, nil) }
         self.performDrop = performDrop
-        registerForDraggedTypes(Dragging.own)
+        // The cells' parts follow the view settings, and their chips name the channels: when either changes, or the
+        // machine root the pictures are read from, every cell is made again.
+        let labels = model.store.catalog?.channels.map { "\($0.number) \($0.label)" } ?? []
+        if model.settings != settings || labels != channelLabels || machineRoot != self.machineRoot {
+            for (view, _) in headers { view.removeFromSuperview() }
+            for cell in cells { cell.removeFromSuperview() }
+            headers = []
+            cells = []
+        }
         settings = model.settings
-        for (view, _) in headers { view.removeFromSuperview() }
-        for cell in cells { cell.removeFromSuperview() }
-        headers = []
-        cells = []
+        channelLabels = labels
+        self.machineRoot = machineRoot
+
+        // Spec 10 §18 as corrected 2026-12-05 (Area 20) — "the grid updated in place": what is there already, by the
+        // playlist item (or the library's list) and the cue, takes what it shows now; only what is new is made, and
+        // only what has gone is removed.
+        var oldHeaders: [String: (view: NSView, section: GridSection)] = [:]
+        for header in headers { oldHeaders[Self.key(header.section)] = header }
+        var oldCells: [String: CueCellView] = [:]
+        for cell in cells { oldCells[Self.key(cell.section) + "/" + cell.cell.uuid] = cell }
+        var newHeaders: [(view: NSView, section: GridSection)] = []
+        var newCells: [CueCellView] = []
         for section in grid.sections {
             switch section.kind {
             case .header:
-                let heading = Kit.heading(section.title)
-                addSubview(heading)
-                headers.append((heading, section))
+                if let old = oldHeaders.removeValue(forKey: Self.key(section)), let heading = old.view as? NSTextField {
+                    if old.section.title != section.title { heading.stringValue = section.title }
+                    newHeaders.append((heading, section))
+                } else {
+                    let heading = Kit.heading(section.title)
+                    addSubview(heading)
+                    newHeaders.append((heading, section))
+                }
             case .list:
-                let header = ListHeaderView(section)
-                // Spec 10 §6, "A list header" — its menu.
-                header.makeMenu = { [weak header] in header.flatMap(headerMenu) }
+                let header: ListHeaderView
+                if let old = oldHeaders.removeValue(forKey: Self.key(section))?.view as? ListHeaderView {
+                    header = old
+                    header.apply(section)
+                } else {
+                    header = ListHeaderView(section)
+                    // Spec 10 §6, "A list header" — its menu.
+                    header.makeMenu = { [weak header] in header.flatMap(headerMenu) }
+                    addSubview(header)
+                }
                 // A list from the Library lands above the header it is let go on.
                 if let item = section.itemUuid, !section.isRemoved {
                     header.planDrop = { headerDrop($0, item) }
                     header.performDrop = performDrop
+                } else {
+                    header.planDrop = nil
+                    header.performDrop = nil
                 }
-                addSubview(header)
-                headers.append((header, section))
+                newHeaders.append((header, section))
                 for cell in section.cells {
+                    if let view = oldCells.removeValue(forKey: Self.key(section) + "/" + cell.uuid) {
+                        view.apply(cell, in: section)
+                        newCells.append(view)
+                        continue
+                    }
                     let view = CueCellView(cell: cell, section: section, model: model, machineRoot: machineRoot)
                     view.onMenu = onMenu
                     view.onDoubleClick = onDoubleClick
                     view.planDrop = cueDrop
                     view.performDrop = landOnCue
                     addSubview(view)
-                    cells.append(view)
+                    newCells.append(view)
                 }
             }
         }
+        for (_, header) in oldHeaders { header.view.removeFromSuperview() }
+        for (_, cell) in oldCells { cell.removeFromSuperview() }
+        headers = newHeaders
+        cells = newCells
+        // Spec 10 §15 — the grid is a collection read in its order: the views stand in the grid's order whatever was
+        // kept or made, each header before its cells, then anything else the grid holds (the focus ring).
+        var ordered: [NSView] = []
+        var next = 0
+        for header in newHeaders {
+            ordered.append(header.view)
+            for _ in header.section.cells where header.section.kind == .list && next < newCells.count {
+                ordered.append(newCells[next])
+                next += 1
+            }
+        }
+        let placedNow = Set(ordered.map(ObjectIdentifier.init))
+        ordered += subviews.filter { !placedNow.contains(ObjectIdentifier($0)) }
+        if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
         arrange(width: superview?.bounds.width ?? bounds.width)
     }
+
+    /// Where a section belongs, which its views are kept by: the playlist item, or the library's list, or a header's words.
+    private static func key(_ section: GridSection) -> String {
+        (section.kind == .header ? "h:" : "l:") + (section.itemUuid ?? section.listUuid ?? section.title)
+    }
+
+    /// Spec 10 §6 — what makes every cell again: the channels the chips name, and where the pictures are read from.
+    private var channelLabels: [String] = []
+    private var machineRoot: URL?
+    private var isSpeaking = false
 
     /// Lays everything out for a width and takes the height that needs.
     func arrange(width: CGFloat) {

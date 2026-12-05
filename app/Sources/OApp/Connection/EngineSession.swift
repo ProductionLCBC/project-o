@@ -168,39 +168,43 @@ public final class EngineSession {
     /// again for the documents the event names that it holds." The catalog
     /// holds every summary and title, so it is asked again each time; a held
     /// list is asked again when the event names it or one of its cues; the
-    /// media when the event names media. Spec 10 §6 — thumbnails "again for
-    /// the cues a `library` event names": a preset, a grade or a channel
-    /// redraws them without naming a cue, so every held list's are asked
-    /// again unless the event names only playlists, items and folders (Area
-    /// 13 reading).
+    /// media when the event names media. Spec 10 §6 as corrected 2026-12-05
+    /// (Area 20) — thumbnails asked again "for a list the event names, or a
+    /// cue of it, that list's; for a change to what draws a cue without
+    /// naming one (a preset, a grade, a channel, a stack, a text style or
+    /// media), every list it holds; for playlists, items and folders, none".
+    /// Anything else the event names (a machine setting, a macro) counts as
+    /// drawing every cue, so nothing that redraws them is missed.
     private func libraryChanged(_ event: LibraryChangeEvent) {
         ask("catalog")
         var lists: Set<String> = []
         var media = event.cause == "media"
-        var looks = false
+        var drawn: Set<String> = []
+        var everyList = false
         for change in event.changed {
             switch change.object {
             case "list", "cue":
-                if let uuid = change.address.text("listUuid"), held.contains(uuid) { lists.insert(uuid) }
-                looks = true
+                if let uuid = change.address.text("listUuid"), held.contains(uuid) {
+                    lists.insert(uuid)
+                    drawn.insert(uuid)
+                }
             case "media":
                 media = true
-                looks = true
+                everyList = true
             case "playlist", "item", "folder":
                 break
             default:
-                looks = true
+                everyList = true
             }
         }
         // A restore or a file arriving can change anything it doesn't name one by one.
         if event.cause == "restore" || event.cause == "file" {
             lists = held
             media = true
+            everyList = true
         }
         for uuid in lists.sorted() { ask("list", list: uuid, local: store.catalog?.list(uuid: uuid)?.local ?? false) }
         if media { ask("media") }
-        if looks {
-            for uuid in held.sorted() { ask("thumbnails", list: uuid, local: store.catalog?.list(uuid: uuid)?.local ?? false) }
-        }
+        for uuid in (everyList ? held : drawn).sorted() { ask("thumbnails", list: uuid, local: store.catalog?.list(uuid: uuid)?.local ?? false) }
     }
 }

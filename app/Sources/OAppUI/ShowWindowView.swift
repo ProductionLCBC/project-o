@@ -47,6 +47,10 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     let inspectorDivider = DividerView(axis: .rows, label: Strings.text(.editDividerInspector))
     /// What a divider's column or panel measured when its drag began.
     private var dragStart = 0.0
+    /// The show grid changed while edit mode hid it, and is refreshed when it shows again (Spec 11 §13, Area 20).
+    private var gridIsStale = false
+    /// The left column's split as it was last laid out after a divider moved (`refresh`).
+    private var leftSplitShown: Double?
     /// The pool's height while its divider is being dragged; it snaps to a state when the drag ends.
     private var poolDragHeight: CGFloat?
     private var outputPopover: NSPopover?
@@ -662,15 +666,36 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         if left.tab != tab { left.tab = tab }
     }
 
+    /// Edit mode's regions, each with how it is redrawn.
+    private var editRegions: [(view: NSView, refresh: () -> Void)] {
+        [(browser, { [unowned self] in browser.refresh() }), (left, { [unowned self] in left.refresh() }),
+         (workspace, { [unowned self] in workspace.refresh() }), (previewPanel, { [unowned self] in previewPanel.refresh() }),
+         (programPanel, { [unowned self] in programPanel.refresh() }), (inspector, { [unowned self] in inspector.refresh() }),
+         (presetInspector, { [unowned self] in presetInspector.refresh() }), (pageList, { [unowned self] in pageList.refresh() })]
+    }
+
+    /// Edit mode's regions that were hidden when a change came: each is redrawn when it shows again.
+    private var staleEditRegions: Set<ObjectIdentifier> = []
+
+    /// Adam's order of 2026-12-05 (Area 20) — "a hidden region refreshes when it shows again": the regions that show
+    /// are redrawn, and the others when they next show.
     private func refreshEdit() {
-        browser.refresh()
-        left.refresh()
-        workspace.refresh()
-        previewPanel.refresh()
-        programPanel.refresh()
-        inspector.refresh()
-        presetInspector.refresh()
-        pageList.refresh()
+        for region in editRegions {
+            if region.view.isHiddenOrHasHiddenAncestor {
+                staleEditRegions.insert(ObjectIdentifier(region.view))
+            } else {
+                staleEditRegions.remove(ObjectIdentifier(region.view))
+                region.refresh()
+            }
+        }
+    }
+
+    /// The regions that were hidden when a change came and show now.
+    private func refreshShownStale() {
+        guard !staleEditRegions.isEmpty else { return }
+        for region in editRegions where !region.view.isHiddenOrHasHiddenAncestor {
+            if staleEditRegions.remove(ObjectIdentifier(region.view)) != nil { region.refresh() }
+        }
     }
 
     /// Redraws the regions a change touches.
@@ -681,12 +706,20 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             if editing { workspace.objects.stage.refresh() }
             return
         }
+        // The cue grid's zoom: the grid and its slider alone (Area 20: "zoom and dividers redraw only what they move").
+        if changes == [.gridZoom] {
+            if editing { workspace.zoomChanged() }
+            return
+        }
         if changes.contains(.layout) || changes.contains(.edit) { placeModes() }
+        // A region placeModes showed again, when no change redraws edit mode's regions anyway.
+        if changes.contains(.layout), !changes.contains(.edit) { refreshShownStale() }
         if editing {
             if changes.contains(.edit) {
                 refreshEdit()
                 topBar.refresh()
             } else {
+                if changes.contains(.gridZoom) { workspace.zoomChanged() }
                 // Show mode's changes that edit mode's regions show too: the pool's items, what is live, the outputs.
                 if changes.contains(.pool) { browser.refresh() }
                 if !changes.isDisjoint(with: [.right, .top, .grid]) { programPanel.refresh() }
@@ -695,14 +728,22 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         if changes.contains(.top) { topBar.refresh() }
         if changes.contains(.left) { left.refresh() }
         if changes.contains(.grid) {
-            grid.refresh()
+            // Spec 11 §13 as corrected 2026-12-05 (Area 20) — "While edit mode is open the show grid it hides isn't
+            // refreshed, and it is refreshed once on the way back".
+            if editing { gridIsStale = true } else { grid.refresh() }
             topBar.refresh()
+        }
+        if !editing, gridIsStale {
+            gridIsStale = false
+            grid.refresh()
         }
         if changes.contains(.pool) { pool.refresh() }
         if changes.contains(.right) {
             preview.refresh()
             nextRow.refresh()
-            tabs.isCollapsed = PanelCollapseRule.isCollapsed(windowHeight: Double(bounds.height), setting: model.settings.tabbedPanelCollapsed)
+            // The tab drawn once: by its fold when that changes, else by itself.
+            let collapsed = PanelCollapseRule.isCollapsed(windowHeight: Double(bounds.height), setting: model.settings.tabbedPanelCollapsed)
+            if tabs.isCollapsed != collapsed { tabs.isCollapsed = collapsed } else { tabs.refresh() }
         }
         if changes.contains(.strip) { strip.refresh() }
         // A cell's word about a drop: the cells stay as they are, and say it.
@@ -711,9 +752,14 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             if !changes.contains(.strip) { strip.refreshNotes() }
         }
         if changes.contains(.layout) {
-            // A divider moved: the regions are placed again and the lines between them redrawn.
-            left.needsLayout = true
-            left.needsDisplay = true
+            // A divider moved: the regions are placed again and the lines between them redrawn. The left column's split
+            // is drawn inside it, so the column is laid out and drawn again when that moved; a region whose frame a
+            // divider changes AppKit lays out and draws again itself (Area 20: "dividers redraw only what they move").
+            if model.settings.leftSplit != leftSplitShown {
+                leftSplitShown = model.settings.leftSplit
+                left.needsLayout = true
+                left.needsDisplay = true
+            }
             needsDisplay = true
         }
         needsLayout = true
@@ -809,6 +855,11 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             left.frame.origin.y += PanelView.headerHeight
             left.frame.size.height -= PanelView.headerHeight
             keysOverlay?.frame = bounds
+            // Edit mode's ground has no right column's panel: show mode draws its own again when it comes back.
+            if groundDrawn != nil {
+                groundDrawn = nil
+                needsDisplay = true
+            }
             return
         }
         topBar.frame = NSRect(x: 0, y: bannerHeight, width: w, height: TopBarView.height)
@@ -858,8 +909,22 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         y += tabsHeight + 10
         strip.frame = NSRect(x: rx, y: y, width: rw, height: max(0, rightPanel.maxY - y - 10))
         keysOverlay?.frame = bounds
-        needsDisplay = true
+        // The ground and the right column's panel, drawn again only when they move (Area 20, Adam's order of
+        // 2026-12-05: "the layout stops redrawing the top bar and right column"): every refresh lays the window out.
+        let ground = Ground(bounds: bounds, rightPanel: rightPanel)
+        if ground != groundDrawn {
+            groundDrawn = ground
+            needsDisplay = true
+        }
     }
+
+    /// Where the window's ground last put the right column's panel.
+    private struct Ground: Equatable {
+        var bounds: NSRect
+        var rightPanel: NSRect
+    }
+
+    private var groundDrawn: Ground?
 
     /// Show mode's right column, as a panel the window draws under its parts.
     private var rightPanel = NSRect.zero

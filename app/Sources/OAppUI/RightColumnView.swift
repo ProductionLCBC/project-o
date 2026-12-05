@@ -78,15 +78,22 @@ final class PreviewView: Surface {
         model.outputDots.filter { $0.stack == stack }.map { "\($0.number) \($0.label)" }
     }
 
+    /// The picker's items as last made: they are made again only when the stacks change (Area 20: in place).
+    private var pickerItems: [(title: String, tag: Int)] = []
+
     func refresh() {
         let stacks = (model.store.catalog?.stacks ?? []).sorted { $0.number < $1.number }
         let selected = model.previewStack
-        picker.removeAllItems()
-        for stack in stacks {
-            picker.addItem(withTitle: Strings.text(.previewStack, stack.number, stack.label))
-            picker.lastItem?.tag = stack.number
+        let items = stacks.map { (title: Strings.text(.previewStack, $0.number, $0.label), tag: $0.number) }
+        if items.map(\.title) != pickerItems.map(\.title) || items.map(\.tag) != pickerItems.map(\.tag) {
+            pickerItems = items
+            picker.removeAllItems()
+            for item in items {
+                picker.addItem(withTitle: item.title)
+                picker.lastItem?.tag = item.tag
+            }
         }
-        picker.selectItem(withTag: selected)
+        if picker.selectedItem?.tag != selected || picker.selectedItem == nil { picker.selectItem(withTag: selected) }
         picker.setAccessibilityLabel(Strings.text(.previewPicker))
         multiviewer.isOn = model.settings.multiviewer
         let feeding = outputs(feeding: selected)
@@ -94,38 +101,58 @@ final class PreviewView: Surface {
 
         // One tile, or with the multiviewer every stack, "assigned or not, in a grid by stack number (S5)".
         let shown = model.settings.multiviewer ? stacks.map(\.number) : (stacks.contains { $0.number == selected } ? [selected] : [])
-        for tile in tiles { tile.frame.removeFromSuperview() }
+        // In place (Area 20, Adam's order of 2026-12-05): each stack keeps its tile, and its picture stays up while the
+        // tile's words and marks are brought up to date.
+        var kept = Dictionary(tiles.map { ($0.stack, $0) }, uniquingKeysWith: { first, _ in first })
+        let placed = tiles.map(\.stack)
         tiles = shown.map { number in
-            let frame = Surface()
-            frame.radius = 8
-            frame.fill = Palette.well
+            let tile = kept.removeValue(forKey: number) ?? makeTile(number)
             // "stays outlined in green as the blackout target": green for the selected preview (Spec 10 §4).
-            frame.outline = number == selected ? Palette.outputting : nil
-            frame.outlineWidth = 2
-            let picture = SurfaceView()
+            let outline = number == selected ? Palette.outputting : nil
+            if tile.frame.outline != outline { tile.frame.outline = outline }
             let stack = stacks.first { $0.number == number }
             let feeding = outputs(feeding: number)
             let name = Strings.text(.previewStack, number, stack?.label ?? "")
-            let label = Kit.label(model.settings.multiviewer ? "\(name) · \(feeding.isEmpty ? Strings.text(.previewOnly) : ListFormatter.localizedString(byJoining: feeding))" : "",
-                                  size: 10.5, color: Palette.dimText)
-            Kit.content(label)
-            let blackout = Kit.label(Strings.text(.previewBlackout), size: 12, weight: .semibold, color: Palette.browsing)
-            blackout.alignment = .center
+            let words = model.settings.multiviewer ? "\(name) · \(feeding.isEmpty ? Strings.text(.previewOnly) : ListFormatter.localizedString(byJoining: feeding))" : ""
+            if tile.label.stringValue != words { tile.label.stringValue = words }
             // "a blacked-out stack's tile is dimmed and labeled "Blackout"".
             let isBlack = model.store.stacks[number]?.blackout ?? false
-            blackout.isHidden = !isBlack
-            picture.alphaValue = isBlack ? 0.35 : 1
-            frame.addSubview(picture)
-            frame.addSubview(label)
-            frame.addSubview(blackout)
-            frame.setAccessibilityElement(true)
-            frame.setAccessibilityRole(.image)
-            frame.setAccessibilityLabel(Strings.text(.previewLabel, number, stack?.label ?? "") + (isBlack ? ", " + Strings.text(.previewBlackout) : ""))
-            addSubview(frame)
-            return (number, frame, picture, label, blackout)
+            tile.blackout.isHidden = !isBlack
+            tile.picture.alphaValue = isBlack ? 0.35 : 1
+            tile.frame.setAccessibilityLabel(Strings.text(.previewLabel, number, stack?.label ?? "") + (isBlack ? ", " + Strings.text(.previewBlackout) : ""))
+            return tile
         }
-        needsLayout = true
+        for tile in kept.values { tile.frame.removeFromSuperview() }
+        // The tiles in stack order among the preview's views, which is VoiceOver's order too.
+        let frames = tiles.map(\.frame) as [NSView]
+        let ordered = subviews.filter { view in !frames.contains { $0 === view } } + frames
+        if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
+        if placed != shown || multiviewerPlaced != model.settings.multiviewer {
+            multiviewerPlaced = model.settings.multiviewer
+            needsLayout = true
+        }
         draw()
+    }
+
+    /// Whether the tiles were last placed for the multiviewer, whose tiles carry a label line.
+    private var multiviewerPlaced: Bool?
+
+    private func makeTile(_ number: Int) -> (stack: Int, frame: Surface, picture: SurfaceView, label: NSTextField, blackout: NSTextField) {
+        let frame = Surface()
+        frame.radius = 8
+        frame.fill = Palette.well
+        frame.outlineWidth = 2
+        let picture = SurfaceView()
+        let label = Kit.label("", size: 10.5, color: Palette.dimText)
+        Kit.content(label)
+        let blackout = Kit.label(Strings.text(.previewBlackout), size: 12, weight: .semibold, color: Palette.browsing)
+        blackout.alignment = .center
+        frame.addSubview(picture)
+        frame.addSubview(label)
+        frame.addSubview(blackout)
+        frame.setAccessibilityElement(true)
+        frame.setAccessibilityRole(.image)
+        return (number, frame, picture, label, blackout)
     }
 
     /// Shows each tile's newest surface; called at the display's pace.
@@ -325,9 +352,10 @@ final class TabsView: Surface {
     /// lost to a redraw": it stays on the panel, hidden under the other tabs.
     let transport: TransportView
     static let barHeight: CGFloat = 34
-    /// Folded to its bar, or open. Set on every change the right column hears, which draws the tab again: the
-    /// Transport tab follows the selection that way, and the draft fields stay (`draftField`).
-    var isCollapsed = false { didSet { refresh() } }
+    /// Folded to its bar, or open; drawn again when it changes. The window draws the tab again on every change the
+    /// right column hears (`ShowWindowView.refresh`): the Transport tab follows the selection that way, and the draft
+    /// fields stay (`draftField`).
+    var isCollapsed = false { didSet { if isCollapsed != oldValue { refresh() } } }
 
     init(model: ShowModel) {
         self.model = model
@@ -402,6 +430,9 @@ final class TabsView: Surface {
         controls = []
         labels = []
         draftsDrawn = []
+        // The popups' clear-after menus went with their rows: their targets go too (Area 20: one was kept per slot at
+        // every redraw, and never let go).
+        targets = []
         content.isHidden = isCollapsed
         transport.isHidden = isCollapsed || tab != .transport
         if !isCollapsed {
@@ -418,6 +449,14 @@ final class TabsView: Surface {
             draftFields[key] = nil
         }
         needsLayout = true
+        placeAgainIfResized()
+    }
+
+    /// Spec 10 §7, "The tabbed panel" — the panel is as tall as its tab and what the tab shows: when that changes, the
+    /// window places the panel and the strip under it again at once. Adam's try of 2026-12-05: the channels took a
+    /// while to move when the taller Transport tab came in, waiting for the next change from elsewhere.
+    private func placeAgainIfResized() {
+        if let superview, frame.height != wantedHeight { superview.needsLayout = true }
     }
 
     /// Row `key`'s draft field: the one already there, else a new one, on the panel at `frame`.
@@ -462,13 +501,12 @@ final class TabsView: Surface {
     /// window's clock and the display's refresh as well as from changes, its controls never made again.
     func refreshTransport() {
         guard tab == .transport, !isCollapsed else { return }
-        let height = transport.wantedHeight
         transport.update()
         controls = transport.shownControls
         labels = transport.shownLabels
         transport.frame = NSRect(x: 0, y: 0, width: contentWidth, height: transport.wantedHeight)
         // A change of what the tab shows (one channel, several, none) changes the panel's height.
-        if transport.wantedHeight != height { superview?.needsLayout = true }
+        placeAgainIfResized()
     }
 
     // "Clears: tiles that each send one command (choice U-4)".
@@ -646,6 +684,8 @@ final class TabsView: Surface {
     }
 
     private var targets: [ClosureTarget] = []
+    /// How many menu targets the panel holds, for the test that proves a redraw lets the old ones go.
+    var keptTargets: Int { targets.count }
 
     override func layout() {
         super.layout()

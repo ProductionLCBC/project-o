@@ -24,6 +24,16 @@ struct RowContent {
     var spoken = ""
 }
 
+extension RowContent: Equatable {
+    /// Every field, the tags by their words and styles (a tuple compares only by hand).
+    static func == (a: RowContent, b: RowContent) -> Bool {
+        a.indent == b.indent && a.disclosure == b.disclosure && a.hasLiveDot == b.hasLiveDot && a.title == b.title
+            && a.isHeading == b.isHeading && a.isRed == b.isRed && a.isDimmed == b.isDimmed && a.trailing == b.trailing
+            && a.tags.map(\.text) == b.tags.map(\.text) && a.tags.map(\.style) == b.tags.map(\.style)
+            && a.isSelected == b.isSelected && a.isRevealed == b.isRevealed && a.spoken == b.spoken
+    }
+}
+
 /// One row of a tree: a button, to VoiceOver and to the keyboard as to the mouse.
 @MainActor
 final class RowView: Surface, NSDraggingSource {
@@ -120,7 +130,7 @@ final class RowView: Surface, NSDraggingSource {
     let title = Kit.content(Kit.label(size: 12.5))
     private let trailing = Kit.content(Kit.label(size: 11, mono: true))
     private var tags: [TagView] = []
-    let content: RowContent
+    private(set) var content: RowContent
     var onClick: ((_ option: Bool) -> Void)?
     /// Spec 10 §5 — "Double-click or the menu renames one in place".
     var onDoubleClick: (() -> Void)?
@@ -130,11 +140,38 @@ final class RowView: Surface, NSDraggingSource {
         self.content = content
         super.init(frame: .zero)
         radius = 6
+        outlineWidth = 1.5
+        triangle.textColor = Palette.faintText
+        dot.color = Palette.live
+        trailing.textColor = Palette.faintText
+        trailing.alignment = .right
+        for view in [triangle, dot, title, trailing] as [NSView] { addSubview(view) }
+        setAccessibilityElement(true)
+        setAccessibilityRole(content.isHeading ? .staticText : .button)
+        if content.disclosure != nil { setAccessibilityExpanded(content.disclosure ?? false) }
+        registerForDraggedTypes(Dragging.own)
+        show(content, tagsChanged: true)
+    }
+
+    /// Whether this view can show `content` in place: a heading stays a heading, a row with a triangle keeps one.
+    func canShow(_ other: RowContent) -> Bool {
+        other.isHeading == content.isHeading && (other.disclosure == nil) == (content.disclosure == nil)
+    }
+
+    /// Shows a row's words and states in place, leaving the view as it is when they are the same (Area 20: the left
+    /// column "in place").
+    func apply(_ new: RowContent) {
+        guard new != content else { return }
+        let tagsChanged = new.tags.map(\.text) != content.tags.map(\.text) || new.tags.map(\.style) != content.tags.map(\.style)
+        content = new
+        show(new, tagsChanged: tagsChanged)
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    private func show(_ content: RowContent, tagsChanged: Bool) {
         fill = content.isSelected ? Palette.selection.withAlphaComponent(0.22) : nil
-        if content.isRevealed {
-            outline = Palette.selection
-            outlineWidth = 1.5
-        }
+        outline = content.isRevealed ? Palette.selection : nil
         if content.isHeading {
             Kit.setHeading(title, content.title)
         } else {
@@ -142,19 +179,26 @@ final class RowView: Surface, NSDraggingSource {
             title.textColor = content.isRed ? Palette.live : (content.isDimmed ? Palette.faintText : Palette.text)
         }
         triangle.stringValue = content.disclosure.map { $0 ? "▼" : "▶" } ?? ""
-        triangle.textColor = Palette.faintText
-        dot.color = Palette.live
         dot.isHidden = !content.hasLiveDot
         trailing.stringValue = content.trailing ?? ""
-        trailing.textColor = Palette.faintText
-        trailing.alignment = .right
-        tags = content.tags.map { TagView($0.text, style: $0.style) }
-        for view in [triangle, dot, title, trailing] as [NSView] + tags { addSubview(view) }
-        setAccessibilityElement(true)
-        setAccessibilityRole(content.isHeading ? .staticText : .button)
+        if tagsChanged {
+            for tag in tags { tag.removeFromSuperview() }
+            tags = content.tags.map { TagView($0.text, style: $0.style) }
+            for tag in tags { addSubview(tag) }
+        }
         setAccessibilityLabel(content.spoken.isEmpty ? content.title : content.spoken)
-        if content.disclosure != nil { setAccessibilityExpanded(content.disclosure ?? false) }
-        registerForDraggedTypes(Dragging.own)
+        if let open = content.disclosure { setAccessibilityExpanded(open) }
+    }
+
+    /// Lets go of what the row did, so a row shown again in place takes only what its new place gives it.
+    func clearActions() {
+        dragPayload = nil
+        planDrop = nil
+        performDrop = nil
+        dropsBetween = false
+        onClick = nil
+        onDoubleClick = nil
+        makeMenu = nil
     }
 
     @available(*, unavailable)
@@ -324,6 +368,37 @@ final class RowList: NSScrollView {
         focus.place()
     }
 
+    /// Shows these rows in place (Area 20): the row at each place keeps its view when it keeps its shape and shows
+    /// the new words and states, drawn again only where they changed; `configure` gives each its actions afresh.
+    func update(_ contents: [RowContent], configure: (RowView, Int) -> Void) {
+        var views: [RowView] = []
+        views.reserveCapacity(contents.count)
+        for (index, content) in contents.enumerated() {
+            let view: RowView
+            if index < rows.count, rows[index].canShow(content) {
+                view = rows[index]
+                view.clearActions()
+                view.apply(content)
+            } else {
+                view = RowView(content)
+            }
+            configure(view, index)
+            views.append(view)
+        }
+        let kept = Set(views.map(ObjectIdentifier.init))
+        for row in rows where !kept.contains(ObjectIdentifier(row)) { row.removeFromSuperview() }
+        // The rows in their order among the document's views, which is VoiceOver's order too.
+        let shown = document.subviews.compactMap { $0 as? RowView }
+        if shown.count != views.count || !zip(shown, views).allSatisfy({ $0 === $1 }) {
+            document.subviews = document.subviews.filter { !($0 is RowView) } + views
+        }
+        let counted = rows.count != views.count
+        rows = views
+        if counted { needsLayout = true }
+        layoutRows()
+        focus.place()
+    }
+
     private func layoutRows() {
         let width = max(contentSize.width, 100)
         for (index, row) in rows.enumerated() {
@@ -418,7 +493,9 @@ final class LeftColumnView: Surface {
         // Spec 11 §2 — in edit mode a click picks the list the Cues page edits, and the row of that list is the one marked.
         let editing = model.mode == .edit
         let edited = model.editing
-        playlists.set(model.playlistRows.map { row in
+        // Each tree in place (Area 20): the rows' words and states, then each row's actions.
+        let playlistRows = model.playlistRows
+        playlists.update(playlistRows.map { row in
             var content = RowContent()
             var spoken = [row.title]
             switch row.kind {
@@ -446,7 +523,9 @@ final class LeftColumnView: Surface {
             if row.isLive { spoken.append(Strings.text(.tagLive)) }
             spoken.append(contentsOf: content.tags.map(\.text))
             content.spoken = spoken.joined(separator: ", ")
-            let view = RowView(content)
+            return content
+        }) { view, index in
+            let row = playlistRows[index]
             view.performDrop = { [weak model] plan in model?.perform(plan, at: .left) }
             switch row.kind {
             case .playlist:
@@ -485,11 +564,11 @@ final class LeftColumnView: Surface {
                     view.planDrop = { [weak model] payload, below in model?.plan(payload, onto: .item(playlist: row.playlist, item: item, below: below)) ?? .none }
                 }
             }
-            return view
-        })
+        }
 
         let searching = !model.librarySearch.trimmingCharacters(in: .whitespaces).isEmpty
-        library.set(model.libraryRows.map { row in
+        let libraryRows = model.libraryRows
+        library.update(libraryRows.map { row in
             var content = RowContent()
             content.indent = CGFloat(row.depth) * 14
             content.title = row.title
@@ -506,7 +585,9 @@ final class LeftColumnView: Surface {
                 content.isRevealed = row.uuid != nil && row.uuid == model.revealedList
                 content.spoken = [row.title, number].joined(separator: ", ")
             }
-            let view = RowView(content)
+            return content
+        }) { view, index in
+            let row = libraryRows[index]
             view.performDrop = { [weak model] plan in model?.perform(plan, at: .left) }
             // "Dragging a list onto a folder moves it ..., and onto a playlist in the Playlists window inserts it
             // there. A folder dragged onto another moves into it".
@@ -538,8 +619,7 @@ final class LeftColumnView: Surface {
                 }
                 view.makeMenu = { [weak self, weak view] in self?.listMenu(row, over: view) }
             }
-            return view
-        })
+        }
         // "Show in Library" brings the list's row into view.
         if let revealed = model.revealedList, let index = model.libraryRows.firstIndex(where: { $0.uuid == revealed }) {
             library.show(row: index)

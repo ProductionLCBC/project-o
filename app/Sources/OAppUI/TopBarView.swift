@@ -27,6 +27,8 @@ final class TopBarView: Surface {
     /// The tags: a word alone, or a button drawn as one where the tag opens something.
     private var tags: [NSView] = []
     private(set) var tagButtons: [FlatButton] = []
+    /// The tags the bar shows, with their words: they are made again only when these change (`redraw`).
+    private var tagsShown: [(TopBarTag, String)] = []
     /// Reveal in Finder, for the machine folder (Spec 10 §14, "The saving tag").
     var onRevealMachine: (() -> Void)?
     /// Spec 10 §8 as corrected 2026-11-30 — the Errors tag's Show Log.
@@ -141,11 +143,17 @@ final class TopBarView: Surface {
 
     /// The time of day, in the system's short format (Area 13 reading).
     static func clockText(_ date: Date = Date()) -> String {
+        clockFormatter.string(from: date)
+    }
+
+    /// Made once (Area 20: the bar is drawn at every tick of the clock), following the system's locale as it changes.
+    private static let clockFormatter: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = .autoupdatingCurrent
         formatter.timeStyle = .short
         formatter.dateStyle = .none
-        return formatter.string(from: date)
-    }
+        return formatter
+    }()
 
     /// Draws the bar again, keeping the keyboard's focus on the button it was on (Spec 10 §8, §15).
     func refresh() {
@@ -228,8 +236,7 @@ final class TopBarView: Surface {
             }
             button.isHidden = inactive
         }
-        if let outputsNote = OutputsNote.make(outputs: model.store.catalog?.outputs ?? [], screensAreMirrored: Self.screensAreMirrored),
-           model.store.catalog != nil, !editing {
+        if let outputsNote = outputsNote, model.store.catalog != nil, !editing {
             note.stringValue = ShowWording.note(outputsNote)
             note.isHidden = inactive
         } else {
@@ -237,25 +244,30 @@ final class TopBarView: Surface {
             note.isHidden = true
         }
 
-        tags.forEach { $0.removeFromSuperview() }
-        tagButtons = []
-        tags = (status?.tags ?? model.tags).map { tag in
-            let words = ShowWording.tag(tag, settings: model.store.catalog?.settings)
-            let view: NSView
-            switch tag {
-            case .audioLost: view = TagView(words, style: .red)
-            case .audioMuted: view = TagView(words, style: .amber)
-            // "the tags, ... each opening or doing what it says": these three are buttons.
-            case .popup: view = tagButton(words, .quiet) { [weak self] _ in self?.onPopupTag?() }
-            case .engine: view = tagButton(words, .amber) { [weak self] button in self?.popUp(self?.engineMenu, at: button) }
-            case .errors: view = tagButton(words, .red) { [weak self] button in self?.popUp(self?.errorsMenu, at: button) }
-            case .saving(let saving): view = tagButton(words, saving.isRed ? .red : .amber) { [weak self] button in self?.popUp(self?.savingMenu, at: button) }
-            case .restartWaiting: view = tagButton(words, .amber) { [weak self] _ in self?.onRestartTag?() }
+        // In place (Area 20, Adam's order of 2026-12-05): the bar is drawn at every tick of the clock, and its tags are
+        // made again only when they or their words change.
+        let wanted = (status?.tags ?? model.tags).map { ($0, ShowWording.tag($0, settings: model.store.catalog?.settings)) }
+        if wanted.map(\.0) != tagsShown.map(\.0) || wanted.map(\.1) != tagsShown.map(\.1) {
+            tagsShown = wanted
+            tags.forEach { $0.removeFromSuperview() }
+            tagButtons = []
+            tags = wanted.map { tag, words in
+                let view: NSView
+                switch tag {
+                case .audioLost: view = TagView(words, style: .red)
+                case .audioMuted: view = TagView(words, style: .amber)
+                // "the tags, ... each opening or doing what it says": these three are buttons.
+                case .popup: view = tagButton(words, .quiet) { [weak self] _ in self?.onPopupTag?() }
+                case .engine: view = tagButton(words, .amber) { [weak self] button in self?.popUp(self?.engineMenu, at: button) }
+                case .errors: view = tagButton(words, .red) { [weak self] button in self?.popUp(self?.errorsMenu, at: button) }
+                case .saving(let saving): view = tagButton(words, saving.isRed ? .red : .amber) { [weak self] button in self?.popUp(self?.savingMenu, at: button) }
+                case .restartWaiting: view = tagButton(words, .amber) { [weak self] _ in self?.onRestartTag?() }
+                }
+                addSubview(view)
+                return view
             }
-            view.isHidden = inactive
-            addSubview(view)
-            return view
         }
+        for view in tags { view.isHidden = inactive }
         for view in [show, edit, time] as [NSView] { view.isHidden = inactive }
         // Show mode's own: the live position, "?" and the remote dot. Edit mode says the position under its Program monitor.
         for view in [position, keys, remote] as [NSView] { view.isHidden = inactive || editing }
@@ -309,6 +321,14 @@ final class TopBarView: Surface {
         if !badges.isEmpty, !model.outputDots.isEmpty { menu.addItem(.separator()) }
         for badge in badges { menu.addItem(line(StateWording.badge(badge))) }
         return menu
+    }
+
+    /// Spec 10 §8 — the note beside the outputs' dots. The screens are asked whether they mirror only when there are no
+    /// outputs, the one case the note speaks of (Area 20: the bar is drawn at every tick, and asking takes a while).
+    private var outputsNote: OutputsNote? {
+        let outputs = model.store.catalog?.outputs ?? []
+        guard outputs.isEmpty else { return nil }
+        return OutputsNote.make(outputs: outputs, screensAreMirrored: Self.screensAreMirrored)
     }
 
     /// Spec 10 §13 — a Mac "whose screens are mirrored, which macOS reports as one screen".
@@ -526,7 +546,7 @@ final class TopBarView: Surface {
 extension TopBarView {
     /// Spec 10 §8 — "No outputs ... opens Settings ▸ Outputs"; the mirrored screens' note is only said.
     @objc func noteClicked() {
-        guard OutputsNote.make(outputs: model.store.catalog?.outputs ?? [], screensAreMirrored: Self.screensAreMirrored) == .noOutputs else { return }
+        guard outputsNote == .noOutputs else { return }
         SettingsEntry.open?(.outputs)
     }
 }

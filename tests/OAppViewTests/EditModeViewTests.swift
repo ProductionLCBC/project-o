@@ -281,6 +281,15 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertEqual(rig.model.settings.gridZoom, 80)
         XCTAssertFalse(grid.geometry.showsText)
         XCTAssertEqual(grid.geometry.column, 80)
+        // VoiceOver's parts of the grid, built when asked for, stand where the zoom put the cues.
+        let header = try XCTUnwrap(grid.accessibilityChildren()?.first as? NSAccessibilityElement)
+        XCTAssertEqual(header.accessibilityFrameInParentSpace().width, 80)
+        // A pinch moves the slider with the grid (Area 20: the zoom redraws the grid and its slider alone).
+        rig.model.editing.pinch(by: 1.5)
+        XCTAssertEqual(rig.view.workspace.zoom.doubleValue, rig.model.settings.gridZoom)
+        XCTAssertEqual(grid.geometry.column, rig.model.settings.gridZoom)
+        XCTAssertEqual((grid.accessibilityChildren()?.first as? NSAccessibilityElement)?.accessibilityFrameInParentSpace().width,
+                       CGFloat(rig.model.settings.gridZoom))
     }
 
     func test_theArrowsAndDeleteAreTheGridsWhileItHasTheFocusAndEverythingElseIsTheShows() throws {
@@ -657,6 +666,19 @@ final class EditModeViewTests: XCTestCase {
         // Doxology's last cue runs macro 1 between its channel commands: the one row of the column.
         XCTAssertEqual(inspector.commandRows.map { $0.name.stringValue }, [KeyWording.plain(.macro(1))])
         XCTAssertEqual(try XCTUnwrap(inspector.commandRows.first?.menuNow).titles, ["Edit…", "Move Up", "Move Down", "Remove"])
+        // Area 20 — in place: a redraw that leaves the cue's commands alone keeps the row, and the row last clicked
+        // stays chosen for Add.
+        let row = try XCTUnwrap(inspector.commandRows.first)
+        let press = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                     windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        row.mouseDown(with: press)
+        XCTAssertTrue(row.isChosen)
+        inspector.refresh()
+        XCTAssertTrue(inspector.commandRows.first === row)
+        XCTAssertTrue(row.isChosen)
+        // A second click lets it go, so Add below inserts at the end.
+        row.mouseDown(with: press)
+        XCTAssertFalse(row.isChosen)
         try XCTUnwrap(inspector.commandRows.first?.menuNow?.entry("Remove")).choose()
         XCTAssertEqual(last(rig), ["edit list 7 cue \(out) remove commands 1"])
         // Spec 11 §4 as corrected 2026-11-25 — the palette is a browser: "a search field over a tree of the commands,
@@ -869,6 +891,53 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertFalse(view.inspector.isHidden)
         XCTAssertTrue(view.workspace.stacks.isHidden)
         XCTAssertFalse(view.workspace.grid.isHidden)
+    }
+
+    /// Adam's order of 2026-12-05 (Area 20) — "Edit mode refreshes only the regions a change touches ... a hidden
+    /// region refreshes when it shows again": the Channels page's list isn't redrawn while the Cues page shows, and
+    /// says what changed when its page opens again.
+    func test_aHiddenRegionIsRedrawnWhenItShowsAgain() throws {
+        let rig = try editing()
+        let view = rig.view
+        rig.model.editing.show(page: .channels)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.pageList.sections.first?.rows.map(\.name.stringValue), ["Background", "Foreground", "Clock"])
+        rig.model.editing.show(page: .cues)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(view.pageList.isHidden)
+        var catalog = try ShowWindowTests.Rig.load("catalog")
+        catalog["rev"] = .number(Double((catalog["rev"]?.intValue ?? 0) + 1))
+        var library = try XCTUnwrap(catalog["library"]?.objectValue)
+        var channels = try XCTUnwrap(library["channels"]?.arrayValue)
+        var clock = try XCTUnwrap(channels[2].objectValue)
+        clock["label"] = .string("Countdown")
+        channels[2] = .object(clock)
+        library["channels"] = .array(channels)
+        catalog["library"] = .object(library)
+        rig.model.store.apply(catalog: catalog)
+        XCTAssertEqual(view.pageList.sections.first?.rows.last?.name.stringValue, "Clock", "not redrawn while hidden")
+        rig.model.editing.show(page: .channels)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.pageList.sections.first?.rows.map(\.name.stringValue), ["Background", "Foreground", "Countdown"])
+    }
+
+    /// Adam's order of 2026-12-05 (Area 20) — "zoom and dividers redraw only what they move": a page edit mode hides
+    /// isn't placed while a divider moves the workspace's edge, and takes the workspace's body when its page opens.
+    func test_aDividerPlacesOnlyThePageThatShows() throws {
+        let rig = try editing()
+        let view = rig.view
+        let grid = view.workspace.grid.frame
+        let stacks = view.workspace.stacks.frame
+        view.monitorsDivider.onBegin?()
+        view.monitorsDivider.onDrag?(-40)
+        view.monitorsDivider.onEnd?()
+        view.layoutSubtreeIfNeeded()
+        XCTAssertNotEqual(view.workspace.grid.frame.width, grid.width, "the Cues page's grid follows the divider")
+        XCTAssertEqual(view.workspace.stacks.frame, stacks, "the hidden Stacks page isn't placed")
+        rig.model.editing.show(page: .stacks)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.workspace.stacks.frame.width, view.workspace.grid.frame.width, "placed at the width the divider left when it shows")
+        XCTAssertNotEqual(view.workspace.stacks.frame, stacks)
     }
 
     // MARK: - The Channels page (Spec 11 §7)

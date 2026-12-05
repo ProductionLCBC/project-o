@@ -38,6 +38,13 @@ public enum StoreMoment: Equatable, Sendable {
     case library(LibraryChangeEvent)
     /// Spec 2 §9, the `commands` topic — an executed command, which gives a live change its source (Spec 10 §15).
     case command([String: JSONValue])
+    /// Spec 10 §3, the `thumbnails` topic — one cue's thumbnail written, said just before the store's `thumbnails`
+    /// change, so the grid can change that one cell (Spec 10 §18 as corrected 2026-12-05, Area 20).
+    case thumbnail(list: String, cue: String, file: String)
+    /// Spec 10 §15 — a `live` report as it came, so "every change of the live cue is announced" with the source of the
+    /// command just before it, though a burst's changes are told once (Adam's order of 2026-12-05, Area 20).
+    /// `standing` is the `state` answer's: where things stand at a connection, not a change.
+    case live(LiveStatus, standing: Bool)
 }
 
 /// Spec 10 §1 — "What the app shows comes from the engine's events and
@@ -125,13 +132,65 @@ public final class ShowStore {
         return nextObserver
     }
 
+    /// Calls `handler` at the end of each burst, after what it changed has been told.
+    @discardableResult
+    public func observeBatchEnd(_ handler: @escaping () -> Void) -> Int {
+        nextObserver += 1
+        batchEndObservers[nextObserver] = handler
+        return nextObserver
+    }
+
     public func stopObserving(_ token: Int) {
         observers[token] = nil
         momentObservers[token] = nil
+        batchEndObservers[token] = nil
+    }
+
+    private var batchEndObservers: [Int: () -> Void] = [:]
+    private var batchDepth = 0
+    private var isTelling = false
+    private var pending: Set<StoreChange> = []
+
+    /// Whether a burst is being applied or told: an observer that collects what it does until the burst's end
+    /// (`observeBatchEnd`) reads this.
+    public var isBatching: Bool { batchDepth > 0 || isTelling }
+
+    /// Adam's order of 2026-12-05 (Area 20) — "Messages that arrive together are applied together, and each region
+    /// refreshes once. Their order and Spec 10 §3's rule about answers and events stay as they are."
+    ///
+    /// `body` applies a burst of messages, each at once and in its turn, so every rule that reads the store (§3's
+    /// answers and events among them) reads it as before. What they changed is told once, at the end, with all of it;
+    /// what an observer changes while it is told is told after, still within the burst; then the burst's end is said.
+    /// A moment is said as it happens. A burst inside a burst is part of it.
+    public func batch(_ body: () throws -> Void) rethrows {
+        batchDepth += 1
+        defer { batchEnded() }
+        try body()
+    }
+
+    private func batchEnded() {
+        batchDepth -= 1
+        guard batchDepth == 0, !isTelling else { return }
+        isTelling = true
+        while !pending.isEmpty {
+            let changes = pending
+            pending = []
+            tell(changes)
+        }
+        isTelling = false
+        for key in batchEndObservers.keys.sorted() { batchEndObservers[key]?() }
     }
 
     private func changed(_ changes: Set<StoreChange>) {
         guard !changes.isEmpty else { return }
+        if isBatching {
+            pending.formUnion(changes)
+            return
+        }
+        tell(changes)
+    }
+
+    private func tell(_ changes: Set<StoreChange>) {
         for key in observers.keys.sorted() { observers[key]?(changes) }
     }
 
@@ -178,6 +237,7 @@ public final class ShowStore {
         case "live":
             guard let status = LiveStatus(event: fields) else { return note("a live event couldn't be read") }
             applyLive(status, now: now)
+            happened(.live(status, standing: false))
             if let reset = LiveStatus.boundaryReset(in: fields) { happened(.boundary(reset: reset)) }
         case "channels":
             guard let status = ChannelStatus(event: fields) else { return note("a channels event couldn't be read") }
@@ -253,6 +313,7 @@ public final class ShowStore {
             switch event {
             case .cue(_, let list, let cue, let file):
                 thumbnails[list, default: [:]][cue] = file
+                happened(.thumbnail(list: list, cue: cue, file: file))
                 changed([.thumbnails])
             case .tile(let id, let file):
                 if let index = media.firstIndex(where: { $0.id == id }) {
@@ -292,7 +353,7 @@ public final class ShowStore {
         timerAt = [:]
         for value in (answer.items("events") ?? []) + (answer.items("timers") ?? []) {
             guard let fields = value.objectValue, let topic = fields.text("topic") else { continue }
-            // The standing alone: nothing in an answer is a moment.
+            // The standing alone: nothing in an answer is a moment, apart from the standing live report (below).
             switch topic {
             case "live": if let status = LiveStatus(event: fields) { live = status; liveAt = now }
             case "channels": if let status = ChannelStatus(event: fields) { channels[status.number] = status; channelAt[status.number] = now }
@@ -305,6 +366,7 @@ public final class ShowStore {
             default: break
             }
         }
+        happened(.live(live, standing: true))
         changed([.live, .channels, .outputs, .stacks, .audio, .popups, .timers])
     }
 

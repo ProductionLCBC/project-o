@@ -23,6 +23,9 @@ public final class ShowModel {
         case edit
         /// Only the Objects page's stage: a grade's pictures as they come, while a video plays (Spec 11 §9, G-43).
         case stage
+        /// Only the cue grid's zoom (Spec 11 §4): edit mode's grid and its slider (Area 20: "zoom and dividers redraw
+        /// only what they move").
+        case gridZoom
     }
 
     /// Spec 10 §4, the Mode menu — "Show ⌘1; Edit ⌘2". Edit mode's own model
@@ -123,16 +126,34 @@ public final class ShowModel {
 
     /// The grid as it stands; rebuilt when what it shows changes.
     public private(set) var grid = GridModel()
+    /// Spec 10 §18 as corrected 2026-12-05 (Area 20) — the lists' folds, kept for the show grid, edit mode's grid and
+    /// the Cues and Text pages alike.
+    public let folds = FoldCache()
 
     public init(store: ShowStore, clock: any AppClock) {
         self.store = store
         self.clock = clock
         store.observe { [weak self] changes in self?.storeChanged(changes) }
         store.observeMoments { [weak self] moment in self?.happened(moment) }
+        store.observeBatchEnd { [weak self] in self?.burstEnded() }
     }
 
     func changed(_ changes: Set<Change>) {
+        // Adam's order of 2026-12-05 (Area 20) — "each region refreshes once" for messages that arrive together.
+        if store.isBatching {
+            burstChanges.formUnion(changes)
+            return
+        }
         onChange?(changes)
+    }
+
+    /// The regions a burst's changes and moments touched, refreshed once at its end.
+    private var burstChanges: Set<Change> = []
+
+    private func burstEnded() {
+        let changes = burstChanges
+        burstChanges = []
+        if !changes.isEmpty { onChange?(changes) }
     }
 
     /// Spec 10 §11 — what the Settings window shows: the catalog's outputs, audio outputs, keys and settings, the
@@ -176,7 +197,7 @@ public final class ShowModel {
         }
         if changes.contains(.saving) { savingChanged() }
         if changes.contains(.live) {
-            if store.hasState { announcer.live(store.live).forEach { onAnnounce?($0) } }
+            // Each live report was announced as it came (`happened`).
             if store.hasState { browse.connected(live: store.live, lastBrowsed: knownLastBrowsed) }
             // "until the list is next fired": the list the pointer is in has been fired.
             if let list = store.live.listUuid, store.live.cue != nil { updated.remove(list) }
@@ -189,9 +210,15 @@ public final class ShowModel {
             if store.hasState { browse.connected(live: store.live, lastBrowsed: knownLastBrowsed) }
             selection.keep(only: stripChannels)
             holdLists()
-            out.formUnion([.grid, .left, .right, .strip, .top, .pool])
+            // The pool shows what the media say, not the catalog or the lists (Area 20, stage 3): it isn't drawn again.
+            out.formUnion([.grid, .left, .right, .strip, .top])
         }
-        if changes.contains(.thumbnails) { out.insert(.grid) }
+        // A cue's thumbnail with nothing else the grid is built from: the grid's model has that one cell changed already
+        // (`happened`), or doesn't show it, and isn't built again (Spec 10 §18 as corrected 2026-12-05, Area 20: "a
+        // `thumbnails` event updates its one cell"), whatever else came in the same burst.
+        let thumbnailOnly = changes.contains(.thumbnails) && changes.isDisjoint(with: Self.gridChanges) ? thumbnailPatch : nil
+        thumbnailPatch = nil
+        if changes.contains(.thumbnails), thumbnailOnly != false { out.insert(.grid) }
         if changes.contains(.media) { out.formUnion([.grid, .pool, .strip]) }
         if !changes.isDisjoint(with: [.channels, .stacks]) { out.formUnion([.strip, .right, .top]) }
         // "an output that stops presenting" is announced (Spec 10 §15).
@@ -204,12 +231,20 @@ public final class ShowModel {
         if changes.contains(.engine) { out.formUnion([.left, .pool, .grid]) }
         // Spec 10 §12 — the lock's sheets follow the lock (Area 18).
         lock.storeChanged(changes)
-        if out.contains(.grid) { rebuildGrid() }
+        if out.contains(.grid), thumbnailOnly == nil { rebuildGrid() }
         if changes.contains(.live), grid.liveCell != nil { followLiveSoon() }
-        // Spec 11 §2 — edit mode follows the store too, and the lock closes it.
+        // What edit mode shows of the channels, kept in either mode so it is never compared with a stale one.
+        var channelsShownChanged = false
+        if changes.contains(.channels) {
+            let shown = store.channels.compactMapValues { $0.content.map { ShownContent(kind: $0.kind, label: $0.label) } }
+            channelsShownChanged = shown != channelsShown
+            channelsShown = shown
+        }
+        // Spec 11 §2 — edit mode follows the store too, and the lock closes it. Adam's order of 2026-12-05 (Area 20):
+        // "Edit mode refreshes only the regions a change touches", so nothing it doesn't show refreshes it.
         if mode == .edit {
             editing.storeChanged(changes)
-            out.insert(.edit)
+            if !changes.isDisjoint(with: Self.editChanges) || channelsShownChanged { out.insert(.edit) }
         }
         changed(out)
         if !changes.isDisjoint(with: Self.settingsChanges) { onSettingsChange?() }
@@ -255,8 +290,48 @@ public final class ShowModel {
         case .command(let event):
             // Spec 10 §15 — the command that moves the pointer gives the next `live` change its source.
             announcer.command(event)
+        case .live(let status, let standing):
+            // Spec 10 §15 — "Every change of the live cue is announced", each report in its turn, though a burst's
+            // changes are told once. What is live in the `state` answer is where things stand, not a change.
+            if standing { announcer.reset() }
+            announcer.live(status).forEach { onAnnounce?($0) }
+            // Spec 10 §6 — "until the list is next fired", by any fire of the burst.
+            if let list = status.listUuid, status.cue != nil { updated.remove(list) }
+        case .thumbnail(let list, let cue, let file):
+            // The store's `thumbnails` change follows at once: the one cell, in every section showing that list.
+            var shown = false
+            for s in grid.sections.indices where grid.sections[s].listUuid == list {
+                for c in grid.sections[s].cells.indices where grid.sections[s].cells[c].uuid == cue {
+                    grid.sections[s].cells[c].thumbnail = file
+                    shown = true
+                }
+            }
+            // In a burst, several may come before the store's change: the grid's region refreshes if any was shown.
+            thumbnailPatch = (thumbnailPatch ?? false) || shown
         }
     }
+
+    /// Whether a cue a `thumbnail` moment named is in the grid (its cell changed) or not; nil when none came.
+    private var thumbnailPatch: Bool?
+
+    /// What the grid's model is built from, apart from the thumbnails (`storeChanged`).
+    private static let gridChanges: Set<StoreChange> = [.connection, .live, .catalog, .lists, .media, .engine]
+
+    /// What edit mode's regions show of the store (Spec 11 §2): the library and what is live, the lock, the outputs
+    /// and stacks (the monitors, the Channels page's on-air marks, the Text page's chunks), the devices (the Stack
+    /// page) and the history (a deleted list's Undo). Not the metrics, the audio, the popups, the timers or saving. A
+    /// channel counts when its content comes, goes or changes (`channelsShown`), not when it plays on.
+    private static let editChanges: Set<StoreChange> = [.connection, .catalog, .lists, .live, .thumbnails, .media, .engine, .outputs, .stacks,
+                                                        .devices, .history]
+
+    /// What edit mode shows of a channel's content: the Channels page marks a channel with content, and the monitors
+    /// show a text channel's words or say an empty one is empty.
+    private struct ShownContent: Equatable {
+        var kind: ChannelContent.Kind
+        var label: String
+    }
+
+    private var channelsShown: [Int: ShownContent] = [:]
 
     @discardableResult
     private func after(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) -> any ClockTask {
@@ -287,10 +362,15 @@ public final class ShowModel {
         inputs.media = store.media
         inputs.live = store.live
         inputs.updated = updated
+        inputs.folds = folds
         return GridModel.make(inputs)
     }
 
+    /// How many times the grid's model has been built, for the tests that prove a change built none.
+    private(set) var gridBuilds = 0
+
     private func rebuildGrid() {
+        gridBuilds += 1
         var inputs = GridInputs(context: browse.shown, catalog: store.catalog)
         inputs.lists = store.lists
         inputs.thumbnails = store.thumbnails
@@ -299,6 +379,7 @@ public final class ShowModel {
         inputs.search = gridSearch
         inputs.updated = updated
         inputs.removed = removed
+        inputs.folds = folds
         let before = grid
         grid = GridModel.make(inputs)
         // Spec 7 §4 — remember the live item's section, so it can stay at its place if the item is removed.

@@ -28,7 +28,8 @@ final class CueGridView: Surface, EditFocus {
     /// A header being dragged to a new place: the cue, and the place it would land ahead of.
     private var reorder: (cue: Int, before: Int)? { didSet { needsDisplay = true } }
     private var pressed: (point: NSPoint, cue: Int)?
-    private var elements: [NSAccessibilityElement] = []
+    /// Nil while out of date (`rebuildAccessibility`).
+    private var elements: [NSAccessibilityElement]?
 
     init(model: ShowModel) {
         self.model = model
@@ -385,7 +386,22 @@ final class CueGridView: Surface, EditFocus {
     /// "The cue grid is a table. Its column headers are the cues ...; its row
     /// headers are the channels ...; and a cell says what the cue does
     /// there". Each is an element of its own, in the grid's reading order.
+    /// The grid's parts to VoiceOver are out of date: they are built again when next asked for, so a layout, a scroll
+    /// or a change of the list costs nothing until VoiceOver reads them (Adam's order of 2026-12-05, Area 20: "in
+    /// place ... VoiceOver elements").
     private func rebuildAccessibility() {
+        elements = nil
+    }
+
+    /// The grid's parts to VoiceOver, built when asked for.
+    private var shownElements: [NSAccessibilityElement] {
+        if let elements { return elements }
+        let built = buildElements()
+        elements = built
+        return built
+    }
+
+    private func buildElements() -> [NSAccessibilityElement] {
         let g = geometry
         let catalog = model.store.catalog
         var built: [NSAccessibilityElement] = []
@@ -422,13 +438,13 @@ final class CueGridView: Surface, EditFocus {
                 }
             }
         }
-        elements = built
+        return built
     }
 
-    override func accessibilityChildren() -> [Any]? { elements }
+    override func accessibilityChildren() -> [Any]? { shownElements }
 
     /// What VoiceOver reads, in order, for a test.
-    var spoken: [String] { elements.compactMap { $0.accessibilityLabel() } }
+    var spoken: [String] { shownElements.compactMap { $0.accessibilityLabel() } }
 
     // MARK: - Drawing
 

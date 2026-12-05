@@ -127,9 +127,33 @@ final class EngineSessionTests: XCTestCase {
         }
         let before = transport.queries.count
         transport.engineSends(try RecordedAPI.event("library.edit"))   // list 42's title, revision 2
-        XCTAssertEqual(Array(transport.queries.dropFirst(before)), ["catalog", "list a9f0", "thumbnails a9f0", "thumbnails a9f0"],
-                       "the catalog for its summaries, the list the event names and not the other, and both held lists' thumbnails")
+        // Spec 10 §6 as corrected 2026-12-05 (Area 20) — "for a list the event names, or a cue of it, that list's".
+        XCTAssertEqual(Array(transport.queries.dropFirst(before)), ["catalog", "list a9f0", "thumbnails a9f0"],
+                       "the catalog for its summaries, the list the event names and not the other, and that list's thumbnails alone")
         XCTAssertEqual(transport.sent("query").filter { $0["what"] == .string("list") }.last?["listUuid"], .string(list42))
+        XCTAssertEqual(transport.sent("query").filter { $0["what"] == .string("thumbnails") }.last?["listUuid"], .string(list42))
+    }
+
+    /// Spec 10 §6 as corrected 2026-12-05 (Area 20) — "for a change to what draws a cue without naming one (a preset, a
+    /// grade, a channel, a stack, a text style or media), every list it holds".
+    func test_aChangeToWhatDrawsCuesAsksAgainForEveryHeldListsThumbnails() throws {
+        let session = startedSession()
+        try answerOpening()
+        session.hold(lists: [list42, list7])
+        for query in transport.sent("query") where query["what"] == .string("list") || query["what"] == .string("thumbnails") {
+            let name = query["listUuid"] == .string(list42) ? "list-42" : "list-7"
+            transport.engineAnswers(query["id"]?.intValue, query["what"] == .string("list") ? try RecordedAPI.load(name) : ["stack": .number(1), "thumbnails": .array([])])
+        }
+        var rev = 1
+        for object in ["preset", "grade", "channel", "stack", "textStyle"] {
+            rev += 1
+            let before = transport.queries.count
+            transport.engineSends(["type": .string("event"), "topic": .string("library"), "rev": .number(Double(rev)), "cause": .string("edit"),
+                                   "changed": .array([.object(["object": .string(object), object: .number(1), "paths": .array([.string("label")])])])])
+            let asked = Array(transport.queries.dropFirst(before))
+            XCTAssertEqual(asked.filter { $0.hasPrefix("thumbnails") }.count, 2, "\(object): both held lists' thumbnails")
+            for query in transport.sent("query").suffix(asked.count) { transport.engineAnswers(query["id"]?.intValue, ["stack": .number(1), "thumbnails": .array([])]) }
+        }
     }
 
     func test_aBurstOfLibraryEventsCostsOneMoreCatalogNotOneEach() throws {

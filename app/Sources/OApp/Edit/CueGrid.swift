@@ -282,8 +282,10 @@ public struct CueGridModel: Equatable, Sendable {
     /// Builds the grid from the list the page edits, its section of the show
     /// grid's model (which carries the headers), and the folds `view.json`
     /// keeps: "a row the operator folds or opens stays so for every list, by
-    /// channel number".
-    public static func make(document: ListDocument?, section: GridSection?, catalog: Catalog, media: [MediaItem], folds: [Int: Bool]) -> CueGridModel {
+    /// channel number". The list's fold comes from `cache` when one is given,
+    /// the show grid's own (Spec 11 §13 as corrected 2026-12-05, Area 20).
+    public static func make(document: ListDocument?, section: GridSection?, catalog: Catalog, media: [MediaItem], folds: [Int: Bool],
+                            cache: FoldCache? = nil) -> CueGridModel {
         var model = CueGridModel()
         model.listUuid = document?.uuid ?? section?.listUuid
         model.listNumber = document?.list.number ?? section?.listNumber
@@ -309,7 +311,7 @@ public struct CueGridModel: Equatable, Sendable {
         rows += named.subtracting(known).sorted().map { CueGridRow(channel: $0, label: "", exists: false, isFolded: folds[$0] ?? false) }
         model.rows = rows
 
-        let steps = CueFold.steps(of: list, catalog: catalog, media: media)
+        let steps = cache?.steps(of: list, catalog: catalog, media: media) ?? CueFold.steps(of: list, catalog: catalog, media: media)
         let pool = Dictionary(media.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         func content(_ expression: ContentExpression, channel: Channel?) -> CueGridContent? {
             switch expression {

@@ -201,12 +201,13 @@ final class ShowWindowTests: XCTestCase {
         XCTAssertEqual(live.first?.outlineWidth, 2.5, "heavier than any other outline in the grid")
         XCTAssertEqual(live.first?.shownTags, [], "and no \"Live\" tag (Adam, 2026-11-17)")
         XCTAssertEqual(live.first?.accessibilityLabel()?.contains("live"), true, "the word is there for VoiceOver: color is never the only signal")
-        XCTAssertEqual(grid.document.cells[2].trigger.stringValue, "+8 s · adv 12 s")
+        XCTAssertEqual(grid.document.cells[2].triggerWords, "+8 s · adv 12 s")
         XCTAssertEqual(grid.document.cells[4].section.isLocal, true)
         XCTAssertEqual(Audit.all(ListHeaderView.self, in: grid).map(\.title.stringValue), ["Great Is Thy Faithfulness", "Great Is Thy Faithfulness (Manheim)", "Doxology"])
         XCTAssertEqual(Audit.all(ListHeaderView.self, in: grid)[1].shownTags, ["local"])
         XCTAssertEqual(grid.document.cells[6].shownTags, ["missing"], "mountains.mp4 is missing")
-        XCTAssertEqual(Audit.all(ChipView.self, in: grid.document.cells[0]).count, 3, "one chip a channel")
+        grid.document.cells[0].layoutSubtreeIfNeeded()
+        XCTAssertEqual(grid.document.cells[0].chipPlaces.count, 3, "one chip a channel, drawn by the cell (Area 20)")
     }
 
     func test_aPressOnACueFiresItAndASecondPressDoesNot() throws {
@@ -236,7 +237,8 @@ final class ShowWindowTests: XCTestCase {
         rig.view.layoutSubtreeIfNeeded()
         XCTAssertLessThan(rig.view.grid.document.cells[0].frame.height, tall, "Compact drops the thumbnails")
         rig.model.change { $0.showsChips = false }
-        XCTAssertEqual(Audit.all(ChipView.self, in: rig.view.grid).count, 0)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rig.view.grid.document.cells.flatMap(\.chipPlaces).count, 0)
     }
 
     // MARK: - The right column (Spec 10 §7)
@@ -347,21 +349,24 @@ final class ShowWindowTests: XCTestCase {
             return try XCTUnwrap(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
                                                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         }
-        func report() throws {
+        func report(state: String = "playing") throws {
             // Channel 1's `channels` event again, as the engine sends it once a second while its media plays.
-            let channel = try XCTUnwrap(try Rig.load("state").items("events")?.compactMap(\.objectValue)
+            var channel = try XCTUnwrap(try Rig.load("state").items("events")?.compactMap(\.objectValue)
                 .first { $0.text("topic") == "channels" && $0["channel"] == .number(1) })
+            channel["state"] = .string(state)
             rig.store.apply(event: "channels", channel, now: rig.model.now)
         }
 
         let pause = try XCTUnwrap(rig.view.strip.cells[0].buttons.first { $0.title == "Pause" })
         pause.mouseDown(with: try mouse(.leftMouseDown, on: pause))
-        try report()
+        // A report that changes the cell (Area 20: a cell otherwise the same keeps its buttons).
+        try report(state: "paused")
         XCTAssertTrue(pause.window === window, "the held button is still there after the report")
         pause.mouseUp(with: try mouse(.leftMouseUp, on: pause))
         XCTAssertEqual(rig.commands, [["channel 1 pause"]], "the press went through")
+        XCTAssertTrue(rig.view.strip.cells[0].buttons.contains { $0 === pause }, "the redraw waits for the next tick")
         rig.view.tick()
-        XCTAssertFalse(rig.view.strip.cells[0].buttons.contains { $0 === pause }, "the strip drew anew once it was let go")
+        XCTAssertTrue(rig.view.strip.cells[0].buttons.contains { $0.title == "Play" }, "the strip drew the report once the press was let go")
 
         rig.view.tabs.show(.clears)
         let clearAll = try XCTUnwrap(rig.view.tabs.controls.first)
@@ -576,6 +581,10 @@ final class ShowWindowTests: XCTestCase {
                 where !label.isEditable && label.tag != Kit.mayTruncate && label.maximumNumberOfLines == 1 && label.frame.width > 0 {
                     XCTAssertFalse(Audit.isCutOff(label), "\"\(label.stringValue)\" is clipped: \(label.frame.width) of \(Kit.width(of: label)) points (\(what))")
                 }
+                // A cue cell draws its words itself (Area 20): the ones of the app's own wording say whether they fit.
+                for cell in Audit.all(CueCellView.self, in: rig.view) where cell.frame.width > 0 {
+                    XCTAssertEqual(cell.clippedWords, [], "cue \(cell.cell.number) (\(what))")
+                }
             }
             for tab in TabsView.Tab.allCases {
                 rig.view.tabs.isCollapsed = false
@@ -612,7 +621,7 @@ final class ShowWindowTests: XCTestCase {
             for cell in rig.view.grid.document.cells where cell.cell.isArmed {
                 cell.refreshTrigger()
                 rig.view.layoutSubtreeIfNeeded()
-                if Audit.isCutOff(cell.trigger) { cut.append("cell: " + cell.trigger.stringValue) }
+                cut += cell.clippedWords.map { "cell: " + $0 }
             }
         }
         XCTAssertEqual(cut, [], "cut short with an ellipsis")

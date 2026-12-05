@@ -245,6 +245,34 @@ final class ShowModelTests: XCTestCase {
         XCTAssertFalse(rig.model.isSteppedOn(channel))
     }
 
+    /// Adam's order of 2026-12-05 — "Messages that arrive together are applied together, and each region refreshes
+    /// once": once at the burst's end, for what its changes and its moments touched; the moments are read as they come.
+    func test_aBurstRefreshesEachRegionOnce() throws {
+        let rig = try Rig()
+        rig.changes = []
+        var stepped = try RecordedAPI.event("channels.media")
+        stepped["steppedOn"] = .bool(true)
+        let channel = try RecordedAPI.event("channels.media")
+        let timer = try RecordedAPI.event("timers.set")
+        rig.store.batch {
+            rig.store.apply(event: "channels", stepped, now: rig.clock.now)
+            rig.store.apply(event: "timers", timer, now: rig.clock.now)
+            rig.store.apply(event: "channels", channel, now: rig.clock.now)
+            XCTAssertTrue(rig.model.isSteppedOn(1), "the moment was read as it came")
+            XCTAssertEqual(rig.changes, [], "nothing refreshed before the burst ends")
+        }
+        XCTAssertEqual(rig.changes, [[.strip, .right, .top]])
+        // A burst of moments alone, which change nothing the store keeps, refreshes what they touch, once.
+        rig.changes = []
+        let remote: [String: JSONValue] = ["type": .string("event"), "topic": .string("engine"), "remote": .array([.string("osc")])]
+        rig.store.batch {
+            rig.store.apply(event: "engine", remote, now: rig.clock.now)
+            rig.store.apply(event: "engine", remote, now: rig.clock.now)
+        }
+        XCTAssertEqual(rig.changes, [[.top]], "the remote dot")
+        XCTAssertTrue(rig.model.remote.isLit(at: rig.clock.now))
+    }
+
     // MARK: - The pool (Spec 10 §6)
 
     func test_aPoolItemGoesLiveOnItsDropChannelAndJoinsTheRecentStrip() throws {
@@ -274,6 +302,28 @@ final class ShowModelTests: XCTestCase {
             $0["cue"] = .string("55ee0000-0000-4000-8000-000000000001")
         }
         XCTAssertEqual(rig.model.grid.sections.last?.isUpdated, false, "until the list is next fired")
+    }
+
+    /// Adam's order of 2026-12-05 (Area 20) — a fire into the updated list and back out, arriving together, is a fire of it.
+    func test_aFireIntoAnUpdatedListAndOutInOneBurstEndsItsMark() throws {
+        let rig = try Rig()
+        let event: [String: JSONValue] = ["topic": .string("library"), "rev": .number(9_999), "cause": .string("file"), "seq": .number(1),
+                                          "changed": .array([.object(["object": .string("list"), "list": .number(7), "listUuid": .string(Recorded.list7)])])]
+        rig.store.apply(event: "library", event, now: rig.clock.now)
+        try rig.live { $0["cue"] = .string(Recorded.cues42[1]) }
+        XCTAssertEqual(rig.model.grid.sections.last?.isUpdated, true)
+        let list42 = rig.store.live.listUuid
+        try rig.store.batch {
+            try rig.live {
+                $0["listUuid"] = .string(Recorded.list7)
+                $0["cue"] = .string("55ee0000-0000-4000-8000-000000000001")
+            }
+            try rig.live {
+                $0["listUuid"] = list42.map(JSONValue.string) ?? .null
+                $0["cue"] = .string(Recorded.cues42[2])
+            }
+        }
+        XCTAssertEqual(rig.model.grid.sections.last?.isUpdated, false, "list 7 was fired")
     }
 
     /// Spec 10 §5 and §6, "Show in Library".

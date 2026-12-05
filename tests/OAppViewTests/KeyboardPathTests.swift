@@ -63,10 +63,11 @@ final class KeyboardPathTests: XCTestCase {
         grid.keyDown(with: try press(.up, .option))
         XCTAssertEqual((grid.focus.ringedView as? CueCellView)?.cell.number, 1)
         XCTAssertEqual(rig.sent.count, 0, "moving the focus fires nothing")
-        // The focus outlasts the grid being drawn again.
+        // The focus outlasts the grid being drawn again; since Area 20 the grid is updated in place, so the cell is the
+        // same view (Spec 10 §18 as corrected 2026-12-05).
         grid.refresh()
         let again = try XCTUnwrap(grid.focus.ringedView as? CueCellView)
-        XCTAssertFalse(again === first)
+        XCTAssertTrue(again === first)
         XCTAssertEqual(again.cell.uuid, first.cell.uuid)
         XCTAssertNotNil(again.window)
         // ⌃Return opens the cue's menu, without firing it.
@@ -163,15 +164,28 @@ final class KeyboardPathTests: XCTestCase {
         XCTAssertEqual(rig.commands.last, ["channel 1 clear"])
         clear.keyDown(with: try press(.space, .option))
         XCTAssertEqual(rig.commands.count, 2)
-        // A channel changes: the strip draws its cells again, and the focus is on the same button of the same cell.
+        // A redraw that changes nothing keeps the cell, its button and the focus (Area 20: the strip in place).
         rig.view.strip.refresh()
+        XCTAssertTrue(window.firstResponder === clear)
+        // Channel 1 changes: its cell is made again, and the focus is on the same button of the same cell.
+        var channel = try XCTUnwrap(try ShowWindowTests.Rig.load("state").items("events")?.compactMap(\.objectValue)
+            .first { $0.text("topic") == "channels" && $0["channel"] == .number(1) })
+        channel["state"] = .string("paused")
+        rig.store.apply(event: "channels", channel, now: rig.model.now)
         let after = try XCTUnwrap(window.firstResponder as? FlatButton)
         XCTAssertFalse(after === clear)
         XCTAssertTrue(after === (try rig.stripCell(1).buttons.last))
         XCTAssertEqual(after.title, clear.title)
-        // The top bar's tags, which are drawn again at every tick of the clock.
+        // The top bar's tags, which are drawn again at every tick of the clock: the same tags keep their buttons and the
+        // focus (Area 20: in place).
         let tag = try XCTUnwrap(rig.view.topBar.tagButtons.first { $0.title == "Popup 1" })
         XCTAssertTrue(window.makeFirstResponder(tag))
+        rig.view.topBar.refresh()
+        XCTAssertTrue(window.firstResponder === tag)
+        // Another tag comes: the tags are made again, and the focus is on Popup 1 still.
+        var second = try XCTUnwrap(try ShowWindowTests.Rig.load("events")["popups.set"]?.objectValue)
+        second["popup"] = .number(2)
+        rig.store.apply(event: "popups", second, now: rig.model.now)
         rig.view.topBar.refresh()
         XCTAssertEqual((window.firstResponder as? FlatButton)?.title, "Popup 1")
         XCTAssertFalse(window.firstResponder === tag)

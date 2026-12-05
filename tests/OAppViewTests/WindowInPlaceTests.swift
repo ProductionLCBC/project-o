@@ -1,0 +1,117 @@
+import AppKit
+import XCTest
+import OCore
+@testable import OApp
+@testable import OAppUI
+
+/// Spec 10 §7, the right column, and Area 20's stage 3 (Adam's order of
+/// 2026-12-05): "the window in place". The tabbed panel is drawn once for a
+/// change, and lets go of what an earlier drawing held.
+@MainActor
+final class WindowInPlaceTests: XCTestCase {
+    typealias Rig = ShowWindowTests.Rig
+
+    override func setUp() async throws {
+        try await MainActor.run { try ViewStrings.install() }
+    }
+
+    /// The plan's stop-1 finding — "each remake also leaks one object per popup slot": the Popups tab's clear-after
+    /// menus each kept a target that no redraw let go.
+    func test_redrawingThePopupsTabKeepsOneMenuTargetPerSlot() throws {
+        // Tall enough that the tabbed panel is open (Spec 10 §7: under a thousand points it is its bar).
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        rig.view.layoutSubtreeIfNeeded()
+        let tabs = rig.view.tabs
+        tabs.show(.popups)
+        let slots = rig.model.store.catalog?.settings?.popups ?? 0
+        XCTAssertGreaterThan(slots, 0)
+        XCTAssertEqual(tabs.keptTargets, slots)
+        for _ in 0..<5 { tabs.refresh() }
+        XCTAssertEqual(tabs.keptTargets, slots, "one per slot, however often it is drawn")
+    }
+
+    /// Spec 10 §7, "The preview" — each stack keeps its tile through a report, a blackout shows on it in place, and
+    /// the multiviewer's tiles equal those built fresh.
+    func test_thePreviewKeepsItsTilesInPlace() throws {
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        rig.view.layoutSubtreeIfNeeded()
+        let preview = rig.view.preview
+        func tiles() -> [ObjectIdentifier] { preview.subviews.filter { $0.accessibilityRole() == .image }.map(ObjectIdentifier.init) }
+        let before = tiles()
+        XCTAssertEqual(before.count, 1)
+        rig.store.apply(event: "channels", try XCTUnwrap(try Rig.load("events")["channels.empty"]?.objectValue), now: rig.model.now)
+        XCTAssertEqual(tiles(), before, "the same tile after a report")
+        rig.model.change { $0.multiviewer = true }
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(preview.shownStacks, (rig.store.catalog?.stacks ?? []).map(\.number).sorted())
+        XCTAssertTrue(tiles().contains(before[0]), "the stack shown before keeps its tile")
+        let fresh = PreviewView(model: rig.model, mach: nil)
+        fresh.frame = preview.frame
+        fresh.refresh()
+        fresh.layoutSubtreeIfNeeded()
+        func described(_ view: PreviewView) -> [String] {
+            view.subviews.filter { $0.accessibilityRole() == .image }.map { tile in
+                "\(tile.frame)|\(tile.accessibilityLabel() ?? "")|\((tile as? Surface)?.outline == nil)|"
+                    + tile.subviews.compactMap { ($0 as? NSTextField).map { "\($0.stringValue) \($0.isHidden)" } }.joined(separator: ",")
+            }
+        }
+        XCTAssertEqual(described(preview), described(fresh))
+    }
+
+    /// Area 20 — "the layout stops redrawing the top bar and right column": a channel's reports lay the window out, and
+    /// neither the window's ground with the right column's panel nor the top bar's own surface is drawn again for them.
+    /// On the benchmark's window, which is ordered in, so what is marked to draw can be read.
+    func test_aChannelsReportDrawsNeitherTheGroundNorTheTopBarAgain() throws {
+        let bench = try Bench(counts: LongSunday.small)
+        defer { bench.stop() }
+        try bench.goLive()
+        bench.settle()
+        bench.captureSecond()
+        let channels = bench.captured.filter { $0.topic == "channels" }
+        XCTAssertFalse(channels.isEmpty, "a clip plays, so a second sends its channel's position")
+        bench.display()
+        for message in channels { bench.session?.receive(message.incoming) }
+        bench.view.layoutSubtreeIfNeeded()
+        let marked = bench.marked()
+        XCTAssertFalse(marked.contains("ShowWindowView"), "\(marked)")
+        XCTAssertFalse(marked.contains("TopBarView"), "\(marked)")
+    }
+
+    /// Adam's try of 2026-12-05 — "the channels under the transport, macro etc area take a while to shift when the
+    /// transport comes in as its taller than the other elements": the panel takes its new height and the strip moves
+    /// under it as soon as a tab of another height shows (Spec 10 §7, "The tabbed panel").
+    func test_theStripMovesAtOnceWhenATabOfAnotherHeightShows() throws {
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        rig.model.selectOnly(1)
+        rig.view.layoutSubtreeIfNeeded()
+        let tabs = rig.view.tabs
+        let strip = rig.view.strip
+        tabs.show(.clears)
+        rig.view.layoutSubtreeIfNeeded()
+        let clears = tabs.frame.height
+        for tab in [TabsView.Tab.transport, .clears, .popups, .macros, .transport] {
+            tabs.show(tab)
+            rig.view.layoutSubtreeIfNeeded()
+            XCTAssertEqual(tabs.frame.height, tabs.wantedHeight, "\(tab): the panel takes its height at once")
+            XCTAssertEqual(strip.frame.minY, tabs.frame.maxY + 10, "\(tab): the strip moves under it at once")
+        }
+        XCTAssertNotEqual(tabs.frame.height, clears, "the Transport tab is taller than the Clears tab")
+    }
+
+    /// The panel's fold set to what it is already doesn't draw the tab again; the window draws it once per change.
+    func test_theTabIsDrawnOncePerChange() throws {
+        // Tall enough that the tabbed panel is open (Spec 10 §7: under a thousand points it is its bar).
+        let rig = try Rig(size: NSSize(width: 1440, height: 1100))
+        rig.view.layoutSubtreeIfNeeded()
+        let tabs = rig.view.tabs
+        tabs.show(.clears)
+        let before = tabs.controls
+        XCTAssertFalse(before.isEmpty)
+        let fold = tabs.isCollapsed
+        tabs.isCollapsed = fold
+        XCTAssertTrue(tabs.controls.elementsEqual(before, by: ===), "the same fold draws nothing")
+        // A change the right column hears draws the tab: the Clears tiles follow what the channels hold.
+        rig.store.apply(event: "channels", try XCTUnwrap(try Rig.load("events")["channels.empty"]?.objectValue), now: rig.model.now)
+        XCTAssertFalse(tabs.controls.elementsEqual(before, by: ===), "drawn for the change")
+    }
+}

@@ -115,7 +115,18 @@ final class BrowserView: PanelView {
     private(set) var rows: [MediaRowView] = []
     private var jobs: [ImportRowView] = []
     private var isMarked = false { didSet { if isMarked != oldValue { needsDisplay = true } } }
-    var machineRoot: URL? { didSet { refresh() } }
+    var machineRoot: URL? {
+        didSet {
+            // The pictures are read from under the root: another root makes every tile again.
+            if machineRoot != oldValue {
+                tiles.forEach { $0.removeFromSuperview() }
+                rows.forEach { $0.removeFromSuperview() }
+                tiles = []
+                rows = []
+            }
+            refresh()
+        }
+    }
     /// The window, which opens an item's Defaults, its replacement's file dialog and the Finder.
     weak var host: ShowWindowView?
 
@@ -228,12 +239,18 @@ final class BrowserView: PanelView {
         tabs.selected = BrowserTab.allCases.firstIndex(of: tab)
         let showsMedia = tab == .media
         for view in [search, filter, count, views, scroll] as [NSView] { view.isHidden = !showsMedia }
-        tiles.forEach { $0.removeFromSuperview() }
-        rows.forEach { $0.removeFromSuperview() }
         jobs.forEach { $0.removeFromSuperview() }
-        tiles = []
-        rows = []
         jobs = []
+        let grid = showsMedia && model.settings.mediaView == .grid
+        let list = showsMedia && !grid
+        if !grid {
+            tiles.forEach { $0.removeFromSuperview() }
+            tiles = []
+        }
+        if !list {
+            rows.forEach { $0.removeFromSuperview() }
+            rows = []
+        }
         guard showsMedia else {
             needsLayout = true
             return
@@ -243,25 +260,39 @@ final class BrowserView: PanelView {
         let items = model.poolTiles
         count.stringValue = Strings.counted(.editMediaCount, items.count)
         views.selected = MediaListView.allCases.firstIndex(of: model.settings.mediaView)
-        if model.settings.mediaView == .grid {
+        // In place (Area 20, Adam's order of 2026-12-05): an item that didn't change keeps its tile or row.
+        if grid {
+            var kept = Dictionary(tiles.map { ($0.tile.id, $0) }, uniquingKeysWith: { first, _ in first })
             tiles = items.map { tile in
-                let view = PoolTileView(tile, isSelected: false, machineRoot: machineRoot)
+                let view = kept.removeValue(forKey: tile.id).flatMap { $0.tile == tile ? $0 : nil }
+                    ?? PoolTileView(tile, isSelected: false, machineRoot: machineRoot)
                 view.makeMenu = { [weak self, weak view] in self?.itemMenu(for: tile.id, at: view) }
-                document.addSubview(view)
                 return view
             }
+            kept.values.forEach { $0.removeFromSuperview() }
+            order(tiles)
         } else {
+            var kept = Dictionary(rows.map { ($0.tile.id, $0) }, uniquingKeysWith: { first, _ in first })
             rows = items.map { tile in
-                let view = MediaRowView(tile, machineRoot: machineRoot)
+                let view = kept.removeValue(forKey: tile.id).flatMap { $0.tile == tile ? $0 : nil } ?? MediaRowView(tile, machineRoot: machineRoot)
                 view.makeMenu = { [weak self, weak view] in self?.itemMenu(for: tile.id, at: view) }
-                document.addSubview(view)
                 return view
             }
+            kept.values.forEach { $0.removeFromSuperview() }
+            order(rows)
         }
         // "with the jobs and the refusals listed at the tab's foot until dismissed".
         jobs = model.imports.rows.suffix(3).map { ImportRowView($0, model: model) }
         jobs.forEach { addSubview($0) }
         needsLayout = true
+    }
+
+    /// The items' views in the pool's order among the document's, which is VoiceOver's and the keyboard's order too;
+    /// anything else the document holds stays after them.
+    private func order(_ shown: [NSView]) {
+        let placed = Set(shown.map(ObjectIdentifier.init))
+        let ordered = shown + document.subviews.filter { !placed.contains(ObjectIdentifier($0)) && !($0 is PoolTileView) && !($0 is MediaRowView) }
+        if !document.subviews.elementsEqual(ordered, by: ===) { document.subviews = ordered }
     }
 
     override func layout() {

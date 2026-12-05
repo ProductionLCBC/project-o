@@ -270,10 +270,13 @@ final class EditModelTests: XCTestCase {
         XCTAssertEqual(rig.model.editing.grid.rows.map(\.isFolded), [true, false, false])
         XCTAssertEqual(rig.model.settings.foldedRows, [1: true, 3: false])
         // The zoom, by slider and by pinch.
+        rig.changes = []
         rig.model.editing.zoom(to: 80)
         XCTAssertEqual(rig.model.settings.gridZoom, 80)
         rig.model.editing.pinch(by: 10)
         XCTAssertEqual(rig.model.settings.gridZoom, 480)
+        // Area 20 — "zoom and dividers redraw only what they move": the grid and its slider, nothing else of edit mode.
+        XCTAssertEqual(rig.changes, [[.gridZoom], [.gridZoom]])
     }
 
     // MARK: - The Stacks page (Spec 11 §6)
@@ -802,5 +805,36 @@ final class EditModelTests: XCTestCase {
         XCTAssertEqual(rig.sent.count, before)
         rig.model.editing.renumberOther(to: 70)
         XCTAssertEqual(rig.commands.last, ["edit list 7 renumber 70"], "by the shared number, which names the first")
+    }
+
+    // MARK: - What refreshes edit mode (Area 20, stage 3)
+
+    /// Adam's order of 2026-12-05 — "Edit mode refreshes only the regions a change touches": none of them for the
+    /// metrics, a channel's position, the audio or the timers, which edit mode doesn't show; all of them still for a
+    /// channel's content coming or going, which its Channels page and monitors show.
+    func test_whatEditModeDoesNotShowRefreshesNoneOfItsRegions() throws {
+        let rig = try Rig()
+        XCTAssertTrue(rig.model.editing.open())
+        var channel = try RecordedAPI.event("channels.media")
+        rig.store.apply(event: "channels", channel, now: rig.clock.now)
+        rig.changes = []
+        // The same content, a second on.
+        var content = try XCTUnwrap(channel["content"]?.objectValue)
+        content["positionMs"] = .number(1000)
+        channel["content"] = .object(content)
+        rig.store.apply(event: "channels", channel, now: rig.clock.now + 1)
+        rig.store.apply(event: "metrics", ["type": .string("event"), "topic": .string("metrics"), "ticks": .number(60)], now: rig.clock.now)
+        rig.store.apply(event: "audio", try RecordedAPI.event("audio.muted"), now: rig.clock.now)
+        rig.store.apply(event: "timers", try RecordedAPI.event("timers.set"), now: rig.clock.now)
+        XCTAssertFalse(rig.changes.contains { $0.contains(.edit) }, "\(rig.changes)")
+        // A channel emptied: the Channels page's marks and the monitors show it.
+        rig.store.apply(event: "channels", try RecordedAPI.event("channels.empty"), now: rig.clock.now)
+        XCTAssertTrue(rig.changes.contains { $0.contains(.edit) }, "\(rig.changes)")
+        // A label changed on the content of channel 1.
+        rig.changes = []
+        content["label"] = .string("another.mp4")
+        channel["content"] = .object(content)
+        rig.store.apply(event: "channels", channel, now: rig.clock.now + 2)
+        XCTAssertTrue(rig.changes.contains { $0.contains(.edit) }, "\(rig.changes)")
     }
 }

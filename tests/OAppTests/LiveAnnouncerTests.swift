@@ -60,6 +60,40 @@ final class LiveAnnouncerTests: XCTestCase {
         XCTAssertEqual(said.count, 5)
     }
 
+    /// Adam's order of 2026-12-05 (Area 20) — messages that arrive together are applied together; "every change of the
+    /// live cue" among them is still announced, each with the source of the command just before it.
+    func test_eachLiveChangeInABurstIsAnnouncedWithItsSource() throws {
+        let rig = try Rig()
+        var said: [Announcement] = []
+        rig.model.onAnnounce = { said.append($0) }
+        try rig.store.batch {
+            try command(rig, cmd: "playlist.goto", source: "ui")
+            try fire(rig, cue: "22bb0000-0000-4000-8000-000000000002", number: 2, label: "Verse 2")
+            try command(rig, cmd: "playlist.next", source: "scheduler")
+            try fire(rig, cue: "33cc0000-0000-4000-8000-000000000003", number: 3, label: "Chorus b")
+            try command(rig, cmd: "playlist.next", source: "osc")
+            try fire(rig, cue: "44dd0000-0000-4000-8000-000000000004", number: 4, label: "Verse 2")
+        }
+        XCTAssertEqual(said, [.live(number: 2, label: "Verse 2", source: "ui"), .live(number: 3, label: "Chorus b", source: "scheduler"),
+                              .live(number: 4, label: "Verse 2", source: "osc")])
+    }
+
+    /// What is live in the `state` answer is where things stand; a fire that comes with it is a change.
+    func test_aFireThatComesWithTheStateAnswerIsAnnounced() throws {
+        let rig = try Rig(connected: false)
+        var said: [Announcement] = []
+        rig.model.onAnnounce = { said.append($0) }
+        rig.store.connected(Hello.test())
+        rig.store.apply(catalog: try RecordedAPI.load("catalog"))
+        rig.store.apply(media: try RecordedAPI.load("media"))
+        for name in ["list-42", "list-7", "list-local"] { rig.store.apply(list: try RecordedAPI.load(name)) }
+        try rig.store.batch {
+            rig.store.apply(state: try RecordedAPI.load("state"), now: rig.clock.now)
+            try fire(rig, cue: "22bb0000-0000-4000-8000-000000000002", number: 2, label: "Verse 2")
+        }
+        XCTAssertEqual(said, [.live(number: 2, label: "Verse 2", source: nil)])
+    }
+
     func test_whatIsLiveAtAConnectionIsNotAChange() throws {
         let rig = try Rig(connected: false)
         var said: [Announcement] = []

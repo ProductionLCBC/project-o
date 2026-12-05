@@ -93,16 +93,18 @@ final class ShowStoreTests: XCTestCase {
         store.apply(event: "channels", try RecordedAPI.event("channels.media"), now: 20)
         store.apply(event: "engine", ["type": .string("event"), "topic": .string("engine"), "remote": .array([.string("osc")])], now: 20)
         store.apply(event: "commands", try RecordedAPI.event("commands.navigation"), now: 20)
-        XCTAssertEqual(moments.count, 4)
-        XCTAssertEqual(moments[0], .boundary(reset: true))
-        guard case .channel(let moment) = moments[1] else { return XCTFail() }
+        XCTAssertEqual(moments.count, 5)
+        // Spec 10 §15 — each live report, for its announcement (Area 20: a burst's changes are told once).
+        XCTAssertEqual(moments[0], .live(store.live, standing: false))
+        XCTAssertEqual(moments[1], .boundary(reset: true))
+        guard case .channel(let moment) = moments[2] else { return XCTFail() }
         XCTAssertEqual(moment.transition?.ms, 1000)
-        XCTAssertEqual(moments[2], .remote(["osc"]))
-        guard case .command(let line) = moments[3] else { return XCTFail() }
+        XCTAssertEqual(moments[3], .remote(["osc"]))
+        guard case .command(let line) = moments[4] else { return XCTFail() }
         XCTAssertEqual(line["source"]?.objectValue?["kind"], .string("ui"), "the source the live event doesn't carry")
         store.stopObserving(token)
         store.apply(event: "live", fired, now: 21)
-        XCTAssertEqual(moments.count, 4)
+        XCTAssertEqual(moments.count, 5)
     }
 
     func test_theCatalogAListAndTheMediaAreKept() throws {
@@ -204,5 +206,77 @@ final class ShowStoreTests: XCTestCase {
         XCTAssertEqual(store.issues.count, 3)
         XCTAssertEqual(store.channels.count, 3)
         XCTAssertNil(store.catalog)
+    }
+
+    // MARK: - One pass per burst (Area 20, stage 3)
+
+    /// Adam's order of 2026-12-05 — "Messages that arrive together are applied together, and each region refreshes
+    /// once. Their order and Spec 10 §3's rule about answers and events stay as they are." Each message is applied in
+    /// its turn; the store says what changed once, at the end, with all of it; a moment is said as it happens.
+    func test_aBurstIsAppliedInOrderAndToldOnceAndItsMomentsAsTheyHappen() throws {
+        let store = try connectedStore()
+        var told: [Set<StoreChange>] = []
+        var toldAtMoment: [Int] = []
+        var ends: [Int] = []
+        store.observe { told.append($0) }
+        store.observeMoments { _ in toldAtMoment.append(told.count) }
+        store.observeBatchEnd { ends.append(told.count) }
+        var first = try RecordedAPI.event("channels.media")
+        first["steppedOn"] = .bool(true)
+        var second = try RecordedAPI.event("channels.media")
+        second["state"] = .string("paused")
+        let timer = try RecordedAPI.event("timers.set")
+        store.batch {
+            store.apply(event: "channels", first, now: 11)
+            XCTAssertEqual(store.channelAt[1], 11, "applied at once")
+            store.apply(event: "timers", timer, now: 11)
+            store.apply(event: "channels", second, now: 12)
+            XCTAssertEqual(told, [], "nothing told before the burst ends")
+        }
+        XCTAssertEqual(told, [[.channels, .timers]], "told once, with everything that changed")
+        XCTAssertEqual(store.channels[1]?.state, "paused", "in the order they came: the last word stands")
+        XCTAssertEqual(store.channelAt[1], 12)
+        XCTAssertEqual(toldAtMoment, [0, 0], "each report's moment (the recorded one starts a transition) was said as it happened, inside the burst")
+        XCTAssertEqual(ends, [1], "the burst's end comes after what it changed is told")
+
+        // Outside a burst, a change is told at once, as it always was.
+        store.apply(event: "timers", timer, now: 13)
+        XCTAssertEqual(told.count, 2)
+        XCTAssertEqual(ends, [1], "no burst, no end of one")
+    }
+
+    func test_aBurstInsideABurstIsPartOfIt() throws {
+        let store = try connectedStore()
+        var told: [Set<StoreChange>] = []
+        var ends = 0
+        store.observe { told.append($0) }
+        store.observeBatchEnd { ends += 1 }
+        let timer = try RecordedAPI.event("timers.set")
+        let channel = try RecordedAPI.event("channels.media")
+        store.batch {
+            store.apply(event: "timers", timer, now: 11)
+            store.batch { store.apply(event: "channels", channel, now: 11) }
+            XCTAssertEqual(told, [], "the inner burst's end isn't the outer's")
+        }
+        XCTAssertEqual(told, [[.channels, .timers]])
+        XCTAssertEqual(ends, 1)
+    }
+
+    /// What an observer changes while a burst is told (the window lets a list go, say) is told after, still within
+    /// the burst, so the regions it touches refresh with the rest.
+    func test_whatAnObserverChangesWhileABurstIsToldIsToldWithinIt() throws {
+        let store = try connectedStore()
+        var told: [Set<StoreChange>] = []
+        var ends: [Int] = []
+        let timer = try RecordedAPI.event("timers.set")
+        store.observe { changes in
+            told.append(changes)
+            if changes == [.channels] { store.apply(event: "timers", timer, now: 11) }
+        }
+        store.observeBatchEnd { ends.append(told.count) }
+        let channel = try RecordedAPI.event("channels.media")
+        store.batch { store.apply(event: "channels", channel, now: 11) }
+        XCTAssertEqual(told, [[.channels], [.timers]])
+        XCTAssertEqual(ends, [2])
     }
 }
