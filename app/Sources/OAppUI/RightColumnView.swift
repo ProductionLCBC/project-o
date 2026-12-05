@@ -449,6 +449,14 @@ final class TabsView: Surface {
             draftFields[key] = nil
         }
         needsLayout = true
+        placeAgainIfResized()
+    }
+
+    /// Spec 10 §7, "The tabbed panel" — the panel is as tall as its tab and what the tab shows: when that changes, the
+    /// window places the panel and the strip under it again at once. Adam's try of 2026-12-05: the channels took a
+    /// while to move when the taller Transport tab came in, waiting for the next change from elsewhere.
+    private func placeAgainIfResized() {
+        if let superview, frame.height != wantedHeight { superview.needsLayout = true }
     }
 
     /// Row `key`'s draft field: the one already there, else a new one, on the panel at `frame`.
@@ -493,13 +501,12 @@ final class TabsView: Surface {
     /// window's clock and the display's refresh as well as from changes, its controls never made again.
     func refreshTransport() {
         guard tab == .transport, !isCollapsed else { return }
-        let height = transport.wantedHeight
         transport.update()
         controls = transport.shownControls
         labels = transport.shownLabels
         transport.frame = NSRect(x: 0, y: 0, width: contentWidth, height: transport.wantedHeight)
         // A change of what the tab shows (one channel, several, none) changes the panel's height.
-        if transport.wantedHeight != height { superview?.needsLayout = true }
+        placeAgainIfResized()
     }
 
     // "Clears: tiles that each send one command (choice U-4)".
