@@ -67,6 +67,27 @@ final class StripInPlaceTests: XCTestCase {
         XCTAssertEqual(zip(after, selected).filter { $0 !== $1 }.map(\.1.cell.number), flipped, "the cells whose selection flipped, alone")
     }
 
+    /// Area 20 — "meters redraw only on level change": read at the display's pace, a meter is drawn again only when its
+    /// bar's height in whole points, or its color, moves.
+    func test_aMeterIsDrawnAgainOnlyWhenWhatItDrawsChanges() {
+        let meter = MeterView(frame: NSRect(x: 0, y: 0, width: 6, height: 60))
+        meter.level = -20
+        XCTAssertEqual(meter.redraws, 1)
+        meter.level = -20
+        meter.level = -20.2
+        XCTAssertEqual(meter.redraws, 1, "the same bar, to the point")
+        meter.level = -10
+        XCTAssertEqual(meter.redraws, 2, "ten points higher")
+        meter.level = -3.4
+        XCTAssertEqual(meter.redraws, 3)
+        meter.level = -2.9
+        XCTAssertEqual(meter.redraws, 4, "into the red, though the bar moves less than a point")
+        meter.level = nil
+        XCTAssertEqual(meter.redraws, 5, "no sound: the bar goes")
+        meter.level = nil
+        XCTAssertEqual(meter.redraws, 5)
+    }
+
     func test_theStripUpdatedInPlaceEqualsTheStripBuiltFresh() throws {
         let rig = try Rig()
         var playing = try event("channels.media")

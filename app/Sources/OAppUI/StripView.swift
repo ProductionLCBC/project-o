@@ -365,8 +365,41 @@ final class StripCellView: Surface {
 /// channel, green below −12 dBFS, amber to −3 and red above".
 @MainActor
 final class MeterView: NSView {
-    /// The peak in dBFS; nil for none.
-    var level: Double? { didSet { needsDisplay = true } }
+    /// The peak in dBFS; nil for none. Read at the display's pace: the meter is drawn again only when what it draws
+    /// changes (Area 20, Adam's order of 2026-12-05: "meters redraw only on level change").
+    var level: Double? {
+        didSet {
+            let now = Shown(level, height: bounds.height)
+            guard now != drawn else { return }
+            drawn = now
+            redraws += 1
+            needsDisplay = true
+        }
+    }
+
+    /// How many times a new level asked for the meter to be drawn, for the test that proves the same one doesn't.
+    private(set) var redraws = 0
+
+    /// What the meter draws of a level: its bar's height in whole points and its color, or nothing.
+    struct Shown: Equatable {
+        var points: Int
+        var zone: MeterZone
+
+        init?(_ level: Double?, height: CGFloat) {
+            guard let level else { return nil }
+            points = Int((height * CGFloat(min(1, max(0, (level + 60) / 60)))).rounded())
+            zone = MeterZone.of(dBFS: level)
+        }
+    }
+
+    private var drawn: Shown?
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        // Another height draws the same level at another height.
+        drawn = Shown(level, height: newSize.height)
+        needsDisplay = true
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
