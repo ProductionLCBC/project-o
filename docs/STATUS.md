@@ -35,7 +35,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 17 | Settings: outputs, audio outputs, key bindings, media, startup and backup, the lock page, variables, tracking, thumbnails and engine, network, command bar | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, after his answers to the brief took every recommendation and what they asked for was built on the branch: labeled timer and popup slots, the windows moving only on Keep, Spec 4 §2's clock chosen at launch; with the fixes from his tries (fields that keep the caret, checked by a sweep of every field in the app; a binding's command picked in the command browser). Every spec correction went on the branch before its code (0a4456d, f9b264d, 795f591); `area/settings` merged into `main` with `--no-ff` (94a3ffe), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Owed: the soak, which Area 21's block makes its first measuring run. The black box's launch-only sinks came with Area 7; its edit checks run in the engine since Area 18 filled them. |
 | 18 | Operator lock: passcode in the Keychain, edit mode blocked | `specs/10-show-mode-ui.md` | merged | Adam's `approved` on 2026-11-29, given after he tried the lock by hand in the try-out app built from the branch, with the brief's readings as built; Spec 10 §3, §11 and §12 corrected on the branch before the code (9db1ec4), the bench-run gate lifted on `main` (2081a74); `area/lock` merged into `main` with `--no-ff` (f83da7b), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
-| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | in progress | Added 2026-12-02 from Adam's tries of 2026-11-30, with Areas 21 to 27; no spec of its own, it corrects the specs it names on its branch before its code. Started 2026-12-02 on `area/ui-performance`, its plan approved. Stopped for review at stop 1 on 2026-12-02 (49768c6): the benchmark built and run in Debug and Release, no app code changed, `swift test`'s benchmark smoke green and CI green on the branch at 3dc298f. Adam answered stop 1 on 2026-12-05 (Now); stage 2, the grid, in progress. |
+| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | in progress | Added 2026-12-02 from Adam's tries of 2026-11-30, with Areas 21 to 27; no spec of its own, it corrects the specs it names on its branch before its code. Started 2026-12-02 on `area/ui-performance`, its plan approved. Stopped for review at stop 1 on 2026-12-02 (49768c6): the benchmark built and run in Debug and Release, no app code changed, `swift test`'s benchmark smoke green and CI green on the branch at 3dc298f. Adam answered stop 1 on 2026-12-05 (Now); stage 2, the grid, done and stopped for review at stop 2 the same day (61b3126, CI green). |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start alongside Area 20 whenever Adam sets the bench Mac aside; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | not started | Added 2026-12-02. Waits for Area 20's merge, so the look goes onto the views that stay. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge. |
@@ -77,7 +77,21 @@ trips 50 ms; an edit's round trip 50 ms; a playlist switch, a list opened, Back 
 edit mode opened or left 100 ms; a long Sunday's first 250 thumbnails 250 ms with no pass
 over 16 ms; the idle second 2%), kept in the brief and here, not in a spec; the
 corrections of Spec 10 §6, Spec 10 §18 and Spec 11 §13 on the branch before stage 2's
-code; and his try-out app a Release build from now on. Stage 2 is in progress.
+code; and his try-out app a Release build from now on.
+
+**Stage 2, the grid, is done and stopped for review at stop 2** (61b3126, CI green, `swift
+test` green: 2,783 tests, 4 skipped). The corrections first (8845a02), then the tests,
+failing against the grid as it stood (3232fae: 249 assertions in 10 tests), then the code:
+a fold cache shared by the show grid, edit mode's grid and the Cues and Text pages
+(6e10a15); the grid updated in place, its cells and headers kept by item and cue, and the
+show grid left alone while edit mode hides it (154b6c7); a `thumbnails` event changing its
+one cell in the grid's model (61b3126). In Release on the long Sunday: a grid refresh 612 →
+0.8 ms; a Next 688 → 89 ms; an edit's 12 thumbnails 2,975 → 33 ms; a list edit 5.6 s →
+0.45 s; a cue edit 4.1 → 0.66 s; ten typed characters 50 → 5.5 s; a header drag 15.5 →
+1.7 s; leaving edit mode 1,026 → 308 ms. Unchanged, since each makes about 15 views per cue
+it shows: switching to the long Sunday (918 ms), Back to Live (571), a list opened (196), a
+playlist's first thumbnails (2.2 s). The stop report, in the session, asks Adam how to
+take those on and whether stage 3 goes on in the order he chose.
 
 Before it, the docs session of 2026-12-02, on `main` in the main checkout, committed the
 section of `docs/build-order.md` Adam had made in Cowork that day, "v1, from Adam's tries —
