@@ -270,10 +270,13 @@ final class EditModelTests: XCTestCase {
         XCTAssertEqual(rig.model.editing.grid.rows.map(\.isFolded), [true, false, false])
         XCTAssertEqual(rig.model.settings.foldedRows, [1: true, 3: false])
         // The zoom, by slider and by pinch.
+        rig.changes = []
         rig.model.editing.zoom(to: 80)
         XCTAssertEqual(rig.model.settings.gridZoom, 80)
         rig.model.editing.pinch(by: 10)
         XCTAssertEqual(rig.model.settings.gridZoom, 480)
+        // Area 20 — "zoom and dividers redraw only what they move": the grid and its slider, nothing else of edit mode.
+        XCTAssertEqual(rig.changes, [[.gridZoom], [.gridZoom]])
     }
 
     // MARK: - The Stacks page (Spec 11 §6)

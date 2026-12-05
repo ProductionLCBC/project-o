@@ -125,6 +125,14 @@ final class WorkspaceView: PanelView {
         model.editing.zoom(to: zoom.doubleValue)
     }
 
+    /// Spec 11 §4 — the zoom changed, from the slider, a pinch or a key: the grid and the slider alone are redrawn
+    /// (Area 20: "zoom and dividers redraw only what they move").
+    func zoomChanged() {
+        zoom.doubleValue = model.settings.gridZoom
+        zoom.setAccessibilityValueDescription(Strings.text(.editCuesZoomValue, Int(model.settings.gridZoom)))
+        if !grid.isHidden { grid.refresh() }
+    }
+
     @objc private func pickedChannel() {
         guard let item = channelPicker.selectedItem else { return }
         model.editing.text.choose(channel: item.tag)
@@ -371,12 +379,11 @@ final class WorkspaceView: PanelView {
         meta.frame = NSRect(x: title.frame.maxX + 10, y: (h - 16) / 2, width: max(0, right - title.frame.maxX - 16), height: 16)
         // The notice line beside the title, on a page with no inspector.
         notice.frame = NSRect(x: title.frame.maxX + 14, y: (h - 15) / 2, width: max(0, right - title.frame.maxX - 20), height: 15)
-        grid.frame = body
-        stacks.frame = body
-        channels.frame = body
-        presets.frame = body
-        objects.frame = body
-        text.frame = body
+        // The page that shows: a hidden one is placed when it shows, since each refresh that shows a page lays the
+        // workspace out again, and a divider's drag lays out none it hides (Area 20: "dividers redraw only what they move").
+        for page in [grid, stacks, channels, presets, objects, text] as [NSView] where !page.isHidden && page.frame != body {
+            page.frame = body
+        }
         let width = min(360, bounds.width - 40)
         // Under the grid's band and headers, where an empty list has nothing.
         let top = grid.isHidden ? body.midY - 18 : body.minY + CGFloat(CueGridGeometry.band + grid.geometry.header) + 28

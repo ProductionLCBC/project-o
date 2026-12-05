@@ -34,6 +34,7 @@ import OCore
 /// log and, as JSON, to the file `O_BENCH_OUT` names. Without it each moment
 /// runs once, on a small Sunday of the same shape (`LongSunday.small`), as a
 /// smoke test that the moment still works; no time is asserted.
+/// `O_BENCH_ONLY` runs only the moments whose name contains it, to profile one.
 @MainActor
 final class Bench {
     let clock = StepClock()
@@ -52,6 +53,7 @@ final class Bench {
     static var isFull: Bool { ProcessInfo.processInfo.environment["O_BENCH"] == "1" }
     static var runs: Int { isFull ? max(1, Int(ProcessInfo.processInfo.environment["O_BENCH_RUNS"] ?? "") ?? 10) : 1 }
     static var warmUps: Int { isFull ? max(0, Int(ProcessInfo.processInfo.environment["O_BENCH_WARMUPS"] ?? "") ?? 2) : 0 }
+    static var only: String? { ProcessInfo.processInfo.environment["O_BENCH_ONLY"].flatMap { $0.isEmpty ? nil : $0 } }
 
     /// The window over a Sunday with lists of `counts` cues: the long one under `O_BENCH=1`, else the small one.
     init(counts: [Int]? = nil) throws {
@@ -224,6 +226,7 @@ final class Bench {
 
     /// Measures a moment: `setUp` (untimed) then `body`, warm-up runs then measured runs.
     func moment(_ name: String, group: String, runs: Int = Bench.runs, setUp: () throws -> Void = {}, _ body: (Measure) throws -> Void) throws {
+        if let only = Self.only, !name.contains(only) { return }
         var measured: [Run] = []
         for index in 0..<(Self.warmUps + runs) {
             try autoreleasepool {

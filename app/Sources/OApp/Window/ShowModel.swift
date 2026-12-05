@@ -23,6 +23,9 @@ public final class ShowModel {
         case edit
         /// Only the Objects page's stage: a grade's pictures as they come, while a video plays (Spec 11 §9, G-43).
         case stage
+        /// Only the cue grid's zoom (Spec 11 §4): edit mode's grid and its slider (Area 20: "zoom and dividers redraw
+        /// only what they move").
+        case gridZoom
     }
 
     /// Spec 10 §4, the Mode menu — "Show ⌘1; Edit ⌘2". Edit mode's own model

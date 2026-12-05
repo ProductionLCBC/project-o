@@ -604,7 +604,8 @@ public final class EditModel {
         let column = CueGridZoom.clamped(column)
         guard column != model.settings.gridZoom else { return }
         model.settings.gridZoom = column
-        model.changed([.edit])
+        // The grid and its slider alone (Area 20: "zoom and dividers redraw only what they move").
+        model.changed([.gridZoom])
     }
 
     /// "a pinch on the grid does the same".

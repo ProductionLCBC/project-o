@@ -281,6 +281,15 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertEqual(rig.model.settings.gridZoom, 80)
         XCTAssertFalse(grid.geometry.showsText)
         XCTAssertEqual(grid.geometry.column, 80)
+        // VoiceOver's parts of the grid, built when asked for, stand where the zoom put the cues.
+        let header = try XCTUnwrap(grid.accessibilityChildren()?.first as? NSAccessibilityElement)
+        XCTAssertEqual(header.accessibilityFrameInParentSpace().width, 80)
+        // A pinch moves the slider with the grid (Area 20: the zoom redraws the grid and its slider alone).
+        rig.model.editing.pinch(by: 1.5)
+        XCTAssertEqual(rig.view.workspace.zoom.doubleValue, rig.model.settings.gridZoom)
+        XCTAssertEqual(grid.geometry.column, rig.model.settings.gridZoom)
+        XCTAssertEqual((grid.accessibilityChildren()?.first as? NSAccessibilityElement)?.accessibilityFrameInParentSpace().width,
+                       CGFloat(rig.model.settings.gridZoom))
     }
 
     func test_theArrowsAndDeleteAreTheGridsWhileItHasTheFocusAndEverythingElseIsTheShows() throws {
@@ -897,6 +906,25 @@ final class EditModeViewTests: XCTestCase {
         rig.model.editing.show(page: .channels)
         view.layoutSubtreeIfNeeded()
         XCTAssertEqual(view.pageList.sections.first?.rows.map(\.name.stringValue), ["Background", "Foreground", "Countdown"])
+    }
+
+    /// Adam's order of 2026-12-05 (Area 20) — "zoom and dividers redraw only what they move": a page edit mode hides
+    /// isn't placed while a divider moves the workspace's edge, and takes the workspace's body when its page opens.
+    func test_aDividerPlacesOnlyThePageThatShows() throws {
+        let rig = try editing()
+        let view = rig.view
+        let grid = view.workspace.grid.frame
+        let stacks = view.workspace.stacks.frame
+        view.monitorsDivider.onBegin?()
+        view.monitorsDivider.onDrag?(-40)
+        view.monitorsDivider.onEnd?()
+        view.layoutSubtreeIfNeeded()
+        XCTAssertNotEqual(view.workspace.grid.frame.width, grid.width, "the Cues page's grid follows the divider")
+        XCTAssertEqual(view.workspace.stacks.frame, stacks, "the hidden Stacks page isn't placed")
+        rig.model.editing.show(page: .stacks)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.workspace.stacks.frame.width, view.workspace.grid.frame.width, "placed at the width the divider left when it shows")
+        XCTAssertNotEqual(view.workspace.stacks.frame, stacks)
     }
 
     // MARK: - The Channels page (Spec 11 §7)

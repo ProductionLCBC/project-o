@@ -49,6 +49,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     private var dragStart = 0.0
     /// The show grid changed while edit mode hid it, and is refreshed when it shows again (Spec 11 §13, Area 20).
     private var gridIsStale = false
+    /// The left column's split as it was last laid out after a divider moved (`refresh`).
+    private var leftSplitShown: Double?
     /// The pool's height while its divider is being dragged; it snaps to a state when the drag ends.
     private var poolDragHeight: CGFloat?
     private var outputPopover: NSPopover?
@@ -704,6 +706,11 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             if editing { workspace.objects.stage.refresh() }
             return
         }
+        // The cue grid's zoom: the grid and its slider alone (Area 20: "zoom and dividers redraw only what they move").
+        if changes == [.gridZoom] {
+            if editing { workspace.zoomChanged() }
+            return
+        }
         if changes.contains(.layout) || changes.contains(.edit) { placeModes() }
         // A region placeModes showed again, when no change redraws edit mode's regions anyway.
         if changes.contains(.layout), !changes.contains(.edit) { refreshShownStale() }
@@ -712,6 +719,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
                 refreshEdit()
                 topBar.refresh()
             } else {
+                if changes.contains(.gridZoom) { workspace.zoomChanged() }
                 // Show mode's changes that edit mode's regions show too: the pool's items, what is live, the outputs.
                 if changes.contains(.pool) { browser.refresh() }
                 if !changes.isDisjoint(with: [.right, .top, .grid]) { programPanel.refresh() }
@@ -742,9 +750,14 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             if !changes.contains(.strip) { strip.refreshNotes() }
         }
         if changes.contains(.layout) {
-            // A divider moved: the regions are placed again and the lines between them redrawn.
-            left.needsLayout = true
-            left.needsDisplay = true
+            // A divider moved: the regions are placed again and the lines between them redrawn. The left column's split
+            // is drawn inside it, so the column is laid out and drawn again when that moved; a region whose frame a
+            // divider changes AppKit lays out and draws again itself (Area 20: "dividers redraw only what they move").
+            if model.settings.leftSplit != leftSplitShown {
+                leftSplitShown = model.settings.leftSplit
+                left.needsLayout = true
+                left.needsDisplay = true
+            }
             needsDisplay = true
         }
         needsLayout = true
