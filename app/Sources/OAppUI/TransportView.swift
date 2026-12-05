@@ -1,203 +1,43 @@
-// OAppUI — Spec 10 §7, the Transport tab, as rewritten 2026-11-30: the scrubber with its seek head, the button row,
-// the end behavior; made once and updated in place.
+// OAppUI — Spec 10 §7, the Transport tab, as rewritten 2026-11-30 and drawn on Spec 10 §4's reference (Area 22): the
+// scrubber with its seek head (Kit/Scrubber.swift), the button row, the end behavior; made once and updated in place.
 
 import AppKit
 import OApp
 import OCore
 
-/// Spec 10 §7 as corrected 2026-11-30 — "the scrubber, a bar with the seek head on it ... A click on the scrubber
-/// moves the head there and sends `channel N seek`; a drag moves the head and shows the time under it, and sends one
-/// seek where it is let go ... To VoiceOver the scrubber is a slider, its arrow keys moving five seconds."
-@MainActor
-final class ScrubberView: NSView {
-    /// The media's length and the position the head stands at when nothing holds it.
-    private(set) var durationMs = 0
-    private(set) var positionMs = 0
-    /// The position under the held head, while a press or a drag is under way.
-    private(set) var heldMs: Int?
-    /// Called with the position to seek to: once per click, once where a drag is let go, once per arrow step.
-    var onSeek: ((Int) -> Void)?
-    /// Called as the held head moves (nil when it is let go), so the time under it can show.
-    var onHold: ((Int?) -> Void)?
-    private var isHovered = false
-    private var tracking: NSTrackingArea?
-
-    /// The bar's ends sit this far inside the view, so the head is whole at either end.
-    static let inset: CGFloat = 8
-    /// "its arrow keys moving five seconds".
-    static let stepMs = 5000
-
-    override var isFlipped: Bool { true }
-    override var acceptsFirstResponder: Bool { isEnabled }
-
-    var isEnabled = true {
-        didSet {
-            if !isEnabled { heldMs = nil }
-            needsDisplay = true
-            setAccessibilityEnabled(isEnabled)
-        }
-    }
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.slider)
-        setAccessibilityLabel(Strings.text(.transportScrubber))
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
-
-    /// What the engine reports, counted on the app's clock. A held head stays where the operator holds it.
-    func set(positionMs: Int, durationMs: Int) {
-        guard positionMs != self.positionMs || durationMs != self.durationMs else { return }
-        self.positionMs = positionMs
-        self.durationMs = durationMs
-        setAccessibilityValue(Strings.text(.transportPosition, TimeText.clock(ms: shownMs), TimeText.clock(ms: durationMs)))
-        needsDisplay = true
-    }
-
-    /// Where the head is drawn: held, or the position.
-    var shownMs: Int { heldMs ?? positionMs }
-
-    private var track: NSRect {
-        NSRect(x: Self.inset, y: bounds.midY - 2, width: max(1, bounds.width - 2 * Self.inset), height: 4)
-    }
-
-    private func fraction(atX x: CGFloat) -> Double { Double((x - track.minX) / track.width) }
-
-    private func ms(atFraction fraction: Double) -> Int { TransportPanel.position(atFraction: fraction, durationMs: durationMs) }
-
-    // MARK: Pressing, dragging, letting go (the mouse's handlers and the tests drive these)
-
-    func pressDown(atFraction fraction: Double) {
-        guard isEnabled, durationMs > 0 else { return }
-        heldMs = ms(atFraction: fraction)
-        onHold?(heldMs)
-        needsDisplay = true
-    }
-
-    func drag(toFraction fraction: Double) {
-        guard heldMs != nil else { return }
-        heldMs = ms(atFraction: fraction)
-        onHold?(heldMs)
-        needsDisplay = true
-    }
-
-    func letGo(atFraction fraction: Double) {
-        guard heldMs != nil else { return }
-        let target = ms(atFraction: fraction)
-        heldMs = nil
-        // The head stays where it was let go until the engine reports the position sought.
-        positionMs = target
-        onHold?(nil)
-        onSeek?(target)
-        needsDisplay = true
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(self)
-        pressDown(atFraction: fraction(atX: convert(event.locationInWindow, from: nil).x))
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        drag(toFraction: fraction(atX: convert(event.locationInWindow, from: nil).x))
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        letGo(atFraction: fraction(atX: convert(event.locationInWindow, from: nil).x))
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeInKeyWindow], owner: self, userInfo: nil)
-        addTrackingArea(area)
-        tracking = area
-    }
-
-    override func mouseEntered(with event: NSEvent) { isHovered = true; needsDisplay = true }
-    override func mouseExited(with event: NSEvent) { isHovered = false; needsDisplay = true }
-
-    /// Spec 10 §15 — with the focus, the arrow keys step five seconds; anything else goes on to the window.
-    override func keyDown(with event: NSEvent) {
-        switch event.keyCode {
-        case 123: step(by: -Self.stepMs)
-        case 124: step(by: Self.stepMs)
-        default: super.keyDown(with: event)
-        }
-    }
-
-    private func step(by deltaMs: Int) {
-        guard isEnabled, durationMs > 0, heldMs == nil else { return }
-        let target = TransportPanel.jump(from: positionMs, by: deltaMs, durationMs: durationMs)
-        positionMs = target
-        onSeek?(target)
-        needsDisplay = true
-    }
-
-    override func accessibilityPerformIncrement() -> Bool {
-        step(by: Self.stepMs)
-        return isEnabled && durationMs > 0
-    }
-
-    override func accessibilityPerformDecrement() -> Bool {
-        step(by: -Self.stepMs)
-        return isEnabled && durationMs > 0
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let bar = track
-        let path = NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2)
-        Palette.raisedHigh.setFill()
-        path.fill()
-        guard durationMs > 0 else { return }
-        let share = CGFloat(TransportPanel.fraction(positionMs: shownMs, durationMs: durationMs))
-        let headX = bar.minX + share * bar.width
-        // The part played, in the selection's blue; faint while disabled.
-        let played = NSRect(x: bar.minX, y: bar.minY, width: max(0, headX - bar.minX), height: bar.height)
-        (isEnabled ? Palette.selection : Palette.faintText).setFill()
-        NSBezierPath(roundedRect: played, xRadius: 2, yRadius: 2).fill()
-        guard isEnabled else { return }
-        // The seek head: larger while it is held or the pointer is over the bar.
-        let radius: CGFloat = heldMs != nil ? 7.5 : (isHovered ? 6.5 : 5.5)
-        let head = NSRect(x: headX - radius, y: bounds.midY - radius, width: radius * 2, height: radius * 2)
-        NSColor.white.setFill()
-        NSBezierPath(ovalIn: head).fill()
-        if window?.firstResponder === self {
-            Palette.selection.setStroke()
-            let ring = NSBezierPath(ovalIn: head.insetBy(dx: -2, dy: -2))
-            ring.lineWidth = 2 * Look.outlineScale
-            ring.stroke()
-        }
-    }
-}
-
 /// Spec 10 §7 as corrected 2026-11-30 — the Transport tab. "One channel with timed media shows, top to bottom: its
 /// number, label and what is on it; the scrubber ..., the time played at its left and the time left at its right; the
 /// buttons in one row, Start, Back 10, Play or Pause, larger, in the middle, Ahead 10 and Stop; then its end behavior
 /// as Loop, Hold and Clear ... Several channels show Start, Play, Pause and Stop for all of them, as one group.
-/// Anything else shows "No transport". The tab's controls are made once and updated in place".
+/// Anything else shows "No transport". The tab's controls are made once and updated in place". As corrected 2026-12-05
+/// (Area 22): the scrubber "drawn as §4's scrubber"; Play or Pause "§4's large strong button"; "its end behavior as a
+/// segmented control of Loop, Hold and Clear ..., the one in force chosen".
 @MainActor
 final class TransportView: Surface {
     private let model: ShowModel
-    let header = Kit.content(Kit.label(size: 12, weight: .semibold))
+    let header = Kit.content(Kit.label("", .body, weight: .semibold))
     let scrubber = ScrubberView()
-    let elapsed = Kit.label(size: 11, color: Palette.dimText, mono: true)
-    let remaining = Kit.label(size: 11, color: Palette.dimText, mono: true)
+    let elapsed = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
+    let remaining = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
     let start = FlatButton(Strings.text(.transportStart))
     let back = FlatButton(Strings.text(.transportBack))
-    let playPause = FlatButton(Strings.text(.transportPlay), style: .primary)
+    let playPause = FlatButton(Strings.text(.transportPlay), style: .strong)
     let ahead = FlatButton(Strings.text(.transportAhead))
     let stop = FlatButton(Strings.text(.transportStop))
-    let atEnd = Kit.label(Strings.text(.transportAtEnd), size: 11, color: Palette.faintText)
-    let loop = FlatButton(Strings.text(.transportLoop), style: .bare)
-    let hold = FlatButton(Strings.text(.transportHold), style: .bare)
-    let clear = FlatButton(Strings.text(.transportClear), style: .bare)
-    /// Several channels: Play and Pause apart.
-    let play = FlatButton(Strings.text(.transportPlay))
-    let pause = FlatButton(Strings.text(.transportPause))
-    let none = Kit.label(Strings.text(.transportNone), size: 12, color: Palette.faintText)
+    let atEnd = Kit.label(Strings.text(.transportAtEnd), .secondary, color: Palette.dimText)
+    /// The end behavior: §4's segmented control of Loop, Hold and Clear.
+    let ending = SegmentedView([Strings.text(.transportLoop), Strings.text(.transportHold), Strings.text(.transportClear)], small: true)
+    var loop: FlatButton { ending.segments[0] }
+    var hold: FlatButton { ending.segments[1] }
+    var clear: FlatButton { ending.segments[2] }
+    /// Several channels: Play and Pause apart, the large strong buttons.
+    let play = FlatButton(Strings.text(.transportPlay), style: .strong)
+    let pause = FlatButton(Strings.text(.transportPause), style: .strong)
+    let none = Kit.label(Strings.text(.transportNone), .body, color: Palette.dimText)
+
+    /// Spec 10 §7 as corrected — the tab's height with one channel, where the tabbed panel's height starts: 12, the
+    /// header 20, 8, the scrubber's row 28, 8, the buttons 40, 8, the end behavior 28, 12.
+    static let oneChannelHeight: CGFloat = 164
 
     /// What the tab shows now.
     private(set) var panel = TransportPanel.none
@@ -211,8 +51,9 @@ final class TransportView: Surface {
                                  (stop, "stop.fill"), (play, "play.fill"), (pause, "pause.fill")] {
             button.symbol = symbol
         }
-        playPause.symbolSize = 16
-        for button in [loop, hold, clear] { button.fontSize = 11 }
+        for button in [start, back, ahead, stop] { button.symbolSize = AppFonts.Size.body.points }
+        for button in [playPause, play, pause] { button.symbolSize = AppFonts.Size.title.points }
+        ending.setAccessibilityLabel(Strings.text(.transportAtEnd))
         start.onPress = { [weak self] in self?.send { panel in
             switch panel {
             case .one(let channel, _, _, _, _): return Actions.seek(channel: channel, to: 0)
@@ -229,18 +70,19 @@ final class TransportView: Surface {
         stop.onPress = { [weak self] in self?.send { Actions.transport(.stop, channels: $0.channels) } }
         play.onPress = { [weak self] in self?.send { Actions.transport(.play, channels: $0.channels) } }
         pause.onPress = { [weak self] in self?.send { Actions.transport(.pause, channels: $0.channels) } }
-        for (button, behavior) in [(loop, EndBehavior.loop), (hold, .hold), (clear, .clear)] {
-            button.onPress = { [weak self] in self?.send { panel in
+        ending.onSelect = { [weak self] index in
+            let behavior = [EndBehavior.loop, .hold, .clear][index]
+            self?.send { panel in
                 guard case .one(let channel, _, _, _, _) = panel else { return nil }
                 return Actions.end(behavior, channel: channel)
-            } }
+            }
         }
         scrubber.onSeek = { [weak self] ms in self?.send { panel in
             guard case .one(let channel, _, _, _, _) = panel else { return nil }
             return Actions.seek(channel: channel, to: ms)
         } }
         scrubber.onHold = { [weak self] _ in self?.showTimes() }
-        for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, loop, hold, clear, play, pause, none] as [NSView] {
+        for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, ending, play, pause, none] as [NSView] {
             addSubview(view)
         }
     }
@@ -287,32 +129,37 @@ final class TransportView: Surface {
         }
         panel = next
         let away = model.store.cannotSend
-        for button in [start, back, playPause, ahead, stop, loop, hold, clear, play, pause] {
-            button.isEnabled = away == nil
+        for button in [start, back, playPause, ahead, stop, play, pause] + ending.segments {
+            if button.isEnabled != (away == nil) { button.isEnabled = away == nil }
             button.reason = ShowWording.unavailable(away)
         }
         scrubber.isEnabled = away == nil
-        none.isHidden = true
-        for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, loop, hold, clear, play, pause] as [NSView] {
-            view.isHidden = true
+        // Each view's visibility changes only when what the tab shows does: hiding a view takes the keyboard's focus
+        // from it, and the window's clock updates the tab four times a second (Area 22: the focus was lost each time).
+        let shown: [NSView]
+        switch next {
+        case .none: shown = [none]
+        case .one: shown = [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, ending]
+        case .several: shown = [header, start, play, pause, stop]
+        }
+        for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, ending, play, pause, none] as [NSView] {
+            let hidden = !shown.contains { $0 === view }
+            if view.isHidden != hidden { view.isHidden = hidden }
         }
         switch next {
         case .none:
-            none.isHidden = false
+            break
         case .one(let channel, let position, let duration, let playing, let end):
-            for view in [header, scrubber, elapsed, remaining, start, back, playPause, ahead, stop, atEnd, loop, hold, clear] as [NSView] {
-                view.isHidden = false
-            }
-            header.stringValue = headerText(channel: channel)
+            set(header, headerText(channel: channel))
             scrubber.set(positionMs: position, durationMs: duration)
-            playPause.title = Strings.text(playing ? .transportPause : .transportPlay)
-            playPause.symbol = playing ? "pause.fill" : "play.fill"
-            loop.isOn = end == "loop"
-            hold.isOn = end == "hold"
-            clear.isOn = end == "clear"
+            let title = Strings.text(playing ? .transportPause : .transportPlay)
+            if playPause.title != title { playPause.title = title }
+            let symbol = playing ? "pause.fill" : "play.fill"
+            if playPause.symbol != symbol { playPause.symbol = symbol }
+            let chosen = ["loop", "hold", "clear"].firstIndex(of: end)
+            if ending.selected != chosen { ending.selected = chosen }
         case .several(let channels):
-            for view in [header, start, play, pause, stop] as [NSView] { view.isHidden = false }
-            header.stringValue = Strings.counted(.transportChannels, channels.count)
+            set(header, Strings.counted(.transportChannels, channels.count))
         }
         showTimes()
         if kindChanged { needsLayout = true }
@@ -327,12 +174,22 @@ final class TransportView: Surface {
         showTimes()
     }
 
-    /// The time played and the time left: under a held head, its time.
+    /// The time played and the time left: under a held head, its time. A label is written only when its words change,
+    /// so the times draw once a second, not at every frame of the display (Area 22).
     private func showTimes() {
         guard case .one(_, _, let duration, _, _) = panel else { return }
         let shown = scrubber.shownMs
-        elapsed.stringValue = TimeText.clock(ms: shown)
-        remaining.stringValue = Strings.text(.transportRemaining, TimeText.clock(ms: max(0, duration - shown), roundUp: true))
+        set(elapsed, TimeText.clock(ms: shown))
+        set(remaining, Strings.text(.transportRemaining, TimeText.clock(ms: max(0, duration - shown), roundUp: true)))
+    }
+
+    /// How many times each time label's words were written: what the test that they change once a second reads.
+    private(set) var timesWritten = 0
+
+    private func set(_ label: NSTextField, _ words: String) {
+        guard label.stringValue != words else { return }
+        label.stringValue = words
+        if label === elapsed || label === remaining { timesWritten += 1 }
     }
 
     /// "its number, label and what is on it".
@@ -342,51 +199,49 @@ final class TransportView: Surface {
         return [label.isEmpty ? "\(channel)" : "\(channel) \(label)", content].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    /// The height the tab wants for what it shows.
-    var wantedHeight: CGFloat {
-        switch panel {
-        case .none: return 96
-        case .one: return 150
-        case .several: return 84
-        }
-    }
+    /// The height the tab wants: one height for every state (Spec 10 §7 as corrected: the panel keeps one height).
+    var wantedHeight: CGFloat { Self.oneChannelHeight }
 
     override func layout() {
         super.layout()
         let w = bounds.width
-        none.frame = NSRect(x: 0, y: 34, width: w, height: 16)
-        header.frame = NSRect(x: 0, y: 2, width: w, height: 16)
-        scrubber.frame = NSRect(x: -ScrubberView.inset, y: 24, width: w + 2 * ScrubberView.inset, height: 20)
-        elapsed.frame = NSRect(x: 0, y: 46, width: w / 2, height: 14)
-        remaining.frame = NSRect(x: w / 2, y: 46, width: w / 2, height: 14)
-        // The row: Play or Pause, larger, in the middle.
-        let small: CGFloat = 36, large: CGFloat = 52, gap: CGFloat = 8
-        let rowY: CGFloat = 68
-        let rowWidth = small * 4 + large + gap * 4
+        let regular = Kit.Height.regular, large = Kit.Height.large, gap = Kit.Space.small
+        none.frame = NSRect(x: 0, y: (Self.oneChannelHeight - 18) / 2, width: w, height: 18)
+        header.frame = NSRect(x: 0, y: Kit.Space.regular, width: w, height: 20)
+        // "the time played at its left and the time left at its right", the scrubber between them.
+        let rowY: CGFloat = 40
+        let timeWidth: CGFloat = 52
+        elapsed.frame = NSRect(x: 0, y: rowY + (ScrubberView.height - 16) / 2, width: timeWidth, height: 16)
+        remaining.frame = NSRect(x: w - timeWidth, y: rowY + (ScrubberView.height - 16) / 2, width: timeWidth, height: 16)
+        remaining.alignment = .right
+        let inset = ScrubberView.inset
+        scrubber.frame = NSRect(x: timeWidth + gap - inset, y: rowY, width: max(40, w - 2 * (timeWidth + gap) + 2 * inset), height: ScrubberView.height)
+        // The row: Play or Pause, larger, in the middle, a centered cluster.
+        let buttonsY: CGFloat = 76
+        let rowWidth = regular * 4 + large + gap * 4
         var x = max(0, (w - rowWidth) / 2)
         for button in [start, back, playPause, ahead, stop] {
-            let width = button === playPause ? large : small
-            let height: CGFloat = button === playPause ? 36 : 30
-            button.frame = NSRect(x: x, y: rowY + (36 - height) / 2, width: width, height: height)
-            x += width + gap
+            let side = button === playPause ? large : regular
+            button.frame = NSRect(x: x, y: buttonsY + (large - side) / 2, width: side, height: side)
+            x += side + gap
         }
-        // The end behavior: a label, then its three choices, the one in force lit.
-        let endY: CGFloat = 116
+        // The end behavior, centered under the row: its label, then the segmented control.
+        let endY: CGFloat = 124
         let labelWidth = Kit.width(of: atEnd)
-        atEnd.frame = NSRect(x: 0, y: endY + 4, width: labelWidth, height: 14)
-        let choices = [loop, hold, clear]
-        let choiceWidth = max(choices.map(\.fitting.width).max() ?? 50, (w - labelWidth - 8 - 2 * 4) / 3)
-        x = labelWidth + 8
-        for button in choices {
-            button.frame = NSRect(x: x, y: endY, width: min(choiceWidth, max(0, w - x)), height: 22)
-            x += choiceWidth + 4
-        }
-        // Several channels: Start, Play, Pause and Stop, as one group, in a row under the count.
-        let groupWidth = small * 4 + gap * 3
+        let control = ending.fitting
+        let endWidth = labelWidth + Kit.Space.small + control.width
+        let endX = max(0, (w - endWidth) / 2)
+        atEnd.frame = NSRect(x: endX, y: endY + (Kit.Height.small - 16) / 2, width: labelWidth, height: 16)
+        ending.frame = NSRect(x: atEnd.frame.maxX + Kit.Space.small, y: endY, width: control.width, height: Kit.Height.small)
+        // Several channels: Start, Play, Pause and Stop, as one group, centered under the count.
+        let groupWidth = regular * 2 + large * 2 + gap * 3
         x = max(0, (w - groupWidth) / 2)
-        for button in [start, play, pause, stop] where !play.isHidden {
-            button.frame = NSRect(x: x, y: 30, width: small, height: 30)
-            x += small + gap
+        if !play.isHidden {
+            for button in [start, play, pause, stop] {
+                let side = button === play || button === pause ? large : regular
+                button.frame = NSRect(x: x, y: buttonsY + (large - side) / 2, width: side, height: side)
+                x += side + gap
+            }
         }
     }
 }

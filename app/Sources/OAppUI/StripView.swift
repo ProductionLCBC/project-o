@@ -489,11 +489,17 @@ final class StripView: Surface {
     let clearSelected = FlatButton(Strings.text(.stripClearSelected), style: .plain)
     let all = FlatButton(Strings.text(.stripAll), style: .bare)
     let none = FlatButton(Strings.text(.stripNone), style: .bare)
-    let view = NSPopUpButton(frame: .zero, pullsDown: false)
+    /// The view: all channels, or one stack's, as §4's picker button.
+    let view = FlatButton("", style: .plain)
     private let scroll = NSScrollView()
     private let document = Surface()
     private(set) var cells: [StripCellView] = []
-    static let headerHeight: CGFloat = 72
+    /// Spec 10 §4 — "The strip's header, which holds Clear All, is 44"; then All, None and the view in a row of 32.
+    static let headerHeight: CGFloat = Kit.stripHeader + 32
+    /// Spec 10 §7 as corrected 2026-12-05 — the strip keeps "its header and one cell" when the tabbed panel is dragged.
+    static var leastHeight: CGFloat { headerHeight + StripCellView.height + Kit.Space.small }
+    /// Clear Popups' place, kept while it is hidden (Spec 10 §7 as corrected: "in a place kept for it").
+    static let clearPopupsWidth: CGFloat = 112
     /// Spec 10 §15 — the keyboard's focus among the channels' cells: ⌥ with the arrows moves it, ⌥Return or ⌥Space
     /// selects that channel alone, as a click on its thumbnail does, and ⌃Return opens the cell's menu.
     private(set) lazy var focus: FocusGroup = {
@@ -534,8 +540,9 @@ final class StripView: Surface {
         self.model = model
         self.mach = mach
         super.init(frame: .zero)
-        // "Clear All has no hold-to-confirm: it is the panic button."
-        clearAll.fontWeight = .semibold
+        // "Clear All has no hold-to-confirm: it is the panic button." §4's danger button, at the regular size.
+        for button in [clearAll, clearPopups, clearSelected] { button.textSize = .body }
+        for button in [all, none] { button.textSize = .secondary }
         clearAll.onPress = { [weak model] in model?.send(Actions.clearAll()) }
         clearPopups.onPress = { [weak model] in
             guard let model else { return }
@@ -547,10 +554,9 @@ final class StripView: Surface {
         }
         all.onPress = { [weak model] in model?.selectAll() }
         none.onPress = { [weak model] in model?.selectNone() }
-        view.font = .systemFont(ofSize: 11.5)
-        view.isBordered = false
-        view.target = self
-        view.action = #selector(viewed)
+        view.textSize = .secondary
+        view.leading = true
+        view.dropMenu = NSMenu()
         view.setAccessibilityLabel(Strings.text(.stripView))
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -567,8 +573,7 @@ final class StripView: Surface {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    @objc private func viewed() {
-        let tag = view.selectedItem?.tag ?? 0
+    private func viewed(_ tag: Int) {
         model.show(stripStack: tag == 0 ? nil : tag)
     }
 
@@ -596,15 +601,24 @@ final class StripView: Surface {
         let selected = !model.selection.channels.isEmpty
         clearSelected.isEnabled = selected && away == nil
         clearSelected.reason = reason
-        clearSelected.fontWeight = selected ? .semibold : .medium
-        view.removeAllItems()
-        view.addItem(withTitle: Strings.text(.stripViewAll))
-        view.lastItem?.tag = 0
-        for stack in (model.store.catalog?.stacks ?? []).sorted(by: { $0.number < $1.number }) {
-            view.addItem(withTitle: Strings.text(.previewStack, stack.number, stack.label))
-            view.lastItem?.tag = stack.number
+        clearSelected.style = selected ? .strong : .plain
+        let choices = [(Strings.text(.stripViewAll), 0)] + (model.store.catalog?.stacks ?? []).sorted(by: { $0.number < $1.number }).map {
+            (Strings.text(.previewStack, $0.number, $0.label), $0.number)
         }
-        view.selectItem(withTag: model.settings.stripStack ?? 0)
+        if choices.map(\.0) != viewChoices.map(\.0) || choices.map(\.1) != viewChoices.map(\.1) {
+            viewChoices = choices
+            let menu = NSMenu()
+            for (title, tag) in choices {
+                let entry = ClosureMenuItem(title: title) { [weak self] in self?.viewed(tag) }
+                entry.tag = tag
+                menu.addItem(entry)
+            }
+            view.dropMenu = menu
+        }
+        let chosen = model.settings.stripStack ?? 0
+        for entry in view.dropMenu?.items ?? [] { entry.state = entry.tag == chosen ? .on : .off }
+        let title = choices.first { $0.1 == chosen }?.0 ?? ""
+        if view.title != title { view.title = title }
         // In place (Area 20, Adam's order of 2026-12-05): a channel's cell keeps its view and takes what it shows now,
         // its parts brought up to date where they stand.
         var kept = Dictionary(cells.map { ($0.cell.number, $0) }, uniquingKeysWith: { first, _ in first })
@@ -733,32 +747,37 @@ final class StripView: Surface {
         for cell in cells { cell.draw(mach: mach) }
     }
 
+    /// The view picker's choices as last made: made again only when the stacks change (Area 20: in place).
+    private var viewChoices: [(String, Int)] = []
+
     override func layout() {
         super.layout()
-        let w = bounds.width
-        // "Clear All, wide, red and set apart by a gap from Clear Selected", which sits at the far side; Clear
-        // Popups "shows beside it" while a slot is set. Under them, All, None and the view.
-        let clearAllWidth = max(96, clearAll.fitting.width + 16)
-        clearAll.frame = NSRect(x: 0, y: 4, width: clearAllWidth, height: 30)
-        if !clearPopups.isHidden {
-            let size = clearPopups.fitting
-            clearPopups.frame = NSRect(x: clearAllWidth + 6, y: 7, width: size.width, height: 24)
-        }
-        let selectedSize = clearSelected.fitting
-        clearSelected.frame = NSRect(x: w - selectedSize.width, y: 7, width: selectedSize.width, height: 24)
-        var x: CGFloat = 0
+        let pad = Kit.Space.small
+        let w = bounds.width - 2 * pad
+        let regular = Kit.Height.regular
+        // "Clear All, wide, §4's danger button and set apart by a gap from Clear Selected", which sits at the far side;
+        // Clear Popups "shows beside it, in a place kept for it". Under them, All, None and the view.
+        let top = (Kit.stripHeader - regular) / 2
+        let clearAllWidth = max(112, clearAll.fitting.width + 2 * Kit.Space.large)
+        clearAll.frame = NSRect(x: pad, y: top, width: clearAllWidth, height: regular)
+        clearPopups.frame = NSRect(x: clearAll.frame.maxX + Kit.Space.small, y: top, width: max(Self.clearPopupsWidth, clearPopups.fitting.width), height: regular)
+        let selectedWidth = max(clearSelected.fitting.width, FlatButton(clearSelected.title, style: .strong).fitting.width)
+        clearSelected.frame = NSRect(x: pad + w - selectedWidth, y: top, width: selectedWidth, height: regular)
+        let rowTop = Kit.stripHeader + (32 - Kit.Height.small) / 2
+        var x = pad
         for button in [all, none] {
             let size = button.fitting
-            button.frame = NSRect(x: x, y: 42, width: size.width, height: 22)
-            x += size.width + 2
+            button.frame = NSRect(x: x, y: rowTop, width: size.width, height: Kit.Height.small)
+            x += size.width + Kit.Space.tight
         }
-        view.frame = NSRect(x: max(x + 8, w - 170), y: 40, width: min(170, w - x - 8), height: 26)
-        scroll.frame = NSRect(x: 0, y: Self.headerHeight, width: w, height: max(0, bounds.height - Self.headerHeight))
+        let viewWidth = min(180, max(view.fitting.width, 120))
+        view.frame = NSRect(x: pad + w - viewWidth, y: rowTop, width: viewWidth, height: Kit.Height.small)
+        scroll.frame = NSRect(x: pad, y: Self.headerHeight, width: w, height: max(0, bounds.height - Self.headerHeight - pad))
         let width = scroll.contentSize.width
         for (index, cell) in cells.enumerated() {
-            cell.frame = NSRect(x: 0, y: CGFloat(index) * (StripCellView.height + 6), width: width, height: StripCellView.height)
+            cell.frame = NSRect(x: 0, y: CGFloat(index) * (StripCellView.height + Kit.Space.small), width: width, height: StripCellView.height)
         }
-        document.frame = NSRect(x: 0, y: 0, width: width, height: max(scroll.contentSize.height, CGFloat(cells.count) * (StripCellView.height + 6)))
+        document.frame = NSRect(x: 0, y: 0, width: width, height: max(scroll.contentSize.height, CGFloat(cells.count) * (StripCellView.height + Kit.Space.small)))
     }
 }
 

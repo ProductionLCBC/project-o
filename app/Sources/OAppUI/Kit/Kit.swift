@@ -127,6 +127,27 @@ enum Kit {
         return ring
     }
 
+    /// Spec 10 §4 — "Field | Text, search and number fields: the well, a strong hairline edge, 6-point corners, body
+    /// size; ... a number field's digits are tabular and right-aligned; placeholders faint."
+    static func dressField(_ field: NSTextField, digits: AppFonts.Digits = .proportional) {
+        field.font = AppFonts.font(.body, digits: digits)
+        field.textColor = Palette.text
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = true
+        field.backgroundColor = Palette.well
+        field.focusRingType = .none
+        field.wantsLayer = true
+        field.layer?.cornerRadius = Corner.regular
+        field.layer?.borderWidth = 1
+        field.layer?.borderColor = Palette.hairlineStrong.cgColor
+        if let placeholder = field.placeholderString {
+            field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [
+                .foregroundColor: Palette.faintText, .font: AppFonts.font(.body, digits: digits),
+            ])
+        }
+    }
+
     /// Shows or hides the focus ring of `view`, as a layer outside its bounds (a view's own drawing can't reach past
     /// them). `radius` is the shape's corner; a circle's is half its width.
     static func showFocusRing(_ shown: Bool, on view: NSView, around rect: NSRect? = nil, radius: CGFloat) {
@@ -184,6 +205,28 @@ enum Kit {
         field.setAccessibilityLabel(placeholder)
         field.sendsSearchStringImmediately = true
         return field
+    }
+}
+
+/// Spec 10 §4, "Field" — a field's cell that sets its line in the middle of the field's height, a little in from its
+/// edges; a field of several lines starts at its top. Every field of the app draws with it (moved into the kit from
+/// edit mode's inspector, Area 22).
+final class CenteredFieldCell: NSTextFieldCell {
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        var drawn = super.drawingRect(forBounds: rect).insetBy(dx: 4, dy: 0)
+        guard usesSingleLineMode || !wraps else {
+            drawn.origin.y += 4
+            drawn.size.height -= 6
+            return drawn
+        }
+        let face = font ?? .systemFont(ofSize: AppFonts.Size.body.rawValue)
+        let line = ceil(face.ascender - face.descender + face.leading) + 2
+        let spare = drawn.height - line
+        if spare > 0 {
+            drawn.origin.y += floor(spare / 2)
+            drawn.size.height = line
+        }
+        return drawn
     }
 }
 
@@ -406,8 +449,8 @@ final class FlatButton: NSControl {
     var fitting: NSSize {
         let width = ceil((title as NSString).size(withAttributes: [.font: measuringFont]).width)
         if tagStyle != nil { return NSSize(width: width + 10, height: Kit.Height.tag) }
-        // A segment sits in its well and needs less room either side than a button standing alone.
-        let padding: CGFloat = style == .segment ? 2 * Self.segmentInset : 22
+        // A segment has 12 points either side of its words, or, in a row too narrow for that, the well's 2.
+        let padding: CGFloat = style == .segment ? 2 * (isCompact ? Self.segmentInset : Kit.Space.regular) : 22
         return NSSize(width: width + padding + (dropMenu == nil || title.isEmpty || !chevron ? 0 : 14), height: max(Kit.Height.small, (textSize?.points ?? fontSize) + 12))
     }
 
@@ -591,6 +634,8 @@ final class FlatButton: NSControl {
 
     /// The least room either side of a segment's words: the well's own 2 points (Spec 10 §4).
     static let segmentInset: CGFloat = Kit.Space.well
+    /// A segment in a row too narrow for its usual room: measured with the least.
+    var isCompact = false { didSet { if isCompact != oldValue { refresh() } } }
 }
 
 extension NSView {

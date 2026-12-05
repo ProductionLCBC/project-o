@@ -87,27 +87,6 @@ final class EditField: ShowField {
     }
 }
 
-/// A field's cell that sets its line in the middle of the field's height,
-/// a little in from its edges; a field of several lines starts at its top.
-final class CenteredFieldCell: NSTextFieldCell {
-    override func drawingRect(forBounds rect: NSRect) -> NSRect {
-        var drawn = super.drawingRect(forBounds: rect).insetBy(dx: 4, dy: 0)
-        guard usesSingleLineMode || !wraps else {
-            drawn.origin.y += 4
-            drawn.size.height -= 6
-            return drawn
-        }
-        let face = font ?? .systemFont(ofSize: 12)
-        let line = ceil(face.ascender - face.descender + face.leading) + 2
-        let spare = drawn.height - line
-        if spare > 0 {
-            drawn.origin.y += floor(spare / 2)
-            drawn.size.height = line
-        }
-        return drawn
-    }
-}
-
 /// Seconds as a field shows and takes them: "seconds, to a tenth" (Spec 11 §4).
 @MainActor
 enum SecondsText {

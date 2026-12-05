@@ -119,8 +119,13 @@ final class SegmentedView: Surface {
         // under 11 points"), rather than clip one.
         var spare: CGFloat = 0
         if fills {
-            for size in [AppFonts.Size.body, .secondary, .small] {
-                for button in segments { button.textSize = size }
+            // First the usual room at body size, then the least room, then the smaller sizes.
+            let steps: [(AppFonts.Size, Bool)] = [(.body, false), (.body, true), (.secondary, true), (.small, true)]
+            for (size, compact) in steps {
+                for button in segments {
+                    button.textSize = size
+                    button.isCompact = compact
+                }
                 if segments.reduce(0, { $0 + $1.fitting.width }) <= available { break }
             }
             spare = max(0, (available - segments.reduce(0) { $0 + $1.fitting.width }) / CGFloat(segments.count))

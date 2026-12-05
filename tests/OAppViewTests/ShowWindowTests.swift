@@ -126,7 +126,9 @@ final class ShowWindowTests: XCTestCase {
             XCTAssertNotNil(panel.outline, "a hairline outline")
         }
         XCTAssertEqual(view.grid.outline, Palette.hairline, "the grid's outline turns amber only while it browses")
-        XCTAssertGreaterThanOrEqual(view.preview.frame.minX, view.grid.frame.maxX + 4 + 8, "the right column's parts sit inside its panel")
+        // Spec 10 §4 as rewritten 2026-12-05 — "The right column is four panels ..., each with its own edge, 4 points apart."
+        XCTAssertEqual(view.preview.frame.minX, view.grid.frame.maxX + 4, "the right column's panels stand 4 points from the grid's")
+        XCTAssertEqual(view.strip.frame.maxY, view.bounds.height - 4)
         XCTAssertLessThan(view.preview.frame.maxY, view.nextRow.frame.minY + 1, "Preview, next row, tabbed panel, channel strip")
         XCTAssertLessThan(view.nextRow.frame.maxY, view.tabs.frame.minY + 1)
         XCTAssertLessThan(view.tabs.frame.maxY, view.strip.frame.minY + 1)

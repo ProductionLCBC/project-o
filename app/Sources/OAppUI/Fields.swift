@@ -46,6 +46,12 @@ class ShowField: NSTextField, KeyField {
     let fieldKind: FieldKind
     var onEscape: (() -> Void)?
 
+    /// Spec 10 §4, "Field" — its line in the middle of its height, as every field of the app sets it.
+    override class var cellClass: AnyClass? {
+        get { CenteredFieldCell.self }
+        set {}
+    }
+
     init(kind: FieldKind) {
         fieldKind = kind
         super.init(frame: .zero)

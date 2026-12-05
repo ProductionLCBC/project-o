@@ -32,6 +32,7 @@ final class ViewSettingsFileTests: XCTestCase {
         settings.leftSplit = 0.35
         settings.panel = .expanded
         settings.tabbedPanelCollapsed = true
+        settings.tabsHeight = 240
         settings.previewStack = 2
         settings.multiviewer = true
         settings.showsThumbnails = false

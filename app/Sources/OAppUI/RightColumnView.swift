@@ -45,22 +45,24 @@ final class PreviewView: Surface {
     private let model: ShowModel
     private let mach: MachLink?
     private var tiles: [(stack: Int, frame: Surface, picture: SurfaceView, label: NSTextField, blackout: NSTextField)] = []
-    let picker = NSPopUpButton(frame: .zero, pullsDown: false)
-    let feeds = Kit.content(Kit.label(size: 11.5))
+    /// The stack picker: §4's picker button, holding the stack shown and opening a menu of the stacks.
+    let picker = FlatButton("", style: .plain)
+    let feeds = Kit.content(Kit.label("", .secondary))
     let multiviewer = FlatButton(style: .bare)
+    /// What the panel adds to its picture's height: 12 above, 8 between, the picker's row of 24, 12 below (Spec 10 §4).
+    static let chrome: CGFloat = Kit.Space.regular + Kit.Space.small + Kit.Height.small + Kit.Space.regular
 
     init(model: ShowModel, mach: MachLink?) {
         self.model = model
         self.mach = mach
         super.init(frame: .zero)
-        picker.font = .systemFont(ofSize: 12)
-        picker.isBordered = false
-        picker.target = self
-        picker.action = #selector(picked)
+        picker.textSize = .secondary
+        picker.leading = true
+        picker.dropMenu = NSMenu()
         feeds.textColor = Palette.dimText
-        feeds.alignment = .right
+        feeds.alignment = .left
         multiviewer.title = Strings.text(.menuMultiviewer)
-        multiviewer.fontSize = 11
+        multiviewer.textSize = .secondary
         multiviewer.onPress = { [weak model] in model?.change { $0.multiviewer.toggle() } }
         for view in [picker, feeds, multiviewer] as [NSView] { addSubview(view) }
         refresh()
@@ -69,8 +71,7 @@ final class PreviewView: Surface {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    @objc private func picked() {
-        let stack = picker.selectedItem?.tag
+    private func picked(_ stack: Int) {
         model.change { $0.previewStack = stack }
     }
 
@@ -87,13 +88,18 @@ final class PreviewView: Surface {
         let items = stacks.map { (title: Strings.text(.previewStack, $0.number, $0.label), tag: $0.number) }
         if items.map(\.title) != pickerItems.map(\.title) || items.map(\.tag) != pickerItems.map(\.tag) {
             pickerItems = items
-            picker.removeAllItems()
+            let menu = NSMenu()
             for item in items {
-                picker.addItem(withTitle: item.title)
-                picker.lastItem?.tag = item.tag
+                let stack = item.tag
+                let entry = ClosureMenuItem(title: item.title) { [weak self] in self?.picked(stack) }
+                entry.tag = stack
+                menu.addItem(entry)
             }
+            picker.dropMenu = menu
         }
-        if picker.selectedItem?.tag != selected || picker.selectedItem == nil { picker.selectItem(withTag: selected) }
+        for entry in picker.dropMenu?.items ?? [] { entry.state = entry.tag == selected ? .on : .off }
+        let chosen = items.first { $0.tag == selected }?.title ?? ""
+        if picker.title != chosen { picker.title = chosen }
         picker.setAccessibilityLabel(Strings.text(.previewPicker))
         multiviewer.isOn = model.settings.multiviewer
         let feeding = outputs(feeding: selected)
@@ -139,13 +145,13 @@ final class PreviewView: Surface {
 
     private func makeTile(_ number: Int) -> (stack: Int, frame: Surface, picture: SurfaceView, label: NSTextField, blackout: NSTextField) {
         let frame = Surface()
-        frame.radius = 8
-        frame.fill = Palette.well
+        frame.radius = Kit.Corner.regular
+        frame.fill = Palette.picture
         frame.outlineWidth = 2
         let picture = SurfaceView()
-        let label = Kit.label("", size: 10.5, color: Palette.dimText)
+        let label = Kit.label("", .small, color: Palette.dimText)
         Kit.content(label)
-        let blackout = Kit.label(Strings.text(.previewBlackout), size: 12, weight: .semibold, color: Palette.browsing)
+        let blackout = Kit.label(Strings.text(.previewBlackout), .secondary, weight: .semibold, color: Palette.browsing)
         blackout.alignment = .center
         frame.addSubview(picture)
         frame.addSubview(label)
@@ -172,25 +178,29 @@ final class PreviewView: Surface {
 
     override func layout() {
         super.layout()
-        let w = bounds.width
-        let captionY = bounds.height - 26
+        // Spec 10 §4 — the panel holds its content 12 from its edge.
+        let pad = Kit.Space.regular
+        let w = bounds.width - 2 * pad
+        let captionY = bounds.height - pad - Kit.Height.small
         let columns = Self.columns(for: tiles.count)
-        let gap: CGFloat = 6
+        let gap = Kit.Space.small
         let tileWidth = (w - gap * CGFloat(columns - 1)) / CGFloat(columns)
         let rows = max(1, Int(ceil(Double(tiles.count) / Double(columns))))
-        let tileHeight = min(tileWidth * 9 / 16 + (model.settings.multiviewer ? 16 : 0), (captionY - gap * CGFloat(rows - 1)) / CGFloat(rows))
+        let tileHeight = min(tileWidth * 9 / 16 + (model.settings.multiviewer ? 16 : 0), (captionY - Kit.Space.small - pad - gap * CGFloat(rows - 1)) / CGFloat(rows))
         for (index, tile) in tiles.enumerated() {
             let (row, column) = (index / columns, index % columns)
-            tile.frame.frame = NSRect(x: CGFloat(column) * (tileWidth + gap), y: CGFloat(row) * (tileHeight + gap), width: tileWidth, height: tileHeight)
+            tile.frame.frame = NSRect(x: pad + CGFloat(column) * (tileWidth + gap), y: pad + CGFloat(row) * (tileHeight + gap), width: tileWidth, height: tileHeight)
             let labelHeight: CGFloat = model.settings.multiviewer ? 16 : 0
             tile.picture.frame = NSRect(x: 3, y: 3, width: tileWidth - 6, height: tileHeight - 6 - labelHeight)
             tile.label.frame = NSRect(x: 6, y: tileHeight - 17, width: tileWidth - 12, height: 14)
             tile.blackout.frame = NSRect(x: 0, y: tile.picture.frame.midY - 8, width: tileWidth, height: 16)
         }
         let button = multiviewer.fitting
-        multiviewer.frame = NSRect(x: w - button.width, y: captionY + 2, width: button.width, height: 22)
-        picker.frame = NSRect(x: -4, y: captionY, width: min(170, w * 0.45), height: 24)
-        feeds.frame = NSRect(x: picker.frame.maxX + 4, y: captionY + 5, width: max(0, multiviewer.frame.minX - picker.frame.maxX - 12), height: 15)
+        let control = Kit.Height.small
+        multiviewer.frame = NSRect(x: pad + w - button.width, y: captionY, width: button.width, height: control)
+        picker.frame = NSRect(x: pad, y: captionY, width: min(max(picker.fitting.width, 120), w * 0.5), height: control)
+        feeds.frame = NSRect(x: picker.frame.maxX + Kit.Space.small, y: captionY + (control - 16) / 2,
+                             width: max(0, multiviewer.frame.minX - picker.frame.maxX - 2 * Kit.Space.small), height: 16)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -205,41 +215,39 @@ final class PreviewView: Surface {
     var shownStacks: [Int] { tiles.map(\.stack) }
 }
 
-/// Spec 10 §7, "The next row" — "Last (`previous`), a large Next (`next`)
-/// and the go-to field".
+/// Spec 10 §7, "The next row" — "Last (`previous`), a large Next (`next`) and the go-to field"; as corrected 2026-12-05
+/// (Area 22): "Last, Next and Hold are §4's large buttons, Next a strong one ... The row is as tall as its buttons and
+/// its one line under them".
 @MainActor
 final class NextRowView: Surface, NSTextFieldDelegate {
     private let model: ShowModel
     private let keys: KeysModel
     let last = FlatButton(Strings.text(.nextLast), style: .plain)
-    let next = FlatButton(Strings.text(.nextNext), style: .primary)
+    let next = FlatButton(Strings.text(.nextNext), style: .strong)
     let hold = FlatButton(Strings.text(.nextHold), style: .amber)
     let goTo = ShowField(kind: .goTo)
-    let line = Kit.content(Kit.label(size: 11.5))
-    static let height: CGFloat = 92
+    let line = Kit.content(Kit.label("", .secondary))
+    /// 12, the buttons 40, 6, the line 16, 12.
+    static let height: CGFloat = Kit.Space.regular + Kit.Height.large + 6 + 16 + Kit.Space.regular
 
     init(model: ShowModel, keys: KeysModel) {
         self.model = model
         self.keys = keys
         super.init(frame: .zero)
         goTo.onEscape = { [weak self] in self?.refresh() }
-        next.fontSize = 17
-        next.fontWeight = .semibold
+        for button in [last, next, hold] { button.textSize = .title }
         last.onPress = { [weak model] in model?.send(Actions.previous()) }
         next.onPress = { [weak model] in model?.send(Actions.next()) }
         hold.onPress = { [weak model] in model?.send(Actions.hold()) }
         goTo.placeholderString = Strings.text(.nextGoto)
-        goTo.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+        Kit.dressField(goTo, digits: .tabular)
         goTo.alignment = .center
-        goTo.bezelStyle = .roundedBezel
         goTo.delegate = self
         goTo.target = self
         goTo.action = #selector(went)
         goTo.setAccessibilityLabel(Strings.text(.nextGoto))
-        // The why-line may run to a second line, so a long title in it is never cut short.
-        line.maximumNumberOfLines = 2
-        line.lineBreakMode = .byWordWrapping
-        line.cell?.wraps = true
+        // One line, kept for it: a long list title in it may end in an ellipsis (it is the library's words).
+        line.maximumNumberOfLines = 1
         for view in [last, next, hold, goTo, line] as [NSView] { addSubview(view) }
         refresh()
     }
@@ -309,20 +317,26 @@ final class NextRowView: Surface, NSTextFieldDelegate {
         went()
     }
 
+    /// Hold's place, kept whether it shows or not, so Next and the go-to field never move (Spec 10 §7 as corrected).
+    static let holdWidth: CGFloat = 72
+
     override func layout() {
         super.layout()
-        let w = bounds.width
-        let holdWidth: CGFloat = hold.isHidden ? 0 : hold.fitting.width + 8
-        last.frame = NSRect(x: 0, y: 0, width: 72, height: 52)
-        goTo.frame = NSRect(x: w - 92, y: 14, width: 92, height: 24)
-        hold.frame = NSRect(x: goTo.frame.minX - holdWidth, y: 0, width: max(0, holdWidth - 8), height: 52)
-        next.frame = NSRect(x: 80, y: 0, width: max(60, goTo.frame.minX - 8 - holdWidth - 80), height: 52)
-        line.frame = NSRect(x: 2, y: 58, width: w - 4, height: 30)
+        let pad = Kit.Space.regular
+        let gap = Kit.Space.small
+        let w = bounds.width - 2 * pad
+        let large = Kit.Height.large
+        last.frame = NSRect(x: pad, y: pad, width: max(64, last.fitting.width), height: large)
+        goTo.frame = NSRect(x: pad + w - 92, y: pad + (large - Kit.Height.regular) / 2, width: 92, height: Kit.Height.regular)
+        hold.frame = NSRect(x: goTo.frame.minX - gap - Self.holdWidth, y: pad, width: Self.holdWidth, height: large)
+        next.frame = NSRect(x: last.frame.maxX + gap, y: pad, width: max(60, hold.frame.minX - gap - last.frame.maxX - gap), height: large)
+        line.frame = NSRect(x: pad, y: pad + large + 6, width: w, height: 16)
     }
 }
 
-/// Spec 10 §7, "The tabbed panel" — "four tabs and collapses to its tab bar
-/// with its – button (+ opens it again)".
+/// Spec 10 §7, "The tabbed panel" — "four tabs and collapses to its tab bar with its – button (+ opens it again)";
+/// as corrected 2026-12-05 (Area 22): "Its tab bar is §4's segmented control. Open, it keeps one height for every tab
+/// and every state of the Transport tab ... A tab taller than the panel scrolls inside it."
 @MainActor
 final class TabsView: Surface {
     enum Tab: Int, CaseIterable {
@@ -331,8 +345,11 @@ final class TabsView: Surface {
 
     private let model: ShowModel
     private(set) var tab = Tab.clears
-    private var tabButtons: [FlatButton] = []
+    /// The tab bar: §4's segmented control.
+    let bar = SegmentedView([Strings.text(.tabTransport), Strings.text(.tabClears), Strings.text(.tabMacros), Strings.text(.tabPopups)], small: true)
     let collapse = FlatButton(style: .bare)
+    /// What a tab shows, in a scroll view the panel's height holds.
+    private let scroller = NSScrollView()
     private let content = Surface()
     /// The controls of the tab shown, for a test to press and read.
     private(set) var controls: [FlatButton] = []
@@ -351,7 +368,14 @@ final class TabsView: Surface {
     /// Spec 10 §7 as corrected 2026-11-30 — the Transport tab, "made once and updated in place ..., so a press is never
     /// lost to a redraw": it stays on the panel, hidden under the other tabs.
     let transport: TransportView
-    static let barHeight: CGFloat = 34
+    /// Spec 10 §4 — a panel's header, 36 points: here the tab bar.
+    static let barHeight = Kit.panelHeader
+    /// A row of Clears or Macros tiles.
+    static let tileHeight: CGFloat = 56
+    /// Spec 10 §7 as corrected — "it starts at the Transport tab's height with one channel".
+    static var defaultHeight: CGFloat { barHeight + TransportView.oneChannelHeight }
+    /// Spec 10 §7 as corrected — the divider drags "from the tab bar and two rows of tiles".
+    static var leastHeight: CGFloat { barHeight + 2 * Kit.Space.regular + 2 * tileHeight + Kit.Space.small }
     /// Folded to its bar, or open; drawn again when it changes. The window draws the tab again on every change the
     /// right column hears (`ShowWindowView.refresh`): the Transport tab follows the selection that way, and the draft
     /// fields stay (`draftField`).
@@ -362,18 +386,21 @@ final class TabsView: Surface {
         transport = TransportView(model: model)
         super.init(frame: .zero)
         fill = Palette.panel
-        radius = 10
+        radius = Kit.Corner.regular
         content.addSubview(transport)
-        let titles: [StringKey] = [.tabTransport, .tabClears, .tabMacros, .tabPopups]
-        for (index, key) in titles.enumerated() {
-            let button = FlatButton(Strings.text(key), style: .bare)
-            button.onPress = { [weak self] in self?.show(Tab(rawValue: index) ?? .clears) }
-            tabButtons.append(button)
-            addSubview(button)
-        }
+        bar.fills = true
+        bar.setAccessibilityLabel(Strings.text(.tabsLabel))
+        bar.onSelect = { [weak self] index in self?.show(Tab(rawValue: index) ?? .clears) }
+        addSubview(bar)
+        collapse.textSize = .body
         collapse.onPress = { [weak model] in model?.change { $0.tabbedPanelCollapsed.toggle() } }
         addSubview(collapse)
-        addSubview(content)
+        scroller.drawsBackground = false
+        scroller.hasVerticalScroller = true
+        scroller.autohidesScrollers = true
+        scroller.borderType = .noBorder
+        scroller.documentView = content
+        addSubview(scroller)
         refresh()
     }
 
@@ -385,19 +412,40 @@ final class TabsView: Surface {
         refresh()
     }
 
-    /// The height the panel wants: its bar alone when collapsed.
-    var wantedHeight: CGFloat {
+    /// The height the panel takes in a column `available` points high: its bar alone when collapsed, else the one height
+    /// the divider set (Spec 10 §7 as corrected), held between the least and what leaves the strip its own least.
+    func height(available: CGFloat) -> CGFloat {
         if isCollapsed { return Self.barHeight }
+        let wanted = model.settings.tabsHeight.map { CGFloat($0) } ?? Self.defaultHeight
+        return max(Self.leastHeight, min(wanted, available - StripView.leastHeight))
+    }
+
+    /// The height of what the tab shown holds, which may run past the panel and scroll.
+    var contentHeight: CGFloat {
+        if isCollapsed { return 0 }
+        let pad = Kit.Space.regular
         switch tab {
-        case .transport: return Self.barHeight + transport.wantedHeight
-        case .clears: return Self.barHeight + 110
-        case .macros: return Self.barHeight + 110
+        case .transport: return transport.wantedHeight
+        case .clears: return Self.tilesHeight(model.clearsTiles.count)
+        case .macros: return Self.tilesHeight(max(1, model.store.catalog?.macros.count ?? 0))
         case .popups:
             let settings = model.store.catalog?.settings
-            // A labeled slot's label takes a line of its own above its row.
+            // A labeled slot's label takes a line of its own above its row; the timers have a heading.
             let labeled = ((settings?.popupSlots ?? []) + (settings?.timerSlots ?? [])).filter { !$0.label.isEmpty }.count
-            return Self.barHeight + CGFloat((settings?.popups ?? 0) + (settings?.timers ?? 0)) * 34 + CGFloat(labeled) * 16 + 16
+            let timers = settings?.timers ?? 0
+            return 2 * pad + CGFloat((settings?.popups ?? 0) + timers) * Self.rowHeight + CGFloat(labeled) * 16 + (timers > 0 ? 24 : 0)
         }
+    }
+
+    /// Whether the tab shown runs past the panel, and scrolls inside it.
+    var scrolls: Bool { contentHeight > bounds.height - Self.barHeight + 0.5 }
+
+    /// A popup or timer row: small controls in a row 36 points high.
+    static let rowHeight: CGFloat = 36
+
+    private static func tilesHeight(_ count: Int) -> CGFloat {
+        let rows = CGFloat((count + 2) / 3)
+        return 2 * Kit.Space.regular + rows * tileHeight + max(0, rows - 1) * Kit.Space.small
     }
 
     /// Draws the panel again, keeping the keyboard's focus on the control it was on (Spec 10 §15). While one of the
@@ -421,7 +469,7 @@ final class TabsView: Surface {
     }
 
     private func redraw() {
-        for (index, button) in tabButtons.enumerated() { button.isOn = index == tab.rawValue && !isCollapsed }
+        bar.selected = isCollapsed ? nil : tab.rawValue
         collapse.title = isCollapsed ? "+" : "–"
         collapse.setAccessibilityLabel(Strings.text(isCollapsed ? .tabExpand : .tabCollapse))
         // The draft fields stay where they are: taking one off the window would end its typing. The Transport tab
@@ -433,7 +481,7 @@ final class TabsView: Surface {
         // The popups' clear-after menus went with their rows: their targets go too (Area 20: one was kept per slot at
         // every redraw, and never let go).
         targets = []
-        content.isHidden = isCollapsed
+        scroller.isHidden = isCollapsed
         transport.isHidden = isCollapsed || tab != .transport
         if !isCollapsed {
             switch tab {
@@ -449,14 +497,6 @@ final class TabsView: Surface {
             draftFields[key] = nil
         }
         needsLayout = true
-        placeAgainIfResized()
-    }
-
-    /// Spec 10 §7, "The tabbed panel" — the panel is as tall as its tab and what the tab shows: when that changes, the
-    /// window places the panel and the strip under it again at once. Adam's try of 2026-12-05: the channels took a
-    /// while to move when the taller Transport tab came in, waiting for the next change from elsewhere.
-    private func placeAgainIfResized() {
-        if let superview, frame.height != wantedHeight { superview.needsLayout = true }
     }
 
     /// Row `key`'s draft field: the one already there, else a new one, on the panel at `frame`.
@@ -487,14 +527,14 @@ final class TabsView: Surface {
 
     private func text(_ string: String, frame: NSRect, color: NSColor? = nil, mono: Bool = false) -> NSTextField {
         // These hold what the engine reported (a popup's text, a timer's value) beside the app's own words.
-        let label = Kit.content(Kit.label(string, size: 12, color: color ?? Palette.dimText, mono: mono))
+        let label = Kit.content(Kit.label(string, .secondary, color: color ?? Palette.dimText, digits: mono ? .tabular : .proportional))
         label.frame = frame
         content.addSubview(label)
         labels.append(label)
         return label
     }
 
-    private var contentWidth: CGFloat { max(200, bounds.width - 24) }
+    private var contentWidth: CGFloat { max(200, bounds.width - 2 * Kit.Space.regular) }
 
     // "Transport, for the selected channels."
     /// Spec 10 §7 as corrected 2026-11-30 — the Transport tab takes what the model says now, in place: from the
@@ -505,19 +545,15 @@ final class TabsView: Surface {
         controls = transport.shownControls
         labels = transport.shownLabels
         transport.frame = NSRect(x: 0, y: 0, width: contentWidth, height: transport.wantedHeight)
-        // A change of what the tab shows (one channel, several, none) changes the panel's height.
-        placeAgainIfResized()
+        needsLayout = true
     }
 
     // "Clears: tiles that each send one command (choice U-4)".
     private func buildClears() {
-        let w = contentWidth
-        let third = (w - 16) / 3
         for (index, tile) in model.clearsTiles.enumerated() {
-            let frame = NSRect(x: CGFloat(index % 3) * (third + 8), y: 4 + CGFloat(index / 3) * 52, width: third, height: 44)
-            let made = button(ShowWording.tile(tile.kind), frame: frame) { tile.sending }
+            let made = button(ShowWording.tile(tile.kind), frame: tileFrame(index)) { tile.sending }
             made.lit = tile.lit
-            made.fontSize = 11.5
+            made.textSize = .body
             if !tile.isEnabled {
                 made.isEnabled = false
                 made.reason = ShowWording.unavailable(model.store.cannotSend)
@@ -546,26 +582,33 @@ final class TabsView: Surface {
         return menu
     }
 
+    /// Tile `index` of three to a row (Spec 10 §4: tiles 6-point corners, 8 apart, 12 in from the panel's edge).
+    private func tileFrame(_ index: Int) -> NSRect {
+        let third = (contentWidth - 2 * Kit.Space.small) / 3
+        return NSRect(x: CGFloat(index % 3) * (third + Kit.Space.small), y: Kit.Space.regular + CGFloat(index / 3) * (Self.tileHeight + Kit.Space.small),
+                      width: third, height: Self.tileHeight)
+    }
+
     // "Macros: the macros of both roots by number, each a tile with its label and color".
     private func buildMacros() {
         let w = contentWidth
         let macros = model.store.catalog?.macros ?? []
         guard !macros.isEmpty else {
-            let label = text(Strings.text(.macrosNone), frame: NSRect(x: 0, y: 30, width: w, height: 16), color: Palette.faintText)
+            let label = text(Strings.text(.macrosNone), frame: NSRect(x: 0, y: 30, width: w, height: 16), color: Palette.dimText)
             label.alignment = .center
             return
         }
-        let third = (w - 16) / 3
         for (index, macro) in macros.enumerated() {
-            let frame = NSRect(x: CGFloat(index % 3) * (third + 8), y: 4 + CGFloat(index / 3) * 52, width: third, height: 44)
+            let frame = tileFrame(index)
             let title = macro.tileLabel.isEmpty ? (macro.label.isEmpty ? "\(macro.number)" : macro.label) : macro.tileLabel
             let made = button(title, frame: frame) { Actions.macro(macro.number) }
-            made.fontSize = 11.5
+            made.textSize = .body
             made.setAccessibilityLabel(Strings.text(.macrosTile, macro.number, macro.label))
             made.menu = macroMenu(macro.number)
-            let stripe = Surface(frame: NSRect(x: frame.minX + 6, y: frame.maxY - 7, width: frame.width - 12, height: 3))
+            // The macro's own color, as a stripe at the tile's left edge, as a cue's section color stands at its cell's.
+            let stripe = Surface(frame: NSRect(x: frame.minX, y: frame.minY + Kit.Space.small, width: 3, height: frame.height - 2 * Kit.Space.small))
             stripe.radius = 1.5
-            stripe.fill = NSColor(srgbRed: macro.color.r, green: macro.color.g, blue: macro.color.b, alpha: 1)
+            stripe.fill = Palette.content(red: Double(macro.color.r), green: Double(macro.color.g), blue: Double(macro.color.b))
             content.addSubview(stripe)
         }
     }
@@ -594,42 +637,55 @@ final class TabsView: Surface {
     }
 
     // "Popups, one row per popup slot ... Below, the timers (P9): one row per timer slot".
+    /// Each row 36 points high, its controls §4's small ones (Area 22).
     private func buildPopups() {
         let w = contentWidth
         let settings = model.store.catalog?.settings
-        var y: CGFloat = 4
+        let small = Kit.Height.small
+        let gap = Kit.Space.tight
+        var y = Kit.Space.regular
+        func row(_ top: CGFloat) -> CGFloat { top + (Self.rowHeight - small) / 2 }
         for slot in stride(from: 1, through: settings?.popups ?? 0, by: 1) {
             let status = model.store.popups[slot]
             // Spec 10 §7 as corrected 2026-11-29 — "its number and its label".
             y = labelLine(SlotWording.label(settings?.popupSlots, slot), at: y, width: w)
-            _ = text("\(slot)", frame: NSRect(x: 0, y: y + 5, width: 14, height: 15), mono: true)
+            let r = row(y)
+            _ = text("\(slot)", frame: NSRect(x: 0, y: r + 4, width: 14, height: 16), mono: true)
             // "the slot's current text, read-only on one line with the time left on its clear-after".
             var current = status?.isSet == true ? (status?.text ?? "") : Strings.text(.popupEmpty)
             if let left = status?.clearInMs, left > 0, let at = model.store.popupAt[slot] {
                 current += "  " + TimeText.clock(ms: max(0, left - Int((model.now - at) * 1000)), roundUp: true)
             }
-            let shown = text(current, frame: NSRect(x: 16, y: y + 5, width: w * 0.26, height: 15), color: status?.isSet == true ? Palette.text : Palette.faintText)
+            let shown = text(current, frame: NSRect(x: 18, y: r + 4, width: w * 0.24, height: 16), color: status?.isSet == true ? Palette.text : Palette.dimText)
             shown.setAccessibilityLabel(SlotWording.popup(slot, settings: settings) + ": " + current)
-            // "then the operator's draft in a text field that no event changes".
-            let fieldX = 16 + w * 0.26 + 4
-            let buttons: CGFloat = 54 + 50 + 64 + 12
+            // "then the operator's draft in a text field that no event changes"; then the clear-after, a picker button.
+            let after = FlatButton(ShowWording.clearAfter(clearAfter[slot] ?? nil), style: .plain)
+            after.textSize = .secondary
+            after.leading = true
+            let afterWidth = max(64, after.fitting.width)
+            let send = FlatButton(Strings.text(.popupSend), style: .plain)
+            send.textSize = .secondary
+            let clear = FlatButton(Strings.text(.transportClear), style: .plain)
+            clear.textSize = .secondary
+            let buttons = afterWidth + send.fitting.width + clear.fitting.width + 3 * gap
+            let fieldX = 18 + w * 0.24 + gap
             let field = draftField("popup \(slot)", text: drafts[slot] ?? "", label: Strings.text(.popupDraft, slot),
-                                   frame: NSRect(x: fieldX, y: y + 1, width: max(40, w - fieldX - buttons), height: 24)) { [weak self] in self?.drafts[slot] = $0 }
-            let after = NSPopUpButton(frame: NSRect(x: field.frame.maxX + 4, y: y, width: 64, height: 26), pullsDown: false)
-            after.font = .systemFont(ofSize: 11)
-            after.isBordered = false
-            for choice in PopupClearAfter.choices { after.addItem(withTitle: ShowWording.clearAfter(choice)) }
-            after.selectItem(at: PopupClearAfter.choices.firstIndex { $0 == (clearAfter[slot] ?? nil) } ?? 0)
+                                   frame: NSRect(x: fieldX, y: r, width: max(40, w - fieldX - buttons - gap), height: small)) { [weak self] in self?.drafts[slot] = $0 }
+            after.frame = NSRect(x: field.frame.maxX + gap, y: r, width: afterWidth, height: small)
             after.setAccessibilityLabel(Strings.text(.popupClearAfter))
-            let picked = ClosureTarget { [weak self, weak after] in
-                guard let self, let after else { return }
-                self.clearAfter[slot] = PopupClearAfter.choices[max(0, after.indexOfSelectedItem)]
+            let menu = NSMenu()
+            for choice in PopupClearAfter.choices {
+                let item = ClosureMenuItem(title: ShowWording.clearAfter(choice)) { [weak self, weak after] in
+                    self?.clearAfter[slot] = choice
+                    after?.title = ShowWording.clearAfter(choice)
+                }
+                item.state = choice == (clearAfter[slot] ?? nil) ? .on : .off
+                menu.addItem(item)
             }
-            after.target = picked
-            after.action = #selector(ClosureTarget.fire)
-            targets.append(picked)
+            after.dropMenu = menu
             content.addSubview(after)
-            let send = button(Strings.text(.popupSend), frame: NSRect(x: after.frame.maxX + 4, y: y, width: 54, height: 26)) { [weak self] in
+            send.frame = NSRect(x: after.frame.maxX + gap, y: r, width: send.fitting.width, height: small)
+            let sendMade = button(send.title, frame: send.frame) { [weak self] in
                 guard let self, let draft = self.drafts[slot], !draft.isEmpty else { return nil }
                 // "Send empties the draft and hands the focus back to the window (§9)."
                 self.drafts[slot] = ""
@@ -637,41 +693,63 @@ final class TabsView: Surface {
                 field.handKeysBack()
                 return Actions.popupSend(slot: slot, text: draft, clearAfterSeconds: self.clearAfter[slot] ?? nil)
             }
-            field.onReturn = { [weak send] in send?.press() }
-            _ = button(Strings.text(.transportClear), frame: NSRect(x: send.frame.maxX + 4, y: y, width: 50, height: 26)) { Actions.popupClear(slot: slot) }
-            y += 34
+            sendMade.textSize = .secondary
+            field.onReturn = { [weak sendMade] in sendMade?.press() }
+            let clearMade = button(clear.title, frame: NSRect(x: sendMade.frame.maxX + gap, y: r, width: clear.fitting.width, height: small)) { Actions.popupClear(slot: slot) }
+            clearMade.textSize = .secondary
+            y += Self.rowHeight
         }
-        for slot in stride(from: 1, through: settings?.timers ?? 0, by: 1) {
+        let timers = settings?.timers ?? 0
+        if timers > 0 {
+            let heading = Kit.heading(Strings.text(.timersHeading))
+            heading.frame = NSRect(x: 0, y: y + 6, width: w, height: 16)
+            content.addSubview(heading)
+            labels.append(heading)
+            y += 24
+        }
+        for slot in stride(from: 1, through: timers, by: 1) {
             let status = model.store.timers[slot]
             y = labelLine(SlotWording.label(settings?.timerSlots, slot), at: y, width: w)
-            _ = text("\(slot)", frame: NSRect(x: 0, y: y + 5, width: 14, height: 15), mono: true)
-            let value = text(status?.text ?? "", frame: NSRect(x: 16, y: y + 5, width: 60, height: 15), color: Palette.text, mono: true)
+            let r = row(y)
+            _ = text("\(slot)", frame: NSRect(x: 0, y: r + 4, width: 14, height: 16), mono: true)
+            let value = text(status?.text ?? "", frame: NSRect(x: 18, y: r + 4, width: 56, height: 16), color: Palette.text, mono: true)
             value.setAccessibilityLabel(SlotWording.timer(slot, settings: settings) + ": " + (status?.text ?? ""))
-            // "a duration field that no event changes".
-            let field = draftField("timer \(slot)", text: durations[slot] ?? "", label: Strings.text(.timerDuration, slot),
-                                   frame: NSRect(x: 80, y: y + 1, width: max(40, w - 80 - 62 - 44 - 56 - 54 - 16), height: 24)) { [weak self] in self?.durations[slot] = $0 }
             let up = counting[slot] ?? (status?.direction == "up")
-            let direction = button(Strings.text(up ? .timerUp : .timerDown), style: .bare, frame: NSRect(x: field.frame.maxX + 4, y: y, width: 58, height: 26)) { nil }
-            direction.onPress = { [weak self] in
-                self?.counting[slot] = !up
+            let running = status?.isRunning ?? false
+            let direction = SegmentedView([Strings.text(.timerDown), Strings.text(.timerUp)], small: true)
+            direction.selected = up ? 1 : 0
+            direction.setAccessibilityLabel(Strings.text(.timerDirection, slot))
+            direction.onSelect = { [weak self] index in
+                self?.counting[slot] = index == 1
                 self?.refresh()
             }
-            direction.isEnabled = true
+            let setWidth = FlatButton(Strings.text(.timerSet)).fitting.width
+            let startTitle = Strings.text(running ? .transportPause : .timerStart)
+            let startWidth = max(FlatButton(Strings.text(.timerStart)).fitting.width, FlatButton(Strings.text(.transportPause)).fitting.width)
+            let resetWidth = FlatButton(Strings.text(.timerReset)).fitting.width
+            let tail = direction.fitting.width + setWidth + startWidth + resetWidth + 4 * gap
+            // "a duration field that no event changes".
+            let field = draftField("timer \(slot)", text: durations[slot] ?? "", label: Strings.text(.timerDuration, slot),
+                                   frame: NSRect(x: 78, y: r, width: max(40, w - 78 - tail), height: small)) { [weak self] in self?.durations[slot] = $0 }
+            direction.frame = NSRect(x: field.frame.maxX + gap, y: r, width: direction.fitting.width, height: small)
+            content.addSubview(direction)
             // "Set (`timer N set DURATION [up]`)": the grammar's spellings (Area 13 reading).
-            let set = button(Strings.text(.timerSet), frame: NSRect(x: direction.frame.maxX + 4, y: y, width: 40, height: 26)) { [weak self] in
+            let set = button(Strings.text(.timerSet), frame: NSRect(x: direction.frame.maxX + gap, y: r, width: setWidth, height: small)) { [weak self] in
                 guard let self, let ms = DurationText.ms(self.durations[slot] ?? "") else { return nil }
                 // Spec 10 §9 — "A single-line field that acts on Return (... a popup or timer row ...) hands the focus back".
                 field.handKeysBack()
                 return Actions.timerSet(slot: slot, ms: ms, up: up)
             }
+            set.textSize = .secondary
             // Return in the duration field is Set (Area 13 reading: the row's field acts as its first button does).
             field.onReturn = { [weak set] in set?.press() }
-            let running = status?.isRunning ?? false
-            let start = button(Strings.text(running ? .transportPause : .timerStart), frame: NSRect(x: direction.frame.maxX + 48, y: y, width: 52, height: 26)) {
+            let start = button(startTitle, frame: NSRect(x: set.frame.maxX + gap, y: r, width: startWidth, height: small)) {
                 running ? Actions.timerPause(slot: slot) : Actions.timerStart(slot: slot)
             }
-            _ = button(Strings.text(.timerReset), frame: NSRect(x: start.frame.maxX + 4, y: y, width: 50, height: 26)) { Actions.timerReset(slot: slot) }
-            y += 34
+            start.textSize = .secondary
+            let reset = button(Strings.text(.timerReset), frame: NSRect(x: start.frame.maxX + gap, y: r, width: resetWidth, height: small)) { Actions.timerReset(slot: slot) }
+            reset.textSize = .secondary
+            y += Self.rowHeight
         }
     }
 
@@ -679,7 +757,7 @@ final class TabsView: Surface {
     private func labelLine(_ label: String, at y: CGFloat, width: CGFloat) -> CGFloat {
         guard !label.isEmpty else { return y }
         let line = text(label, frame: NSRect(x: 0, y: y, width: width, height: 15), color: Palette.dimText)
-        line.font = .systemFont(ofSize: 11, weight: .medium)
+        line.font = AppFonts.font(.small, .medium)
         return y + 16
     }
 
@@ -689,14 +767,17 @@ final class TabsView: Surface {
 
     override func layout() {
         super.layout()
-        var x: CGFloat = 8
-        for button in tabButtons {
-            let size = button.fitting
-            button.frame = NSRect(x: x, y: 5, width: size.width, height: 24)
-            x += size.width + 2
-        }
-        collapse.frame = NSRect(x: bounds.width - 32, y: 5, width: 24, height: 24)
-        content.frame = NSRect(x: 12, y: Self.barHeight, width: bounds.width - 24, height: max(0, bounds.height - Self.barHeight))
+        let w = bounds.width
+        let control = Kit.Height.small
+        let top = (Self.barHeight - control) / 2
+        collapse.frame = NSRect(x: w - Kit.Space.small - control, y: top, width: control, height: control)
+        bar.frame = NSRect(x: Kit.Space.small, y: top, width: max(0, collapse.frame.minX - Kit.Space.tight - Kit.Space.small), height: control)
+        // The panel's one height holds a scroll view; what the tab shows is as tall as it is, scrolling past the panel.
+        scroller.frame = NSRect(x: 0, y: Self.barHeight, width: w, height: max(0, bounds.height - Self.barHeight))
+        let page = NSRect(x: 0, y: 0, width: w, height: max(scroller.frame.height, contentHeight))
+        if content.frame != page { content.frame = page }
+        // What the tab shows is laid out from its own left edge, 12 points in from the panel's (Spec 10 §4).
+        if content.bounds.origin.x != -Kit.Space.regular { content.setBoundsOrigin(NSPoint(x: -Kit.Space.regular, y: 0)) }
     }
 }
 
