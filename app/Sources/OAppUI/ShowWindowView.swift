@@ -664,15 +664,36 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         if left.tab != tab { left.tab = tab }
     }
 
+    /// Edit mode's regions, each with how it is redrawn.
+    private var editRegions: [(view: NSView, refresh: () -> Void)] {
+        [(browser, { [unowned self] in browser.refresh() }), (left, { [unowned self] in left.refresh() }),
+         (workspace, { [unowned self] in workspace.refresh() }), (previewPanel, { [unowned self] in previewPanel.refresh() }),
+         (programPanel, { [unowned self] in programPanel.refresh() }), (inspector, { [unowned self] in inspector.refresh() }),
+         (presetInspector, { [unowned self] in presetInspector.refresh() }), (pageList, { [unowned self] in pageList.refresh() })]
+    }
+
+    /// Edit mode's regions that were hidden when a change came: each is redrawn when it shows again.
+    private var staleEditRegions: Set<ObjectIdentifier> = []
+
+    /// Adam's order of 2026-12-05 (Area 20) — "a hidden region refreshes when it shows again": the regions that show
+    /// are redrawn, and the others when they next show.
     private func refreshEdit() {
-        browser.refresh()
-        left.refresh()
-        workspace.refresh()
-        previewPanel.refresh()
-        programPanel.refresh()
-        inspector.refresh()
-        presetInspector.refresh()
-        pageList.refresh()
+        for region in editRegions {
+            if region.view.isHiddenOrHasHiddenAncestor {
+                staleEditRegions.insert(ObjectIdentifier(region.view))
+            } else {
+                staleEditRegions.remove(ObjectIdentifier(region.view))
+                region.refresh()
+            }
+        }
+    }
+
+    /// The regions that were hidden when a change came and show now.
+    private func refreshShownStale() {
+        guard !staleEditRegions.isEmpty else { return }
+        for region in editRegions where !region.view.isHiddenOrHasHiddenAncestor {
+            if staleEditRegions.remove(ObjectIdentifier(region.view)) != nil { region.refresh() }
+        }
     }
 
     /// Redraws the regions a change touches.
@@ -684,6 +705,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             return
         }
         if changes.contains(.layout) || changes.contains(.edit) { placeModes() }
+        // A region placeModes showed again, when no change redraws edit mode's regions anyway.
+        if changes.contains(.layout), !changes.contains(.edit) { refreshShownStale() }
         if editing {
             if changes.contains(.edit) {
                 refreshEdit()

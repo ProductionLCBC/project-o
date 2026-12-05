@@ -230,10 +230,18 @@ public final class ShowModel {
         lock.storeChanged(changes)
         if out.contains(.grid), thumbnailOnly == nil { rebuildGrid() }
         if changes.contains(.live), grid.liveCell != nil { followLiveSoon() }
-        // Spec 11 §2 — edit mode follows the store too, and the lock closes it.
+        // What edit mode shows of the channels, kept in either mode so it is never compared with a stale one.
+        var channelsShownChanged = false
+        if changes.contains(.channels) {
+            let shown = store.channels.compactMapValues { $0.content.map { ShownContent(kind: $0.kind, label: $0.label) } }
+            channelsShownChanged = shown != channelsShown
+            channelsShown = shown
+        }
+        // Spec 11 §2 — edit mode follows the store too, and the lock closes it. Adam's order of 2026-12-05 (Area 20):
+        // "Edit mode refreshes only the regions a change touches", so nothing it doesn't show refreshes it.
         if mode == .edit {
             editing.storeChanged(changes)
-            out.insert(.edit)
+            if !changes.isDisjoint(with: Self.editChanges) || channelsShownChanged { out.insert(.edit) }
         }
         changed(out)
         if !changes.isDisjoint(with: Self.settingsChanges) { onSettingsChange?() }
@@ -305,6 +313,22 @@ public final class ShowModel {
 
     /// What the grid's model is built from, apart from the thumbnails (`storeChanged`).
     private static let gridChanges: Set<StoreChange> = [.connection, .live, .catalog, .lists, .media, .engine]
+
+    /// What edit mode's regions show of the store (Spec 11 §2): the library and what is live, the lock, the outputs
+    /// and stacks (the monitors, the Channels page's on-air marks, the Text page's chunks), the devices (the Stack
+    /// page) and the history (a deleted list's Undo). Not the metrics, the audio, the popups, the timers or saving. A
+    /// channel counts when its content comes, goes or changes (`channelsShown`), not when it plays on.
+    private static let editChanges: Set<StoreChange> = [.connection, .catalog, .lists, .live, .thumbnails, .media, .engine, .outputs, .stacks,
+                                                        .devices, .history]
+
+    /// What edit mode shows of a channel's content: the Channels page marks a channel with content, and the monitors
+    /// show a text channel's words or say an empty one is empty.
+    private struct ShownContent: Equatable {
+        var kind: ChannelContent.Kind
+        var label: String
+    }
+
+    private var channelsShown: [Int: ShownContent] = [:]
 
     @discardableResult
     private func after(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) -> any ClockTask {

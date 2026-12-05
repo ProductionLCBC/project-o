@@ -871,6 +871,34 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertFalse(view.workspace.grid.isHidden)
     }
 
+    /// Adam's order of 2026-12-05 (Area 20) — "Edit mode refreshes only the regions a change touches ... a hidden
+    /// region refreshes when it shows again": the Channels page's list isn't redrawn while the Cues page shows, and
+    /// says what changed when its page opens again.
+    func test_aHiddenRegionIsRedrawnWhenItShowsAgain() throws {
+        let rig = try editing()
+        let view = rig.view
+        rig.model.editing.show(page: .channels)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.pageList.sections.first?.rows.map(\.name.stringValue), ["Background", "Foreground", "Clock"])
+        rig.model.editing.show(page: .cues)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(view.pageList.isHidden)
+        var catalog = try ShowWindowTests.Rig.load("catalog")
+        catalog["rev"] = .number(Double((catalog["rev"]?.intValue ?? 0) + 1))
+        var library = try XCTUnwrap(catalog["library"]?.objectValue)
+        var channels = try XCTUnwrap(library["channels"]?.arrayValue)
+        var clock = try XCTUnwrap(channels[2].objectValue)
+        clock["label"] = .string("Countdown")
+        channels[2] = .object(clock)
+        library["channels"] = .array(channels)
+        catalog["library"] = .object(library)
+        rig.model.store.apply(catalog: catalog)
+        XCTAssertEqual(view.pageList.sections.first?.rows.last?.name.stringValue, "Clock", "not redrawn while hidden")
+        rig.model.editing.show(page: .channels)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(view.pageList.sections.first?.rows.map(\.name.stringValue), ["Background", "Foreground", "Countdown"])
+    }
+
     // MARK: - The Channels page (Spec 11 §7)
 
     /// Spec 11 §7 and G-31 as corrected 2026-11-24 — the channels in the page's list with New Channel as its + row; the
