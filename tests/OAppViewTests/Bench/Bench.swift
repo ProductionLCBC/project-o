@@ -91,8 +91,8 @@ final class Bench {
                 engine.exchange()
                 let messages = engine.takeArrived()
                 warm(messages)
-                // Each message in a pool of its own, as the run loop gives each event one.
-                for message in messages { autoreleasepool { session?.receive(message) } }
+                // One burst, in a pool of its own, as the app applies what arrives together.
+                autoreleasepool { store.batch { for message in messages { session?.receive(message) } } }
                 return messages.isEmpty && !engine.hasRequests
             }
             if quiet { break }
@@ -174,18 +174,31 @@ final class Bench {
             }
         }
 
-        /// Messages that have arrived, each in its own timed pass.
+        /// Messages that arrived together, applied in one timed pass, as the app applies a burst (Adam's order of
+        /// 2026-12-05). Each message's own time is kept by its kind, and the burst's end, where the regions refresh,
+        /// as `burst end`.
         func deliver(_ messages: [Incoming]) {
-            for message in messages {
-                let start = Bench.now()
-                act { bench.session?.receive(message) }
-                let kind = bench.engine.kind(of: message)
-                run.kinds[kind, default: 0] += 1
-                run.kindMs[kind, default: 0] += Bench.ms(since: start)
+            guard !messages.isEmpty else { return }
+            let start = Bench.now()
+            var applied = 0.0
+            act {
+                bench.store.batch {
+                    for message in messages {
+                        let one = Bench.now()
+                        bench.session?.receive(message)
+                        let spent = Bench.ms(since: one)
+                        applied += spent
+                        let kind = bench.engine.kind(of: message)
+                        run.kinds[kind, default: 0] += 1
+                        run.kindMs[kind, default: 0] += spent
+                    }
+                }
             }
+            run.kinds["burst end", default: 0] += 1
+            run.kindMs["burst end", default: 0] += Bench.ms(since: start) - applied
         }
 
-        /// Captured messages, each in its own timed pass.
+        /// Captured messages, as one burst.
         func deliver(_ captured: [Bench.Captured]) {
             deliver(captured.map(\.incoming))
         }

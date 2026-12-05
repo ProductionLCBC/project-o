@@ -230,9 +230,20 @@ public final class EngineSupervisor {
         let generation = self.generation
         let link = EngineLink(transport: transport)
         self.link = link
+        // Adam's order of 2026-12-05 (Area 20) — "Messages that arrive together are applied together": what arrives
+        // while a hop waits for the main thread goes with it, in order, and is applied as one burst. What arrives while
+        // the burst is applied goes in the next hop, so a flood of messages never keeps the window from drawing.
+        let arrivals = Arrivals()
         let hop = self.hop
         link.start { [weak self] incoming in
-            hop { self?.received(incoming, generation) }
+            guard arrivals.add(incoming) else { return }
+            hop {
+                let burst = arrivals.take()
+                guard let self else { return }
+                self.store.batch {
+                    for incoming in burst { self.received(incoming, generation) }
+                }
+            }
         }
         // "An app that gets no `hello`, from an engine holding the root or within 15 seconds of starting one".
         let patience = launchedAt.map { max(0, Self.socketWait - (clock.now - $0)) } ?? Self.helloWait
@@ -241,6 +252,34 @@ public final class EngineSupervisor {
             guard let self, generation == self.generation, self.session == nil, self.link != nil else { return }
             if case .wrongAPI = self.phase { return }
             self.phase = .noHello
+        }
+    }
+
+    /// One connection's messages on their way to the main thread: the connection's thread adds each as it arrives,
+    /// and the hop takes all that have come, in order.
+    final class Arrivals: @unchecked Sendable {
+        private let lock = NSLock()
+        private var waiting: [Incoming] = []
+        private var hopOnItsWay = false
+
+        /// Adds a message; true when no hop is on its way for those already waiting, so one must be sent.
+        func add(_ incoming: Incoming) -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            waiting.append(incoming)
+            guard !hopOnItsWay else { return false }
+            hopOnItsWay = true
+            return true
+        }
+
+        /// Everything that has come, in order; the next message to arrive sends a hop of its own.
+        func take() -> [Incoming] {
+            lock.lock()
+            defer { lock.unlock() }
+            let taken = waiting
+            waiting = []
+            hopOnItsWay = false
+            return taken
         }
     }
 

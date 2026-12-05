@@ -132,10 +132,25 @@ public final class ShowModel {
         self.clock = clock
         store.observe { [weak self] changes in self?.storeChanged(changes) }
         store.observeMoments { [weak self] moment in self?.happened(moment) }
+        store.observeBatchEnd { [weak self] in self?.burstEnded() }
     }
 
     func changed(_ changes: Set<Change>) {
+        // Adam's order of 2026-12-05 (Area 20) — "each region refreshes once" for messages that arrive together.
+        if store.isBatching {
+            burstChanges.formUnion(changes)
+            return
+        }
         onChange?(changes)
+    }
+
+    /// The regions a burst's changes and moments touched, refreshed once at its end.
+    private var burstChanges: Set<Change> = []
+
+    private func burstEnded() {
+        let changes = burstChanges
+        burstChanges = []
+        if !changes.isEmpty { onChange?(changes) }
     }
 
     /// Spec 10 §11 — what the Settings window shows: the catalog's outputs, audio outputs, keys and settings, the
@@ -179,7 +194,7 @@ public final class ShowModel {
         }
         if changes.contains(.saving) { savingChanged() }
         if changes.contains(.live) {
-            if store.hasState { announcer.live(store.live).forEach { onAnnounce?($0) } }
+            // Each live report was announced as it came (`happened`).
             if store.hasState { browse.connected(live: store.live, lastBrowsed: knownLastBrowsed) }
             // "until the list is next fired": the list the pointer is in has been fired.
             if let list = store.live.listUuid, store.live.cue != nil { updated.remove(list) }
@@ -195,10 +210,10 @@ public final class ShowModel {
             // The pool shows what the media say, not the catalog or the lists (Area 20, stage 3): it isn't drawn again.
             out.formUnion([.grid, .left, .right, .strip, .top])
         }
-        // A cue's thumbnail on its own: the grid's model has that one cell changed already (`happened`), or doesn't show
-        // it, and isn't built again (Spec 10 §18 as corrected 2026-12-05, Area 20: "a `thumbnails` event updates its
-        // one cell").
-        let thumbnailOnly = changes == [.thumbnails] ? thumbnailPatch : nil
+        // A cue's thumbnail with nothing else the grid is built from: the grid's model has that one cell changed already
+        // (`happened`), or doesn't show it, and isn't built again (Spec 10 §18 as corrected 2026-12-05, Area 20: "a
+        // `thumbnails` event updates its one cell"), whatever else came in the same burst.
+        let thumbnailOnly = changes.contains(.thumbnails) && changes.isDisjoint(with: Self.gridChanges) ? thumbnailPatch : nil
         thumbnailPatch = nil
         if changes.contains(.thumbnails), thumbnailOnly != false { out.insert(.grid) }
         if changes.contains(.media) { out.formUnion([.grid, .pool, .strip]) }
@@ -264,6 +279,13 @@ public final class ShowModel {
         case .command(let event):
             // Spec 10 §15 — the command that moves the pointer gives the next `live` change its source.
             announcer.command(event)
+        case .live(let status, let standing):
+            // Spec 10 §15 — "Every change of the live cue is announced", each report in its turn, though a burst's
+            // changes are told once. What is live in the `state` answer is where things stand, not a change.
+            if standing { announcer.reset() }
+            announcer.live(status).forEach { onAnnounce?($0) }
+            // Spec 10 §6 — "until the list is next fired", by any fire of the burst.
+            if let list = status.listUuid, status.cue != nil { updated.remove(list) }
         case .thumbnail(let list, let cue, let file):
             // The store's `thumbnails` change follows at once: the one cell, in every section showing that list.
             var shown = false
@@ -273,12 +295,16 @@ public final class ShowModel {
                     shown = true
                 }
             }
-            thumbnailPatch = shown
+            // In a burst, several may come before the store's change: the grid's region refreshes if any was shown.
+            thumbnailPatch = (thumbnailPatch ?? false) || shown
         }
     }
 
-    /// Whether the cue a `thumbnail` moment named is in the grid (its cell changed) or not; nil when none came.
+    /// Whether a cue a `thumbnail` moment named is in the grid (its cell changed) or not; nil when none came.
     private var thumbnailPatch: Bool?
+
+    /// What the grid's model is built from, apart from the thumbnails (`storeChanged`).
+    private static let gridChanges: Set<StoreChange> = [.connection, .live, .catalog, .lists, .media, .engine]
 
     @discardableResult
     private func after(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) -> any ClockTask {

@@ -170,7 +170,8 @@ final class BenchEngine {
         for _ in 0..<rounds {
             exchange()
             let messages = takeArrived()
-            for message in messages { session?.receive(message) }
+            // One burst, as the app applies what arrives together.
+            store.batch { for message in messages { session?.receive(message) } }
             if messages.isEmpty, !wire.hasLines, drawn.isEmpty || holdDrawn { return }
         }
     }

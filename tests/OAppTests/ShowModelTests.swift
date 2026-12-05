@@ -304,6 +304,28 @@ final class ShowModelTests: XCTestCase {
         XCTAssertEqual(rig.model.grid.sections.last?.isUpdated, false, "until the list is next fired")
     }
 
+    /// Adam's order of 2026-12-05 (Area 20) — a fire into the updated list and back out, arriving together, is a fire of it.
+    func test_aFireIntoAnUpdatedListAndOutInOneBurstEndsItsMark() throws {
+        let rig = try Rig()
+        let event: [String: JSONValue] = ["topic": .string("library"), "rev": .number(9_999), "cause": .string("file"), "seq": .number(1),
+                                          "changed": .array([.object(["object": .string("list"), "list": .number(7), "listUuid": .string(Recorded.list7)])])]
+        rig.store.apply(event: "library", event, now: rig.clock.now)
+        try rig.live { $0["cue"] = .string(Recorded.cues42[1]) }
+        XCTAssertEqual(rig.model.grid.sections.last?.isUpdated, true)
+        let list42 = rig.store.live.listUuid
+        try rig.store.batch {
+            try rig.live {
+                $0["listUuid"] = .string(Recorded.list7)
+                $0["cue"] = .string("55ee0000-0000-4000-8000-000000000001")
+            }
+            try rig.live {
+                $0["listUuid"] = list42.map(JSONValue.string) ?? .null
+                $0["cue"] = .string(Recorded.cues42[2])
+            }
+        }
+        XCTAssertEqual(rig.model.grid.sections.last?.isUpdated, false, "list 7 was fired")
+    }
+
     /// Spec 10 §5 and §6, "Show in Library".
     func test_showInLibraryOpensTheListsFoldersAndMarksItWithoutMovingTheGrid() throws {
         let rig = try Rig()

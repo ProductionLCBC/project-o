@@ -93,16 +93,18 @@ final class ShowStoreTests: XCTestCase {
         store.apply(event: "channels", try RecordedAPI.event("channels.media"), now: 20)
         store.apply(event: "engine", ["type": .string("event"), "topic": .string("engine"), "remote": .array([.string("osc")])], now: 20)
         store.apply(event: "commands", try RecordedAPI.event("commands.navigation"), now: 20)
-        XCTAssertEqual(moments.count, 4)
-        XCTAssertEqual(moments[0], .boundary(reset: true))
-        guard case .channel(let moment) = moments[1] else { return XCTFail() }
+        XCTAssertEqual(moments.count, 5)
+        // Spec 10 §15 — each live report, for its announcement (Area 20: a burst's changes are told once).
+        XCTAssertEqual(moments[0], .live(store.live, standing: false))
+        XCTAssertEqual(moments[1], .boundary(reset: true))
+        guard case .channel(let moment) = moments[2] else { return XCTFail() }
         XCTAssertEqual(moment.transition?.ms, 1000)
-        XCTAssertEqual(moments[2], .remote(["osc"]))
-        guard case .command(let line) = moments[3] else { return XCTFail() }
+        XCTAssertEqual(moments[3], .remote(["osc"]))
+        guard case .command(let line) = moments[4] else { return XCTFail() }
         XCTAssertEqual(line["source"]?.objectValue?["kind"], .string("ui"), "the source the live event doesn't carry")
         store.stopObserving(token)
         store.apply(event: "live", fired, now: 21)
-        XCTAssertEqual(moments.count, 4)
+        XCTAssertEqual(moments.count, 5)
     }
 
     func test_theCatalogAListAndTheMediaAreKept() throws {
