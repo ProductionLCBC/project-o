@@ -118,6 +118,25 @@ final class RightColumnLookTests: XCTestCase {
         }
     }
 
+    /// Area 22, the right column's divider — the panels a divider resizes, which draw nothing but their fill, corners and
+    /// edge, are drawn by their layers in the running app, so a step repaints none of them.
+    func test_theRunningAppDrawsThePlainPanelsThroughTheirLayers() throws {
+        Surface.layersDraw = true
+        defer { Surface.layersDraw = false }
+        let rig = try tall()
+        let view = rig.view
+        for part in [view.preview, view.nextRow, view.tabs, view.strip, view.grid] as [Surface] {
+            XCTAssertTrue(part.wantsUpdateLayer, "\(type(of: part))")
+            part.updateLayer()
+            XCTAssertEqual(part.layer?.backgroundColor, Palette.panel.cgColor, "\(type(of: part))")
+            XCTAssertEqual(part.layer?.cornerRadius, Kit.Corner.regular)
+            XCTAssertEqual(part.layer?.borderWidth, 1)
+        }
+        XCTAssertFalse(view.pool.wantsUpdateLayer, "the pool draws its own content")
+        Surface.layersDraw = false
+        XCTAssertFalse(view.strip.wantsUpdateLayer, "offscreen pictures paint every surface")
+    }
+
     /// Spec 10 §7 as corrected — "the divider between it and the strip sets it, dragging as the other dividers do ...,
     /// and `view.json` keeps it"; "it starts at the Transport tab's height with one channel. A tab taller than the panel
     /// scrolls inside it."

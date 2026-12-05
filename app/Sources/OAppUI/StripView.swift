@@ -57,7 +57,9 @@ final class StripCellView: Surface {
         self.showsOriginUntil = showsOriginUntil
         built = Built(cell, model: model)
         super.init(frame: .zero)
-        radius = 9
+        // It draws nothing but its surface: in the running app its layer draws that (Area 22, the dividers).
+        drawnByLayer = true
+        radius = Kit.Corner.regular
         fill = Palette.raised
         outlineWidth = 1.5
         let number = cell.number
@@ -816,7 +818,7 @@ final class PoolTileView: Surface, NSDraggingSource {
         self.tile = tile
         self.isSelected = isSelected
         super.init(frame: NSRect(origin: .zero, size: Self.size))
-        radius = 8
+        radius = Kit.Corner.regular
         fill = isSelected ? Palette.strong : Palette.raised
         if isSelected {
             outline = Palette.selection

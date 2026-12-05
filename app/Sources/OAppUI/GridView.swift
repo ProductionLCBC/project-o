@@ -326,7 +326,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         self.machineRoot = machineRoot
         settings = model.settings
         super.init(frame: .zero)
-        radius = 9
+        radius = Kit.Corner.regular
         registerForDraggedTypes(Dragging.withFiles)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -1149,6 +1149,8 @@ final class GridView: Surface {
     init(model: ShowModel) {
         self.model = model
         super.init(frame: .zero)
+        // It draws nothing but its surface: in the running app its layer draws that (Area 22, the dividers).
+        drawnByLayer = true
         fill = Palette.window
         detail.textColor = Palette.dimText
         fromLibrary.textColor = Palette.browsing

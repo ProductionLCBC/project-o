@@ -59,6 +59,8 @@ final class Bench {
     init(counts: [Int]? = nil) throws {
         // Each line reaches the log as it is printed, so a run that is stopped keeps what it measured.
         setvbuf(stdout, nil, _IOLBF, 0)
+        // The running app draws its plain panels through their layers (Area 22), so the benchmark does too.
+        Surface.layersDraw = true
         model = ShowModel(store: store, clock: clock)
         mach = MachLink(source: machSource, clock: clock, offMain: { work, done in MainActor.assumeIsolated { done(work()) } })
         window = MainWindowController(model: model, mach: mach, clock: clock)
@@ -82,6 +84,7 @@ final class Bench {
     func stop() {
         window.window.orderOut(nil)
         engine.stop()
+        Surface.layersDraw = false
     }
 
     // MARK: - Setting a moment up (untimed)

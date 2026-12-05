@@ -139,7 +139,7 @@ final class RowView: Surface, NSDraggingSource {
     init(_ content: RowContent) {
         self.content = content
         super.init(frame: .zero)
-        radius = 6
+        radius = Kit.Corner.regular
         outlineWidth = 1.5
         triangle.textColor = Palette.dimText
         dot.color = Palette.live

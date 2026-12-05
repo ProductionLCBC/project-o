@@ -974,6 +974,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         view.layer?.masksToBounds = asPanel
         if view !== grid { view.outline = asPanel ? Palette.hairline : nil }
         if asPanel { view.fill = Palette.panel }
+        // The panels a column's divider resizes, which draw nothing else of their own, are drawn by their layers.
+        view.drawnByLayer = asPanel && [grid, preview, nextRow, tabs, strip].contains { $0 === view }
     }
 
     // MARK: - An output's details (Spec 10 §8)

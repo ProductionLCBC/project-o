@@ -13,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var mainWindow: NSWindow? { controller?.windowController.window }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // The running app draws its plain panels through their layers (Area 22, the right column's divider).
+        Surface.layersDraw = true
         openMainWindow(show: true)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }

@@ -19,6 +19,24 @@ class Surface: NSView {
     /// The outline as it is drawn: Spec 10 §15 — "Increase Contrast thickens borders and outlines."
     var drawnOutlineWidth: CGFloat { outlineWidth * Look.outlineScale }
 
+    /// Whether the running app draws surfaces marked `drawnByLayer` through their layers: the app turns it on at launch.
+    /// Offscreen pictures (the tests' renders) draw no layer properties, so there every surface paints itself.
+    static var layersDraw = false
+
+    /// A surface that draws nothing but its fill, corners and outline can have its layer draw them, so resizing it
+    /// repaints nothing (Area 22: each step of the right column's divider repainted every panel it resized).
+    var drawnByLayer = false { didSet { if drawnByLayer != oldValue { needsDisplay = true } } }
+
+    override var wantsUpdateLayer: Bool { drawnByLayer && Self.layersDraw }
+
+    override func updateLayer() {
+        guard let layer else { return }
+        layer.backgroundColor = fill?.cgColor
+        layer.cornerRadius = radius
+        layer.borderColor = outline?.cgColor
+        layer.borderWidth = outline == nil ? 0 : drawnOutlineWidth
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let width = drawnOutlineWidth
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: outline == nil ? 0 : width / 2, dy: outline == nil ? 0 : width / 2),

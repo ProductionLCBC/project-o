@@ -45,6 +45,8 @@ final class TransportView: Surface {
     init(model: ShowModel) {
         self.model = model
         super.init(frame: .zero)
+        // It draws nothing but its surface: in the running app its layer draws that (Area 22, the dividers).
+        drawnByLayer = true
         none.alignment = .center
         remaining.alignment = .right
         for (button, symbol) in [(start, "backward.end.fill"), (back, "gobackward.10"), (playPause, "play.fill"), (ahead, "goforward.10"),
