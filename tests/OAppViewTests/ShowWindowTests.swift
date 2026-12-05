@@ -201,7 +201,7 @@ final class ShowWindowTests: XCTestCase {
         XCTAssertEqual(live.first?.outlineWidth, 2.5, "heavier than any other outline in the grid")
         XCTAssertEqual(live.first?.shownTags, [], "and no \"Live\" tag (Adam, 2026-11-17)")
         XCTAssertEqual(live.first?.accessibilityLabel()?.contains("live"), true, "the word is there for VoiceOver: color is never the only signal")
-        XCTAssertEqual(grid.document.cells[2].trigger.stringValue, "+8 s · adv 12 s")
+        XCTAssertEqual(grid.document.cells[2].triggerWords, "+8 s · adv 12 s")
         XCTAssertEqual(grid.document.cells[4].section.isLocal, true)
         XCTAssertEqual(Audit.all(ListHeaderView.self, in: grid).map(\.title.stringValue), ["Great Is Thy Faithfulness", "Great Is Thy Faithfulness (Manheim)", "Doxology"])
         XCTAssertEqual(Audit.all(ListHeaderView.self, in: grid)[1].shownTags, ["local"])
@@ -576,6 +576,10 @@ final class ShowWindowTests: XCTestCase {
                 where !label.isEditable && label.tag != Kit.mayTruncate && label.maximumNumberOfLines == 1 && label.frame.width > 0 {
                     XCTAssertFalse(Audit.isCutOff(label), "\"\(label.stringValue)\" is clipped: \(label.frame.width) of \(Kit.width(of: label)) points (\(what))")
                 }
+                // A cue cell draws its words itself (Area 20): the ones of the app's own wording say whether they fit.
+                for cell in Audit.all(CueCellView.self, in: rig.view) where cell.frame.width > 0 {
+                    XCTAssertEqual(cell.clippedWords, [], "cue \(cell.cell.number) (\(what))")
+                }
             }
             for tab in TabsView.Tab.allCases {
                 rig.view.tabs.isCollapsed = false
@@ -612,7 +616,7 @@ final class ShowWindowTests: XCTestCase {
             for cell in rig.view.grid.document.cells where cell.cell.isArmed {
                 cell.refreshTrigger()
                 rig.view.layoutSubtreeIfNeeded()
-                if Audit.isCutOff(cell.trigger) { cut.append("cell: " + cell.trigger.stringValue) }
+                cut += cell.clippedWords.map { "cell: " + $0 }
             }
         }
         XCTAssertEqual(cut, [], "cut short with an ellipsis")

@@ -353,6 +353,28 @@ final class CueCellView: Surface {
     /// The picture shown now, for the tests.
     var shownPicture: NSImage? { picture.image }
 
+    /// What the cell shows as its label and its trigger, as the operator reads them.
+    var labelWords: String { label.stringValue }
+    var triggerWords: String { trigger.stringValue }
+
+    /// Spec 10 §18 — "nothing is clipped": the app's own words on the cell (the trigger, the tags) that wouldn't show whole.
+    var clippedWords: [String] {
+        ([trigger] as [NSTextField]).filter { field in
+            !field.stringValue.isEmpty && field.superview != nil && !(field.cell?.expansionFrame(withFrame: field.bounds, in: field).isEmpty ?? true)
+        }.map(\.stringValue)
+    }
+
+    /// The help the pointer finds at a point of the cell: a chip's words over a chip, else the cell's.
+    func help(at point: NSPoint) -> String? {
+        for chip in chips where chip.frame.contains(point) { return chip.toolTip }
+        return toolTip
+    }
+
+    /// Where each chip is on the cell, and what it says (Spec 10 §6, "The chips").
+    var chipPlaces: [(rect: NSRect, words: String)] {
+        chips.compactMap { chip in (chip as? ChipView).map { ($0.frame, $0.accessibilityLabel() ?? "") } }
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 

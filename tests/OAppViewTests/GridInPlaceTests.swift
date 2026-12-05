@@ -112,7 +112,7 @@ final class GridInPlaceTests: XCTestCase {
         XCTAssertTrue(otherHeaders.allSatisfy { $0.0.view == $0.1.view }, "every other header is the same view")
         let label = try XCTUnwrap(bench.view.grid.document.cells.first { $0.section.listUuid == edited && $0.cell.number == 4 })
         XCTAssertTrue(label.cell.label.hasPrefix("Words "), "the edited cue shows its new label")
-        XCTAssertTrue(label.label.stringValue.hasPrefix("Words "))
+        XCTAssertTrue(label.labelWords.hasPrefix("Words "))
     }
 
     // MARK: - What a cell keeps
@@ -133,7 +133,7 @@ final class GridInPlaceTests: XCTestCase {
         let note = noted.dropNote.text
         // Its picture: a new version of a thumbnail on its way, not yet read.
         let pictured = try XCTUnwrap(grid.document.cells.first { $0.section.listUuid == bench.engine.sunday.lists[4] })
-        let image = pictured.subviews.compactMap { $0 as? NSImageView }.first?.image
+        let image = pictured.shownPicture
         XCTAssertNotNil(image, "the long Sunday has a thumbnail for every cue")
 
         bench.model.send(Actions.next())
@@ -151,7 +151,7 @@ final class GridInPlaceTests: XCTestCase {
         let now = try XCTUnwrap(grid.document.cells.first { $0.cell.uuid == pictured.cell.uuid && $0.section.listUuid == pictured.section.listUuid })
         XCTAssertTrue(now === pictured, "the pictured cell is the same view")
         XCTAssertEqual(now.cell.thumbnail, file, "it names the new file")
-        XCTAssertTrue(now.subviews.compactMap { $0 as? NSImageView }.first?.image === image, "and keeps its picture until the new one is read")
+        XCTAssertTrue(now.shownPicture === image, "and keeps its picture until the new one is read")
     }
 
     // MARK: - Edit mode's hidden grid (Spec 11 §13 as corrected 2026-12-05, Area 20)
@@ -191,6 +191,11 @@ final class GridInPlaceTests: XCTestCase {
             line += " fill \(surface.fill?.description ?? "-") outline \(surface.outline?.description ?? "-") \(surface.outlineWidth)"
         }
         if let tip = view.toolTip { line += " tip \"\(tip)\"" }
+        // A cue cell draws its words, chips and tags itself (Area 20): what it draws, as it says it.
+        if let cell = view as? CueCellView {
+            line += " draws \"\(cell.labelWords)\" \"\(cell.triggerWords)\" chips \(cell.chipPlaces.map(\.words)) at \(cell.chipPlaces.map { Int($0.rect.minX) })"
+            line += " tags \(cell.shownTags) picture \(cell.shownPicture != nil) help \"\(cell.help(at: NSPoint(x: 2, y: 2)) ?? "")\""
+        }
         if let words = view.accessibilityLabel(), !words.isEmpty { line += " says \"\(words)\"" }
         return ([line] + view.subviews.map { describe($0, depth: depth + 1) }).joined(separator: "\n")
     }
