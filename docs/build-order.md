@@ -36,7 +36,7 @@ Adam's tries of 2026-11-30 asked for these. None has a spec of its own: each are
 
 | # | Area | Spec | Status |
 | --- | --- | --- | --- |
-| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | in review |
+| 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | shipped |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | not started |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started |
@@ -583,9 +583,11 @@ any code. Then Palette, Kit and AppFonts carry the tokens and the shared compone
 every view moves onto them: show mode, edit mode and the settings window, with a test
 that fails on a color or a font size made outside them. Fix the playhead area: the
 Transport tab's scrubber and seek head (redrawn 2026-11-30) and the playhead on the
-Objects page's stage; ask Adam if he meant another. Screenshots of each region before
-and after go in the brief. Stop for review after the reference and again after show
-mode. App only.
+Objects page's stage; ask Adam if he meant another. From Area 20's review (2026-12-05):
+a step of the right column's divider takes 16.6 ms against its 16 ms target; see that the
+drag lays out only what it moves, and run Area 20's benchmark (tests/OAppViewTests/Bench)
+before and after. Screenshots of each region before and after go in the brief. Stop for
+review after the reference and again after show mode. App only.
 ```
 
 **Area 23 — Tracking lanes per channel** (branch `area/lanes`)
