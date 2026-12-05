@@ -1391,7 +1391,7 @@ final class GridView: Surface {
             top += height
         }
         let viewSize = view.fitting
-        view.frame = NSRect(x: w - 20 - viewSize.width, y: top + 15, width: viewSize.width, height: 26)
+        view.frame = NSRect(x: w - 20 - viewSize.width, y: top + 16, width: viewSize.width, height: Kit.Height.small)
         let searchWidth: CGFloat = min(220, max(120, w * 0.24))
         search.frame = NSRect(x: view.frame.minX - 10 - searchWidth, y: top + 16, width: searchWidth, height: 24)
         // The count and "Browsing" are the app's wording and show whole; the title takes what is left.

@@ -315,12 +315,13 @@ final class StripCellView: Surface {
         var bx = x
         for button in buttons {
             let size = button.fitting
-            button.frame = NSRect(x: bx, y: 51, width: size.width - 4, height: 21)
+            button.frame = NSRect(x: bx, y: 49, width: size.width - 4, height: Kit.Height.small)
             bx += size.width
         }
         var dx = right
         for (button, mark) in zip(dots, dotMarks).reversed() {
-            button.frame = NSRect(x: dx - 18, y: 51, width: 18, height: 18)
+            // Spec 10 §7 — each stack dot has "a hit area of at least 16 points".
+            button.frame = NSRect(x: dx - 16, y: 53, width: 16, height: 16)
             mark.frame = NSRect(x: 4, y: 4, width: 10, height: 10)
             dx -= 20
         }
@@ -923,10 +924,10 @@ final class PoolView: Surface {
     var machineRoot: URL?
     private let title = Kit.heading(Strings.text(.poolTitle))
     let search = Kit.search(placeholder: Strings.text(.poolSearch))
-    let kind = NSPopUpButton(frame: .zero, pullsDown: false)
-    let sort = NSPopUpButton(frame: .zero, pullsDown: false)
+    let kind = PickerPopUp()
+    let sort = PickerPopUp()
     /// "tile size".
-    let size = NSPopUpButton(frame: .zero, pullsDown: false)
+    let size = PickerPopUp()
     let usedInList = FlatButton(Strings.text(.poolUsedInList), style: .bare)
     let replaced = FlatButton(Strings.text(.poolReplaced), style: .bare)
     let importMedia = FlatButton(Strings.text(.poolImport), style: .plain)
@@ -1223,12 +1224,12 @@ final class PoolView: Surface {
         var right = importMedia.frame.minX - 8
         for button in [replaced, usedInList] {
             let size = button.fitting
-            button.frame = NSRect(x: right - size.width, y: 9, width: size.width, height: 22)
+            button.frame = NSRect(x: right - size.width, y: 8, width: size.width, height: Kit.Height.small)
             right -= size.width + 2
         }
-        size.frame = NSRect(x: right - 84, y: 7, width: 84, height: 26)
-        sort.frame = NSRect(x: size.frame.minX - 104, y: 7, width: 104, height: 26)
-        kind.frame = NSRect(x: sort.frame.minX - 72, y: 7, width: 72, height: 26)
+        size.frame = NSRect(x: right - 92, y: 8, width: 92, height: Kit.Height.small)
+        sort.frame = NSRect(x: size.frame.minX - 108, y: 8, width: 104, height: Kit.Height.small)
+        kind.frame = NSRect(x: sort.frame.minX - 76, y: 8, width: 72, height: Kit.Height.small)
         search.frame = NSRect(x: 104, y: 8, width: max(60, min(220, kind.frame.minX - 116)), height: 24)
         // Under the controls: what was tried and couldn't be, or the selected item's details; then the imports.
         var top = Self.headerHeight

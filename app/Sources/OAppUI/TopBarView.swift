@@ -354,7 +354,7 @@ final class TopBarView: Surface {
         if !liveDot.isHidden { x += 18 }
         // From the right.
         var right = bounds.width - 10
-        keys.frame = NSRect(x: right - 26, y: (h - 26) / 2, width: 26, height: 26)
+        keys.frame = NSRect(x: right - Kit.Height.small, y: (h - Kit.Height.small) / 2, width: Kit.Height.small, height: Kit.Height.small)
         right -= 34
         let timeWidth = Kit.width(of: time)
         time.frame = NSRect(x: right - timeWidth, y: (h - 16) / 2, width: timeWidth, height: 16)
@@ -373,7 +373,7 @@ final class TopBarView: Surface {
         }
         for (button, dot) in outputs.reversed() {
             let size = button.fitting
-            button.frame = NSRect(x: right - size.width, y: (h - 26) / 2, width: size.width, height: 26)
+            button.frame = NSRect(x: right - size.width, y: (h - Kit.Height.small) / 2, width: size.width, height: Kit.Height.small)
             dot.frame = NSRect(x: 9, y: 8, width: 10, height: 10)
             right -= size.width + 2
         }
@@ -440,7 +440,7 @@ final class TopBarView: Surface {
         }
         for (button, dot) in outputs.reversed() {
             let size = button.fitting
-            button.frame = NSRect(x: right - size.width, y: (h - 26) / 2, width: size.width, height: 26)
+            button.frame = NSRect(x: right - size.width, y: (h - Kit.Height.small) / 2, width: size.width, height: Kit.Height.small)
             dot.frame = NSRect(x: 9, y: 8, width: 10, height: 10)
             right -= size.width + 2
         }

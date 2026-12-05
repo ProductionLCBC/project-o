@@ -138,6 +138,67 @@ final class SegmentedView: Surface {
     }
 }
 
+/// Spec 10 §4 — "Picker button | A plain button holding its chosen value, at the left, and a chevron; it opens a menu
+/// of its choices". The system's pop-up button, its menu and its API, drawn in the kit's look (Area 22: the pool's
+/// menus, the media defaults' and an output's stack were the system's).
+@MainActor
+final class PickerPopUp: NSPopUpButton {
+    init() {
+        super.init(frame: .zero, pullsDown: false)
+        isBordered = false
+        focusRingType = .none
+        font = AppFonts.font(.secondary, .medium)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { Kit.showFocusRing(true, on: self, radius: Kit.Corner.regular) }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { Kit.showFocusRing(false, on: self, radius: Kit.Corner.regular) }
+        return resigned
+    }
+
+    /// The width its chosen value and chevron need.
+    var fitting: NSSize {
+        let words = ((titleOfSelectedItem ?? "") as NSString).size(withAttributes: [.font: AppFonts.font(.secondary, .medium)]).width
+        return NSSize(width: ceil(words) + 10 + 22, height: Kit.Height.small)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let drawn = FlatButton.drawn(.plain, isEnabled ? .rest : .disabled)
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: Kit.Corner.regular, yRadius: Kit.Corner.regular)
+        drawn.fill?.setFill()
+        path.fill()
+        if let edge = drawn.edge {
+            edge.setStroke()
+            path.lineWidth = drawn.edgeWidth
+            path.stroke()
+        }
+        let attributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(.secondary, .medium), .foregroundColor: drawn.words]
+        let title = (titleOfSelectedItem ?? "") as NSString
+        let size = title.size(withAttributes: attributes)
+        let room = NSRect(x: 10, y: (bounds.height - size.height) / 2, width: max(0, bounds.width - 32), height: size.height)
+        title.draw(with: room, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
+        // The chevron: a menu opens from it.
+        let mid = bounds.width - 12
+        let y = bounds.midY + 1
+        let chevron = NSBezierPath()
+        chevron.move(to: NSPoint(x: mid - 3.5, y: y - 2))
+        chevron.line(to: NSPoint(x: mid, y: y + 1.5))
+        chevron.line(to: NSPoint(x: mid + 3.5, y: y - 2))
+        chevron.lineWidth = 1.5
+        Palette.dimText.setStroke()
+        chevron.stroke()
+    }
+}
+
 /// Spec 10 §4 — "Pill | Pill height, a capsule, raised, small size, dim words (text words once set; red words on the red
 /// tint while live)": a short word, with a dot before it where it reports a state, as edit mode's top bar and the
 /// Program monitor carry (Spec 11 §2). It is a button where it opens something.

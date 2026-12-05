@@ -230,7 +230,7 @@ extension PromptView {
     /// A row that chooses one of a few things.
     @discardableResult
     func popup(_ label: String, _ titles: [String], selected: Int) -> NSPopUpButton {
-        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        let popup = PickerPopUp()
         popup.font = AppFonts.font(.secondary)
         popup.addItems(withTitles: titles)
         popup.selectItem(at: min(max(0, selected), max(0, titles.count - 1)))

@@ -84,7 +84,7 @@ final class OutputDetailsView: Surface {
     let title = Kit.content(Kit.label("", .body, weight: .semibold))
     private(set) var rows: [(name: NSTextField, value: NSTextField)] = []
     private let stackName = Kit.label(Strings.text(.outputStack), .secondary)
-    let stack = NSPopUpButton(frame: .zero, pullsDown: false)
+    let stack = PickerPopUp()
     /// The screen's button, under the Stack menu; nil for an output on a card or the network.
     private(set) var screenButton: FlatButton?
     private let onStack: (Int) -> Void
