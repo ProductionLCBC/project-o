@@ -38,10 +38,59 @@ class Surface: NSView {
 
 @MainActor
 enum Kit {
-    /// A line of text that never takes typing. With no color given it is the
-    /// palette's text color. (The default is resolved in here and not in
-    /// the signature: Swift 6.0.3's compiler crashes on a main-actor default
-    /// argument reached from a stored property's initializer.)
+    /// Spec 10 §4, "Controls" — "One size per role, everywhere": large 40, regular 28, small 24, pill 20, tag 16.
+    enum Height {
+        static let large: CGFloat = 40
+        static let regular: CGFloat = 28
+        static let small: CGFloat = 24
+        static let pill: CGFloat = 20
+        static let tag: CGFloat = 16
+        /// Every control height the reference allows, for Area 22's audit.
+        static let all: Set<CGFloat> = [large, regular, small, pill, tag]
+    }
+
+    /// Spec 10 §4, "Corners" — "4 points for small things ... 6 for controls, panels, cells and tiles".
+    enum Corner {
+        static let small: CGFloat = 4
+        static let regular: CGFloat = 6
+    }
+
+    /// Spec 10 §4, "Spacing" — "a 4-point grid: 4, 8, 12, 16 and 24, with 2 inside a well. Panels stand 4 apart and hold
+    /// their content 12 from their edge."
+    enum Space {
+        static let well: CGFloat = 2
+        static let tight: CGFloat = 4
+        static let small: CGFloat = 8
+        static let regular: CGFloat = 12
+        static let large: CGFloat = 16
+        static let section: CGFloat = 24
+    }
+
+    /// Spec 10 §4, "Panel" — "Its header is 36 points high"; "The strip's header, which holds Clear All, is 44".
+    static let panelHeader: CGFloat = 36
+    static let stripHeader: CGFloat = 44
+    /// Spec 10 §4 — "Whatever can be clicked takes clicks over at least 20 points".
+    static let hitArea: CGFloat = 20
+    /// Spec 10 §4, "States" — "Focus | A 2-point blue ring 2 points outside the shape".
+    static let focusRingWidth: CGFloat = 2
+    static let focusRingGap: CGFloat = 2
+
+    /// A line of text that never takes typing, at a size of the scale (Spec 10 §4, "Type"). With no color given it is
+    /// the palette's text color.
+    static func label(_ text: String = "", _ size: AppFonts.Size, weight: AppFonts.Weight = .regular, color: NSColor? = nil,
+                      digits: AppFonts.Digits = .proportional) -> NSTextField {
+        let field = NSTextField(labelWithString: text)
+        field.font = AppFonts.font(size, weight, digits: digits)
+        field.textColor = color ?? Palette.text
+        field.lineBreakMode = .byTruncatingTail
+        field.maximumNumberOfLines = 1
+        field.isSelectable = false
+        return field
+    }
+
+    /// A line of text at a size given in points: the form views not yet on the scale use, until Area 22 moves them
+    /// (stages 3 and 4). (The default color is resolved in here and not in the signature: Swift 6.0.3's compiler
+    /// crashes on a main-actor default argument reached from a stored property's initializer.)
     static func label(_ text: String = "", size: CGFloat = 12, weight: NSFont.Weight = .regular, color: NSColor? = nil, mono: Bool = false) -> NSTextField {
         let field = NSTextField(labelWithString: text)
         field.font = mono ? .monospacedDigitSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
@@ -52,18 +101,50 @@ enum Kit {
         return field
     }
 
-    /// A section's heading: small capitals, spaced, quiet (Spec 10 §5: "headers in small capitals").
+    /// Spec 10 §4 — "Section heading | Small, semibold, small capitals tracked 6%, dim" (Spec 10 §5: "headers in small capitals").
     static func heading(_ text: String) -> NSTextField {
-        let field = label("", size: 10.5, weight: .semibold, color: Palette.faintText)
+        let field = label("", .small, weight: .semibold, color: Palette.dimText)
         setHeading(field, text)
         return field
     }
 
+    /// The heading's words: tracked 6% of the small size.
+    static let headingTracking = AppFonts.Size.small.points * 0.06
+
     static func setHeading(_ field: NSTextField, _ text: String) {
         field.attributedStringValue = NSAttributedString(string: text.uppercased(), attributes: [
-            .kern: 0.8, .font: NSFont.systemFont(ofSize: 10.5, weight: .semibold), .foregroundColor: Palette.faintText,
+            .kern: headingTracking, .font: AppFonts.font(.small, .semibold), .foregroundColor: Palette.dimText,
         ])
         field.setAccessibilityLabel(text)
+    }
+
+    /// Spec 10 §4 — "Focus | A 2-point blue ring 2 points outside the shape, never drawn on a blue fill": the ring's
+    /// path around a shape with corners of `radius`, its line centered 2 + 1 points out.
+    static func focusRingPath(around rect: NSRect, radius: CGFloat) -> NSBezierPath {
+        let out = focusRingGap + focusRingWidth / 2
+        let ring = NSBezierPath(roundedRect: rect.insetBy(dx: -out, dy: -out), xRadius: radius + out, yRadius: radius + out)
+        ring.lineWidth = focusRingWidth * Look.outlineScale
+        return ring
+    }
+
+    /// Shows or hides the focus ring of `view`, as a layer outside its bounds (a view's own drawing can't reach past
+    /// them). `radius` is the shape's corner; a circle's is half its width.
+    static func showFocusRing(_ shown: Bool, on view: NSView, around rect: NSRect? = nil, radius: CGFloat) {
+        view.wantsLayer = true
+        guard let layer = view.layer else { return }
+        let name = "Kit.focusRing"
+        let existing = layer.sublayers?.first { $0.name == name } as? CAShapeLayer
+        guard shown else { existing?.removeFromSuperlayer(); return }
+        let ring = existing ?? CAShapeLayer()
+        ring.name = name
+        ring.fillColor = nil
+        ring.strokeColor = Palette.selection.cgColor
+        ring.lineWidth = focusRingWidth * Look.outlineScale
+        let out = focusRingGap + focusRingWidth / 2
+        let shape = (rect ?? view.bounds).insetBy(dx: -out, dy: -out)
+        ring.path = CGPath(roundedRect: shape, cornerWidth: min(radius + out, shape.width / 2), cornerHeight: min(radius + out, shape.height / 2), transform: nil)
+        layer.masksToBounds = false
+        if existing == nil { layer.addSublayer(ring) }
     }
 
     /// The width a single line of this field's text needs, as the cell that
@@ -113,11 +194,11 @@ final class TagView: Surface {
         case quiet, red, amber, dashedRed
     }
 
-    private let label = Kit.label(size: 10, weight: .medium)
+    private let label = Kit.label("", .small, weight: .medium)
 
     init(_ text: String, style: Style = .quiet) {
         super.init(frame: .zero)
-        radius = 4
+        radius = Kit.Corner.small
         addSubview(label)
         set(text, style: style)
     }
@@ -125,27 +206,24 @@ final class TagView: Surface {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    /// Spec 10 §4 — "Tag | Tag height, 4-point corners, small size, medium: quiet (strong, dim words), red, amber, dashed
+    /// red (each on its tint, its words on the tint)": the fill, words and edge of each style.
+    static func look(_ style: Style) -> (fill: NSColor, words: NSColor, edge: NSColor?, dashed: Bool) {
+        switch style {
+        case .quiet: return (Palette.strong, Palette.dimText, nil, false)
+        case .red: return (Palette.liveTint, Palette.liveText, nil, false)
+        case .amber: return (Palette.browsingTint, Palette.browsingText, nil, false)
+        case .dashedRed: return (Palette.liveTint, Palette.liveText, Palette.live, true)
+        }
+    }
+
     func set(_ text: String, style: Style) {
         label.stringValue = text
-        switch style {
-        case .quiet:
-            fill = Palette.raisedHigh
-            outline = nil
-            label.textColor = Palette.dimText
-        case .red:
-            fill = Palette.live.withAlphaComponent(0.18)
-            outline = nil
-            label.textColor = Palette.live
-        case .amber:
-            fill = Palette.browsing.withAlphaComponent(0.18)
-            outline = nil
-            label.textColor = Palette.browsing
-        case .dashedRed:
-            fill = Palette.live.withAlphaComponent(0.10)
-            outline = Palette.live
-            isDashed = true
-            label.textColor = Palette.live
-        }
+        let look = Self.look(style)
+        fill = look.fill
+        outline = look.edge
+        isDashed = look.dashed
+        label.textColor = look.words
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
         setAccessibilityLabel(text)
@@ -155,12 +233,12 @@ final class TagView: Surface {
     var text: String { label.stringValue }
 
     var fitting: NSSize {
-        NSSize(width: Kit.width(of: label) + 10, height: 16)
+        NSSize(width: Kit.width(of: label) + 10, height: Kit.Height.tag)
     }
 
     override func layout() {
         super.layout()
-        label.frame = NSRect(x: 5, y: 1, width: bounds.width - 10, height: 14)
+        label.frame = NSRect(x: 5, y: 1, width: bounds.width - 10, height: Kit.Height.tag - 2)
     }
 }
 
@@ -169,20 +247,103 @@ final class TagView: Surface {
 /// label and, when disabled, the reason (Spec 10 §1, §15).
 @MainActor
 final class FlatButton: NSControl {
-    enum Style {
-        /// A raised gray button.
+    /// Spec 10 §4, "Button" — "Plain: raised with a hairline edge. Strong: the strong fill, semibold. Danger: the red
+    /// tint, the red edge, red words on the tint, semibold. Amber: the amber tint and its words (Back to Live, Hold).
+    /// Bare: no fill until hovered." And a segmented control's segment: dim words until chosen.
+    enum Style: CaseIterable {
         case plain
-        /// The large Next.
-        case primary
-        /// Red and filled: the panic button, and a lit tile.
+        case strong
         case danger
-        /// Amber: Back to Live.
         case amber
-        /// No background until the pointer is over it.
         case bare
-        /// Red in a tint with a red edge: edit mode's Clear All and Fire, "red and set apart" among quiet controls (Spec 11 §2).
+        case segment
+        /// The name `strong` had while Next was blue; views move onto `.strong` in Area 22's stage 3.
+        case primary
+        /// The name `danger` had in edit mode; views move onto `.danger` in Area 22's stage 3.
         case dangerTint
     }
+
+    /// Spec 10 §4, "States" — rest, hover (one step lighter), pressed (two steps), disabled. Selected and focus are
+    /// `isOn` and the keyboard focus.
+    enum State: CaseIterable, Sendable {
+        case rest, hover, pressed, disabled
+    }
+
+    /// How a button draws in a state: its fill (nil for none), its words' color and weight, its edge and the edge's width.
+    struct Drawn: Equatable {
+        var fill: NSColor?
+        var words: NSColor
+        var edge: NSColor?
+        var edgeWidth: CGFloat
+        var weight: AppFonts.Weight
+    }
+
+    /// Spec 10 §4's tables, for every style and state: the one function the button draws from and the tests read.
+    /// `isOn` is selected (the strong fill in a set; the blue tint and edge on a cell, `onRaised`); `lit` is a Clears
+    /// tile's state (Spec 10 §7: the red fill with gut words while all its targets are on, a red edge while some are).
+    static func drawn(_ style: Style, _ state: State, isOn: Bool = false, onRaised: Bool = false, lit: ClearsTile.Lit = .off) -> Drawn {
+        var steps: (rest: NSColor?, hover: NSColor?, pressed: NSColor?)
+        var words = Palette.text
+        var edge: NSColor? = Palette.hairline
+        var edgeWidth: CGFloat = 1
+        var weight = AppFonts.Weight.medium
+        switch style {
+        case .plain:
+            steps = onRaised ? (Palette.strong, Palette.strongHover, Palette.strongPressed) : (Palette.raised, Palette.raisedHover, Palette.strong)
+        case .strong, .primary:
+            steps = (Palette.strong, Palette.strongHover, Palette.strongPressed)
+            weight = .semibold
+        case .danger, .dangerTint:
+            steps = (Palette.liveTint, Palette.liveTintHover, Palette.liveTintPressed)
+            words = Palette.liveText
+            edge = Palette.liveEdge
+            weight = .semibold
+        case .amber:
+            steps = (Palette.browsingTint, Palette.browsingTintHover, Palette.browsingTintPressed)
+            words = Palette.browsingText
+            edge = nil
+        case .bare:
+            steps = (nil, Palette.raised, Palette.raisedHover)
+            edge = nil
+        case .segment:
+            steps = (nil, Palette.raised, Palette.raisedHover)
+            words = state == .rest ? Palette.dimText : Palette.text
+            edge = nil
+        }
+        var fill: NSColor? = state == .hover ? steps.hover : (state == .pressed ? steps.pressed : steps.rest)
+        if isOn {
+            if onRaised {
+                fill = Palette.selectionTint
+                edge = Palette.selection
+                edgeWidth = 2
+            } else {
+                fill = state == .pressed ? Palette.strongPressed : (state == .hover ? Palette.strongHover : Palette.strong)
+                edge = nil
+                weight = .semibold
+            }
+            words = Palette.text
+        }
+        switch lit {
+        case .off: break
+        case .some:
+            edge = Palette.live
+            edgeWidth = 1.5
+        case .all:
+            fill = Palette.live
+            words = Palette.onSolid
+            edge = nil
+            weight = .semibold
+        }
+        if state == .disabled {
+            fill = style == .bare || style == .segment ? nil : Palette.raised
+            words = Palette.faintText
+            edge = nil
+        }
+        return Drawn(fill: fill, words: words, edge: edge, edgeWidth: edgeWidth, weight: weight)
+    }
+
+    /// The state the button is in now.
+    var state: State { !isEnabled ? .disabled : (isDown ? .pressed : (isHovered ? .hover : .rest)) }
 
     // Each drawn again only when it changes (Area 20): regions set them on every refresh.
     var style = Style.plain { didSet { if style != oldValue { needsDisplay = true } } }
@@ -191,7 +352,10 @@ final class FlatButton: NSControl {
     var tagStyle: TagView.Style? { didSet { if tagStyle != oldValue { refresh() } } }
     var title = "" { didSet { if title != oldValue { refresh() } } }
     var fontSize: CGFloat = 12 { didSet { if fontSize != oldValue { refresh() } } }
-    var fontWeight = NSFont.Weight.medium { didSet { if fontWeight != oldValue { refresh() } } }
+    /// A weight the owner fixes; nil takes the style's (Spec 10 §4: medium, strong and danger semibold, chosen semibold).
+    var fontWeight: NSFont.Weight? { didSet { if fontWeight != oldValue { refresh() } } }
+    /// The words' size on Spec 10 §4's scale; set, it replaces `fontSize` (views move onto it in Area 22).
+    var textSize: AppFonts.Size? { didSet { if textSize != oldValue { refresh() } } }
     /// Spec 10 §7 — a tile "lights red while all its targets are on, and shows a red outline while only some are".
     var lit = ClearsTile.Lit.off { didSet { if lit != oldValue { needsDisplay = true } } }
     /// Selected, as one of a set: a tab, a segment.
@@ -224,13 +388,53 @@ final class FlatButton: NSControl {
     override var acceptsFirstResponder: Bool { isEnabled }
     override var isEnabled: Bool { didSet { if isEnabled != oldValue { refresh() } } }
 
-    private var font_: NSFont { .systemFont(ofSize: fontSize, weight: fontWeight) }
+    private var drawnNow: Drawn { Self.drawn(style, state, isOn: isOn, onRaised: isOnRaised, lit: lit) }
+
+    private var font_: NSFont {
+        let weight = fontWeight ?? drawnNow.weight.system
+        if let textSize { return .systemFont(ofSize: textSize.points, weight: weight) }
+        return .systemFont(ofSize: fontSize, weight: weight)
+    }
+
+    /// What the words are measured in: a segment at the chosen one's semibold, so choosing it never widens it or moves
+    /// its neighbors (Spec 10 §4, "Nothing moves under the pointer").
+    private var measuringFont: NSFont {
+        guard style == .segment, fontWeight == nil else { return font_ }
+        return .systemFont(ofSize: textSize?.points ?? fontSize, weight: .semibold)
+    }
 
     var fitting: NSSize {
-        let width = ceil((title as NSString).size(withAttributes: [.font: font_]).width)
-        if tagStyle != nil { return NSSize(width: width + 10, height: 16) }
-        return NSSize(width: width + 22 + (dropMenu == nil || title.isEmpty || !chevron ? 0 : 14), height: max(24, fontSize + 12))
+        let width = ceil((title as NSString).size(withAttributes: [.font: measuringFont]).width)
+        if tagStyle != nil { return NSSize(width: width + 10, height: Kit.Height.tag) }
+        // A segment sits in its well and needs less room either side than a button standing alone.
+        let padding: CGFloat = style == .segment ? 2 * Self.segmentInset : 22
+        return NSSize(width: width + padding + (dropMenu == nil || title.isEmpty || !chevron ? 0 : 14), height: max(Kit.Height.small, (textSize?.points ?? fontSize) + 12))
     }
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { showRing(true) }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { showRing(false) }
+        return resigned
+    }
+
+    override func layout() {
+        super.layout()
+        if window?.firstResponder === self { showRing(true) }
+    }
+
+    /// Spec 10 §4 — "Focus | A 2-point blue ring 2 points outside the shape".
+    private func showRing(_ shown: Bool) {
+        Kit.showFocusRing(shown, on: self, radius: tagStyle != nil ? Kit.Corner.small : Kit.Corner.regular)
+    }
+
+    /// Whether the focus ring shows now: what the tests read, since an offscreen picture draws no layer.
+    var showsFocusRing: Bool { layer?.sublayers?.contains { $0.name == "Kit.focusRing" } ?? false }
 
     /// Spec 11 §1, "Adding and choosing" — a button that opens a menu of its choices, never its own name among them:
     /// a press shows the menu under the button, with a chevron beside the title.
@@ -253,27 +457,23 @@ final class FlatButton: NSControl {
         return true
     }
 
-    private func drawAsTag(_ tag: TagView.Style) {
-        var fill = Palette.raisedHigh
-        var text = Palette.dimText
+    /// Spec 10 §4, "Tag" — a tag that opens something draws as its tag, one step lighter hovered and two pressed.
+    static func drawnAsTag(_ tag: TagView.Style, _ state: State) -> (fill: NSColor, words: NSColor) {
+        let look = TagView.look(tag)
+        guard state == .hover || state == .pressed else { return (look.fill, look.words) }
         switch tag {
-        case .quiet:
-            if isDown || isHovered { fill = fill.blended(withFraction: 0.12, of: .white) ?? fill }
-        case .red, .dashedRed:
-            fill = Palette.live.withAlphaComponent(isDown || isHovered ? 0.30 : 0.18)
-            text = Palette.live
-        case .amber:
-            fill = Palette.browsing.withAlphaComponent(isDown || isHovered ? 0.30 : 0.18)
-            text = Palette.browsing
+        case .quiet: return (state == .pressed ? Palette.strongPressed : Palette.strongHover, Palette.text)
+        case .red, .dashedRed: return (state == .pressed ? Palette.liveTintPressed : Palette.liveTintHover, look.words)
+        case .amber: return (state == .pressed ? Palette.browsingTintPressed : Palette.browsingTintHover, look.words)
         }
-        let path = NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4)
-        fill.setFill()
+    }
+
+    private func drawAsTag(_ tag: TagView.Style) {
+        let drawn = Self.drawnAsTag(tag, state)
+        let path = NSBezierPath(roundedRect: bounds, xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
+        drawn.fill.setFill()
         path.fill()
-        if window?.firstResponder === self {
-            Palette.selection.setStroke()
-            path.lineWidth = 2
-            path.stroke()
-        }
+        let text = drawn.words
         let attributes: [NSAttributedString.Key: Any] = [.font: font_, .foregroundColor: text]
         let size = (title as NSString).size(withAttributes: attributes)
         (title as NSString).draw(at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2), withAttributes: attributes)
@@ -346,55 +546,17 @@ final class FlatButton: NSControl {
 
     override func draw(_ dirtyRect: NSRect) {
         if let tagStyle { return drawAsTag(tagStyle) }
-        var fill: NSColor?
-        var text = Palette.text
-        var outline: NSColor?
-        switch style {
-        case .plain:
-            let rest = isOnRaised ? Palette.raisedHigh : Palette.raised
-            fill = isDown || isHovered ? rest.blended(withFraction: 0.12, of: .white) : rest
-        case .primary: fill = Palette.selection.blended(withFraction: isDown ? 0.2 : 0, of: .black)
-        case .danger: fill = Palette.live.blended(withFraction: isDown ? 0.2 : 0, of: .black)
-        case .amber:
-            fill = Palette.browsing.withAlphaComponent(isDown ? 0.32 : 0.2)
-            text = Palette.browsing
-        case .bare: fill = isHovered || isDown ? Palette.raised : nil
-        case .dangerTint:
-            fill = Palette.live.withAlphaComponent(isDown ? 0.30 : (isHovered ? 0.22 : 0.14))
-            text = NSColor(srgbRed: 1, green: 0x8D / 255, blue: 0x87 / 255, alpha: 1)
-            outline = Palette.live.withAlphaComponent(0.5)
-        }
-        if isOn {
-            // Blue for selection (Spec 10 §4) on a cell; a step lighter for the chosen one of a set.
-            fill = isOnRaised ? Palette.selection : Palette.raisedHigh
-            if isOnRaised { text = .white }
-        }
-        switch lit {
-        case .off: break
-        case .some: outline = Palette.live
-        case .all:
-            fill = Palette.live
-            text = .white
-        }
-        if style == .primary || style == .danger { text = .white }
-        if !isEnabled {
-            fill = style == .bare ? nil : Palette.raised.withAlphaComponent(0.6)
-            text = Palette.faintText
-            outline = nil
-        }
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7)
-        if let fill {
+        let drawn = drawnNow
+        let text = drawn.words
+        let inset = drawn.edge == nil ? 0 : drawn.edgeWidth * Look.outlineScale / 2
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: Kit.Corner.regular, yRadius: Kit.Corner.regular)
+        if let fill = drawn.fill {
             fill.setFill()
             path.fill()
         }
-        if let outline {
-            outline.setStroke()
-            path.lineWidth = 1.5 * Look.outlineScale
-            path.stroke()
-        }
-        if window?.firstResponder === self {
-            Palette.selection.setStroke()
-            path.lineWidth = 2 * Look.outlineScale
+        if let edge = drawn.edge {
+            edge.setStroke()
+            path.lineWidth = drawn.edgeWidth * Look.outlineScale
             path.stroke()
         }
         if let symbol, drawSymbol(symbol, color: text) { return }
@@ -424,8 +586,11 @@ final class FlatButton: NSControl {
     var titleFits: Bool {
         // A glyph stands in for the title: what is drawn is the glyph, which fits its button.
         if let symbol, NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil { return symbolSize + 8 <= bounds.width }
-        return (title as NSString).size(withAttributes: [.font: font_]).width <= bounds.width - 8
+        return (title as NSString).size(withAttributes: [.font: measuringFont]).width <= bounds.width - 2 * (style == .segment ? Self.segmentInset : 4)
     }
+
+    /// The least room either side of a segment's words: the well's own 2 points (Spec 10 §4).
+    static let segmentInset: CGFloat = Kit.Space.well
 }
 
 extension NSView {
