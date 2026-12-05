@@ -34,7 +34,7 @@ final class OutputConfirmationPanel: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.backgroundColor = Palette.panel
         panel.titleVisibility = .hidden
-        label.font = .systemFont(ofSize: 14, weight: .medium)
+        label.font = AppFonts.font(.body, .medium)
         label.textColor = Palette.text
         label.frame = NSRect(x: 20, y: 52, width: size.width - 40, height: 60)
         let revert = NSButton(title: Strings.text(.confirmRevert), target: self, action: #selector(revertPressed))

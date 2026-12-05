@@ -14,15 +14,17 @@ final class TopBarView: Surface {
     static let height = CGFloat(EditFrame.topBarHeight)
 
     private let model: ShowModel
-    let show = FlatButton(style: .bare)
-    let edit = FlatButton(style: .bare)
+    /// Spec 10 §4 — "The tab bar, Show and Edit, and the three-way control are segmented controls": its two segments, in
+    /// the well, in both modes (Area 22: show mode drew them as bare buttons, edit mode in a well of its own).
+    let show = FlatButton(style: .segment)
+    let edit = FlatButton(style: .segment)
     private let liveDot = DotView()
-    let position = Kit.content(Kit.label(size: 13, weight: .medium))
+    let position = Kit.content(Kit.label("", .body, weight: .medium))
     let backToLive = FlatButton(style: .amber)
     /// Spec 10 §8 — "and the lock tag while the lock is on, which opens the unlock sheet (§12)".
     let lockTag = FlatButton(style: .bare)
     var onLockTag: (() -> Void)?
-    let countdown = Kit.label(size: 13, weight: .semibold, mono: true)
+    let countdown = Kit.label("", .body, weight: .semibold, digits: .tabular)
     private var outputs: [(button: FlatButton, dot: DotView)] = []
     /// The tags: a word alone, or a button drawn as one where the tag opens something.
     private var tags: [NSView] = []
@@ -33,12 +35,12 @@ final class TopBarView: Surface {
     var onRevealMachine: (() -> Void)?
     /// Spec 10 §8 as corrected 2026-11-30 — the Errors tag's Show Log.
     var onShowLog: (() -> Void)?
-    let note = Kit.label(size: 12)
+    let note = Kit.label("", .secondary)
     private let remote = DotView()
-    let time = Kit.label(size: 12, mono: true)
+    let time = Kit.label("", .secondary, digits: .tabular)
     let keys = FlatButton(style: .bare)
     /// "While another app is active, the whole bar says ...".
-    let notActive = Kit.content(Kit.label(size: 13, weight: .medium))
+    let notActive = Kit.content(Kit.label("", .body, weight: .medium))
     /// The other app's name while this one isn't active; nil while it is.
     var activeElsewhere: String? { didSet { refresh() } }
     /// Opens an output's details, with its Stack ▸ menu.
@@ -49,7 +51,7 @@ final class TopBarView: Surface {
     /// "?, which opens the keys overlay (§9)".
     var onKeys: (() -> Void)?
     /// Spec 10 §8 — "while a text field has the focus, what its keys do (§9)"; nil while none has it.
-    let hint = Kit.label(size: 12, weight: .medium)
+    let hint = Kit.label("", .secondary, weight: .medium)
     var fieldHint: String? {
         didSet {
             guard fieldHint != oldValue else { return }
@@ -63,7 +65,7 @@ final class TopBarView: Surface {
     /// "Show and Edit, one control with Edit chosen": the well the two buttons sit in.
     private let modeWell = Surface()
     /// "then what the page edits".
-    let crumb = Kit.content(Kit.label(size: 12))
+    let crumb = Kit.content(Kit.label("", .secondary))
     /// "Center: the page picker: Cues, Text, Stacks, Channels, Presets, Objects."
     let pagePicker = SegmentedView(EditPage.allCases.map { EditModeWording.page($0) })
     /// Spec 11 §2 — "Live ... one toggle beside the page picker ... drawn in the live red while it is on".
@@ -90,7 +92,8 @@ final class TopBarView: Surface {
         edit.title = Strings.text(.menuEditMode)
         edit.onPress = { [weak self] in self?.onEdit?() }
         modeWell.fill = Palette.well
-        modeWell.radius = 6
+        modeWell.radius = Kit.Corner.regular
+        for button in [show, edit] { button.textSize = .body }
         crumb.textColor = Palette.dimText
         pagePicker.setAccessibilityLabel(Strings.text(.editPages))
         pagePicker.onSelect = { [weak self] index in self?.onPage?(EditPage.allCases[index]) }
@@ -114,7 +117,7 @@ final class TopBarView: Surface {
         backToLive.title = Strings.text(.menuBackToLive)
         backToLive.onPress = { [weak model] in model?.backToLive() }
         lockTag.title = Strings.text(.lockTag)
-        lockTag.fontSize = 10
+        lockTag.textSize = .small
         lockTag.tagStyle = .red
         lockTag.setAccessibilityLabel(Strings.text(.lockTagSpoken))
         lockTag.onPress = { [weak self] in self?.onLockTag?() }
@@ -134,6 +137,7 @@ final class TopBarView: Surface {
         hint.alignment = .center
         notActive.alignment = .center
         notActive.textColor = Palette.browsing
+        addSubview(modeWell, positioned: .below, relativeTo: nil)
         for view in [show, edit, liveDot, position, backToLive, lockTag, countdown, hint, note, remote, time, keys, notActive] as [NSView] { addSubview(view) }
         refresh()
     }
@@ -175,7 +179,7 @@ final class TopBarView: Surface {
         edit.reason = cannotEdit.map(UnavailableWording.sentence)
         let browsing = model.isBrowsing && !editing
         // "the top bar, the grid's edge and Back to Live turn amber".
-        fill = browsing ? Palette.browsing.withAlphaComponent(0.10).blended(withFraction: 0.86, of: Palette.panel) : Palette.panel
+        fill = browsing ? Palette.browsingWash : Palette.panel
         position.stringValue = ShowWording.position(model.livePosition)
         liveDot.isHidden = !model.store.live.isSomethingLive || inactive
         backToLive.isHidden = !browsing || inactive
@@ -268,13 +272,13 @@ final class TopBarView: Surface {
             }
         }
         for view in tags { view.isHidden = inactive }
-        for view in [show, edit, time] as [NSView] { view.isHidden = inactive }
+        for view in [show, edit, time, modeWell] as [NSView] { view.isHidden = inactive }
         // Show mode's own: the live position, "?" and the remote dot. Edit mode says the position under its Program monitor.
         for view in [position, keys, remote] as [NSView] { view.isHidden = inactive || editing }
         liveDot.isHidden = inactive || editing || !model.store.live.isSomethingLive
 
         // Edit mode's own (Spec 11 §2).
-        for view in [modeWell, crumb, pagePicker, liveToggle, saved, engine] as [NSView] { view.isHidden = inactive || !editing }
+        for view in [crumb, pagePicker, liveToggle, saved, engine] as [NSView] { view.isHidden = inactive || !editing }
         let live = model.editing.isLive
         liveToggle.style = live ? .live : .quiet
         liveToggle.dot = live ? .filled(Palette.text) : .hollow(Palette.dimText, square: false)
@@ -345,13 +349,7 @@ final class TopBarView: Surface {
         notActive.frame = NSRect(x: 12, y: (h - 18) / 2, width: bounds.width - 24, height: 18)
         wrapHint(false)
         if model.mode == .edit { return layoutEdit(h) }
-        var x: CGFloat = 10
-        for button in [show, edit] {
-            let size = button.fitting
-            button.frame = NSRect(x: x, y: (h - 26) / 2, width: size.width, height: 26)
-            x += size.width + 2
-        }
-        x += 12
+        var x = placeModes(h) + Kit.Space.regular
         liveDot.frame = NSRect(x: x, y: (h - 10) / 2, width: 10, height: 10)
         if !liveDot.isHidden { x += 18 }
         // From the right.
@@ -403,18 +401,24 @@ final class TopBarView: Surface {
         hint.frame = NSRect(x: start + countdownWidth + gap, y: (h - 16) / 2, width: hintWidth, height: 16)
     }
 
+    /// Show and Edit as one segmented control, at the bar's left, the same in both modes; returns where it ends.
+    private func placeModes(_ h: CGFloat) -> CGFloat {
+        let control = Kit.Height.small
+        let well = Kit.Space.well
+        let showWidth = show.fitting.width
+        let editWidth = edit.fitting.width
+        modeWell.frame = NSRect(x: Kit.Space.small, y: (h - control) / 2, width: showWidth + editWidth + 3 * well, height: control)
+        show.frame = NSRect(x: modeWell.frame.minX + well, y: modeWell.frame.minY + well, width: showWidth, height: control - 2 * well)
+        edit.frame = NSRect(x: show.frame.maxX + well, y: show.frame.minY, width: editWidth, height: control - 2 * well)
+        return modeWell.frame.maxX
+    }
+
     /// Spec 11 §2, "The top bar in edit mode" — Show and Edit, the Live
     /// toggle beside them (G-44) and what is edited at the left; the page
     /// picker in the middle; at the right the time, the saving pill and the
     /// engine pill, with what needs a look before them.
     private func layoutEdit(_ h: CGFloat) {
-        var x: CGFloat = 12
-        let showSize = show.fitting
-        let editSize = edit.fitting
-        modeWell.frame = NSRect(x: x, y: (h - 28) / 2, width: showSize.width + editSize.width + 6, height: 28)
-        show.frame = NSRect(x: x + 2, y: (h - 24) / 2, width: showSize.width, height: 24)
-        edit.frame = NSRect(x: x + 4 + showSize.width, y: (h - 24) / 2, width: editSize.width, height: 24)
-        x = modeWell.frame.maxX + 8
+        var x = placeModes(h) + Kit.Space.small
         let toggleSize = liveToggle.fitting
         liveToggle.frame = NSRect(x: x, y: (h - toggleSize.height) / 2, width: toggleSize.width, height: toggleSize.height)
         x = liveToggle.frame.maxX + 12
@@ -470,7 +474,7 @@ final class TopBarView: Surface {
         hint.lineBreakMode = wrapped ? .byWordWrapping : .byTruncatingTail
         hint.cell?.wraps = wrapped
         hint.alignment = wrapped ? .left : .center
-        hint.font = .systemFont(ofSize: wrapped ? 11 : 12, weight: .medium)
+        hint.font = AppFonts.font(wrapped ? .small : .secondary, .medium)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -488,7 +492,7 @@ final class TopBarView: Surface {
 
     private func tagButton(_ words: String, _ style: TagView.Style, _ press: @escaping (FlatButton) -> Void) -> FlatButton {
         let button = FlatButton(words, style: .bare)
-        button.fontSize = 10
+        button.textSize = .small
         button.tagStyle = style
         button.onPress = { [weak button] in
             if let button { press(button) }

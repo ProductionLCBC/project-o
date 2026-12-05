@@ -34,11 +34,11 @@ final class StripCellView: Surface {
     private(set) var built: Built
     let badge = FlatButton(style: .plain)
     private let picture = SurfaceView()
-    private let text = Kit.content(Kit.label(size: 9.5, weight: .medium))
-    let label = Kit.content(Kit.label(size: 12.5, weight: .semibold))
-    let kind = Kit.label(size: 11)
-    let detail = Kit.content(Kit.label(size: 11))
-    let remaining = Kit.label(size: 11, mono: true)
+    private let text = Kit.content(Kit.label("", .small, weight: .medium))
+    let label = Kit.content(Kit.label("", .secondary, weight: .semibold))
+    let kind = Kit.label("", .small)
+    let detail = Kit.content(Kit.label("", .small))
+    let remaining = Kit.label("", .small, digits: .tabular)
     private var tags: [TagView] = []
     private(set) var buttons: [FlatButton] = []
     private(set) var dots: [FlatButton] = []
@@ -63,11 +63,11 @@ final class StripCellView: Surface {
         let number = cell.number
         badge.title = "\(number)"
         badge.isOnRaised = true
-        badge.fontSize = 12
+        badge.textSize = .secondary
         badge.setAccessibilityLabel(Strings.text(.stripSelect, number))
         // "the number badge toggles a channel in or out".
         badge.onPress = { [weak model] in model?.toggleSelection(number) }
-        kind.textColor = Palette.faintText
+        kind.textColor = Palette.dimText
         detail.textColor = Palette.dimText
         remaining.textColor = Palette.dimText
         remaining.alignment = .right
@@ -136,7 +136,7 @@ final class StripCellView: Surface {
                 case .stop: made = FlatButton(Strings.text(.transportStop)) { [weak model] in model?.send(Actions.transport(.stop, channels: [number])) }
                 case .clear: made = FlatButton(Strings.text(.transportClear)) { [weak model] in model?.send(Actions.clear(channel: number)) }
                 }
-                made.fontSize = 10.5
+                made.textSize = .small
                 made.isOnRaised = true
                 return made
             }
@@ -788,7 +788,8 @@ final class PoolTileView: Surface, NSDraggingSource {
     static func size(_ size: ViewSettings.TileSize) -> NSSize {
         switch size {
         case .small: return NSSize(width: 108, height: 82)
-        case .medium: return NSSize(width: 140, height: 98)
+        // Wide enough for a tile's kind line at Spec 10 §4's secondary size in a translation 40% longer (Area 22).
+        case .medium: return NSSize(width: 152, height: 106)
         case .large: return NSSize(width: 190, height: 130)
         }
     }
@@ -800,10 +801,10 @@ final class PoolTileView: Surface, NSDraggingSource {
     private var pressedAt: NSPoint?
     let tile: PoolTile
     private let picture = NSImageView()
-    private let glyph = Kit.label(size: 18)
-    let name = Kit.content(Kit.label(size: 11, weight: .medium))
-    let kind = Kit.label(size: 10)
-    private let duration = Kit.label(size: 9.5, weight: .medium, mono: true)
+    private let glyph = Kit.label("", .title)
+    let name = Kit.content(Kit.label("", .small, weight: .medium))
+    let kind = Kit.label("", .small)
+    private let duration = Kit.label("", .small, weight: .medium, digits: .tabular)
     private var overlay: TagView?
     var onClick: ((_ clicks: Int, NSEvent) -> Void)?
 
@@ -815,7 +816,7 @@ final class PoolTileView: Surface, NSDraggingSource {
         self.isSelected = isSelected
         super.init(frame: NSRect(origin: .zero, size: Self.size))
         radius = 8
-        fill = isSelected ? Palette.raisedHigh : Palette.raised
+        fill = isSelected ? Palette.strong : Palette.raised
         if isSelected {
             outline = Palette.selection
             outlineWidth = 1.5
@@ -828,7 +829,7 @@ final class PoolTileView: Surface, NSDraggingSource {
         picture.setAccessibilityElement(false)
         // "for audio its kind glyph and duration".
         glyph.stringValue = tile.kind == .audio || tile.kind == .audioSet ? "♪" : ""
-        glyph.textColor = Palette.faintText
+        glyph.textColor = Palette.dimText
         glyph.alignment = .center
         glyph.setAccessibilityElement(false)
         if let file = tile.tile, let root = machineRoot {
@@ -838,7 +839,7 @@ final class PoolTileView: Surface, NSDraggingSource {
         var kindText = ShowWording.kind(tile.kind)
         if tile.isOnThisMac { kindText += " · " + Strings.text(.poolThisMac) }
         kind.stringValue = kindText
-        kind.textColor = Palette.faintText
+        kind.textColor = Palette.dimText
         duration.stringValue = tile.durationMs.map { TimeText.clock(ms: $0) } ?? ""
         duration.textColor = Palette.text
         duration.alignment = .right
@@ -965,12 +966,12 @@ final class PoolView: Surface {
     /// What the pool says for a few seconds about something tried there (Spec 10 §10).
     let notice = NoticeLabel()
     /// "the selected item's details", under the header's controls.
-    let details = Kit.content(Kit.label(size: 11))
+    let details = Kit.content(Kit.label("", .small))
     /// "The header shows the jobs as the `media` topic reports them, each
     /// file's progress and outcome, and keeps refusals, with their reasons,
     /// until dismissed."
     private(set) var jobs: [ImportRowView] = []
-    let moreJobs = Kit.label(size: 11)
+    let moreJobs = Kit.label("", .small)
     let dismissAll = FlatButton(Strings.text(.importDismissAll), style: .bare)
     static let headerHeight: CGFloat = 40
     /// Spec 10 §6, "The divider" — collapsed, the panel "shows the pool's header and one strip of the twenty most
@@ -984,7 +985,7 @@ final class PoolView: Surface {
         search.target = self
         search.action = #selector(searched)
         for (popup, action) in [(kind, #selector(kindPicked)), (sort, #selector(sortPicked)), (size, #selector(sizePicked))] {
-            popup.font = .systemFont(ofSize: 11.5)
+            popup.font = AppFonts.font(.secondary)
             popup.isBordered = false
             popup.target = self
             popup.action = action
@@ -995,8 +996,8 @@ final class PoolView: Surface {
         sort.setAccessibilityLabel(Strings.text(.poolSortName))
         for key in [StringKey.poolSizeSmall, .poolSizeMedium, .poolSizeLarge] { size.addItem(withTitle: Strings.text(key)) }
         size.setAccessibilityLabel(Strings.text(.poolSize))
-        usedInList.fontSize = 11
-        replaced.fontSize = 11
+        usedInList.textSize = .small
+        replaced.textSize = .small
         usedInList.onPress = { [weak self] in self?.toggleUsed() }
         replaced.onPress = { [weak model] in model?.setPool { $0.replacedOnly.toggle() } }
         // "Import… (⌘I, a file dialog)".
@@ -1005,8 +1006,8 @@ final class PoolView: Surface {
         details.setAccessibilityLabel(Strings.text(.poolDetails))
         notice.maximumNumberOfLines = 1
         notice.lineBreakMode = .byTruncatingTail
-        moreJobs.textColor = Palette.faintText
-        dismissAll.fontSize = 11
+        moreJobs.textColor = Palette.dimText
+        dismissAll.textSize = .small
         dismissAll.onPress = { [weak model] in model?.imports.dismissAll() }
         // "Files dropped on the pool from outside".
         registerForDraggedTypes([.fileURL])

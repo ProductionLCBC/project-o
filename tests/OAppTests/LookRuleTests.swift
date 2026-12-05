@@ -15,15 +15,14 @@ final class LookRuleTests: XCTestCase {
         "Kit/Kit.swift",
         "Kit/Pieces.swift",
         "Kit/Scrubber.swift",
+        "Kit/SwiftUIKit.swift",
     ]
 
     /// The views not yet moved onto the kit while Area 22 moves them, region by region (stage 3 show mode, stage 4 edit
     /// mode and the Settings window). It only shrinks: each file named here must still make a color or a font, so a file
     /// moved onto the kit leaves the list, and the list is empty when the area ends.
     static let notYetMoved: Set<String> = [
-        "AppController.swift", "BannerView.swift", "DividerView.swift", "DropViews.swift", "EditViews.swift", "FirstRunSheet.swift",
-        "GridView.swift", "KeysOverlayView.swift", "LeftColumnView.swift", "LockViews.swift", "OutputConfirmationPanel.swift",
-        "RightColumnView.swift", "SettingsWindow.swift", "SheetViews.swift", "StripView.swift", "TopBarView.swift",
+        "SettingsWindow.swift",
         "Edit/BrowserView.swift", "Edit/ChannelPageView.swift", "Edit/CommandBrowserView.swift", "Edit/CueGridView.swift",
         "Edit/EditPopovers.swift", "Edit/FormColumn.swift", "Edit/InspectorView.swift", "Edit/MonitorsView.swift",
         "Edit/ObjectStageView.swift", "Edit/ObjectsPageView.swift", "Edit/PageListView.swift", "Edit/PresetCanvasView.swift",

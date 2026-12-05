@@ -49,7 +49,7 @@ struct PasscodeField: View {
             .onSubmit(submit)
             .modifier(ShakeEffect(shakes: reducesMotion ? 0 : CGFloat(shakes)))
             .animation(reducesMotion ? nil : .linear(duration: 0.4), value: shakes)
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color(nsColor: Palette.live), lineWidth: reducesMotion && wrong ? 2 : 0))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Palette.ui(Palette.live), lineWidth: reducesMotion && wrong ? 2 : 0))
             .accessibilityLabel(label)
     }
 }
@@ -88,13 +88,13 @@ struct LockSheetView: View {
         .padding(22)
         .frame(width: 420, alignment: .leading)
         // Spec 10 §4 — the approved palette: a panel's fill, as Settings draws its pages.
-        .background(Color(nsColor: Palette.panel))
+        .background(Palette.ui(Palette.panel))
         .environment(\.colorScheme, .dark)
         .onAppear { DispatchQueue.main.async { focus = lock.sheet == .unlock ? .passcode : (lock.passcodeIsSet == true ? .current : .new) } }
     }
 
     @ViewBuilder private var unlock: some View {
-        Text(Strings.text(.lockUnlockTitle)).font(.title3.weight(.semibold))
+        Text(Strings.text(.lockUnlockTitle)).font(AppFonts.ui(.title, .semibold))
         PasscodeField(label: Strings.text(.lockPasscodeField), text: $passcode, shakes: lock.shakes, wrong: wrong,
                       reducesMotion: observer.reducesMotion(), submit: send)
             .focused($focus, equals: .passcode)
@@ -118,8 +118,8 @@ struct LockSheetView: View {
     }
 
     @ViewBuilder private func passcodeSheet(_ sheet: LockModel.PasscodeSheet) -> some View {
-        Text(Strings.text(sheet.asksCurrent ? .lockChangeTitle : .lockSetTitle)).font(.title3.weight(.semibold))
-        if sheet.thenLock { Text(Strings.text(.lockThenLock)).foregroundColor(Color(nsColor: Palette.dimText)) }
+        Text(Strings.text(sheet.asksCurrent ? .lockChangeTitle : .lockSetTitle)).font(AppFonts.ui(.title, .semibold))
+        if sheet.thenLock { Text(Strings.text(.lockThenLock)).foregroundColor(Palette.ui(Palette.dimText)) }
         if sheet.asksCurrent {
             PasscodeField(label: Strings.text(.lockCurrent), text: $current, shakes: lock.shakes, wrong: wrong, reducesMotion: observer.reducesMotion())
                 .focused($focus, equals: .current)
@@ -143,7 +143,7 @@ struct LockSheetView: View {
     }
 
     @ViewBuilder private var reset: some View {
-        Text(Strings.text(.lockResetTitle)).font(.title3.weight(.semibold))
+        Text(Strings.text(.lockResetTitle)).font(AppFonts.ui(.title, .semibold))
         Text(LockWording.resetDone).fixedSize(horizontal: false, vertical: true)
         HStack {
             Spacer()
@@ -153,7 +153,7 @@ struct LockSheetView: View {
 
     @ViewBuilder private var problemLine: some View {
         if let words = lock.problemWords {
-            Text(words).font(.system(size: 12)).foregroundColor(Color(nsColor: Palette.live)).fixedSize(horizontal: false, vertical: true)
+            Text(words).font(AppFonts.ui(.secondary)).foregroundColor(Palette.ui(Palette.live)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

@@ -78,6 +78,15 @@ enum Palette {
     private static let hairlineStrongContrast = NSColor(white: 1, alpha: 0.28)
     /// No fill at all: what a bare control has at rest.
     static let none = NSColor.clear
+    /// A panel laid over a cell to say something on it (a drop's note), the cell faintly under it.
+    static let overlay = rgb(0x15171B, 0.94)
+    /// The ground over the window while the keys overlay shows (Spec 10 §9).
+    static let scrim = rgb(0x08090B, 0.78)
+    /// A cue whose label or text matches the grid's search (Spec 10 §6): the selection's blue at 10% over a cell.
+    static let searchMatch = rgb(0x232C3D)
+    /// The top bar while the grid browses away from live (Spec 10 §6: "the top bar ... turn[s] amber"): the panel
+    /// warmed by the amber, with Back to Live and the grid's edge in the amber itself.
+    static let browsingWash = rgb(0x2B2419)
 
     // MARK: - Words
 

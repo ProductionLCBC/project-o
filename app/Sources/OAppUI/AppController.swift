@@ -622,7 +622,7 @@ final class AppController {
     /// gets one, and closes when the app quits."
     static func makeCurtain(on screen: NSScreen) -> NSWindow {
         let window = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.backgroundColor = .black
+        window.backgroundColor = Palette.picture
         window.isOpaque = true
         window.hasShadow = false
         window.level = OutputLevels.curtain
@@ -645,7 +645,7 @@ final class AppController {
         notePanel?.close()
         noteTask?.cancel()
         let label = NSTextField(labelWithString: Strings.text(.engineBehindOutput, output))
-        label.font = .systemFont(ofSize: 15, weight: .medium)
+        label.font = AppFonts.font(.title, .medium)
         label.textColor = Palette.text
         label.sizeToFit()
         let size = NSSize(width: label.frame.width + 40, height: label.frame.height + 24)

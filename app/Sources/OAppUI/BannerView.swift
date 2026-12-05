@@ -20,14 +20,14 @@ final class BannerView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
-        label.font = .systemFont(ofSize: 13, weight: .semibold)
+        label.font = AppFonts.font(.body, .semibold)
         label.textColor = Palette.text
         label.lineBreakMode = .byTruncatingTail
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         restart.bezelStyle = .rounded
         restart.target = self
         restart.action = #selector(pressedRestart)
-        console.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        console.font = AppFonts.font(.small, .regular, digits: .mono)
         console.textColor = Palette.dimText
         console.isSelectable = true
         console.maximumNumberOfLines = 20
@@ -65,8 +65,8 @@ final class BannerView: NSView {
         console.isHidden = banner.console.isEmpty
         // Spec 10 §4 — red for errors, amber for warnings; the sentence says it too, so color is never the only signal (§15).
         switch banner.tone {
-        case .failure: layer?.backgroundColor = Palette.live.withAlphaComponent(0.28).cgColor
-        case .notice: layer?.backgroundColor = Palette.browsing.withAlphaComponent(0.22).cgColor
+        case .failure: layer?.backgroundColor = Palette.liveTintPressed.cgColor
+        case .notice: layer?.backgroundColor = Palette.browsingTintHover.cgColor
         case .working: layer?.backgroundColor = Palette.panel.cgColor
         }
         // Spec 10 §15 — "Every control has a label and its state".

@@ -125,10 +125,10 @@ final class RowView: Surface, NSDraggingSource {
         }
     }
 
-    private let triangle = Kit.label(size: 9)
+    private let triangle = Kit.label("", .small)
     private let dot = DotView()
-    let title = Kit.content(Kit.label(size: 12.5))
-    private let trailing = Kit.content(Kit.label(size: 11, mono: true))
+    let title = Kit.content(Kit.label("", .secondary))
+    private let trailing = Kit.content(Kit.label("", .small, digits: .tabular))
     private var tags: [TagView] = []
     private(set) var content: RowContent
     var onClick: ((_ option: Bool) -> Void)?
@@ -141,9 +141,9 @@ final class RowView: Surface, NSDraggingSource {
         super.init(frame: .zero)
         radius = 6
         outlineWidth = 1.5
-        triangle.textColor = Palette.faintText
+        triangle.textColor = Palette.dimText
         dot.color = Palette.live
-        trailing.textColor = Palette.faintText
+        trailing.textColor = Palette.dimText
         trailing.alignment = .right
         for view in [triangle, dot, title, trailing] as [NSView] { addSubview(view) }
         setAccessibilityElement(true)
@@ -170,13 +170,13 @@ final class RowView: Surface, NSDraggingSource {
     }
 
     private func show(_ content: RowContent, tagsChanged: Bool) {
-        fill = content.isSelected ? Palette.selection.withAlphaComponent(0.22) : nil
+        fill = content.isSelected ? Palette.selectionTint : nil
         outline = content.isRevealed ? Palette.selection : nil
         if content.isHeading {
             Kit.setHeading(title, content.title)
         } else {
             title.stringValue = content.title
-            title.textColor = content.isRed ? Palette.live : (content.isDimmed ? Palette.faintText : Palette.text)
+            title.textColor = content.isRed ? Palette.live : (content.isDimmed ? Palette.dimText : Palette.text)
         }
         triangle.stringValue = content.disclosure.map { $0 ? "▼" : "▶" } ?? ""
         dot.isHidden = !content.hasLiveDot

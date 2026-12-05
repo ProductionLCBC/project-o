@@ -89,7 +89,7 @@ final class PictureStore {
 @MainActor
 enum ChipDrawing {
     static let size = NSSize(width: 20, height: 16)
-    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold)
+    private static let font = AppFonts.font(.small, .semibold, digits: .tabular)
 
     /// What a chip looks like: drawn once into a picture for each (Area 20, Adam's order of 2026-12-05: "chips' drawing
     /// cached"), since laying out its number as text was most of what a cell's drawing cost.
@@ -133,19 +133,21 @@ enum ChipDrawing {
     /// Draws one chip's shapes and number in `bounds`, in flipped coordinates.
     static func drawShapes(_ chip: CueChip, in bounds: NSRect) {
         let rect = bounds.insetBy(dx: 1, dy: 1)
-        let path = NSBezierPath(roundedRect: rect, xRadius: 3.5, yRadius: 3.5)
+        // Spec 10 §4 — "Chip | Tag height, 4-point corners, small size, semibold; its four states as §6 draws them, a new
+        // value's digits in the gut color on its blue".
+        let path = NSBezierPath(roundedRect: rect, xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
         var text = Palette.dimText
         switch chip.state {
         case .new:
             Palette.selection.setFill()
             path.fill()
-            text = .white
+            text = Palette.onSolid
         case .held:
-            Palette.faintText.setStroke()
+            Palette.dimText.setStroke()
             path.lineWidth = Look.outlineScale
             path.stroke()
         case .redundant:
-            Palette.browsing.withAlphaComponent(0.28).setFill()
+            Palette.browsingTintPressed.setFill()
             path.fill()
             Palette.browsing.setStroke()
             path.lineWidth = 1
@@ -155,9 +157,9 @@ enum ChipDrawing {
             stripe.line(to: NSPoint(x: rect.maxX - 2, y: rect.minY + 2))
             stripe.lineWidth = 1.5
             stripe.stroke()
-            text = Palette.browsing
+            text = Palette.browsingText
         case .clear:
-            Palette.faintText.setStroke()
+            Palette.dimText.setStroke()
             path.lineWidth = Look.outlineScale
             path.stroke()
         }
@@ -186,14 +188,14 @@ enum ChipDrawing {
 @MainActor
 enum TagDrawing {
     static let height: CGFloat = 16
-    private static let font = NSFont.systemFont(ofSize: 10, weight: .medium)
+    private static let font = AppFonts.font(.small, .medium)
 
     private static func look(_ style: TagView.Style) -> (fill: NSColor, outline: NSColor?, text: NSColor) {
         switch style {
-        case .quiet: return (Palette.raisedHigh, nil, Palette.dimText)
-        case .red: return (Palette.live.withAlphaComponent(0.18), nil, Palette.live)
-        case .amber: return (Palette.browsing.withAlphaComponent(0.18), nil, Palette.browsing)
-        case .dashedRed: return (Palette.live.withAlphaComponent(0.10), Palette.live, Palette.live)
+        case .quiet: return (Palette.strong, nil, Palette.dimText)
+        case .red: return (Palette.liveTint, nil, Palette.liveText)
+        case .amber: return (Palette.browsingTint, nil, Palette.browsingText)
+        case .dashedRed: return (Palette.liveTint, Palette.live, Palette.liveText)
         }
     }
 
@@ -231,11 +233,11 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         (settings.showsThumbnails ? 110 : 0) + (settings.showsChips ? 24 : 0) + 30 + (settings.showsNotes ? 16 : 0)
     }
 
-    private static let labelFont = NSFont.systemFont(ofSize: 12.5, weight: .semibold)
-    private static let triggerFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-    private static let noteFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
-    private static let textFont = NSFont.systemFont(ofSize: 11.5, weight: .medium)
-    private static let moreFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium)
+    private static let labelFont = AppFonts.font(.secondary, .semibold)
+    private static let triggerFont = AppFonts.font(.small, .regular, digits: .tabular)
+    private static let noteFont = AppFonts.font(.small, .regular)
+    private static let textFont = AppFonts.font(.secondary, .medium)
+    private static let moreFont = AppFonts.font(.small, .medium, digits: .tabular)
     /// The margin a wrapping label keeps on each side of its words: its cell's two points and its text's.
     private static let textMargin: CGFloat = 4
 
@@ -357,7 +359,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
     private func show(_ cell: CueCell, in section: GridSection, was: (cell: CueCell, section: GridSection)?) {
         let old = was?.cell
         if old?.matchesSearch != cell.matchesSearch {
-            fill = cell.matchesSearch ? Palette.selection.withAlphaComponent(0.20).blended(withFraction: 0.5, of: Palette.raised) : Palette.raised
+            fill = cell.matchesSearch ? Palette.searchMatch : Palette.raised
         }
         // "a red outline on the live cue, with no tag, and nothing else in the grid drawn as an outline of its weight".
         if old?.isLive != cell.isLive {
@@ -434,7 +436,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
     /// The trigger's words; the armed cue's count down (Spec 10 §6: "Auto 0:08" in amber).
     func refreshTrigger() {
         let trigger = ShowWording.trigger(cell, armedMs: cell.isArmed ? model.countdownMs : nil)
-        let color = cell.isArmed ? Palette.browsing : Palette.faintText
+        let color = cell.isArmed ? Palette.browsing : Palette.dimText
         guard trigger != words.trigger || color != words.triggerColor else { return }
         // The trigger shows whole, and the label takes what is left: words of another width lay the cell out again.
         words.trigger = trigger
@@ -553,7 +555,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         if let more = words.more, let rect = places.more { Self.drawLine(more.text, in: rect, font: Self.moreFont, color: Palette.dimText) }
         Self.drawLine(words.label, in: places.label, font: Self.labelFont, color: Palette.text)
         if settings.showsTriggers {
-            Self.drawLine(words.trigger, in: places.trigger, font: Self.triggerFont, color: words.triggerColor ?? Palette.faintText, alignment: .right)
+            Self.drawLine(words.trigger, in: places.trigger, font: Self.triggerFont, color: words.triggerColor ?? Palette.dimText, alignment: .right)
         }
         if !words.note.isEmpty { Self.drawLine(words.note, in: places.note, font: Self.noteFont, color: Palette.dimText) }
         // A drag the cell would take: the selection's blue, inside the live cue's red when it is that one.
@@ -692,8 +694,8 @@ final class CueCellView: Surface, NSViewToolTipOwner {
 final class ListHeaderView: Surface {
     static let height: CGFloat = 34
     private let dot = DotView()
-    let title = Kit.content(Kit.label(size: 13.5, weight: .semibold))
-    let detail = Kit.label(size: 11.5)
+    let title = Kit.content(Kit.label("", .body, weight: .semibold))
+    let detail = Kit.label("", .secondary)
     private var tags: [TagView] = []
     /// The section the header names; `apply` changes it in place (Spec 10 §18, Area 20).
     private(set) var section: GridSection
@@ -704,7 +706,7 @@ final class ListHeaderView: Surface {
         self.section = section
         super.init(frame: .zero)
         dot.color = Palette.live
-        detail.textColor = Palette.faintText
+        detail.textColor = Palette.dimText
         for view in [dot, title, detail] as [NSView] { addSubview(view) }
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
@@ -1062,16 +1064,16 @@ final class GridDocument: Surface {
 final class GridView: Surface {
     private let model: ShowModel
     var machineRoot: URL?
-    let title = Kit.content(Kit.label(size: 17, weight: .semibold))
-    let detail = Kit.label(size: 12)
+    let title = Kit.content(Kit.label("", .title, weight: .semibold))
+    let detail = Kit.label("", .secondary)
     /// "From the library: Next stops at its last cue", on a line of its own.
-    let fromLibrary = Kit.label(Strings.text(.gridFromLibrary), size: 11.5)
+    let fromLibrary = Kit.label(Strings.text(.gridFromLibrary), .secondary)
     private var browsing: TagView?
     let search = Kit.search(placeholder: Strings.text(.gridSearch))
     let view = FlatButton(Strings.text(.gridView), style: .plain)
     let scroll = NSScrollView()
     let document = GridDocument()
-    let empty = Kit.label(Strings.text(.gridEmpty), size: 13)
+    let empty = Kit.label(Strings.text(.gridEmpty), .body)
     private var firstLine: FirstLineView?
     /// Spec 10 §14, "The last state" — the banner about what the engine put back, or didn't.
     private(set) var restoreLine: RestoreLineView?
@@ -1129,7 +1131,7 @@ final class GridView: Surface {
         fill = Palette.window
         detail.textColor = Palette.dimText
         fromLibrary.textColor = Palette.browsing
-        empty.textColor = Palette.faintText
+        empty.textColor = Palette.dimText
         empty.alignment = .center
         search.target = self
         search.action = #selector(searched)
@@ -1422,13 +1424,13 @@ final class GridView: Surface {
 @MainActor
 final class FirstLineView: Surface {
     static let height: CGFloat = 40
-    let text = Kit.content(Kit.label(size: 12.5))
+    let text = Kit.content(Kit.label("", .secondary))
     let settings = FlatButton(Strings.text(.firstSettings), style: .plain)
     let dismiss = FlatButton(Strings.text(.firstDismiss), style: .bare)
 
     init(_ line: FirstWindowLine, onDismiss: @escaping () -> Void) {
         super.init(frame: .zero)
-        fill = Palette.selection.withAlphaComponent(0.14)
+        fill = Palette.selectionTint
         var sentences: [String] = []
         for output in line.outputs { sentences.append(Strings.text(.firstOutput, output.number, output.device)) }
         sentences.append(Strings.text(.firstDefaults))
@@ -1461,7 +1463,7 @@ final class FirstLineView: Surface {
 @MainActor
 final class RestoreLineView: Surface {
     let banner: RestoreBanner
-    let text = Kit.content(Kit.label(size: 12.5))
+    let text = Kit.content(Kit.label("", .secondary))
     let setTimers = FlatButton(Strings.text(.restoreTimersAgain), style: .plain)
     let fireAgain = FlatButton(style: .plain)
     let dismiss = FlatButton(Strings.text(.firstDismiss), style: .bare)
@@ -1469,7 +1471,7 @@ final class RestoreLineView: Surface {
     init(_ banner: RestoreBanner, model: ShowModel) {
         self.banner = banner
         super.init(frame: .zero)
-        fill = Palette.browsing.withAlphaComponent(0.14)
+        fill = Palette.browsingTint
         text.stringValue = StateWording.banner(banner).joined(separator: " ")
         text.maximumNumberOfLines = 3
         text.lineBreakMode = .byWordWrapping

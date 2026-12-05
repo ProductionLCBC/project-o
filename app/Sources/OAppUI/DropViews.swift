@@ -15,7 +15,7 @@ protocol KeyList: NSView {}
 /// import's progress ..., with Cancel").
 @MainActor
 final class DropNoteView: Surface {
-    let label = Kit.label(size: 10.5, weight: .medium)
+    let label = Kit.label("", .small, weight: .medium)
     let cancel = FlatButton(Strings.text(.cancel), style: .plain)
     /// The row of the pool's jobs that Cancel lets go of.
     private(set) var row: Int?
@@ -24,10 +24,10 @@ final class DropNoteView: Surface {
     init() {
         super.init(frame: .zero)
         radius = 5
-        fill = Palette.panel.withAlphaComponent(0.94)
+        fill = Palette.overlay
         label.textColor = Palette.text
         label.lineBreakMode = .byTruncatingTail
-        cancel.fontSize = 10
+        cancel.textSize = .small
         cancel.onPress = { [weak self] in
             guard let self, let row = self.row else { return }
             self.onCancel?(row)
@@ -54,8 +54,8 @@ final class DropNoteView: Surface {
         isHidden = text == nil
         cancel.isHidden = row == nil
         cancel.setAccessibilityLabel(Strings.text(.dropCancel, name))
-        fill = live ? Palette.live : Palette.panel.withAlphaComponent(0.94)
-        label.textColor = live ? .white : Palette.text
+        fill = live ? Palette.live : Palette.overlay
+        label.textColor = live ? Palette.onSolid : Palette.text
         needsLayout = true
         // VoiceOver hears a cell's word when it appears or changes, not at every step of a progress.
         if changed, let text, row == nil {
@@ -79,7 +79,7 @@ final class DropNoteView: Surface {
 /// move the pick, Return chooses the picked one, Escape closes.
 @MainActor
 final class ChannelPickerView: Surface, KeyList {
-    let heading = Kit.content(Kit.label(size: 12.5, weight: .semibold))
+    let heading = Kit.content(Kit.label("", .secondary, weight: .semibold))
     private(set) var rows: [FlatButton] = []
     private let channels: [Int]
     /// The channel Return would choose; nil until one is picked, when the drop channel is "Ask".
@@ -103,7 +103,7 @@ final class ChannelPickerView: Surface, KeyList {
             let number = channel.number
             let row = FlatButton(Strings.text(.channelsRow, number, channel.label), style: .bare) { [weak self] in self?.choose(number) }
             row.isOnRaised = true
-            row.fontSize = 12.5
+            row.textSize = .secondary
             rows.append(row)
             addSubview(row)
         }
@@ -177,7 +177,7 @@ final class ChannelPickerView: Surface, KeyList {
 @MainActor
 final class ImportRowView: Surface {
     static let height: CGFloat = 22
-    let label = Kit.content(Kit.label(size: 11.5))
+    let label = Kit.content(Kit.label("", .secondary))
     let button = FlatButton(style: .bare)
     let row: ImportRow
 
@@ -188,7 +188,7 @@ final class ImportRowView: Surface {
         label.toolTip = label.stringValue
         // A refusal is the line to read; what ended well is quiet.
         label.textColor = row.staysUntilDismissed ? Palette.browsing : Palette.dimText
-        button.fontSize = 11
+        button.textSize = .small
         let id = row.id
         if row.canCancel {
             button.title = Strings.text(.cancel)
@@ -222,7 +222,7 @@ extension PromptView {
     func checkbox(_ label: String, _ isOn: Bool) -> NSButton {
         let box = NSButton(checkboxWithTitle: Strings.text(.defaultsOn), target: nil, action: nil)
         box.state = isOn ? .on : .off
-        box.font = .systemFont(ofSize: 12)
+        box.font = AppFonts.font(.secondary)
         addRow(label, box)
         return box
     }
@@ -231,7 +231,7 @@ extension PromptView {
     @discardableResult
     func popup(_ label: String, _ titles: [String], selected: Int) -> NSPopUpButton {
         let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.font = .systemFont(ofSize: 12)
+        popup.font = AppFonts.font(.secondary)
         popup.addItems(withTitles: titles)
         popup.selectItem(at: min(max(0, selected), max(0, titles.count - 1)))
         addRow(label, popup)

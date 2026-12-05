@@ -6,11 +6,11 @@ import OApp
 /// A key as a keycap: its drawing on a raised, rounded box.
 @MainActor
 final class KeyCapView: Surface {
-    let label = Kit.label(size: 12, weight: .medium)
+    let label = Kit.label("", .secondary, weight: .medium)
 
     init(_ text: String) {
         super.init(frame: .zero)
-        fill = Palette.raisedHigh
+        fill = Palette.strong
         radius = 5
         label.stringValue = text
         label.alignment = .center
@@ -43,8 +43,8 @@ final class KeysOverlayView: Surface {
     private let panel = Surface()
     private let scroll = NSScrollView()
     private let document = Surface()
-    private let title = Kit.label(Strings.text(.menuKeys), size: 17, weight: .semibold)
-    private let close = Kit.label(Strings.text(.keysClose), size: 11.5)
+    private let title = Kit.label(Strings.text(.menuKeys), .title, weight: .semibold)
+    private let close = Kit.label(Strings.text(.keysClose), .secondary)
     /// What the document holds, top to bottom.
     private enum Item {
         case heading(NSTextField)
@@ -61,11 +61,11 @@ final class KeysOverlayView: Surface {
     init(_ overlay: KeysOverlay) {
         self.overlay = overlay
         super.init(frame: .zero)
-        fill = Palette.well.withAlphaComponent(0.78)
+        fill = Palette.scrim
         panel.fill = Palette.panel
         panel.radius = 12
         panel.outline = Palette.hairline
-        close.textColor = Palette.faintText
+        close.textColor = Palette.dimText
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -209,15 +209,15 @@ final class CommandBarView: Surface, NSTextFieldDelegate {
     private let keys: KeysModel
     let field = ShowField(kind: .commandBar)
     /// The canonical form or the parser's error, under the field.
-    let preview = Kit.content(Kit.label(size: 11.5, mono: true))
+    let preview = Kit.content(Kit.label("", .secondary, digits: .tabular))
     /// What became of the last command sent, beside it.
-    let outcome = Kit.content(Kit.label(size: 11.5))
+    let outcome = Kit.content(Kit.label("", .secondary))
 
     init(keys: KeysModel) {
         self.keys = keys
         super.init(frame: .zero)
         fill = Palette.panel
-        field.font = .monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        field.font = AppFonts.font(.secondary, .regular, digits: .mono)
         field.bezelStyle = .roundedBezel
         field.placeholderString = Strings.text(.commandBarPlaceholder)
         field.setAccessibilityLabel(Strings.text(.commandBarLabel))

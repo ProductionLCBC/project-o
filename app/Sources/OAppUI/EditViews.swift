@@ -56,7 +56,7 @@ final class NoticeLabel: NSTextField {
         isSelectable = false
         isBordered = false
         drawsBackground = false
-        font = .systemFont(ofSize: 11.5, weight: .medium)
+        font = AppFonts.font(.secondary, .medium)
         textColor = Palette.browsing
         maximumNumberOfLines = 2
         lineBreakMode = .byWordWrapping
@@ -91,7 +91,7 @@ final class NoticeLabel: NSTextField {
 @MainActor
 final class InlineEditor: Surface, NSTextFieldDelegate {
     let field: ShowField
-    private let problem = Kit.label(size: 11.5, weight: .medium)
+    private let problem = Kit.label("", .secondary, weight: .medium)
     private let copy = FlatButton(Strings.text(.fieldCopy), style: .plain)
     /// Sends what was typed; answers why it couldn't, or nil when the field may close.
     private let commit: (String) -> CannotEdit?
@@ -106,13 +106,13 @@ final class InlineEditor: Surface, NSTextFieldDelegate {
         isMultiline = kind == .inPlaceText
         self.commit = commit
         super.init(frame: .zero)
-        fill = Palette.raisedHigh
+        fill = Palette.strong
         radius = 6
         outline = Palette.selection
         outlineWidth = 1.5
         field.stringValue = text
         field.placeholderString = placeholder
-        field.font = .systemFont(ofSize: isMultiline ? 13 : 12.5)
+        field.font = AppFonts.font(.body)
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -230,11 +230,11 @@ final class InlineEditor: Surface, NSTextFieldDelegate {
 /// saves; Escape closes it and saves nothing.
 @MainActor
 final class PromptView: Surface {
-    let heading = Kit.content(Kit.label(size: 12.5, weight: .semibold))
+    let heading = Kit.content(Kit.label("", .secondary, weight: .semibold))
     private var rows: [(label: NSTextField, control: NSView, none: NSButton?)] = []
     let save = FlatButton(Strings.text(.promptSave), style: .primary)
     let cancel = FlatButton(Strings.text(.cancel), style: .plain)
-    let problem = Kit.label(size: 11.5, weight: .medium)
+    let problem = Kit.label("", .secondary, weight: .medium)
     /// Saves; answers why it couldn't, or nil when the panel may close.
     var onSave: (() -> PromptProblem?)?
     var onClose: (() -> Void)?
@@ -276,7 +276,7 @@ final class PromptView: Surface {
     private var heights: [CGFloat] = []
 
     func addRow(_ label: String, _ control: NSView, none: NSButton? = nil, height: CGFloat = 24) {
-        let name = Kit.label(label, size: 11.5, color: Palette.dimText)
+        let name = Kit.label(label, .secondary, color: Palette.dimText)
         rows.append((name, control, none))
         heights.append(height)
         addSubview(name)
@@ -291,7 +291,7 @@ final class PromptView: Surface {
         let field = ShowField(kind: .edit)
         field.stringValue = value
         field.placeholderString = placeholder
-        field.font = .systemFont(ofSize: 12.5)
+        field.font = AppFonts.font(.secondary)
         field.bezelStyle = .roundedBezel
         let returned = ClosureTarget { [weak self] in self?.commit() }
         field.target = returned
@@ -307,7 +307,7 @@ final class PromptView: Surface {
     func none(_ isNone: Bool) -> NSButton {
         let box = NSButton(checkboxWithTitle: Strings.text(.promptNone), target: nil, action: nil)
         box.state = isNone ? .on : .off
-        box.font = .systemFont(ofSize: 11.5)
+        box.font = AppFonts.font(.secondary)
         guard var last = rows.popLast() else { return box }
         let control = last.control
         let toggled = ClosureTarget { [weak box, weak control] in (control as? NSControl)?.isEnabled = box?.state != .on }
@@ -330,7 +330,7 @@ final class PromptView: Surface {
         picker.dateValue = value
         picker.calendar = Calendar(identifier: .gregorian)
         picker.timeZone = TimeZone(identifier: "UTC")
-        picker.font = .systemFont(ofSize: 12.5)
+        picker.font = AppFonts.font(.secondary)
         addRow(label, picker)
         return picker
     }
