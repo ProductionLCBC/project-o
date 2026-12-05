@@ -855,6 +855,11 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             left.frame.origin.y += PanelView.headerHeight
             left.frame.size.height -= PanelView.headerHeight
             keysOverlay?.frame = bounds
+            // Edit mode's ground has no right column's panel: show mode draws its own again when it comes back.
+            if groundDrawn != nil {
+                groundDrawn = nil
+                needsDisplay = true
+            }
             return
         }
         topBar.frame = NSRect(x: 0, y: bannerHeight, width: w, height: TopBarView.height)
@@ -904,8 +909,22 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         y += tabsHeight + 10
         strip.frame = NSRect(x: rx, y: y, width: rw, height: max(0, rightPanel.maxY - y - 10))
         keysOverlay?.frame = bounds
-        needsDisplay = true
+        // The ground and the right column's panel, drawn again only when they move (Area 20, Adam's order of
+        // 2026-12-05: "the layout stops redrawing the top bar and right column"): every refresh lays the window out.
+        let ground = Ground(bounds: bounds, rightPanel: rightPanel)
+        if ground != groundDrawn {
+            groundDrawn = ground
+            needsDisplay = true
+        }
     }
+
+    /// Where the window's ground last put the right column's panel.
+    private struct Ground: Equatable {
+        var bounds: NSRect
+        var rightPanel: NSRect
+    }
+
+    private var groundDrawn: Ground?
 
     /// Show mode's right column, as a panel the window draws under its parts.
     private var rightPanel = NSRect.zero

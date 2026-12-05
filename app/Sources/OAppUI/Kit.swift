@@ -8,12 +8,13 @@ import OApp
 class Surface: NSView {
     override var isFlipped: Bool { true }
 
-    var fill: NSColor? { didSet { needsDisplay = true } }
-    var radius: CGFloat = 0 { didSet { needsDisplay = true } }
+    // Each drawn again only when it changes (Area 20): views set them on every refresh, the top bar at every tick.
+    var fill: NSColor? { didSet { if fill != oldValue { needsDisplay = true } } }
+    var radius: CGFloat = 0 { didSet { if radius != oldValue { needsDisplay = true } } }
     /// An outline drawn inside the bounds, and how heavy it is.
-    var outline: NSColor? { didSet { needsDisplay = true } }
-    var outlineWidth: CGFloat = 1 { didSet { needsDisplay = true } }
-    var isDashed = false { didSet { needsDisplay = true } }
+    var outline: NSColor? { didSet { if outline != oldValue { needsDisplay = true } } }
+    var outlineWidth: CGFloat = 1 { didSet { if outlineWidth != oldValue { needsDisplay = true } } }
+    var isDashed = false { didSet { if isDashed != oldValue { needsDisplay = true } } }
 
     /// The outline as it is drawn: Spec 10 §15 — "Increase Contrast thickens borders and outlines."
     var drawnOutlineWidth: CGFloat { outlineWidth * Look.outlineScale }
@@ -183,22 +184,23 @@ final class FlatButton: NSControl {
         case dangerTint
     }
 
-    var style = Style.plain { didSet { needsDisplay = true } }
+    // Each drawn again only when it changes (Area 20): regions set them on every refresh.
+    var style = Style.plain { didSet { if style != oldValue { needsDisplay = true } } }
     /// Drawn as a small tag, in that tag's colors: a tag that opens
     /// something is a button like any other (Spec 10 §8).
-    var tagStyle: TagView.Style? { didSet { refresh() } }
-    var title = "" { didSet { refresh() } }
-    var fontSize: CGFloat = 12 { didSet { refresh() } }
-    var fontWeight = NSFont.Weight.medium { didSet { refresh() } }
+    var tagStyle: TagView.Style? { didSet { if tagStyle != oldValue { refresh() } } }
+    var title = "" { didSet { if title != oldValue { refresh() } } }
+    var fontSize: CGFloat = 12 { didSet { if fontSize != oldValue { refresh() } } }
+    var fontWeight = NSFont.Weight.medium { didSet { if fontWeight != oldValue { refresh() } } }
     /// Spec 10 §7 — a tile "lights red while all its targets are on, and shows a red outline while only some are".
-    var lit = ClearsTile.Lit.off { didSet { needsDisplay = true } }
+    var lit = ClearsTile.Lit.off { didSet { if lit != oldValue { needsDisplay = true } } }
     /// Selected, as one of a set: a tab, a segment.
-    var isOn = false { didSet { needsDisplay = true } }
+    var isOn = false { didSet { if isOn != oldValue { needsDisplay = true } } }
     var onPress: (() -> Void)?
     /// Whether it sits on a raised surface, a cell, and so is drawn one step lighter to stand off it.
-    var isOnRaised = false { didSet { needsDisplay = true } }
+    var isOnRaised = false { didSet { if isOnRaised != oldValue { needsDisplay = true } } }
     /// Why it is disabled, shown as its tooltip and read by VoiceOver.
-    var reason: String? { didSet { refresh() } }
+    var reason: String? { didSet { if reason != oldValue { refresh() } } }
     private var isDown = false
     private var isHovered = false
     private var tracking: NSTrackingArea?
@@ -220,7 +222,7 @@ final class FlatButton: NSControl {
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { isEnabled }
-    override var isEnabled: Bool { didSet { refresh() } }
+    override var isEnabled: Bool { didSet { if isEnabled != oldValue { refresh() } } }
 
     private var font_: NSFont { .systemFont(ofSize: fontSize, weight: fontWeight) }
 

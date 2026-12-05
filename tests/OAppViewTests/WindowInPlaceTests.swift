@@ -58,6 +58,25 @@ final class WindowInPlaceTests: XCTestCase {
         XCTAssertEqual(described(preview), described(fresh))
     }
 
+    /// Area 20 — "the layout stops redrawing the top bar and right column": a channel's reports lay the window out, and
+    /// neither the window's ground with the right column's panel nor the top bar's own surface is drawn again for them.
+    /// On the benchmark's window, which is ordered in, so what is marked to draw can be read.
+    func test_aChannelsReportDrawsNeitherTheGroundNorTheTopBarAgain() throws {
+        let bench = try Bench(counts: LongSunday.small)
+        defer { bench.stop() }
+        try bench.goLive()
+        bench.settle()
+        bench.captureSecond()
+        let channels = bench.captured.filter { $0.topic == "channels" }
+        XCTAssertFalse(channels.isEmpty, "a clip plays, so a second sends its channel's position")
+        bench.display()
+        for message in channels { bench.session?.receive(message.incoming) }
+        bench.view.layoutSubtreeIfNeeded()
+        let marked = bench.marked()
+        XCTAssertFalse(marked.contains("ShowWindowView"), "\(marked)")
+        XCTAssertFalse(marked.contains("TopBarView"), "\(marked)")
+    }
+
     /// The panel's fold set to what it is already doesn't draw the tab again; the window draws it once per change.
     func test_theTabIsDrawnOncePerChange() throws {
         // Tall enough that the tabbed panel is open (Spec 10 §7: under a thousand points it is its bar).
