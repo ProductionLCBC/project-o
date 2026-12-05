@@ -37,7 +37,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
-| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | not started | Added 2026-12-02. Can start now that Area 20 is merged (2026-12-05); its block carries Area 20's divider step since that day. |
+| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | in progress | Added 2026-12-02; its block carries Area 20's divider step since 2026-12-05. Started 2026-12-05 on `area/look`, its plan approved: stage 1 renders every region as it is, drafts the design reference and draws it as mockups, then stops for review before any app code. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | not started | Added 2026-12-02, its tests' citation corrected before the commit on Adam's answer. Waits for Area 22's merge; stops for review on its corrections before any code. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Waits for Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
@@ -48,7 +48,18 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 20, UI performance, is merged** (622e5a0, 2026-12-05), on Adam's `approved` with the
+**Area 22, look and consistency, is in progress** on `area/look`, in the worktree
+`.claude/worktrees/area-look`, started 2026-12-05. Adam answered the plan's questions that
+day (the playheads he meant are both the block names: the Transport tab's scrubber and seek
+head, and the playheads on the Objects page's stage; what's rough is the blank band above
+the tabs, and the transport, clears and other tabs being of different heights, so Clear All
+and the channels shift under the pointer, and the whole app reading as inconsistent and
+hard to read) and approved the plan. Stage 1 renders every region and state as it is on
+`main`, runs Area 20's benchmark before any change, drafts the design reference as the
+Spec 10 §4 correction and draws it as mockups beside the app's own renders, with no app
+code changed, then stops for review.
+
+Before it, **Area 20, UI performance, merged** (622e5a0, 2026-12-05), on Adam's `approved` with the
 brief's recommended answers, given after he tried the branch's Release build. His try
 found the channels under the tabbed panel moving late when the taller Transport tab came
 in: showing another tab never asked the window to place the panel again, so the strip
@@ -522,10 +533,9 @@ soak before the brief. It runs on the bench Mac in windows Adam sets aside, inde
 the app areas. Nothing here runs unattended. Nothing in app/.
 ```
 
-**What could start independently:** Area 22, look and consistency (`area/look`), now that
-Area 20 is merged, in a session of its own beside Area 21 (app only; its block carries Area
-20's divider step since 2026-12-05); Areas 23 to 26 wait for Area 22's merge, and Area 27
-for Area 26's. Besides
+**In progress beside it:** Area 22, look and consistency (`area/look`, app only), since
+2026-12-05 (Now); Areas 23 to 26 wait for Area 22's merge, and Area 27 for Area 26's.
+Besides
 the areas, each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
