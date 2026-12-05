@@ -49,6 +49,34 @@ final class PoolInPlaceTests: XCTestCase {
         XCTAssertEqual(zip(after, selected).filter { $0 !== $1 }.map(\.1.tile.name), ["dawn.mp4"])
     }
 
+    /// Spec 11 §2, the Browser's Media tab — its tiles and rows are kept in place as the pool's are: an edit-mode change
+    /// that leaves the media alone keeps every one, and a changed item gets a tile of its own.
+    func test_theBrowsersMediaTilesAndRowsAreKeptInPlace() throws {
+        let rig = try Rig()
+        rig.view.enterEdit()
+        let browser = rig.view.browser
+        browser.tabs.segments[2].press()
+        rig.view.layoutSubtreeIfNeeded()
+        let before = browser.tiles
+        XCTAssertFalse(before.isEmpty)
+        var catalog = try ShowWindowTests.Rig.load("catalog")
+        catalog["rev"] = .number(Double((catalog["rev"]?.intValue ?? 0) + 1))
+        rig.store.apply(catalog: catalog)
+        XCTAssertEqual(browser.tiles.map(ObjectIdentifier.init), before.map(ObjectIdentifier.init), "every tile is the same view")
+        let dawn = try XCTUnwrap(before.first { $0.tile.name == "dawn.mp4" }).tile.id
+        rig.store.apply(event: "media", ["topic": .string("media"), "op": .string("missing"), "id": .string(dawn), "missing": .bool(true)], now: rig.clock.now)
+        XCTAssertEqual(zip(before, browser.tiles).filter { $0 !== $1 }.map(\.1.tile.name), ["dawn.mp4"], "its one tile")
+        XCTAssertEqual(browser.tiles.first { $0.tile.id == dawn }?.tile.overlay, .missing)
+        // The list: rows, kept the same way.
+        browser.views.segments[1].press()
+        rig.view.layoutSubtreeIfNeeded()
+        let rows = browser.rows
+        XCTAssertTrue(browser.tiles.isEmpty)
+        XCTAssertEqual(rows.map(\.tile.name), rig.model.poolTiles.map(\.name))
+        rig.store.apply(catalog: catalog)
+        XCTAssertEqual(browser.rows.map(ObjectIdentifier.init), rows.map(ObjectIdentifier.init), "every row is the same view")
+    }
+
     func test_thePoolUpdatedInPlaceEqualsThePoolBuiltFresh() throws {
         let rig = try Rig()
         let dawn = try rig.tile("dawn.mp4").tile.id

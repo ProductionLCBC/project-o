@@ -666,6 +666,19 @@ final class EditModeViewTests: XCTestCase {
         // Doxology's last cue runs macro 1 between its channel commands: the one row of the column.
         XCTAssertEqual(inspector.commandRows.map { $0.name.stringValue }, [KeyWording.plain(.macro(1))])
         XCTAssertEqual(try XCTUnwrap(inspector.commandRows.first?.menuNow).titles, ["Edit…", "Move Up", "Move Down", "Remove"])
+        // Area 20 — in place: a redraw that leaves the cue's commands alone keeps the row, and the row last clicked
+        // stays chosen for Add.
+        let row = try XCTUnwrap(inspector.commandRows.first)
+        let press = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                                     windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        row.mouseDown(with: press)
+        XCTAssertTrue(row.isChosen)
+        inspector.refresh()
+        XCTAssertTrue(inspector.commandRows.first === row)
+        XCTAssertTrue(row.isChosen)
+        // A second click lets it go, so Add below inserts at the end.
+        row.mouseDown(with: press)
+        XCTAssertFalse(row.isChosen)
         try XCTUnwrap(inspector.commandRows.first?.menuNow?.entry("Remove")).choose()
         XCTAssertEqual(last(rig), ["edit list 7 cue \(out) remove commands 1"])
         // Spec 11 §4 as corrected 2026-11-25 — the palette is a browser: "a search field over a tree of the commands,

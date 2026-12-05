@@ -612,17 +612,24 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         asText.isEnabled = one
 
         // The Commands column.
-        commandRows.forEach { $0.removeFromSuperview() }
-        commandRows = inspector.commands.map { line in
-            let row = CommandRowView(line)
+        // In place (Area 20, Adam's order of 2026-12-05): a line that didn't change keeps its row, and the row last
+        // clicked stays chosen for Add.
+        let before = commandRows
+        commandRows = inspector.commands.enumerated().map { index, line in
+            let row = before.indices.contains(index) && before[index].line == line ? before[index] : CommandRowView(line)
             row.more.isEnabled = cannot == nil
             row.makeMenu = { [weak self, weak row] in
                 guard let self, let row else { return nil }
                 return self.menu(for: line, at: row)
             }
-            commandsDocument.addSubview(row)
+            if row.superview !== commandsDocument { commandsDocument.addSubview(row) }
             return row
         }
+        let kept = Set(commandRows.map(ObjectIdentifier.init))
+        for row in before where !kept.contains(ObjectIdentifier(row)) { row.removeFromSuperview() }
+        // The rows in the cue's order among the document's views, which is VoiceOver's order too.
+        let ordered: [NSView] = commandRows + commandsDocument.subviews.filter { !($0 is CommandRowView) }
+        if !commandsDocument.subviews.elementsEqual(ordered, by: ===) { commandsDocument.subviews = ordered }
         selectOne.isHidden = !inspector.isMulti
         addCommand.isEnabled = canEdit && one
         for view in [commandsScroll, addCommand] as [NSView] { view.isHidden = showsText || inspector.isMulti }
