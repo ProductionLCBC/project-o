@@ -192,7 +192,8 @@ public final class ShowModel {
             if store.hasState { browse.connected(live: store.live, lastBrowsed: knownLastBrowsed) }
             selection.keep(only: stripChannels)
             holdLists()
-            out.formUnion([.grid, .left, .right, .strip, .top, .pool])
+            // The pool shows what the media say, not the catalog or the lists (Area 20, stage 3): it isn't drawn again.
+            out.formUnion([.grid, .left, .right, .strip, .top])
         }
         // A cue's thumbnail on its own: the grid's model has that one cell changed already (`happened`), or doesn't show
         // it, and isn't built again (Spec 10 §18 as corrected 2026-12-05, Area 20: "a `thumbnails` event updates its

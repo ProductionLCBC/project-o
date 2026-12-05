@@ -660,8 +660,12 @@ final class PoolTileView: Surface, NSDraggingSource {
     private var overlay: TagView?
     var onClick: ((_ clicks: Int, NSEvent) -> Void)?
 
+    /// Whether the tile is drawn selected; with `tile`, what the pool compares to keep the view (Area 20).
+    let isSelected: Bool
+
     init(_ tile: PoolTile, isSelected: Bool, machineRoot: URL?) {
         self.tile = tile
+        self.isSelected = isSelected
         super.init(frame: NSRect(origin: .zero, size: Self.size))
         radius = 8
         fill = isSelected ? Palette.raisedHigh : Palette.raised
@@ -1021,11 +1025,15 @@ final class PoolView: Surface {
         rail.set(rows)
         rail.isHidden = collapsed
 
-        for tile in tiles { tile.removeFromSuperview() }
-        // "collapsed, which shows the pool's header and one strip of the twenty most recently used items".
+        // "collapsed, which shows the pool's header and one strip of the twenty most recently used items". Area 20,
+        // stage 3 — a tile whose item and selection are as they were stays the same view; only a changed or new one is made.
         let shown = collapsed ? model.recentTiles : model.poolTiles
+        var kept: [String: PoolTileView] = [:]
+        for view in tiles { kept[view.tile.id] = view }
         tiles = shown.map { tile in
-            let view = PoolTileView(tile, isSelected: tile.id == model.selectedMedia, machineRoot: machineRoot)
+            let selected = tile.id == model.selectedMedia
+            if let view = kept.removeValue(forKey: tile.id), view.tile == tile, view.isSelected == selected { return view }
+            let view = PoolTileView(tile, isSelected: selected, machineRoot: machineRoot)
             view.onClick = { [weak self, weak view] clicks, event in
                 guard let self, let view else { return }
                 // "Single click selects ... Double-click writes it live to its drop channel ... There is no single-click firing."
@@ -1038,7 +1046,11 @@ final class PoolView: Surface {
             view.makeMenu = { [weak self, weak view] in self?.tileMenu(for: tile.id, at: view) }
             return view
         }
-        for tile in tiles { document.addSubview(tile) }
+        for (_, view) in kept { view.removeFromSuperview() }
+        // The tiles stand in the pool's order, for VoiceOver and the keyboard; anything else the document holds after them.
+        let placed = Set(tiles.map(ObjectIdentifier.init))
+        let ordered: [NSView] = tiles + document.subviews.filter { !placed.contains(ObjectIdentifier($0)) && !($0 is PoolTileView) }
+        if !document.subviews.elementsEqual(ordered, by: ===) { document.subviews = ordered }
         focus.place()
         needsLayout = true
     }
