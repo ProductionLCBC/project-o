@@ -37,7 +37,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
-| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | in progress | Added 2026-12-02; its block carries Area 20's divider step since 2026-12-05. Started 2026-12-05 on `area/look`, its plan approved. Stopped for review at stop 1 the same day (ce4922e, CI green): every region rendered as it is, the benchmark timing each drag step, the draft design reference and four mockups; no app code changed. |
+| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | in progress | Added 2026-12-02; its block carries Area 20's divider step since 2026-12-05. Started 2026-12-05 on `area/look`, its plan approved. Stop 1 the same day (ce4922e, CI green): every region rendered as it is, the benchmark timing each drag step, the draft design reference and four mockups; no app code changed. Adam's answers that day took every recommendation; stage 2 (the corrections, then the kit, tests first) in progress. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | not started | Added 2026-12-02, its tests' citation corrected before the commit on Adam's answer. Waits for Area 22's merge; stops for review on its corrections before any code. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Waits for Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
@@ -48,8 +48,21 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 22, look and consistency, is stopped for review at stop 1** on `area/look`
-(ce4922e, pushed, CI green, `swift test` green: 2,823 tests, 4 skipped), in the worktree
+**Area 22, look and consistency, is in progress: stage 2**, on `area/look`, in the worktree
+`.claude/worktrees/area-look`. Adam answered stop 1 on 2026-12-05 in a form, taking every
+recommendation ("Generally looks good."): the look as drawn; the type scale with body 13
+(11, 12, 13 and 16 points); the tabbed panel's one height set by a divider above the strip,
+kept in `view.json`, starting at the Transport tab's height; Next and Play as strong neutral
+buttons; Clear All his drawing's red tint, edge and red words in both modes; the audio
+transition's playhead draggable like the others; the four mockups committed to
+`docs/mockups/` with the correction, their proposed side only; and every choice the draft
+made beyond the plan (gut-colored words on a lit Clears tile and a new value's chip, panel
+titles at body size, the strip's 44-point header, a neutral remote dot, the gut between
+panels in both modes). Stage 2 puts the corrections on the branch first (Spec 10 §4, §7,
+§18; Spec 11 §2, §9, §10, §13), then the rule, kit and audit tests, then the kit.
+
+Stop 1, as it stood: `area/look` at ce4922e (pushed, CI green, `swift test` green: 2,823
+tests, 4 skipped), in the worktree
 `.claude/worktrees/area-look`, started 2026-12-05. Adam answered the plan's questions that
 day (the playheads he meant are both the block names: the Transport tab's scrubber and seek
 head, and the playheads on the Objects page's stage; what's rough is the blank band above
@@ -66,8 +79,8 @@ column's divider has a median of 15.8 ms, a 90th percentile of 17.1 ms and a wor
 design reference (`nimbalyst-local/plans/area-22-design-reference-draft.md` in the main
 checkout, with its contrast tables in `.build/area-look-scratch/`) and four mockups, each
 switching between the app's own render and the proposal (`nimbalyst-local/mockups/`:
-`look-reference`, `look-show-window`, `look-edit-cues`, `look-playheads`), wait for Adam's
-look and his answers to the stop's questions (Needs Adam). No spec changes until he answers.
+`look-reference`, `look-show-window`, `look-edit-cues`, `look-playheads`) were what he
+answered from.
 
 Before it, **Area 20, UI performance, merged** (622e5a0, 2026-12-05), on Adam's `approved` with the
 brief's recommended answers, given after he tried the branch's Release build. His try
@@ -116,19 +129,8 @@ A/V clock fix's, the transport rework's and the decoder fix's on 2026-11-30.
 
 ### Decisions
 
-- **Area 22's stop 1** (2026-12-05), from the mockups and the draft Spec 10 §4 reference:
-  the look as drawn; the type scale (body 13, macOS's own, recommended; or body 12, his
-  cue-grid drawing's); the tabbed panel's one height (a divider above the strip kept in
-  `view.json`, recommended for his "every panel resizable" of 2026-11-24; or fixed at the
-  Transport tab's height); Next and Play as strong neutral buttons; Clear All's one style
-  (his drawing's red tint, edge and red words, recommended; or solid red); the audio
-  transition's playhead made draggable like the others; and whether the approved mockups
-  are committed to `docs/mockups/` with the correction. The draft also makes choices the
-  plan didn't list, for him to confirm: a lit Clears tile and a new value's chip take words
-  in the gut color (white on red reads 3.7:1, on blue 3.2:1); every panel's title, the
-  grid's too, is body size semibold; the strip's header is 44 points so Clear All keeps the
-  regular size; the remote dot is neutral, not blue; show mode's window color #0E0F12 goes,
-  the gut lying between panels in both modes.
+- **Area 22's stop 1** was answered on 2026-12-05 with every recommendation (Now); the
+  answers go into Spec 10 §4 and the other corrections on the branch before stage 2's code.
 
 - **Output 2's watchdog lines** (Adam's try of the A/V clock fix, 2026-11-30, no card in
   the machine): the external screen presenting nothing for 41 to 49 ms, about a dozen
