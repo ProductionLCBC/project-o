@@ -59,6 +59,26 @@ final class CueCellDrawingTests: XCTestCase {
         XCTAssertTrue(missing.accessibilityLabel()?.hasSuffix("missing") ?? false)
     }
 
+    /// The window as drawn, for a look at a stop: `O_RENDER_DIR=<folder>` writes `show-window.png` and `cells.png`.
+    func test_theWindowDrawsItsCells() throws {
+        let rig = try Rig()
+        rig.view.layoutSubtreeIfNeeded()
+        let view = rig.view
+        let picture = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: picture)
+        let data = try XCTUnwrap(picture.representation(using: .png, properties: [:]))
+        XCTAssertGreaterThan(data.count, 20_000, "something was drawn")
+        guard let folder = ProcessInfo.processInfo.environment["O_RENDER_DIR"] else { return }
+        try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("show-window.png"))
+        // A close look at the grid's first cells.
+        let grid = rig.view.grid.document
+        let cells = grid.cells.prefix(4)
+        let span = cells.reduce(NSRect.null) { $0.union($1.frame) }.insetBy(dx: -8, dy: -8)
+        let close = try XCTUnwrap(grid.bitmapImageRepForCachingDisplay(in: span))
+        grid.cacheDisplay(in: span, to: close)
+        try XCTUnwrap(close.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: folder).appendingPathComponent("cells.png"))
+    }
+
     func test_editingInPlaceStillLiesOverThePicture() throws {
         let rig = try Rig()
         rig.view.layoutSubtreeIfNeeded()

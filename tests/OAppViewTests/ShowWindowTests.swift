@@ -206,7 +206,8 @@ final class ShowWindowTests: XCTestCase {
         XCTAssertEqual(Audit.all(ListHeaderView.self, in: grid).map(\.title.stringValue), ["Great Is Thy Faithfulness", "Great Is Thy Faithfulness (Manheim)", "Doxology"])
         XCTAssertEqual(Audit.all(ListHeaderView.self, in: grid)[1].shownTags, ["local"])
         XCTAssertEqual(grid.document.cells[6].shownTags, ["missing"], "mountains.mp4 is missing")
-        XCTAssertEqual(Audit.all(ChipView.self, in: grid.document.cells[0]).count, 3, "one chip a channel")
+        grid.document.cells[0].layoutSubtreeIfNeeded()
+        XCTAssertEqual(grid.document.cells[0].chipPlaces.count, 3, "one chip a channel, drawn by the cell (Area 20)")
     }
 
     func test_aPressOnACueFiresItAndASecondPressDoesNot() throws {
@@ -236,7 +237,8 @@ final class ShowWindowTests: XCTestCase {
         rig.view.layoutSubtreeIfNeeded()
         XCTAssertLessThan(rig.view.grid.document.cells[0].frame.height, tall, "Compact drops the thumbnails")
         rig.model.change { $0.showsChips = false }
-        XCTAssertEqual(Audit.all(ChipView.self, in: rig.view.grid).count, 0)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rig.view.grid.document.cells.flatMap(\.chipPlaces).count, 0)
     }
 
     // MARK: - The right column (Spec 10 §7)
