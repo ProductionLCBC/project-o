@@ -125,8 +125,7 @@ final class UIBenchmarkTests: XCTestCase {
             let divider = bench.view.rightDivider
             m.act { divider.onBegin?() }
             for step in 1...20 {
-                m.act { divider.onDrag?(CGFloat(-step * 3)) }
-                m.frame()
+                m.step { divider.onDrag?(CGFloat(-step * 3)) }
             }
             m.act { divider.onEnd?() }
             m.frame()
@@ -212,8 +211,7 @@ final class UIBenchmarkTests: XCTestCase {
             m.act { canvas.press(at: middle) }
             m.frame()
             for step in 1...20 {
-                m.act { canvas.drag(to: NSPoint(x: middle.x + CGFloat(step), y: middle.y + CGFloat(step) / 2), snapping: true) }
-                m.frame()
+                m.step { canvas.drag(to: NSPoint(x: middle.x + CGFloat(step), y: middle.y + CGFloat(step) / 2), snapping: true) }
             }
             m.act { canvas.release() }
             m.converse()
@@ -227,11 +225,10 @@ final class UIBenchmarkTests: XCTestCase {
         try bench.moment("zoom slider 20 steps", group: "edit", setUp: { bench.enterEdit(.cues) }) { m in
             let slider = bench.view.workspace.zoom
             for step in 1...20 {
-                m.act {
+                m.step {
                     slider.doubleValue = CueGridZoom.standard + Double(step * 6)
                     _ = NSApplication.shared.sendAction(slider.action!, to: slider.target, from: slider)
                 }
-                m.frame()
             }
             bench.model.editing.zoom(to: CueGridZoom.standard)
         }
@@ -239,8 +236,7 @@ final class UIBenchmarkTests: XCTestCase {
             let divider = bench.view.monitorsDivider
             m.act { divider.onBegin?() }
             for step in 1...20 {
-                m.act { divider.onDrag?(CGFloat(-step * 2)) }
-                m.frame()
+                m.step { divider.onDrag?(CGFloat(-step * 2)) }
             }
             m.act { divider.onEnd?() }
             m.converse()
