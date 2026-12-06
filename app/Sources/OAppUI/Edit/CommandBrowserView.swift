@@ -28,7 +28,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
     /// Where the pool's tiles are, for a media field.
     var machineRoot: URL?
     private(set) var nodes: [BrowserNode] = []
-    let search = NSSearchField()
+    let search = KitSearchField()
     let outline = NSOutlineView()
     private let scroll = NSScrollView()
     let formTitle = Kit.label("", .secondary, weight: .semibold)

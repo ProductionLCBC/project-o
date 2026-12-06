@@ -197,10 +197,11 @@ final class PreviewView: Surface {
         }
         let button = multiviewer.fitting
         let control = Kit.Height.small
-        multiviewer.frame = NSRect(x: pad + w - button.width, y: captionY, width: button.width, height: control)
+        // Multiviewer is borderless: placed by its words, which end at the picture's edge (Spec 10 §4 as corrected).
+        multiviewer.frame = NSRect(x: pad + w - button.width + multiviewer.wordsInset, y: captionY, width: button.width, height: control)
         picker.frame = NSRect(x: pad, y: captionY, width: min(max(picker.fitting.width, 120), w * 0.5), height: control)
-        feeds.frame = NSRect(x: picker.frame.maxX + Kit.Space.small, y: captionY + (control - 16) / 2,
-                             width: max(0, multiviewer.frame.minX - picker.frame.maxX - 2 * Kit.Space.small), height: 16)
+        feeds.frame = NSRect(x: picker.frame.maxX + Kit.controlGap, y: captionY + (control - 16) / 2,
+                             width: max(0, multiviewer.frame.minX + multiviewer.wordsInset - picker.frame.maxX - 2 * Kit.controlGap), height: 16)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -216,8 +217,11 @@ final class PreviewView: Surface {
 }
 
 /// Spec 10 §7, "The next row" — "Last (`previous`), a large Next (`next`) and the go-to field"; as corrected 2026-12-05
-/// (Area 22): "Last, Next and Hold are §4's large buttons, Next a strong one ... The row is as tall as its buttons and
-/// its one line under them".
+/// (Area 22): "Last, Next and Hold are §4's large buttons, Next a strong one"; and 2026-12-06, on Adam's word ("have it
+/// fill the space and then hold splits it"; "the border around next above and below is not at all even"): "the row is
+/// two rows, 12 points from every edge of the panel. On the first, Last, then Next filling the rest of the row; Hold,
+/// while it shows, takes half of Next's room. On the second, under Last and one width with it, the go-to field, and
+/// beside it, under Next, the line that says why nothing happened or shows the title while digits wait".
 @MainActor
 final class NextRowView: Surface, NSTextFieldDelegate {
     private let model: ShowModel
@@ -227,8 +231,10 @@ final class NextRowView: Surface, NSTextFieldDelegate {
     let hold = FlatButton(Strings.text(.nextHold), style: .amber)
     let goTo = ShowField(kind: .goTo)
     let line = Kit.content(Kit.label("", .secondary))
-    /// 12, the buttons 40, 6, the line 16, 12.
-    static let height: CGFloat = Kit.Space.regular + Kit.Height.large + 6 + 16 + Kit.Space.regular
+    /// 12, the buttons 40, 8, the go-to field and its line 28, 12.
+    static let height: CGFloat = Kit.inset + Kit.Height.large + Kit.controlGap + Kit.Height.regular + Kit.inset
+    /// The first column, Last over the go-to field: one width for both, so Next and the line start on one edge.
+    static let firstColumn: CGFloat = 92
 
     init(model: ShowModel, keys: KeysModel) {
         self.model = model
@@ -317,20 +323,23 @@ final class NextRowView: Surface, NSTextFieldDelegate {
         went()
     }
 
-    /// Hold's place, kept whether it shows or not, so Next and the go-to field never move (Spec 10 §7 as corrected).
-    static let holdWidth: CGFloat = 72
-
     override func layout() {
         super.layout()
-        let pad = Kit.Space.regular
-        let gap = Kit.Space.small
-        let w = bounds.width - 2 * pad
+        let pad = Kit.inset
+        let gap = Kit.controlGap
+        let right = bounds.width - pad
         let large = Kit.Height.large
-        last.frame = NSRect(x: pad, y: pad, width: max(64, last.fitting.width), height: large)
-        goTo.frame = NSRect(x: pad + w - 92, y: pad + (large - Kit.Height.regular) / 2, width: 92, height: Kit.Height.regular)
-        hold.frame = NSRect(x: goTo.frame.minX - gap - Self.holdWidth, y: pad, width: Self.holdWidth, height: large)
-        next.frame = NSRect(x: last.frame.maxX + gap, y: pad, width: max(60, hold.frame.minX - gap - last.frame.maxX - gap), height: large)
-        line.frame = NSRect(x: pad, y: pad + large + 6, width: w, height: 16)
+        let column = max(Self.firstColumn, last.fitting.width)
+        // The first row: Last, then Next to the far edge; Hold, while it shows, takes half of that room.
+        last.frame = NSRect(x: pad, y: pad, width: column, height: large)
+        let room = max(0, right - last.frame.maxX - gap)
+        let half = floor((room - gap) / 2)
+        hold.frame = NSRect(x: right - half, y: pad, width: half, height: large)
+        next.frame = NSRect(x: last.frame.maxX + gap, y: pad, width: hold.isHidden ? room : half, height: large)
+        // The second row: the go-to field under Last, the line beside it under Next, on the field's middle.
+        let second = pad + large + gap
+        goTo.frame = NSRect(x: pad, y: second, width: column, height: Kit.Height.regular)
+        line.frame = NSRect(x: goTo.frame.maxX + gap, y: second + (Kit.Height.regular - 16) / 2, width: max(0, right - goTo.frame.maxX - gap), height: 16)
     }
 }
 
@@ -346,7 +355,7 @@ final class TabsView: Surface {
     private let model: ShowModel
     private(set) var tab = Tab.clears
     /// The tab bar: §4's segmented control.
-    let bar = SegmentedView([Strings.text(.tabTransport), Strings.text(.tabClears), Strings.text(.tabMacros), Strings.text(.tabPopups)], small: true)
+    let bar = SegmentedView([Strings.text(.tabTransport), Strings.text(.tabClears), Strings.text(.tabMacros), Strings.text(.tabPopups)])
     let collapse = FlatButton(style: .bare)
     /// What a tab shows, in a scroll view the panel's height holds.
     private let scroller = NSScrollView()
@@ -368,8 +377,11 @@ final class TabsView: Surface {
     /// Spec 10 §7 as corrected 2026-11-30 — the Transport tab, "made once and updated in place ..., so a press is never
     /// lost to a redraw": it stays on the panel, hidden under the other tabs.
     let transport: TransportView
-    /// Spec 10 §4 — a panel's header, 36 points: here the tab bar.
-    static let barHeight = Kit.panelHeader
+    /// Spec 10 §4 and §7 as corrected 2026-12-06 — the tab bar, a regular segmented control 12 from the panel's top and
+    /// sides: where what the tab shows begins, its own first row 12 under the bar.
+    static let barHeight = Kit.inset + Kit.Height.regular
+    /// Folded to its bar: 12 over it and 12 under it.
+    static var collapsedHeight: CGFloat { barHeight + Kit.inset }
     /// A row of Clears or Macros tiles.
     static let tileHeight: CGFloat = 56
     /// Spec 10 §7 as corrected — "it starts at the Transport tab's height with one channel".
@@ -415,7 +427,7 @@ final class TabsView: Surface {
     /// The height the panel takes in a column `available` points high: its bar alone when collapsed, else the one height
     /// the divider set (Spec 10 §7 as corrected), held between the least and what leaves the strip its own least.
     func height(available: CGFloat) -> CGFloat {
-        if isCollapsed { return Self.barHeight }
+        if isCollapsed { return Self.collapsedHeight }
         let wanted = model.settings.tabsHeight.map { CGFloat($0) } ?? Self.defaultHeight
         return max(Self.leastHeight, min(wanted, available - StripView.leastHeight))
     }
@@ -768,10 +780,10 @@ final class TabsView: Surface {
     override func layout() {
         super.layout()
         let w = bounds.width
-        let control = Kit.Height.small
-        let top = (Self.barHeight - control) / 2
-        collapse.frame = NSRect(x: w - Kit.Space.small - control, y: top, width: control, height: control)
-        bar.frame = NSRect(x: Kit.Space.small, y: top, width: max(0, collapse.frame.minX - Kit.Space.tight - Kit.Space.small), height: control)
+        let control = Kit.Height.regular
+        // Spec 10 §4 as corrected 2026-12-06 — 12 from the panel's top and sides; the – button on the bar's middle.
+        collapse.frame = NSRect(x: w - Kit.inset - control, y: Kit.inset, width: control, height: control)
+        bar.frame = NSRect(x: Kit.inset, y: Kit.inset, width: max(0, collapse.frame.minX - Kit.controlGap - Kit.inset), height: control)
         // The panel's one height holds a scroll view; what the tab shows is as tall as it is, scrolling past the panel.
         scroller.frame = NSRect(x: 0, y: Self.barHeight, width: w, height: max(0, bounds.height - Self.barHeight))
         let page = NSRect(x: 0, y: 0, width: w, height: max(scroller.frame.height, contentHeight))

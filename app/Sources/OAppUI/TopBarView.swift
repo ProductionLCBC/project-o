@@ -351,47 +351,51 @@ final class TopBarView: Surface {
         notActive.frame = NSRect(x: 12, y: (h - 18) / 2, width: bounds.width - 24, height: 18)
         wrapHint(false)
         if model.mode == .edit { return layoutEdit(h) }
-        var x = placeModes(h) + Kit.Space.regular
+        // Spec 10 §4 as corrected 2026-12-06 — 12 from the bar's ends; 12 between groups, 8 within one; every item on
+        // the bar's middle.
+        let group = Kit.rowGap, within = Kit.controlGap
+        var x = placeModes(h) + group
         liveDot.frame = NSRect(x: x, y: (h - 10) / 2, width: 10, height: 10)
-        if !liveDot.isHidden { x += 18 }
+        if !liveDot.isHidden { x += 10 + within }
         // From the right.
-        var right = bounds.width - 10
+        var right = bounds.width - Kit.inset
         keys.frame = NSRect(x: right - Kit.Height.small, y: (h - Kit.Height.small) / 2, width: Kit.Height.small, height: Kit.Height.small)
-        right -= 34
+        right -= Kit.Height.small + group
         let timeWidth = Kit.width(of: time)
         time.frame = NSRect(x: right - timeWidth, y: (h - 16) / 2, width: timeWidth, height: 16)
-        right -= timeWidth + 12
+        right -= timeWidth + group
         remote.frame = NSRect(x: right - 9, y: (h - 9) / 2, width: 9, height: 9)
-        right -= 21
+        right -= 9 + group
         for tag in tags.reversed() {
             let size = (tag as? TagView)?.fitting ?? (tag as? FlatButton)?.fitting ?? .zero
             tag.frame = NSRect(x: right - size.width, y: (h - size.height) / 2, width: size.width, height: size.height)
-            right -= size.width + 6
+            right -= size.width + within
         }
+        if !tags.isEmpty { right += within - group }
         if !note.isHidden {
             let width = Kit.width(of: note)
             note.frame = NSRect(x: right - width, y: (h - 16) / 2, width: width, height: 16)
-            right -= width + 10
+            right -= width + group
         }
         for (button, dot) in outputs.reversed() {
             let size = button.fitting
             button.frame = NSRect(x: right - size.width, y: (h - Kit.Height.small) / 2, width: size.width, height: Kit.Height.small)
             dot.frame = NSRect(x: 9, y: 8, width: 10, height: 10)
-            right -= size.width + 2
+            right -= size.width + within
         }
         // The middle: the position at the left, Back to Live after it, the countdown centered in what is left.
-        let positionWidth = min(Kit.width(of: position), max(80, right - x - 20))
+        let positionWidth = min(Kit.width(of: position), max(80, right - x - group))
         position.frame = NSRect(x: x, y: (h - 17) / 2, width: positionWidth, height: 17)
-        x += positionWidth + 12
+        x += positionWidth + group
         if !backToLive.isHidden {
             let size = backToLive.fitting
-            backToLive.frame = NSRect(x: x, y: (h - 24) / 2, width: size.width, height: 24)
-            x += size.width + 12
+            backToLive.frame = NSRect(x: x, y: (h - Kit.Height.small) / 2, width: size.width, height: Kit.Height.small)
+            x += size.width + group
         }
         if !lockTag.isHidden {
             let size = lockTag.fitting
             lockTag.frame = NSRect(x: x, y: (h - size.height) / 2, width: size.width, height: size.height)
-            x += size.width + 12
+            x += size.width + group
         }
         // "Center: the armed countdown ...; and, while a text field has the focus, what its keys do": side by side, centered together.
         let countdownWidth = countdown.isHidden ? 0 : Kit.width(of: countdown)
@@ -409,7 +413,7 @@ final class TopBarView: Surface {
         let well = Kit.Space.well
         let showWidth = show.fitting.width
         let editWidth = edit.fitting.width
-        modeWell.frame = NSRect(x: Kit.Space.small, y: (h - control) / 2, width: showWidth + editWidth + 3 * well, height: control)
+        modeWell.frame = NSRect(x: Kit.inset, y: (h - control) / 2, width: showWidth + editWidth + 3 * well, height: control)
         show.frame = NSRect(x: modeWell.frame.minX + well, y: modeWell.frame.minY + well, width: showWidth, height: control - 2 * well)
         edit.frame = NSRect(x: show.frame.maxX + well, y: show.frame.minY, width: editWidth, height: control - 2 * well)
         return modeWell.frame.maxX

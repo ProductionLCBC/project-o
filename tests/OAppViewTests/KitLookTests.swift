@@ -117,7 +117,8 @@ final class KitLookTests: XCTestCase {
         XCTAssertEqual(Kit.Height.all, [40, 28, 24, 20, 16])
         XCTAssertEqual([Kit.Corner.small, Kit.Corner.regular], [4, 6])
         XCTAssertEqual([Kit.Space.well, Kit.Space.tight, Kit.Space.small, Kit.Space.regular, Kit.Space.large, Kit.Space.section], [2, 4, 8, 12, 16, 24])
-        XCTAssertEqual([Kit.panelHeader, Kit.stripHeader, Kit.hitArea], [36, 44, 20])
+        XCTAssertEqual([Kit.panelHeader, Kit.hitArea], [36, 20])
+        XCTAssertEqual([Kit.inset, Kit.rowGap, Kit.controlGap], [12, 12, 8], "Spec 10 §4 as corrected 2026-12-06: 12 from every edge, rows 12 apart, controls 8")
     }
 
     // MARK: - Buttons in their states

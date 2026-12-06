@@ -152,8 +152,8 @@ final class WindowInPlaceTests: XCTestCase {
         document.arrange(width: 800)
         XCTAssertFalse(document.headers.isEmpty)
         for (view, _) in document.headers {
-            XCTAssertEqual(view.frame.minX, 20, "at the margin")
-            XCTAssertEqual(view.frame.width, 760)
+            XCTAssertEqual(view.frame.minX, GridDocument.margin, "at the margin")
+            XCTAssertEqual(view.frame.width, 800 - 2 * GridDocument.margin)
         }
     }
 

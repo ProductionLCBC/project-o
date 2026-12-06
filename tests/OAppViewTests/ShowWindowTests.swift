@@ -138,7 +138,7 @@ final class ShowWindowTests: XCTestCase {
     func test_underAThousandPointsTheTabbedPanelIsItsBarAndTheStripTakesTheSpace() throws {
         let rig = try Rig()
         XCTAssertTrue(rig.view.tabs.isCollapsed, "900 points: collapsed whatever the setting says")
-        XCTAssertEqual(rig.view.tabs.frame.height, TabsView.barHeight)
+        XCTAssertEqual(rig.view.tabs.frame.height, TabsView.collapsedHeight)
         let shortStrip = rig.view.strip.frame.height
         rig.resize(NSSize(width: 1440, height: 1100))
         XCTAssertFalse(rig.view.tabs.isCollapsed, "above that, the setting applies")
@@ -275,7 +275,8 @@ final class ShowWindowTests: XCTestCase {
         let rig = try Rig(size: NSSize(width: 1440, height: 1100))
         let tabs = rig.view.tabs
         tabs.show(.transport)
-        XCTAssertEqual(tabs.labels.map(\.stringValue), ["No transport"])
+        // Spec 10 §7 as corrected 2026-12-06 — with nothing to play, the tab's rows show disabled under "No transport".
+        XCTAssertEqual(tabs.labels.map(\.stringValue), ["No transport", "–:––", "–:––", "At the end"])
         rig.model.selectOnly(1)
         // Spec 10 §7 as corrected 2026-11-30 — "Start ..., Back 10 ..., Play or Pause ..., Ahead 10 ... and Stop; then
         // its end behavior as Loop, Hold and Clear".

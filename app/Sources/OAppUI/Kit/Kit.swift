@@ -84,9 +84,14 @@ enum Kit {
         static let section: CGFloat = 24
     }
 
-    /// Spec 10 §4, "Panel" — "Its header is 36 points high"; "The strip's header, which holds Clear All, is 44".
+    /// Spec 10 §4, "Panel" — "Its header is 36 points high".
     static let panelHeader: CGFloat = 36
-    static let stripHeader: CGFloat = 44
+    /// Spec 10 §4, "Spacing", as corrected 2026-12-06 on Adam's word — "every panel and bar holds its content 12 points
+    /// from each of its edges, top and bottom as well as the sides; within a panel, rows stand 12 apart and the controls
+    /// of a row 8 apart, groups of controls 12".
+    static let inset: CGFloat = Space.regular
+    static let rowGap: CGFloat = Space.regular
+    static let controlGap: CGFloat = Space.small
     /// Spec 10 §4 — "Whatever can be clicked takes clicks over at least 20 points".
     static let hitArea: CGFloat = 20
     /// Spec 10 §4, "States" — "Focus | A 2-point blue ring 2 points outside the shape".
@@ -251,6 +256,56 @@ final class CenteredFieldCell: NSTextFieldCell {
             drawn.size.height = line
         }
         return drawn
+    }
+}
+
+/// Spec 10 §4, "Field" — a search field's cell that sets its words, its magnifier and its clear button on the middle of
+/// the field's height, which the system's sets at the top of a field taller than its own (Area 22, after Adam's look of
+/// 2026-12-06: the fields' words stood high).
+final class KitSearchFieldCell: NSSearchFieldCell {
+    private func centered(_ rect: NSRect, height: CGFloat, in bounds: NSRect) -> NSRect {
+        var placed = rect
+        placed.size.height = min(height, bounds.height)
+        placed.origin.y = bounds.minY + floor((bounds.height - placed.height) / 2)
+        return placed
+    }
+
+    private var lineHeight: CGFloat {
+        let face = font ?? AppFonts.font(.body)
+        return ceil(face.ascender - face.descender + face.leading) + 2
+    }
+
+    override func searchTextRect(forBounds rect: NSRect) -> NSRect {
+        centered(super.searchTextRect(forBounds: rect), height: lineHeight, in: rect)
+    }
+
+    /// Where the words and the placeholder draw: on the middle too.
+    override func drawingRect(forBounds rect: NSRect) -> NSRect {
+        let drawn = super.drawingRect(forBounds: rect)
+        return centered(drawn, height: lineHeight, in: rect)
+    }
+
+    override func titleRect(forBounds rect: NSRect) -> NSRect {
+        centered(super.titleRect(forBounds: rect), height: lineHeight, in: rect)
+    }
+
+    override func searchButtonRect(forBounds rect: NSRect) -> NSRect {
+        let button = super.searchButtonRect(forBounds: rect)
+        return centered(button, height: button.height, in: rect)
+    }
+
+    override func cancelButtonRect(forBounds rect: NSRect) -> NSRect {
+        let button = super.cancelButtonRect(forBounds: rect)
+        return centered(button, height: button.height, in: rect)
+    }
+}
+
+/// Spec 10 §4, "Field" — the app's search field: §4's field with its words on its middle.
+@MainActor
+class KitSearchField: NSSearchField {
+    override class var cellClass: AnyClass? {
+        get { KitSearchFieldCell.self }
+        set {}
     }
 }
 
@@ -481,6 +536,23 @@ final class FlatButton: NSControl {
 
     /// What auto layout reads (the engine banner's row): its words' width at the regular height.
     override var intrinsicContentSize: NSSize { NSSize(width: fitting.width, height: Kit.Height.regular) }
+
+    /// Where its words stand in its bounds, as `draw` places them. Spec 10 §4 as corrected 2026-12-06: "a borderless
+    /// button is placed by its words, which line up with the edge of what is above or below it".
+    var wordsFrame: NSRect {
+        let size = (title as NSString).size(withAttributes: [.font: font_])
+        let chevronWidth: CGFloat = dropMenu == nil || title.isEmpty || !chevron ? 0 : 14
+        let x = leading ? 8 : (bounds.width - size.width - chevronWidth) / 2
+        return NSRect(x: x, y: (bounds.height - size.height) / 2, width: size.width + chevronWidth, height: size.height)
+    }
+
+    /// How far its words stand in from its sides at its fitting width: what a borderless button is moved out by, so its
+    /// words, not its frame, meet the edge.
+    var wordsInset: CGFloat {
+        let size = (title as NSString).size(withAttributes: [.font: font_])
+        let chevronWidth: CGFloat = dropMenu == nil || title.isEmpty || !chevron ? 0 : 14
+        return leading ? 8 : max(0, (fitting.width - size.width - chevronWidth) / 2)
+    }
 
     var fitting: NSSize {
         let width = ceil((title as NSString).size(withAttributes: [.font: measuringFont]).width)

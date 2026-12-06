@@ -68,7 +68,7 @@ class ShowField: NSTextField, KeyField {
 /// A search field: "Search fields and the command bar keep the focus until
 /// Escape or a click elsewhere", and Escape "leaves the field and keeps the text".
 @MainActor
-final class ShowSearchField: NSSearchField, KeyField {
+final class ShowSearchField: KitSearchField, KeyField {
     let fieldKind = FieldKind.search
     var onEscape: (() -> Void)?
 

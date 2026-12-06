@@ -506,8 +506,9 @@ final class StripView: Surface {
     private let scroll = NSScrollView()
     private let document = Surface()
     private(set) var cells: [StripCellView] = []
-    /// Spec 10 §4 — "The strip's header, which holds Clear All, is 44"; then All, None and the view in a row of 32.
-    static let headerHeight: CGFloat = Kit.stripHeader + 32
+    /// Spec 10 §4 as corrected 2026-12-06 — the strip holds its content 12 from each edge: Clear All's row (28), 8,
+    /// All, None and the view (24), 12, then the cells.
+    static let headerHeight: CGFloat = Kit.inset + Kit.Height.regular + Kit.controlGap + Kit.Height.small + Kit.rowGap
     /// Spec 10 §7 as corrected 2026-12-05 — the strip keeps "its header and one cell" when the tabbed panel is dragged.
     static var leastHeight: CGFloat { headerHeight + StripCellView.height + Kit.Space.small }
     /// Clear Popups' place, kept while it is hidden (Spec 10 §7 as corrected: "in a place kept for it").
@@ -764,23 +765,24 @@ final class StripView: Surface {
 
     override func layout() {
         super.layout()
-        let pad = Kit.Space.small
+        let pad = Kit.inset
         let w = bounds.width - 2 * pad
         let regular = Kit.Height.regular
         // "Clear All, wide, §4's danger button and set apart by a gap from Clear Selected", which sits at the far side;
         // Clear Popups "shows beside it, in a place kept for it". Under them, All, None and the view.
-        let top = (Kit.stripHeader - regular) / 2
+        let top = pad
         let clearAllWidth = max(112, clearAll.fitting.width + 2 * Kit.Space.large)
         clearAll.frame = NSRect(x: pad, y: top, width: clearAllWidth, height: regular)
         clearPopups.frame = NSRect(x: clearAll.frame.maxX + Kit.Space.small, y: top, width: max(Self.clearPopupsWidth, clearPopups.fitting.width), height: regular)
         let selectedWidth = max(clearSelected.fitting.width, FlatButton(clearSelected.title, style: .strong).fitting.width)
         clearSelected.frame = NSRect(x: pad + w - selectedWidth, y: top, width: selectedWidth, height: regular)
-        let rowTop = Kit.stripHeader + (32 - Kit.Height.small) / 2
-        var x = pad
+        let rowTop = top + regular + Kit.controlGap
+        // All and None are borderless: placed by their words, All's at the panel's 12 under Clear All's edge.
+        var x = pad - all.wordsInset
         for button in [all, none] {
             let size = button.fitting
             button.frame = NSRect(x: x, y: rowTop, width: size.width, height: Kit.Height.small)
-            x += size.width + Kit.Space.tight
+            x += size.width
         }
         let viewWidth = min(180, max(view.fitting.width, 120))
         view.frame = NSRect(x: pad + w - viewWidth, y: rowTop, width: viewWidth, height: Kit.Height.small)
@@ -985,10 +987,11 @@ final class PoolView: Surface {
     private(set) var jobs: [ImportRowView] = []
     let moreJobs = Kit.label("", .small)
     let dismissAll = FlatButton(Strings.text(.importDismissAll), style: .bare)
-    static let headerHeight: CGFloat = 40
+    /// Spec 10 §4 as corrected 2026-12-06 — the header's row (24), 12 from the top; the tiles 12 under it.
+    static let headerHeight: CGFloat = Kit.inset + Kit.Height.small
     /// Spec 10 §6, "The divider" — collapsed, the panel "shows the pool's header and one strip of the twenty most
-    /// recently used items": this height.
-    static let collapsedHeight: CGFloat = headerHeight + PoolTileView.size.height + 14
+    /// recently used items": this height, 12 over and under the strip.
+    static let collapsedHeight: CGFloat = headerHeight + Kit.inset + PoolTileView.size.height + Kit.inset
 
     init(model: ShowModel) {
         self.model = model
@@ -1229,55 +1232,66 @@ final class PoolView: Surface {
     override func layout() {
         super.layout()
         let w = bounds.width
-        title.frame = NSRect(x: 16, y: 13, width: 84, height: 14)
+        // Spec 10 §4 as corrected 2026-12-06 — the header's row (24) 12 from the top and sides, every control on its
+        // middle; 8 between controls, 12 between groups.
+        let pad = Kit.inset, control = Kit.Height.small, rowY = Kit.inset
+        let within = Kit.controlGap, group = Kit.rowGap
+        let titleWidth = Kit.width(of: title)
+        title.frame = NSRect(x: pad, y: rowY + (control - 14) / 2, width: titleWidth, height: 14)
         let importSize = importMedia.fitting
-        importMedia.frame = NSRect(x: w - 14 - importSize.width, y: 8, width: importSize.width, height: 24)
-        var right = importMedia.frame.minX - 8
+        importMedia.frame = NSRect(x: w - pad - importSize.width, y: rowY, width: importSize.width, height: control)
+        var right = importMedia.frame.minX - group
         for button in [replaced, usedInList] {
             let size = button.fitting
-            button.frame = NSRect(x: right - size.width, y: 8, width: size.width, height: Kit.Height.small)
-            right -= size.width + 2
+            button.frame = NSRect(x: right - size.width, y: rowY, width: size.width, height: control)
+            right -= size.width + within
         }
-        size.frame = NSRect(x: right - 92, y: 8, width: 92, height: Kit.Height.small)
-        sort.frame = NSRect(x: size.frame.minX - 108, y: 8, width: 104, height: Kit.Height.small)
-        kind.frame = NSRect(x: sort.frame.minX - 76, y: 8, width: 72, height: Kit.Height.small)
-        search.frame = NSRect(x: 104, y: 8, width: max(60, min(220, kind.frame.minX - 116)), height: 24)
+        right += within - group
+        size.frame = NSRect(x: right - 92, y: rowY, width: 92, height: control)
+        sort.frame = NSRect(x: size.frame.minX - within - 104, y: rowY, width: 104, height: control)
+        kind.frame = NSRect(x: sort.frame.minX - within - 72, y: rowY, width: 72, height: control)
+        let searchX = title.frame.maxX + group
+        search.frame = NSRect(x: searchX, y: rowY, width: max(60, min(220, kind.frame.minX - group - searchX)), height: control)
         // Under the controls: what was tried and couldn't be, or the selected item's details; then the imports.
         var top = Self.headerHeight
         if !notice.isHidden {
-            notice.frame = NSRect(x: 16, y: top - 2, width: w - 32, height: 16)
-            top += 18
+            notice.frame = NSRect(x: pad, y: top + within, width: w - 2 * pad, height: 16)
+            top += within + 16
         } else if !details.isHidden {
-            details.frame = NSRect(x: 16, y: top - 2, width: w - 32, height: 15)
-            top += 18
+            details.frame = NSRect(x: pad, y: top + within, width: w - 2 * pad, height: 15)
+            top += within + 16
         }
         for job in jobs {
-            job.frame = NSRect(x: 16, y: top, width: w - 30, height: ImportRowView.height)
+            job.frame = NSRect(x: pad, y: top, width: w - 2 * pad, height: ImportRowView.height)
             top += ImportRowView.height
         }
         if !moreJobs.isHidden {
             let allWidth = dismissAll.isHidden ? 0 : dismissAll.fitting.width
-            dismissAll.frame = NSRect(x: w - 14 - allWidth, y: top + 1, width: allWidth, height: 20)
-            moreJobs.frame = NSRect(x: 16, y: top + 3, width: max(0, w - 46 - allWidth), height: 15)
+            dismissAll.frame = NSRect(x: w - pad - allWidth + dismissAll.wordsInset, y: top + 1, width: allWidth, height: 20)
+            moreJobs.frame = NSRect(x: pad, y: top + 3, width: max(0, w - 2 * pad - allWidth), height: 15)
             top += ImportRowView.height
         }
+        // The folder rail and the tiles, 12 under the header: the rail's rows 4 in from the panel's edge, their words at
+        // 12; the tiles 12 apart, 12 from the panel's far edge.
         let railWidth: CGFloat = rail.isHidden ? 0 : 150
-        rail.frame = NSRect(x: 0, y: top, width: railWidth, height: max(0, bounds.height - top))
+        let railTop = top + pad - 2
+        rail.frame = NSRect(x: 0, y: railTop, width: railWidth, height: max(0, bounds.height - railTop))
         scroll.frame = NSRect(x: railWidth, y: top, width: w - railWidth, height: max(0, bounds.height - top))
         let width = scroll.contentSize.width
-        let gap: CGFloat = 10
-        var x: CGFloat = 12
-        var y: CGFloat = 4
+        let gap = group
+        let first: CGFloat = railWidth > 0 ? Kit.Space.tight : pad
+        var x = first
+        var y: CGFloat = pad
         let each = tileSize
         for tile in tiles {
-            if x + each.width > width - 8, x > 12 {
-                x = 12
+            if x + each.width > width - pad, x > first {
+                x = first
                 y += each.height + gap
             }
             tile.frame = NSRect(origin: NSPoint(x: x, y: y), size: each)
             x += each.width + gap
         }
-        document.frame = NSRect(x: 0, y: 0, width: width, height: max(scroll.contentSize.height, y + each.height + 8))
+        document.frame = NSRect(x: 0, y: 0, width: width, height: max(scroll.contentSize.height, y + each.height + pad))
     }
 
     override func draw(_ dirtyRect: NSRect) {

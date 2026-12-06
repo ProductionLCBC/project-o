@@ -63,14 +63,12 @@ final class RightColumnLookTests: XCTestCase {
         check("Transport, one channel")
         rig.model.selectAll()
         check("Transport, several channels")
-        // Hold comes while a trigger is armed, in a place kept for it.
-        let next = view.nextRow.next.frame
+        // Hold comes while a trigger is armed, taking half of Next's room (Adam, 2026-12-06); the go-to field stays.
         let goTo = view.nextRow.goTo.frame
         rig.store.apply(event: "live", try live(armedInMs: 8_600), now: rig.clock.now)
         check("Hold showing")
         XCTAssertFalse(view.nextRow.hold.isHidden)
-        XCTAssertEqual(view.nextRow.next.frame, next, "Next doesn't move when Hold comes")
-        XCTAssertEqual(view.nextRow.goTo.frame, goTo, "nor does the go-to field")
+        XCTAssertEqual(view.nextRow.goTo.frame, goTo, "the go-to field doesn't move when Hold comes")
         rig.store.apply(event: "live", try live(armedInMs: nil), now: rig.clock.now)
         check("Hold gone")
         // The line that says why nothing happened.
@@ -87,14 +85,14 @@ final class RightColumnLookTests: XCTestCase {
         XCTAssertEqual(strip.clearSelected.frame, clearSelected, "nothing in the header moves")
     }
 
-    /// Spec 10 §7 as corrected — "The row is as tall as its buttons and its one line under them ...; nothing else sits
-    /// between it and the tabbed panel."
-    func test_theNextRowIsAsTallAsItsButtonsAndItsLine() throws {
+    /// Spec 10 §7 as corrected 2026-12-06 — "Last and Next on the first row ...; the go-to field and the line beside it
+    /// on the second ...; 12 points from every edge of the panel"; nothing else sits between it and the tabbed panel.
+    func test_theNextRowIsAsTallAsItsTwoRows() throws {
         let rig = try tall()
         let row = rig.view.nextRow
         XCTAssertEqual(row.next.frame.height, Kit.Height.large)
         XCTAssertEqual(row.last.frame.height, Kit.Height.large)
-        XCTAssertEqual(row.frame.height, Kit.Space.regular + Kit.Height.large + 6 + 16 + Kit.Space.regular, "12 + 40 + 6 + 16 + 12")
+        XCTAssertEqual(row.frame.height, Kit.inset + Kit.Height.large + Kit.controlGap + Kit.Height.regular + Kit.inset, "12 + 40 + 8 + 28 + 12")
         XCTAssertEqual(rig.view.tabs.frame.minY, row.frame.maxY + 4, "the tabbed panel 4 points under it: no band")
         XCTAssertEqual(row.next.style, .strong, "Next is a strong button (Spec 10 §4)")
         XCTAssertEqual(row.hold.frame.height, Kit.Height.large)

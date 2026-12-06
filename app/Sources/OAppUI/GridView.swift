@@ -985,9 +985,13 @@ final class GridDocument: Surface {
     private var machineRoot: URL?
     private var isSpeaking = false
 
+    /// Spec 10 §4 as corrected 2026-12-06 — the cells 12 from the panel's sides, 12 apart.
+    static let margin = Kit.inset
+    static let gap = Kit.rowGap
+
     /// How many cells a row holds at `width`.
     static func columns(width: CGFloat) -> Int {
-        max(1, Int((width - 2 * 20 + 12) / (CueCellView.width + 12)))
+        max(1, Int((width - 2 * GridDocument.margin + gap) / (CueCellView.width + gap)))
     }
 
     /// The column count and the cells' height the cells were last placed for: a width that keeps both moves no cell.
@@ -999,8 +1003,8 @@ final class GridDocument: Surface {
     /// count only widens the list headers: no cue cell is placed again (Area 22, "the right column's divider": "a step
     /// ... places no cue cell again while the grid keeps its column count").
     func arrange(width: CGFloat, contentChanged: Bool = false) {
-        let margin: CGFloat = 20
-        let gap: CGFloat = 12
+        let margin = Self.margin
+        let gap = Self.gap
         let cellHeight = CueCellView.height(settings: settings)
         let columns = Self.columns(width: width)
         if !contentChanged, let placedFor, placedFor.columns == columns, placedFor.cellHeight == cellHeight {
@@ -1102,7 +1106,9 @@ final class GridView: Surface {
     private var firstLine: FirstLineView?
     /// Spec 10 §14, "The last state" — the banner about what the engine put back, or didn't.
     private(set) var restoreLine: RestoreLineView?
-    static let headerHeight: CGFloat = 56
+    /// Spec 10 §4 as corrected 2026-12-06 — the header's row, 12 from the top; the cells' document holds its first
+    /// line 12 under it.
+    static let headerHeight: CGFloat = Kit.inset + Kit.Height.regular
     /// The window, which opens the fields in place and the small panels (Spec 10 §10).
     weak var host: ShowWindowView?
     /// What the grid says for a few seconds beside what was tried (Spec 10 §10).
@@ -1417,30 +1423,35 @@ final class GridView: Surface {
             restoreLine.frame = NSRect(x: 0, y: top, width: w, height: height)
             top += height
         }
+        // Spec 10 §4 as corrected 2026-12-06 — the header's row (28) 12 from the top and sides: the title and its count
+        // at the left, the search field and View at the right, on the row's middle; 8 between them, 12 between groups.
+        let pad = Kit.inset
+        let row = Kit.Height.regular
+        let rowY = top + pad
         let viewSize = view.fitting
-        view.frame = NSRect(x: w - 20 - viewSize.width, y: top + 16, width: viewSize.width, height: Kit.Height.small)
+        view.frame = NSRect(x: w - pad - viewSize.width, y: rowY, width: viewSize.width, height: row)
         let searchWidth: CGFloat = min(220, max(120, w * 0.24))
-        search.frame = NSRect(x: view.frame.minX - 10 - searchWidth, y: top + 16, width: searchWidth, height: 24)
+        search.frame = NSRect(x: view.frame.minX - Kit.controlGap - searchWidth, y: rowY, width: searchWidth, height: row)
         // The count and "Browsing" are the app's wording and show whole; the title takes what is left.
-        let fixed = Kit.width(of: detail) + (browsing.map { $0.fitting.width + 10 } ?? 0) + 24
-        let titleWidth = min(Kit.width(of: title), max(60, search.frame.minX - 20 - fixed))
-        title.frame = NSRect(x: 20, y: top + 16, width: titleWidth, height: 22)
-        var x = 20 + titleWidth + 12
+        let fixed = Kit.width(of: detail) + (browsing.map { $0.fitting.width + Kit.controlGap } ?? 0) + 2 * Kit.rowGap
+        let titleWidth = min(Kit.width(of: title), max(60, search.frame.minX - pad - fixed))
+        title.frame = NSRect(x: pad, y: rowY + (row - 22) / 2, width: titleWidth, height: 22)
+        var x = pad + titleWidth + Kit.rowGap
         if let browsing {
             let size = browsing.fitting
-            browsing.frame = NSRect(x: x, y: top + 20, width: size.width, height: size.height)
-            x += size.width + 10
+            browsing.frame = NSRect(x: x, y: rowY + (row - size.height) / 2, width: size.width, height: size.height)
+            x += size.width + Kit.controlGap
         }
-        detail.frame = NSRect(x: x, y: top + 21, width: Kit.width(of: detail), height: 16)
-        let noteHeight: CGFloat = fromLibrary.isHidden ? 0 : 20
-        fromLibrary.frame = NSRect(x: 20, y: top + Self.headerHeight - 8, width: w - 40, height: 16)
-        // What the grid says about an edit stands under its header, for its few seconds.
-        let noticeHeight = notice.height(width: w - 40)
-        notice.frame = NSRect(x: 20, y: top + Self.headerHeight - 8 + noteHeight, width: w - 40, height: noticeHeight)
-        let headerHeight = Self.headerHeight + noteHeight + (noticeHeight > 0 ? noticeHeight + 4 : 0)
+        detail.frame = NSRect(x: x, y: rowY + (row - 16) / 2, width: Kit.width(of: detail), height: 16)
+        // Under the row: the note that the list is the library's, then what the grid says about an edit, each 8 under.
+        let noteHeight: CGFloat = fromLibrary.isHidden ? 0 : 16 + Kit.controlGap
+        fromLibrary.frame = NSRect(x: pad, y: top + Self.headerHeight + Kit.controlGap, width: w - 2 * pad, height: 16)
+        let noticeHeight = notice.height(width: w - 2 * pad)
+        notice.frame = NSRect(x: pad, y: top + Self.headerHeight + noteHeight + Kit.controlGap, width: w - 2 * pad, height: noticeHeight)
+        let headerHeight = Self.headerHeight + noteHeight + (noticeHeight > 0 ? noticeHeight + Kit.controlGap : 0)
         scroll.frame = NSRect(x: 0, y: top + headerHeight, width: w, height: max(0, bounds.height - top - headerHeight))
         document.arrange(width: scroll.contentSize.width)
-        empty.frame = NSRect(x: 20, y: bounds.height / 2 - 10, width: w - 40, height: 20)
+        empty.frame = NSRect(x: pad, y: bounds.height / 2 - 10, width: w - 2 * pad, height: 20)
     }
 }
 
