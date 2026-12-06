@@ -38,7 +38,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-06 on `area/lanes`, plan approved with Adam's answers (the grid-wide switch goes for a per-channel Attributes toggle, kept by channel number for every list); drawing the mockup for his look before the Spec 11 §4 correction and any code. |
+| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-06 on `area/lanes`, plan approved with Adam's answers (the grid-wide switch goes for a per-channel Attributes toggle, kept by channel number for every list); stopped for his look at the mockup (`nimbalyst-local/mockups/area-23-lanes.mockup.html`) before the Spec 11 §4 correction and any code; the branch has no commits of its own yet. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | not started | Added 2026-12-02, its tests' citation corrected before the commit on Adam's answer. Can start since Area 22's merge; stops for review on its corrections before any code. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Can start since Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Can start since Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
@@ -54,9 +54,14 @@ form: the grid-wide Tracking switch goes, replaced by a per-channel toggle on th
 called **Attributes**; the toggles are kept by channel number for every list in
 `view.json`, as folded and hidden rows are; a folded row shows no lanes until it is
 unfolded, its toggle keeping its state; a click on a lane where a line carries an earlier
-cue's value sets a new value at the clicked cue. The session draws the mockup first
-(`nimbalyst-local/mockups/area-23-lanes.mockup.html`) and stops for his look; the Spec 11
-§4 correction goes on the branch on his OK, before any code.
+cue's value sets a new value at the clicked cue. **Stopped for the mockup's look**
+(`nimbalyst-local/mockups/area-23-lanes.mockup.html`, main checkout, untracked): the Cues
+page at 1440 by 900 drawn from the app's grid numbers, with two close-ups. One reading
+departs from the plan: measured, the channel column needs 204 points, not 184, for "Audio
+transition" and a default like "Crossfade" to stand side by side. The look stop also asks
+whether the approved mockup is committed to `docs/mockups/` with the correction. On his OK
+the Spec 11 corrections go on `area/lanes` first, then the tests, then the code; the
+branch has no commits of its own yet.
 
 Area 22, look and consistency, merged (4ee68d5, 2026-12-06) on Adam's `approved`; his
 try-out app is `main`'s Release build, rebuilt with that merge. The area's renders, mockups
