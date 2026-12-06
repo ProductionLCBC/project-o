@@ -265,6 +265,12 @@ final class Bench {
         results.append(result)
         print("bench: " + result.line + String(format: "\tfootprint %.0f MB", result.footprintMB))
         if let steps = result.stepsLine { print("bench:   steps: " + steps) }
+        // O_BENCH_STEPS=1 prints each run's steps in order, so a slow step can be found by its place in the drag.
+        if ProcessInfo.processInfo.environment["O_BENCH_STEPS"] != nil {
+            for run in measured where !run.steps.isEmpty {
+                print("bench:   each step: " + run.steps.map { String(format: "%.1f", $0) }.joined(separator: " "))
+            }
+        }
         if !result.kinds.isEmpty { print("bench:   by message: " + result.kindsLine) }
         if !result.drawn.isEmpty { print("bench:   marked for redraw: " + result.drawnLine) }
     }
