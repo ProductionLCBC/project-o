@@ -794,38 +794,26 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         text(EditModeWording.name(lane.kind), in: NSRect(x: labelX, y: rect.midY - 7, width: rect.maxX - labelX - 8, height: 14), color: Palette.dimText)
     }
 
-    /// Spec 11 §4, "Attributes" (G-69, G-70) — "Where nothing written holds, the lane shows the channel's default ... from
-    /// where it begins to hold ... and on through the cues that hold it ... drawn quiet, so a written value stands out:
-    /// its words in the dim color with no box, then its line, dimmer than a written value's." Where it begins, its words
-    /// and then its line; at a cue that only holds it, the line across. Returns where the words end, for a pinned one.
+    /// Spec 11 §4, "Attributes" (G-69, G-70, G-72) — "Where nothing written holds, the lane shows the channel's default
+    /// ...: its words where it begins to hold (the list's first cue, a reset, or a `once` value falling back to it) ...
+    /// drawn quiet, its words in the dim color with no box and no line after them, so a line in a lane always means a
+    /// written value has taken over from the default." At a cue that only holds it, nothing.
     private func drawDefault(_ lane: TrackingLane, begins: Bool, in rect: NSRect, showsText: Bool) {
-        var lineStart = rect.minX
-        if begins {
-            lineStart = rect.minX + 3
-            if showsText { lineStart = drawDefaultWords(lane, in: rect) + CGFloat(Kit.Space.tight) }
-        }
-        guard lineStart < rect.maxX else { return }
-        let line = NSBezierPath()
-        line.move(to: NSPoint(x: lineStart, y: rect.midY))
-        line.line(to: NSPoint(x: rect.maxX, y: rect.midY))
-        line.lineWidth = 2
-        Palette.holdBar.setStroke()
-        line.stroke()
+        guard begins, showsText else { return }
+        drawDefaultWords(lane, in: rect)
     }
 
-    /// The default's words where it begins, at a written block's words' edge; returns where they end.
-    @discardableResult
-    private func drawDefaultWords(_ lane: TrackingLane, in rect: NSRect, clearing: Bool = false) -> CGFloat {
+    /// The default's words where it begins, at a written block's words' edge.
+    private func drawDefaultWords(_ lane: TrackingLane, in rect: NSRect, clearing: Bool = false) {
         let words = EditModeWording.laneDefault(lane, catalog: model.store.catalog)
         let width = min(ceil((words as NSString).size(withAttributes: [.font: AppFonts.font(.small)]).width) + 1, rect.width - 14)
         if clearing {
-            // Pinned over the default's own line: the lane's well under the words alone, so the line and the selected
-            // column's wash beside them stay.
+            // Pinned over its own words, still showing in part beside the channel column: the lane's well under the
+            // pinned words alone, so the selected column's wash beside them stays.
             Palette.well.setFill()
             NSRect(x: rect.minX + 3, y: rect.minY + 3, width: width + 6 + CGFloat(Kit.Space.tight), height: rect.height - 6).fill()
         }
         text(words, in: NSRect(x: rect.minX + 9, y: rect.midY - 7, width: width, height: 14), color: Palette.dimText)
-        return rect.minX + 9 + width
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -884,8 +872,9 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
                        let pinned = g.pinnedX(from: pin.from, end: pin.end, scrollX: scrollX) {
                         let rect = NSRect(x: CGFloat(pinned), y: laneY, width: column, height: laneHeight)
                         if lane.marks[pin.from] == .none {
-                            // The default's words alone: its line already runs under them.
-                            if showsText { drawDefaultWords(lane, in: rect, clearing: true) }
+                            // The default's words alone; cleared under only while its own words still show in part.
+                            let ownShows = g.x(cue: pin.from) - scrollX + g.column > CueGridGeometry.channelColumn
+                            if showsText { drawDefaultWords(lane, in: rect, clearing: ownShows) }
                         } else {
                             // Over the line it pins above: the lane's well under the block first.
                             Palette.well.setFill()
