@@ -289,14 +289,14 @@ final class KeyboardPathTests: XCTestCase {
         addTeardownBlock { @MainActor in Look.increasesContrast = false }
         let rig = try Rig()
         let live = try XCTUnwrap(rig.view.grid.document.cells.first { $0.cell.isLive })
-        XCTAssertEqual(live.drawnOutlineWidth, 2.5)
+        XCTAssertEqual(live.drawnOutlineWidth, 3, "Spec 10 §4's 3 points (Area 24)")
         rig.view.follow(increaseContrast: true, reduceMotion: true)
         let thicker = try XCTUnwrap(rig.view.grid.document.cells.first { $0.cell.isLive })
-        XCTAssertEqual(thicker.drawnOutlineWidth, 3.75, "the live cue's outline, half as heavy again")
+        XCTAssertEqual(thicker.drawnOutlineWidth, 4.5, "the live cue's outline, half as heavy again")
         XCTAssertEqual(Look.outlineScale, 1.5)
         XCTAssertTrue(rig.model.reducesMotion)
         rig.view.follow(increaseContrast: false, reduceMotion: false)
-        XCTAssertEqual(try XCTUnwrap(rig.view.grid.document.cells.first { $0.cell.isLive }).drawnOutlineWidth, 2.5)
+        XCTAssertEqual(try XCTUnwrap(rig.view.grid.document.cells.first { $0.cell.isLive }).drawnOutlineWidth, 3)
         XCTAssertFalse(rig.model.reducesMotion)
     }
 }
