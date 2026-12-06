@@ -81,7 +81,7 @@ final class MediaPickerView: Surface {
             let title = path.map { String($0.split(separator: "/").last ?? "") } ?? Strings.text(.editChooserAll)
             let button = FlatButton(String(repeating: "   ", count: depth) + title, style: .bare)
             button.leading = true
-            button.fontSize = 12
+            button.textSize = .secondary
             button.setAccessibilityLabel(path ?? title)
             button.onPress = { [weak self] in
                 self?.folder = path
@@ -215,7 +215,7 @@ final class ContentDraft {
 enum EditPopovers {
     private static func numbers(_ items: [(number: Int, label: String)], selected: Int?) -> NSPopUpButton {
         let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.font = .systemFont(ofSize: 12)
+        popup.font = AppFonts.font(.secondary)
         for item in items {
             popup.addItem(withTitle: item.label.isEmpty ? String(item.number) : "\(item.number) \(item.label)")
             popup.lastItem?.tag = item.number
@@ -226,7 +226,7 @@ enum EditPopovers {
 
     private static func choices(_ titles: [String], selected: Int = 0) -> NSPopUpButton {
         let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.font = .systemFont(ofSize: 12)
+        popup.font = AppFonts.font(.secondary)
         for (index, title) in titles.enumerated() {
             popup.addItem(withTitle: title)
             popup.lastItem?.tag = index
@@ -248,7 +248,7 @@ enum EditPopovers {
     /// "a Variables ▸ menu": a button whose menu lists the names alone.
     private static func variablesMenu(catalog: Catalog?, insert: @escaping @MainActor (String) -> Void) -> FlatButton {
         let button = FlatButton(Strings.text(.editContentFormVariables), style: .plain)
-        button.fontSize = 12
+        button.textSize = .secondary
         let menu = NSMenu()
         for name in variableNames(catalog: catalog) { menu.addItem(ClosureMenuItem(title: name) { insert(name) }) }
         button.dropMenu = menu
@@ -266,7 +266,7 @@ enum EditPopovers {
     static func command(heading: String, command: Command, options: ParseOptions, onSave: @escaping @MainActor (Command) -> Void) -> PromptView {
         let panel = PromptView(heading: heading, width: 420)
         let field = panel.text(Strings.text(.editFormCommand), CommandText.print(command) ?? "")
-        field.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        field.font = AppFonts.font(.secondary, .regular, digits: .mono)
         panel.onSave = {
             switch CommandText.parse(field.stringValue, options: options) {
             case .success(let entry):
@@ -403,7 +403,7 @@ enum EditPopovers {
             // ⇧Return makes a line, Escape discards)".
             let body = CommandsTextView()
             body.returnCommits = true
-            body.font = .systemFont(ofSize: 12.5)
+            body.font = AppFonts.font(.secondary)
             body.string = draft.fields.first?.value ?? ""
             body.setAccessibilityLabel(Strings.text(.editContentFormBody))
             panel.focus = body
@@ -426,7 +426,7 @@ enum EditPopovers {
             }
             // "with Add Field for `title`, `reference`, `copyright` or a custom name, and a Variables ▸ menu".
             let addField = FlatButton(Strings.text(.editContentFormAddField), style: .plain)
-            addField.fontSize = 12
+            addField.textSize = .secondary
             let fieldMenu = NSMenu()
             for name in knownFields where !draft.fields.contains(where: { $0.name == name }) {
                 fieldMenu.addItem(ClosureMenuItem(title: name.prefix(1).uppercased() + name.dropFirst()) {
@@ -468,7 +468,7 @@ enum EditPopovers {
             }
         case .media:
             // "For media, the pool's search and tiles to pick from, and for the chosen item its trim (in and out) and loop".
-            let name = Kit.content(Kit.label(size: 12))
+            let name = Kit.content(Kit.label("", .secondary))
             func named(_ id: String?) -> String {
                 id.flatMap { id in model.store.media.first { $0.id == id } }.map { MediaPool.name(of: $0.entry) } ?? Strings.text(.editContentFormPick)
             }
@@ -485,7 +485,7 @@ enum EditPopovers {
             let inField = panel.text(Strings.text(.editContentFormIn), SecondsText.text(ms: draft.media?.inMs))
             let outField = panel.text(Strings.text(.editContentFormOut), SecondsText.text(ms: draft.media?.outMs))
             let loop = NSButton(checkboxWithTitle: Strings.text(.editContentFormLoop), target: nil, action: nil)
-            loop.font = .systemFont(ofSize: 12)
+            loop.font = AppFonts.font(.secondary)
             loop.state = draft.media?.loop == true ? .on : .off
             panel.addRow(" ", loop)
             kinds.onSelect = { index in

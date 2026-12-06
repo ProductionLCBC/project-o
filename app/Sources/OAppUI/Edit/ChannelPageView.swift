@@ -42,18 +42,18 @@ final class ChannelWorkspaceView: NSView {
     let transition = ChoicePopUp(label: Strings.text(.editChannelTransition))
     let audioTransition = ChoicePopUp(label: Strings.text(.editChannelAudioTransition))
     let gain = EditField()
-    private let gainUnit = Kit.label(Strings.text(.editChannelGainUnit), size: 11.5, color: Palette.faintText)
-    private let resets = Kit.label(Strings.text(.editChannelResets), size: 11, color: Palette.faintText)
+    private let gainUnit = Kit.label(Strings.text(.editChannelGainUnit), .secondary, color: Palette.faintText)
+    private let resets = Kit.label(Strings.text(.editChannelResets), .small, color: Palette.faintText)
     let decoderCap = SegmentedView([Strings.text(.editChannelDecoderMachine), "2", "3"], small: true)
-    private let decoderCost = Kit.label(Strings.text(.editChannelDecoderCost), size: 11, color: Palette.faintText)
+    private let decoderCost = Kit.label(Strings.text(.editChannelDecoderCost), .small, color: Palette.faintText)
     private(set) var audioBoxes: [ChoiceBox] = []
     let thumbnail = SegmentedView([Strings.text(.editChannelBody), Strings.text(.editChannelFirstLine)], small: true)
     let usual = SegmentedView(ChannelWorkspaceView.usualOrder.map { ChannelWorkspaceView.usualTitle($0) }, small: true)
     let renderSize = SegmentedView([Strings.text(.editChannelLargest), Strings.text(.editChannelCustom)], small: true)
     let width = EditField()
     let height = EditField()
-    private let by = Kit.label("×", size: 12, color: Palette.dimText)
-    let sizeProblem = Kit.label(Strings.text(.editChannelBadSize), size: 11, color: Palette.live)
+    private let by = Kit.label("×", .secondary, color: Palette.dimText)
+    let sizeProblem = Kit.label(Strings.text(.editChannelBadSize), .small, color: Palette.live)
     /// The channel whose Custom render size was chosen and has no width and height sent yet.
     private var customFor: Int?
     /// The window, which opens the renumber popover.
@@ -83,7 +83,7 @@ final class ChannelWorkspaceView: NSView {
         super.init(frame: .zero)
         for key in [StringKey.editChannelNumber, .editFieldLabel, .editChannelDefaultPreset, .editChannelTransition, .editChannelAudioTransition,
                     .editChannelGain, .editChannelDecoderCap, .editChannelAudioOutputs, .editChannelThumbnail, .editChannelUsual, .editChannelRenderSize] {
-            let name = Kit.label(Strings.text(key), size: 12, color: Palette.dimText)
+            let name = Kit.label(Strings.text(key), .secondary, color: Palette.dimText)
             names.append(name)
             addSubview(name)
         }
@@ -267,7 +267,7 @@ final class ChannelWorkspaceView: NSView {
             button = Strings.text(.editChannelSwap)
         }
         let panel = PromptView(heading: heading, width: 340)
-        let body = Kit.label(Strings.text(.editChannelRenumberBody, from), size: 12, color: Palette.dimText)
+        let body = Kit.label(Strings.text(.editChannelRenumberBody, from), .secondary, color: Palette.dimText)
         body.maximumNumberOfLines = 0
         body.lineBreakMode = .byWordWrapping
         body.cell?.wraps = true
@@ -370,7 +370,7 @@ final class ChannelWorkspaceView: NSView {
 final class ChannelHoldersView: NSView {
     private let model: ShowModel
     let holdersHeading = Kit.heading(Strings.text(.editChannelHolders))
-    let none = Kit.label(Strings.text(.editChannelHeldNone), size: 12, color: Palette.faintText)
+    let none = Kit.label(Strings.text(.editChannelHeldNone), .secondary, color: Palette.faintText)
     private(set) var holderNames: [NSTextField] = []
     private(set) var removeButtons: [FlatButton] = []
     let addToStack = FlatButton("", style: .bare)
@@ -382,7 +382,7 @@ final class ChannelHoldersView: NSView {
         super.init(frame: .zero)
         addToStack.leading = true
         addToStack.chevron = false
-        addToStack.fontSize = 12.5
+        addToStack.textSize = .secondary
         addToStack.title = "+  " + Strings.text(.editChannelAddToStack)
         addToStack.setAccessibilityLabel(Strings.text(.editChannelAddToStack))
         for view in [holdersHeading, none, addToStack] as [NSView] { addSubview(view) }
@@ -395,9 +395,9 @@ final class ChannelHoldersView: NSView {
         let editing = model.editing
         let page = editing.channelPage
         while holderNames.count < page.holders.count {
-            let name = Kit.label(size: 12.5)
+            let name = Kit.label("", .secondary)
             let remove = FlatButton(Strings.text(.editStackRemove), style: .plain)
-            remove.fontSize = 11
+            remove.textSize = .small
             addSubview(name)
             addSubview(remove)
             holderNames.append(name)

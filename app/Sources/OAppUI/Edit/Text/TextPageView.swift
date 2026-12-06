@@ -9,7 +9,7 @@ import OCore
 /// on the live cue's, the live dot.
 @MainActor
 final class BreakView: NSView {
-    let number = Kit.label(size: 10.5, weight: .semibold, color: Palette.faintText, mono: true)
+    let number = Kit.label("", .small, weight: .semibold, color: Palette.faintText, digits: .tabular)
     let dot = Surface()
     /// Where the rule starts across the row: the text column's left edge.
     var ruleX: CGFloat = 0
@@ -39,7 +39,7 @@ final class BreakView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override func draw(_ dirtyRect: NSRect) {
-        Palette.hairline.withAlphaComponent(0.14).setFill()
+        Palette.hairlineStrong.setFill()
         NSRect(x: ruleX, y: floor(bounds.midY), width: max(0, ruleEnd - ruleX), height: 1).fill()
     }
 
@@ -77,14 +77,14 @@ final class BreakView: NSView {
 final class ChunkView: NSView {
     let cue: String
     let rule = BreakView()
-    let margin = Kit.content(Kit.label(size: 11.5, weight: .semibold))
+    let margin = Kit.content(Kit.label("", .secondary, weight: .semibold))
     let text = ChunkTextView()
     /// "Clears", "Holds nothing", "Holds Video: Ocean loop", "Type or paste the song's text".
-    let placeholder = Kit.label(size: 15, color: Palette.faintText)
+    let placeholder = Kit.label("", .title, color: Palette.faintText)
     /// "a row naming it ("Video: Ocean loop"), not editable".
-    let row = Kit.content(Kit.label(size: 13, color: Palette.dimText))
+    let row = Kit.content(Kit.label("", .body, color: Palette.dimText))
     /// "On the confidence screen", "Changed elsewhere", "Cue removed".
-    let tags = Kit.label(size: 11, weight: .medium, color: Palette.browsing)
+    let tags = Kit.label("", .small, weight: .medium, color: Palette.browsing)
     let add = FlatButton(Strings.text(.textAddAsNewCue), style: .plain)
     let copy = FlatButton(Strings.text(.textCopy), style: .plain)
     let thumbnail = NSImageView()
@@ -106,14 +106,14 @@ final class ChunkView: NSView {
         text.cue = cue
         thumbnail.imageScaling = .scaleProportionallyUpOrDown
         thumbnail.wantsLayer = true
-        thumbnail.layer?.backgroundColor = NSColor.black.cgColor
-        thumbnail.layer?.cornerRadius = 3
+        thumbnail.layer?.backgroundColor = Palette.picture.cgColor
+        thumbnail.layer?.cornerRadius = Kit.Corner.small
         thumbnail.layer?.borderWidth = 1
         thumbnail.layer?.borderColor = Palette.hairline.cgColor
         thumbnail.setAccessibilityElement(false)
         placeholder.setAccessibilityElement(false)
-        add.fontSize = 11.5
-        copy.fontSize = 11.5
+        add.textSize = .secondary
+        copy.textSize = .secondary
         for view in [rule, margin, text, placeholder, row, tags, add, copy, thumbnail] as [NSView] { addSubview(view) }
     }
 
@@ -122,7 +122,7 @@ final class ChunkView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard isHighlighted else { return }
-        Palette.selection.withAlphaComponent(0.22).setFill()
+        Palette.selectionTint.setFill()
         NSRect(x: textX - 4, y: Self.ruleHeight, width: max(0, textWidth + 8), height: max(0, bounds.height - Self.ruleHeight - 4)).fill()
     }
 
@@ -662,7 +662,7 @@ final class TextWorkspaceView: NSView {
         scroll.contentView.postsBoundsChangedNotifications = true
         // A tall, narrow column: each field's name over it, so a name has the column's whole width.
         func labeled(_ name: String, _ views: [NSView], widths: [CGFloat?]? = nil) -> NSTextField {
-            let label = Kit.label(name, size: 11.5, color: Palette.dimText)
+            let label = Kit.label(name, .secondary, color: Palette.dimText)
             column.wide(label, height: 14)
             column.row(nil, views, widths: widths)
             views.first?.setAccessibilityLabel(name)

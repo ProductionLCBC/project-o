@@ -16,17 +16,17 @@ final class ObjectWorkspaceView: NSView {
     /// The object, one tall column.
     let editor = FormColumn()
     let heading = Kit.heading("")
-    let selectNote = Kit.label(Strings.text(.editObjectSelectOne), size: 12, color: Palette.faintText)
+    let selectNote = Kit.label(Strings.text(.editObjectSelectOne), .secondary, color: Palette.faintText)
     // Its number and label.
     let number = EditField()
-    let fixedNote = Kit.label(Strings.text(.editObjectFixed), size: 11, color: Palette.faintText)
+    let fixedNote = Kit.label(Strings.text(.editObjectFixed), .small, color: Palette.faintText)
     let label = EditField()
     // Grades.
     private(set) var sliders: [GradeParameter: GradeSlider] = [:]
     private(set) var gradeFields: [GradeParameter: EditField] = [:]
     let tint = FormColorWell(label: Strings.text(.editGradeTint))
     // Transitions and audio transitions.
-    let transitionType = Kit.label(size: 12)
+    let transitionType = Kit.label("", .secondary)
     /// A new transition's type, "picked from the three"; 1–3 show theirs as text.
     let transitionPicker = ChoicePopUp(label: Strings.text(.editObjectType))
     let audioType = ChoicePopUp(label: Strings.text(.editObjectType))
@@ -36,7 +36,7 @@ final class ObjectWorkspaceView: NSView {
     let offset = EditField()
     // Text styles.
     let style = StyleForm()
-    let styleBoxes = Kit.label(size: 11.5, color: Palette.dimText)
+    let styleBoxes = Kit.label("", .secondary, color: Palette.dimText)
     let reapply = FlatButton(Strings.text(.editObjectReapply), style: .plain)
     // Macros.
     let scope = PillButton()
@@ -45,7 +45,7 @@ final class ObjectWorkspaceView: NSView {
     let tileLabel = EditField()
     // Used by, at the foot.
     let usedHeading = Kit.heading(Strings.text(.editObjectUsedBy))
-    let usedBy = Kit.label(size: 11.5, color: Palette.text)
+    let usedBy = Kit.label("", .secondary, color: Palette.text)
     /// The rest of the width: the object's preview, or a macro's commands.
     let stage: ObjectStageView
     /// The field committed last: outlined in red while the engine's refusal of it stands (Spec 11 §2).
@@ -162,7 +162,7 @@ final class ObjectWorkspaceView: NSView {
         style.onCommit = { [weak self] field in self?.lastField = field }
         style.onPutBack = { [weak self] in self?.refresh() }
         style.addRows(to: c)
-        reapply.fontSize = 11.5
+        reapply.textSize = .secondary
         reapply.onPress = { [weak model] in model?.editing.reapplyToBoxes() }
         wrap(styleBoxes)
         c.wide(styleBoxes, height: 30)
@@ -176,7 +176,7 @@ final class ObjectWorkspaceView: NSView {
         }
         c.row(Strings.text(.editObjectTileLabel), [tileLabel, tileColor], widths: [nil, 44], height: 26)
         c.row(Strings.text(.editObjectScope), [scope], widths: [100], height: PillButton.height)
-        runOnAir.fontSize = 12
+        runOnAir.textSize = .secondary
         runOnAir.onPress = { [weak self] in
             // "commits an open field first".
             self?.window?.makeFirstResponder(nil)
@@ -220,7 +220,7 @@ final class ObjectWorkspaceView: NSView {
         }
         tint.isHidden = grade == nil
         // "white is identity": a clear tint does nothing, as white does.
-        if let grade { tint.show(grade.tint.a == 0 ? .white : FormColor.ns(grade.tint)) }
+        if let grade { tint.show(FormColor.ns(grade.tint.a == 0 ? DocumentColor(r: 1, g: 1, b: 1, a: 1) : grade.tint)) }
         // Transitions and audio transitions.
         let transition = editing.selectedTransition
         let audio = editing.selectedAudioTransition
@@ -239,7 +239,7 @@ final class ObjectWorkspaceView: NSView {
                                  selected: Self.transitionTypes.firstIndex(of: transition.type) ?? 1)
             ms.show(String(transition.ms), subject: subject)
             easing.set(easings, selected: Self.easings.firstIndex(of: transition.easing) ?? 0)
-            transitionColor.show(FormColor.ns(transition.color ?? Color(r: 0, g: 0, b: 0, a: 1)))
+            transitionColor.show(FormColor.ns(transition.color ?? DocumentColor(r: 0, g: 0, b: 0, a: 1)))
         }
         if let audio {
             audioType.set(Self.audioTypes.enumerated().map { (EditModeWording.audioTransitionType($0.element), $0.offset) },
@@ -495,13 +495,13 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
     private let model: ShowModel
     weak var host: ShowWindowView?
     private(set) var rows: [CommandRowView] = []
-    let none = Kit.label(Strings.text(.editObjectNoCommands), size: 12, color: Palette.faintText)
+    let none = Kit.label(Strings.text(.editObjectNoCommands), .secondary, color: Palette.faintText)
     let addCommand = FlatButton(Strings.text(.editCommandsAdd), style: .bare)
-    let asTextName = Kit.label(Strings.text(.editCommandsAsText), size: 12, color: Palette.dimText)
+    let asTextName = Kit.label(Strings.text(.editCommandsAsText), .secondary, color: Palette.dimText)
     let asText = NSSwitch()
     let textArea = CommandsTextView()
     private let textScroll = NSScrollView()
-    let textErrors = Kit.label(size: 11, color: Palette.live)
+    let textErrors = Kit.label("", .small, color: Palette.live)
     private(set) var showsText = false
     /// The macro the text area holds.
     private var textMacro: Int?
@@ -513,7 +513,7 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
         super.init(frame: .zero)
         addCommand.leading = true
         addCommand.chevron = false
-        addCommand.fontSize = 12
+        addCommand.textSize = .secondary
         addCommand.onPress = { [weak self] in self?.showPalette() }
         asText.controlSize = .small
         asText.target = self

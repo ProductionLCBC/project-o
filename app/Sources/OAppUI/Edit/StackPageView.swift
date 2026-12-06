@@ -13,7 +13,7 @@ final class ChoicePopUp: NSPopUpButton {
 
     init(label: String) {
         super.init(frame: .zero, pullsDown: false)
-        font = .systemFont(ofSize: 12)
+        font = AppFonts.font(.secondary)
         target = self
         action = #selector(chose)
         setAccessibilityLabel(label)
@@ -74,11 +74,11 @@ final class GripView: NSView {
 final class SlotRowView: NSView {
     static let height: CGFloat = 46
     let grip = GripView()
-    let number = Kit.label(size: 12, color: Palette.faintText, mono: true)
-    let name = Kit.content(Kit.label(size: 12.5, weight: .medium))
+    let number = Kit.label("", .secondary, color: Palette.faintText, digits: .tabular)
+    let name = Kit.content(Kit.label("", .secondary, weight: .medium))
     let preset = ChoicePopUp(label: Strings.text(.editStackPreset))
     /// Names the preset by its label, which the library wrote: it may truncate, with the whole in its tooltip.
-    let resolves = Kit.content(Kit.label(size: 10.5, color: Palette.dimText))
+    let resolves = Kit.content(Kit.label("", .small, color: Palette.dimText))
     let opacity = HeldSlider(value: 1, minValue: 0, maxValue: 1, target: nil, action: nil)
     let percent = EditField()
     let more = FlatButton("⋯", style: .bare)
@@ -93,7 +93,7 @@ final class SlotRowView: NSView {
         opacity.resetValue = 1
         percent.alignment = .right
         more.chevron = false
-        more.fontSize = 13
+        more.textSize = .body
         more.setAccessibilityLabel(Strings.text(.editStackSlotMenu))
         for view in [grip, number, name, preset, resolves, opacity, percent, more] as [NSView] { addSubview(view) }
     }
@@ -151,14 +151,14 @@ final class StackWorkspaceView: NSView {
     /// Spec 11 §6 — "Under the rows, the list's + row, Add Channel, offers the library's channels the stack doesn't hold".
     let addChannel = FlatButton("", style: .bare)
     let fieldsHeading = Kit.heading(Strings.text(.editStackFields))
-    private let labelName = Kit.label(Strings.text(.editFieldLabel), size: 12, color: Palette.dimText)
+    private let labelName = Kit.label(Strings.text(.editFieldLabel), .secondary, color: Palette.dimText)
     let label = EditField()
-    private let baseName = Kit.label(Strings.text(.editStackBase), size: 12, color: Palette.dimText)
+    private let baseName = Kit.label(Strings.text(.editStackBase), .secondary, color: Palette.dimText)
     let base = SegmentedView([Strings.text(.editStackBlack), Strings.text(.editStackTransparent)], small: true)
-    private let defaultName = Kit.label(Strings.text(.editStackDefaultPreset), size: 12, color: Palette.dimText)
+    private let defaultName = Kit.label(Strings.text(.editStackDefaultPreset), .secondary, color: Palette.dimText)
     let defaultPreset = ChoicePopUp(label: Strings.text(.editStackDefaultPreset))
     let gamma = ChoiceBox(Strings.text(.editStackGamma))
-    private let gammaNote = Kit.label(Strings.text(.editStackGammaNote), size: 11.5, color: Palette.faintText)
+    private let gammaNote = Kit.label(Strings.text(.editStackGammaNote), .secondary, color: Palette.faintText)
     /// The second column.
     let outputs: StackOutputsView
     /// Where a dragged slot would land, as a row from the top; nil while nothing is dragged.
@@ -182,7 +182,7 @@ final class StackWorkspaceView: NSView {
         gamma.onToggle = { [weak self] on in self?.model.editing.setStack("gammaBlend", .bool(on)) }
         addChannel.leading = true
         addChannel.chevron = false
-        addChannel.fontSize = 12.5
+        addChannel.textSize = .secondary
         addChannel.title = "+  " + Strings.text(.editStackAddChannel)
         addChannel.setAccessibilityLabel(Strings.text(.editStackAddChannel))
         for view in [slotsHeading, addChannel, fieldsHeading, labelName, label, baseName, base, defaultName, defaultPreset, gamma, gammaNote,
@@ -357,16 +357,16 @@ final class StackOutputsView: NSView {
     let unshownHeading = Kit.heading(Strings.text(.editStackUnshown))
     private(set) var stackRows: [FlatButton] = []
     let outputHeading = Kit.heading("")
-    private let deviceName = Kit.label(Strings.text(.editStackDevice), size: 11.5, color: Palette.dimText)
-    let device = Kit.content(Kit.label(size: 11.5))
-    private let formatName = Kit.label(Strings.text(.editStackFormat), size: 11.5, color: Palette.dimText)
-    let format = Kit.content(Kit.label(size: 11.5))
+    private let deviceName = Kit.label(Strings.text(.editStackDevice), .secondary, color: Palette.dimText)
+    let device = Kit.content(Kit.label("", .secondary))
+    private let formatName = Kit.label(Strings.text(.editStackFormat), .secondary, color: Palette.dimText)
+    let format = Kit.content(Kit.label("", .secondary))
     let changeInSettings = FlatButton(Strings.text(.editStackChangeInSettings), style: .plain)
-    private let defaultName = Kit.label(Strings.text(.editStackDefaultStack), size: 11.5, color: Palette.dimText)
+    private let defaultName = Kit.label(Strings.text(.editStackDefaultStack), .secondary, color: Palette.dimText)
     let defaultStack = ChoicePopUp(label: Strings.text(.editStackDefaultStack))
-    private let switchName = Kit.label(Strings.text(.editStackSwitch), size: 11.5, color: Palette.dimText)
+    private let switchName = Kit.label(Strings.text(.editStackSwitch), .secondary, color: Palette.dimText)
     let switchTransition = ChoicePopUp(label: Strings.text(.editStackSwitch))
-    private let blackoutName = Kit.label(Strings.text(.editStackBlackout), size: 11.5, color: Palette.dimText)
+    private let blackoutName = Kit.label(Strings.text(.editStackBlackout), .secondary, color: Palette.dimText)
     let blackoutTransition = ChoicePopUp(label: Strings.text(.editStackBlackout))
     let setDefault = FlatButton(Strings.text(.editStackSetDefault), style: .plain)
     let audioHeading = Kit.heading(Strings.text(.editStackAudio))
@@ -386,8 +386,8 @@ final class StackOutputsView: NSView {
         scroll.scrollerStyle = .overlay
         // Spec 11 §6 — the output's own fields are Settings' (Spec 10 §11, Area 17): "Change in Settings…" opens Outputs.
         changeInSettings.onPress = { SettingsEntry.open?(.outputs) }
-        changeInSettings.fontSize = 11
-        setDefault.fontSize = 11
+        changeInSettings.textSize = .small
+        setDefault.textSize = .small
         setDefault.onPress = { [weak model] in model?.editing.setAsDefault() }
         device.lineBreakMode = .byTruncatingMiddle
         defaultStack.onChoose = { [weak model] tag in model?.editing.setOutput("defaultStack", tag) }
@@ -464,7 +464,7 @@ final class StackOutputsView: NSView {
     private func rebuild(_ buttons: inout [FlatButton], count: Int) {
         while buttons.count < count {
             let button = FlatButton("", style: .bare)
-            button.fontSize = 12
+            button.textSize = .secondary
             button.leading = true
             addSubview(button)
             buttons.append(button)
@@ -474,7 +474,7 @@ final class StackOutputsView: NSView {
 
     private func rebuildLabels(_ labels: inout [NSTextField], count: Int) {
         while labels.count < count {
-            let label = Kit.label(size: 11.5, color: Palette.dimText)
+            let label = Kit.label("", .secondary, color: Palette.dimText)
             addSubview(label)
             labels.append(label)
         }

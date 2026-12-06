@@ -63,7 +63,7 @@ final class StyleForm {
         shadowY.placeholderString = "Y"
         shadowBlur.placeholderString = Strings.text(.editPresetBlur)
         allCaps.onToggle = { [weak self] on in self?.onSet?("allCaps", .bool(on)) }
-        font.fontSize = 12
+        font.textSize = .secondary
         font.leading = true
         font.setAccessibilityLabel(Strings.text(.editPresetFont))
     }
@@ -138,7 +138,7 @@ final class StyleForm {
             let sub = NSMenu()
             for face in faces {
                 let entry = ClosureMenuItem(title: face.name) { [weak self] in self?.onSet?("font", .string(face.name)) }
-                if let drawn = NSFont(name: face.name, size: 13) {
+                if let drawn = AppFonts.content(name: face.name, points: AppFonts.Size.body.points) {
                     entry.attributedTitle = NSAttributedString(string: drawn.displayName ?? face.name, attributes: [.font: drawn])
                 }
                 if face.name == current { entry.state = .on }

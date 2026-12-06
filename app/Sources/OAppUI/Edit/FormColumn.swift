@@ -42,7 +42,7 @@ final class FormColumn: NSView {
     /// A row with a name.
     @discardableResult
     func row(_ name: String?, _ views: [NSView], widths: [CGFloat?]? = nil, height: CGFloat = 24) -> NSTextField? {
-        let label = name.map { Kit.label($0, size: 11.5, color: Palette.dimText) }
+        let label = name.map { Kit.label($0, .secondary, color: Palette.dimText) }
         if let label { addSubview(label) }
         for view in views { addSubview(view) }
         rows.append(Row(name: label, views: views, widths: widths ?? views.map { _ in nil }, height: height, wide: false))
@@ -116,6 +116,10 @@ enum FormNumber {
     }
 }
 
+/// A color as a document holds it (Spec 1 §3: r, g, b and a from 0 to 1): OCore's, named apart from SwiftUI's, which the
+/// rule test keeps out of the views (Spec 10 §18, Area 22).
+typealias DocumentColor = Color
+
 /// A color as a style holds it (Spec 1 §2: r, g, b and a from 0 to 1) and as a color well shows it.
 @MainActor
 enum FormColor {
@@ -133,7 +137,7 @@ enum FormColor {
     static func color(_ color: NSColor) -> Color {
         let c = color.usingColorSpace(.sRGB) ?? color
         func n(_ v: CGFloat) -> Double { (Double(v) * 10000).rounded() / 10000 }
-        return Color(r: n(c.redComponent), g: n(c.greenComponent), b: n(c.blueComponent), a: n(c.alphaComponent))
+        return DocumentColor(r: n(c.redComponent), g: n(c.greenComponent), b: n(c.blueComponent), a: n(c.alphaComponent))
     }
 }
 

@@ -96,7 +96,7 @@ final class ChunkTextView: NSTextView, TextEditorField {
         textColor = Palette.text
         insertionPointColor = Palette.text
         typingAttributes = [.font: Self.font, .foregroundColor: Palette.text]
-        selectedTextAttributes = [.backgroundColor: Palette.selection.withAlphaComponent(0.45), .foregroundColor: Palette.text]
+        selectedTextAttributes = [.backgroundColor: Palette.selectedText, .foregroundColor: Palette.text]
         isVerticallyResizable = true
         isHorizontallyResizable = false
         textContainerInset = NSSize(width: 0, height: 3)
@@ -122,7 +122,7 @@ final class ChunkTextView: NSTextView, TextEditorField {
     }
 
     /// "in the system font".
-    static let font = NSFont.systemFont(ofSize: 15)
+    static let font = AppFonts.font(.title)
 
     // MARK: - Text the page puts in
 

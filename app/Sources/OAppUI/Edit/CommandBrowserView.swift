@@ -31,10 +31,10 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
     let search = NSSearchField()
     let outline = NSOutlineView()
     private let scroll = NSScrollView()
-    let formTitle = Kit.label(size: 12.5, weight: .semibold)
-    let pick = Kit.label(Strings.text(.editBrowserPick), size: 12, color: Palette.faintText)
+    let formTitle = Kit.label("", .secondary, weight: .semibold)
+    let pick = Kit.label(Strings.text(.editBrowserPick), .secondary, color: Palette.faintText)
     /// The picked command's canonical text (Spec 2 §4), as the form is filled.
-    let preview = Kit.content(Kit.label(size: 11.5, color: Palette.dimText, mono: true))
+    let preview = Kit.content(Kit.label("", .secondary, color: Palette.dimText, digits: .tabular))
     private(set) var names: [NSTextField] = []
     /// One per field, in the fields' order.
     private(set) var controls: [NSView] = []
@@ -167,11 +167,11 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         fields = leaf?.fields ?? []
         let catalog = model.store.catalog ?? Catalog()
         for field in fields {
-            let name = Kit.label(Strings.text(field.label), size: 11.5, color: Palette.dimText)
+            let name = Kit.label(Strings.text(field.label), .secondary, color: Palette.dimText)
             let control: NSView
             func popup(_ items: [(CommandValue, String)]) -> NSPopUpButton {
                 let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-                popup.font = .systemFont(ofSize: 12)
+                popup.font = AppFonts.font(.secondary)
                 popup.addItems(withTitles: items.map(\.1))
                 popup.target = self
                 popup.action = #selector(changed)
@@ -201,7 +201,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
                 control = box
             case .number, .text, .seconds, .ms, .decibels:
                 let text = NSTextField()
-                text.font = .systemFont(ofSize: 12.5)
+                text.font = AppFonts.font(.secondary)
                 text.bezelStyle = .roundedBezel
                 text.delegate = self
                 if field.kind == .decibels { text.stringValue = "0" }
@@ -217,7 +217,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
             // "a popup's text has the Variables ▸ menu".
             if leaf?.kind == .popupSet, field.kind == .text, let text = control as? NSTextField {
                 let variables = FlatButton(Strings.text(.editPresetVariables), style: .plain)
-                variables.fontSize = 11.5
+                variables.textSize = .secondary
                 let menu = NSMenu()
                 for word in EditPopovers.variableNames(catalog: catalog) {
                     menu.addItem(ClosureMenuItem(title: word) { [weak self, weak text] in
@@ -228,7 +228,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
                 }
                 variables.dropMenu = menu
                 variables.setAccessibilityLabel(Strings.text(.editPresetVariables))
-                let blank = Kit.label("", size: 11.5)
+                let blank = Kit.label("", .secondary)
                 rows.append((blank, variables))
                 addSubview(blank)
                 addSubview(variables)
@@ -325,7 +325,7 @@ enum CommandBrowser {
         panel.addRow("", browser, height: 320)
         // "a line at the browser's foot takes any command typed in canonical text (Spec 2 §4)".
         let typed = panel.text(Strings.text(.editBrowserTyped), "")
-        typed.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        typed.font = AppFonts.font(.secondary, .regular, digits: .mono)
         let options = model.editing.parseOptions
         panel.onSave = {
             let line = typed.stringValue.trimmingCharacters(in: .whitespaces)

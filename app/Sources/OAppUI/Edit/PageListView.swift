@@ -15,9 +15,9 @@ final class ListDocument: NSView {
 @MainActor
 final class PageListRowView: NSView {
     static let height: CGFloat = 40
-    let number = Kit.label(size: 11.5, color: Palette.faintText, mono: true)
-    let name = Kit.content(Kit.label(size: 12.5, weight: .medium))
-    let detail = Kit.content(Kit.label(size: 11, color: Palette.dimText))
+    let number = Kit.label("", .secondary, color: Palette.faintText, digits: .tabular)
+    let name = Kit.content(Kit.label("", .secondary, weight: .medium))
+    let detail = Kit.content(Kit.label("", .small, color: Palette.dimText))
     let more = FlatButton("⋯", style: .bare)
     var isSelected = false { didSet { needsDisplay = true } }
     var isLive = false { didSet { needsDisplay = true } }
@@ -34,7 +34,7 @@ final class PageListRowView: NSView {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         more.chevron = false
-        more.fontSize = 13
+        more.textSize = .body
         more.setAccessibilityLabel(Strings.text(.editListRowMenu))
         for view in [number, name, detail, more] as [NSView] { addSubview(view) }
         setAccessibilityElement(true)
@@ -76,8 +76,12 @@ final class PageListRowView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         if isSelected {
-            Palette.selection.withAlphaComponent(0.3).setFill()
-            NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 1), xRadius: 6, yRadius: 6).fill()
+            // Spec 10 §4 — "List row | ... selected, the blue tint with a 2-point blue edge at its left and text words",
+            // as show mode's rows.
+            Palette.selectionTint.setFill()
+            bounds.fill()
+            Palette.selection.setFill()
+            NSRect(x: 0, y: 0, width: 2, height: bounds.height).fill()
         }
         if isLive {
             // "the live dot on what is on air".
@@ -160,7 +164,7 @@ final class PageListView: PanelView, EditFocus {
         let heading = Kit.heading("")
         var rows: [PageListRowView] = []
         let add = FlatButton("", style: .bare)
-        let empty = Kit.label(size: 11.5, color: Palette.faintText)
+        let empty = Kit.label("", .secondary, color: Palette.faintText)
         var dropRow: Int?
         var move: ((Int, Int) -> Void)?
     }
@@ -492,7 +496,7 @@ final class PageListView: PanelView, EditFocus {
         while sections.count < lists.count {
             let views = SectionViews()
             views.add.leading = true
-            views.add.fontSize = 12.5
+            views.add.textSize = .secondary
             for view in [views.heading, views.add, views.empty] as [NSView] { document.addSubview(view) }
             sections.append(views)
         }

@@ -23,11 +23,6 @@ final class LookRuleTests: XCTestCase {
     /// moved onto the kit leaves the list, and the list is empty when the area ends.
     static let notYetMoved: Set<String> = [
         "SettingsWindow.swift",
-        "Edit/BrowserView.swift", "Edit/ChannelPageView.swift", "Edit/CommandBrowserView.swift", "Edit/CueGridView.swift",
-        "Edit/EditPopovers.swift", "Edit/FormColumn.swift", "Edit/InspectorView.swift", "Edit/MonitorsView.swift",
-        "Edit/ObjectsPageView.swift", "Edit/PageListView.swift", "Edit/PresetCanvasView.swift",
-        "Edit/PresetPageView.swift", "Edit/StackPageView.swift", "Edit/StyleForm.swift", "Edit/Text/ChunkTextView.swift",
-        "Edit/Text/SheetView.swift", "Edit/Text/TextPageView.swift", "Edit/WorkspaceView.swift",
     ]
 
     func test_noViewMakesAColorOrAFontOutsideTheKit() throws {
@@ -94,6 +89,7 @@ final class LookRuleTests: XCTestCase {
             "label.textColor = Palette.content(red: 0.2, green: 0.5, blue: 0.9)",
             "/* .withAlphaComponent(0.5) */ let x = 1",
             "let keyPath = \\NSTextField.textColor",
+            "return DocumentColor(r: 0, g: 0, b: 0, a: 1)",
         ]
         for line in clean {
             XCTAssertEqual(LookScan.rulesBroken(by: line), [], "should not be flagged: \(line)")
