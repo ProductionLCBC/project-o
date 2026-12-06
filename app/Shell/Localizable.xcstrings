@@ -4705,6 +4705,54 @@
         }
       }
     },
+    "edit.cues.view" : {
+      "comment" : "The VoiceOver label of the menu in the cue grid's header that says whose view of the rows shows: the one every list shares, or the list's own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        }
+      }
+    },
+    "edit.cues.viewHelp" : {
+      "comment" : "Tooltip of the cue grid's View menu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whose view of the rows shows: the one every list shares, or this list’s own"
+          }
+        }
+      }
+    },
+    "edit.cues.viewList" : {
+      "comment" : "An item of the cue grid's View menu: a view of the rows kept for this list alone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This List’s View"
+          }
+        }
+      }
+    },
+    "edit.cues.viewShared" : {
+      "comment" : "An item of the cue grid's View menu: the folds, hidden rows and attribute lanes every list shares.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared View"
+          }
+        }
+      }
+    },
     "edit.cues.zoom" : {
       "comment" : "VoiceOver and tooltip: the slider that sets how wide a cue's column is.",
       "extractionState" : "manual",

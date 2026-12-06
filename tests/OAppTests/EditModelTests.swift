@@ -632,6 +632,85 @@ final class EditModelTests: XCTestCase {
         XCTAssertEqual(editing.selection.cues, [editing.grid.headers[1].uuid])
     }
 
+    /// G-62, G-63 — the toggle's menu: "a checked item for each of the four, all checked at first, so the toggle opens and
+    /// closes the checked lanes alone"; "Each channel's choice is its own"; "Checking an item while the toggle is off turns
+    /// it on; unchecking the last closes the lanes and checks all four again for the next opening."
+    func test_theTogglesMenuPicksWhichLanesItOpensForThatChannelAlone() throws {
+        let rig = try Rig()
+        rig.model.editing.open()
+        let editing = rig.model.editing
+        let all = CueAttribute.Kind.allCases
+        XCTAssertEqual(editing.laneKinds(row: 0), all, "all four at first")
+        editing.toggleLanes(row: 0)
+        editing.toggleLanes(row: 1)
+        for kind in [CueAttribute.Kind.audioTransition, .grade, .gain] { editing.toggleLaneKind(row: 0, kind) }
+        XCTAssertEqual(editing.laneKinds(row: 0), [.transition])
+        XCTAssertEqual(rig.model.settings.laneAttributes, [1: [.transition]])
+        XCTAssertEqual(editing.grid.rows[0].lanes.map(\.kind), [.transition], "only the checked lane")
+        XCTAssertEqual(editing.grid.rows[1].lanes.map(\.kind), all, "channel 2 keeps all four")
+        // Unchecking the last closes the lanes and checks all four again.
+        editing.toggleLaneKind(row: 0, .transition)
+        XCTAssertFalse(editing.grid.rows[0].showsLanes)
+        XCTAssertEqual(editing.laneKinds(row: 0), all)
+        XCTAssertEqual(rig.model.settings.laneRows, [2])
+        // Unchecking while off leaves it off; checking while off turns it on.
+        editing.toggleLaneKind(row: 0, .grade)
+        XCTAssertFalse(editing.grid.rows[0].showsLanes)
+        XCTAssertEqual(editing.laneKinds(row: 0), [.transition, .audioTransition, .gain])
+        editing.toggleLaneKind(row: 0, .grade)
+        XCTAssertTrue(editing.grid.rows[0].showsLanes)
+        XCTAssertEqual(editing.laneKinds(row: 0), all)
+        XCTAssertEqual(rig.model.settings.laneAttributes, [:], "all four is the default, not stored")
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }, [], "nothing goes to air")
+    }
+
+    /// G-64 — "Choosing This List's View gives the list a view of its own, starting as a copy of the shared one; from then
+    /// on folding a row, hiding it, its Attributes toggle and that toggle's menu change that list's view alone, and the
+    /// other lists keep the shared one. Choosing Shared View again forgets the list's own view. The zoom stays one setting
+    /// for every list."
+    func test_aListCanKeepAViewOfItsOwn() throws {
+        let rig = try Rig()
+        rig.model.editing.open()
+        let editing = rig.model.editing
+        let list = try XCTUnwrap(editing.listUuid)
+        editing.toggleLanes(row: 1)
+        XCTAssertFalse(editing.hasListView)
+        editing.useListView(true)
+        XCTAssertTrue(editing.hasListView)
+        XCTAssertEqual(rig.model.settings.listViews[list]?.laneRows, [2], "a copy of the shared view")
+        editing.toggleLanes(row: 0)
+        editing.toggleHidden(row: 1)
+        editing.toggleFold(row: 2)
+        editing.toggleLaneKind(row: 0, .gain)
+        let own = try XCTUnwrap(rig.model.settings.listViews[list])
+        XCTAssertEqual(own.laneRows, [1, 2])
+        XCTAssertEqual(own.hiddenRows, [2])
+        XCTAssertEqual(own.foldedRows[3], false)
+        XCTAssertEqual(own.laneAttributes[1], [.transition, .audioTransition, .grade])
+        XCTAssertEqual(rig.model.settings.laneRows, [2], "the shared view is untouched")
+        XCTAssertEqual(rig.model.settings.hiddenRows, [])
+        XCTAssertNil(rig.model.settings.foldedRows[3])
+        XCTAssertEqual(rig.model.settings.laneAttributes, [:])
+        editing.zoom(to: 200)
+        XCTAssertEqual(rig.model.settings.gridZoom, 200, "the zoom stays shared")
+        // Another list shows the shared view.
+        editing.choose(list: Recorded.list7, from: .list(Recorded.list7), item: nil)
+        XCTAssertFalse(editing.hasListView)
+        XCTAssertEqual(editing.grid.rows.filter(\.showsLanes).map(\.channel), [2])
+        XCTAssertEqual(editing.grid.rows.filter(\.isHidden), [])
+        // Back on list 42: its own.
+        editing.choose(list: list, from: .list(list), item: nil)
+        XCTAssertTrue(editing.hasListView)
+        XCTAssertEqual(editing.grid.rows.filter(\.showsLanes).map(\.channel), [1, 2])
+        XCTAssertEqual(editing.grid.rows.filter(\.isHidden).map(\.channel), [2])
+        XCTAssertEqual(editing.grid.rows[0].lanes.map(\.kind), [.transition, .audioTransition, .grade])
+        // Shared View again forgets it.
+        editing.useListView(false)
+        XCTAssertNil(rig.model.settings.listViews[list])
+        XCTAssertEqual(editing.grid.rows.filter(\.showsLanes).map(\.channel), [2])
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }, [], "nothing goes to air")
+    }
+
     // MARK: - The Live toggle (Spec 11 §2, corrected 2026-11-24)
 
     /// "Off, which edit mode always opens with, the arrows only select: nothing goes to air. On, they also fire each cue

@@ -67,6 +67,9 @@ final class ViewSettingsFileTests: XCTestCase {
         settings.foldedRows = [2: true]
         settings.hiddenRows = [2, 3]
         settings.laneRows = [1, 3]
+        // Spec 11 §4 as corrected 2026-12-06 — the toggles' menus (G-62) and a list's own view (G-64).
+        settings.laneAttributes = [1: [.transition]]
+        settings.listViews = [Recorded.list42: GridRowsView(foldedRows: [3: false], hiddenRows: [1], laneRows: [2], laneAttributes: [2: [.grade, .gain]])]
         settings.editStack = 2
         settings.editOutput = 1
         settings.editSheetChannel = 3
@@ -143,6 +146,11 @@ final class ViewSettingsFileTests: XCTestCase {
         XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "gridTracking": true }"#.utf8)), ViewSettings())
         let written = try XCTUnwrap(String(data: try ViewSettingsFile.data(read), encoding: .utf8))
         XCTAssertFalse(written.contains("gridTracking"))
+        // A list's own view reads as the shared one does: each field that reads is taken, in number order.
+        let own = ViewSettingsFile.settings(from: Data(#"{ "listViews": { "a": { "laneRows": [3, 1, 3], "foldedRows": { "2": true }, "hiddenRows": "x", "laneAttributes": { "1": ["grade"] } } } }"#.utf8))
+        XCTAssertEqual(own.listViews["a"], GridRowsView(foldedRows: [2: true], laneRows: [1, 3], laneAttributes: [1: [.grade]]))
+        XCTAssertEqual(ViewSettings().laneAttributes, [:], "all four lanes, unstored")
+        XCTAssertEqual(ViewSettings().listViews, [:], "every list on the shared view at first")
     }
 
     /// "the app writes nothing else in the roots": the write leaves one file, and never makes the machine folder.

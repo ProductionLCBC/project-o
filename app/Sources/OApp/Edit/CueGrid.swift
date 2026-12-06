@@ -7,8 +7,9 @@ import OCore
 /// "On a write the chip is a rider; with Clear or Hold it is a standalone
 /// attribute command, which is always `track` (Spec 1 §6)".
 public struct CueAttribute: Equatable, Sendable {
-    /// In the chips' order: "transition, audio transition (E9), grade and gain".
-    public enum Kind: String, CaseIterable, Sendable {
+    /// In the chips' order: "transition, audio transition (E9), grade and gain". Codable by its name, for the
+    /// Attributes toggles' menus in `view.json` (Spec 11 §4, G-62).
+    public enum Kind: String, CaseIterable, Codable, Sendable {
         case transition, audioTransition, grade, gain
     }
 
@@ -181,6 +182,29 @@ public struct TrackingLane: Equatable, Sendable {
             }
             return TrackingLane(kind: kind, marks: marks, channelDefault: channelDefault(kind, of: defaults))
         }
+    }
+}
+
+extension TrackingLane {
+    /// Spec 11 §4, "Attributes" (Adam, 2026-12-06, G-65) — "As the grid scrolls right, the block of a value that still
+    /// carries into the first column in view stays pinned at the lanes' left edge ... until its line ends or the next
+    /// block pushes it off": with cue `first` (from 0) the first column in view, the cue that set the value shown there,
+    /// and the cue where its line ends (the next block, a reset or a `once` fall-back), nil when it runs to the list's
+    /// end. Nil where the default holds at `first`.
+    public func pinned(firstInView first: Int) -> (from: Int, end: Int?)? {
+        guard marks.indices.contains(first) else { return nil }
+        let from: Int
+        switch marks[first] {
+        case .none: return nil
+        case .set: from = first
+        case .carried(let setting, _): from = setting
+        }
+        let end = marks.indices.first { index in
+            guard index > first else { return false }
+            if case .carried(let setting, _) = marks[index], setting == from { return false }
+            return true
+        }
+        return (from, end)
     }
 }
 
@@ -611,6 +635,20 @@ public struct CueGridGeometry: Equatable, Sendable {
             top = bottom
         }
         return .nothing
+    }
+
+    /// Spec 11 §4, "Attributes" (G-65) — the first cue whose column shows, at least in part, right of the channel column.
+    public func firstCue(scrollX: Double) -> Int {
+        max(0, min(cues - 1, Int(max(0, scrollX) / column)))
+    }
+
+    /// Spec 11 §4, "Attributes" (G-65) — where a pinned block stands in the view: "pinned at the lanes' left edge, as a
+    /// timeline's header does, until its line ends or the next block pushes it off", so it slides left ahead of the
+    /// column at `end`. Nil while the block shows in its own place.
+    public func pinnedX(from: Int, end: Int?, scrollX: Double) -> Double? {
+        guard x(cue: from) - scrollX < Self.channelColumn else { return nil }
+        guard let end else { return Self.channelColumn }
+        return min(Self.channelColumn, x(cue: end) - scrollX - column)
     }
 
     /// How far across the grid should be scrolled to bring a cue's column

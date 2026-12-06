@@ -392,14 +392,19 @@ public final class EditModel {
         let shown = model.gridModel(for: source)
         section = shown.sections.first { $0.kind == .list && $0.listUuid == listUuid && (itemUuid == nil || $0.itemUuid == itemUuid) }
             ?? shown.sections.first { $0.kind == .list && $0.listUuid == listUuid }
+        // Spec 11 §4, "View" (G-64) — the list's own view of the rows while it has one, else the shared one.
+        let view = rowsView
         grid = CueGridModel.make(document: listUuid.flatMap { store.lists[$0] }, section: section, catalog: catalog, media: store.media,
-                                 folds: model.settings.foldedRows, cache: model.folds)
-        let hidden = Set(model.settings.hiddenRows)
-        let lanes = Set(model.settings.laneRows)
+                                 folds: view.foldedRows, cache: model.folds)
+        let hidden = Set(view.hiddenRows)
+        let lanes = Set(view.laneRows)
         for index in grid.rows.indices {
-            grid.rows[index].isHidden = hidden.contains(grid.rows[index].channel)
+            let channel = grid.rows[index].channel
+            grid.rows[index].isHidden = hidden.contains(channel)
             // Spec 11 §4, "Attributes" — "A "No channel" row has no toggle".
-            grid.rows[index].showsLanes = grid.rows[index].exists && lanes.contains(grid.rows[index].channel)
+            grid.rows[index].showsLanes = grid.rows[index].exists && lanes.contains(channel)
+            // "a lane under its cells for each attribute its toggle's menu checks" (G-62).
+            if let kinds = view.laneAttributes[channel] { grid.rows[index].lanes.removeAll { !kinds.contains($0.kind) } }
         }
         let order = grid.headers.map(\.uuid)
         let channels = grid.rows.map(\.channel)
@@ -564,9 +569,11 @@ public final class EditModel {
     public func toggleHidden(row: Int) {
         guard grid.rows.indices.contains(row), grid.rows[row].exists else { return }
         let channel = grid.rows[row].channel
-        var hidden = Set(model.settings.hiddenRows)
+        var view = rowsView
+        var hidden = Set(view.hiddenRows)
         if hidden.contains(channel) { hidden.remove(channel) } else { hidden.insert(channel) }
-        model.settings.hiddenRows = hidden.sorted()
+        view.hiddenRows = hidden.sorted()
+        rowsView = view
         rebuild()
         askPreview()
         model.changed([.edit])
@@ -580,8 +587,39 @@ public final class EditModel {
     /// A row's fold control.
     public func toggleFold(row: Int) {
         guard grid.rows.indices.contains(row) else { return }
-        model.settings.foldedRows[grid.rows[row].channel] = !grid.rows[row].isFolded
+        var view = rowsView
+        view.foldedRows[grid.rows[row].channel] = !grid.rows[row].isFolded
+        rowsView = view
         rebuild()
+        model.changed([.edit])
+    }
+
+    // MARK: - The rows' view (Spec 11 §4, "View", G-64)
+
+    /// "A View menu in the workspace's header says whose view of the rows the grid shows: Shared View, the one every list
+    /// uses, or This List's View": the folds, hidden rows, Attributes toggles and their menus the grid shows now. Every
+    /// change of those goes to the list's own view while it has one, and to the shared one otherwise.
+    public var rowsView: GridRowsView {
+        get { listUuid.flatMap { model.settings.listViews[$0] } ?? model.settings.sharedRows }
+        set {
+            if let uuid = listUuid, model.settings.listViews[uuid] != nil {
+                model.settings.listViews[uuid] = newValue
+            } else {
+                model.settings.sharedRows = newValue
+            }
+        }
+    }
+
+    /// Whether the list shown has a view of its own (This List's View).
+    public var hasListView: Bool { listUuid.map { model.settings.listViews[$0] != nil } ?? false }
+
+    /// "Choosing This List's View gives the list a view of its own, starting as a copy of the shared one ... Choosing
+    /// Shared View again forgets the list's own view. The zoom stays one setting for every list."
+    public func useListView(_ own: Bool) {
+        guard let uuid = listUuid, own != hasListView else { return }
+        model.settings.listViews[uuid] = own ? model.settings.sharedRows : nil
+        rebuild()
+        askPreview()
         model.changed([.edit])
     }
 
@@ -591,9 +629,44 @@ public final class EditModel {
     public func toggleLanes(row: Int) {
         guard grid.rows.indices.contains(row), grid.rows[row].exists else { return }
         let channel = grid.rows[row].channel
-        var lanes = Set(model.settings.laneRows)
+        var view = rowsView
+        var lanes = Set(view.laneRows)
         if lanes.contains(channel) { lanes.remove(channel) } else { lanes.insert(channel) }
-        model.settings.laneRows = lanes.sorted()
+        view.laneRows = lanes.sorted()
+        rowsView = view
+        rebuild()
+        model.changed([.edit])
+    }
+
+    /// Spec 11 §4, "Attributes" (G-62, G-63) — the attributes a row's toggle opens, which its menu checks: "all checked at
+    /// first", in the chips' order; "Each channel's choice is its own".
+    public func laneKinds(row: Int) -> [CueAttribute.Kind] {
+        guard grid.rows.indices.contains(row) else { return CueAttribute.Kind.allCases }
+        return rowsView.laneAttributes[grid.rows[row].channel] ?? CueAttribute.Kind.allCases
+    }
+
+    /// An item of the toggle's menu: "Checking an item while the toggle is off turns it on; unchecking the last closes the
+    /// lanes and checks all four again for the next opening."
+    public func toggleLaneKind(row: Int, _ kind: CueAttribute.Kind) {
+        guard grid.rows.indices.contains(row), grid.rows[row].exists else { return }
+        let channel = grid.rows[row].channel
+        var view = rowsView
+        var kinds = Set(view.laneAttributes[channel] ?? CueAttribute.Kind.allCases)
+        var lanes = Set(view.laneRows)
+        if kinds.contains(kind) {
+            kinds.remove(kind)
+            if kinds.isEmpty {
+                lanes.remove(channel)
+                kinds = Set(CueAttribute.Kind.allCases)
+            }
+        } else {
+            kinds.insert(kind)
+            lanes.insert(channel)
+        }
+        view.laneAttributes[channel] = Array(kinds)
+        view.laneAttributes = GridRowsView.tidied(view.laneAttributes)
+        view.laneRows = lanes.sorted()
+        rowsView = view
         rebuild()
         model.changed([.edit])
     }

@@ -259,6 +259,39 @@ final class CueGridTests: XCTestCase {
         XCTAssertEqual(on.y(row: 1), on.y(row: 0) + on.rowHeight(0), "the next row starts under the lanes")
     }
 
+    /// G-65 — "As the grid scrolls right, the block of a value that still carries into the first column in view stays
+    /// pinned at the lanes' left edge, as a timeline's header does, until its line ends or the next block pushes it off."
+    func test_theValueStillTrackingPinsAtTheLeftEdgeUntilItsLineEnds() throws {
+        // Channel 1's gain: set at cue 2, carried through cue 3, set again by list 42's cue 4.
+        let grid = try grid42 { document, _ in
+            document.list.cues[1].commands.append(GuardedCommand(.channelGain(channel: .number(1), db: -3)))
+        }
+        let gain = try lane(grid, row: 0, .gain)
+        XCTAssertNil(gain.pinned(firstInView: 0), "the default holds at cue 1: nothing to pin")
+        XCTAssertEqual(gain.pinned(firstInView: 1)?.from, 1)
+        XCTAssertEqual(gain.pinned(firstInView: 1)?.end, 3)
+        XCTAssertEqual(gain.pinned(firstInView: 2)?.from, 1, "cue 3 carries cue 2's value")
+        XCTAssertEqual(gain.pinned(firstInView: 2)?.end, 3, "until cue 4's block")
+        XCTAssertEqual(gain.pinned(firstInView: 3)?.from, 3)
+        XCTAssertNil(gain.pinned(firstInView: 3)?.end, "the last line runs to the end")
+        // Cue 1's once dissolve carries to the end of the list.
+        let transition = try lane(grid, row: 0, .transition)
+        XCTAssertEqual(transition.pinned(firstInView: 3)?.from, 0)
+        XCTAssertNil(transition.pinned(firstInView: 3)?.end)
+        XCTAssertNil(transition.pinned(firstInView: 9), "past the list")
+
+        // Where it stands: at the lanes' left edge once its own place has scrolled under the channel column, pushed
+        // left by the column where its line ends.
+        let g = CueGridGeometry(column: 140, cues: 4, folded: [false, false, true], lanes: [4, 0, 0])
+        XCTAssertEqual(g.firstCue(scrollX: 0), 0)
+        XCTAssertEqual(g.firstCue(scrollX: 200), 1)
+        XCTAssertEqual(g.firstCue(scrollX: 5000), 3)
+        XCTAssertNil(g.pinnedX(from: 1, end: 3, scrollX: 100), "cue 2 still shows in its own place")
+        XCTAssertEqual(g.pinnedX(from: 1, end: 3, scrollX: 200), CueGridGeometry.channelColumn)
+        XCTAssertEqual(g.pinnedX(from: 1, end: 3, scrollX: 340), CueGridGeometry.channelColumn + 3 * 140 - 340 - 140, "pushed by cue 4's block")
+        XCTAssertEqual(g.pinnedX(from: 0, end: nil, scrollX: 400), CueGridGeometry.channelColumn)
+    }
+
     func test_aClearEndsTheBarAtACap() throws {
         let grid = try grid7()
         // Doxology's last cue clears channel 2, which held text, and writes a slide on channel 1.

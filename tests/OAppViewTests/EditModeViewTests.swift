@@ -344,9 +344,10 @@ final class EditModeViewTests: XCTestCase {
     func test_aCuesMenuAndADropOnACell() throws {
         let rig = try editing()
         let grid = rig.view.workspace.grid
-        // A cell's menu: "Write…, or Edit Content… on a write, then Clear and Hold, then the header's items".
-        XCTAssertEqual(grid.menuNow.titles, ["Edit Content…", "Clear", "Hold", "Fire", "New Cue After", "Duplicate", "Duplicate Section", "Move Earlier",
-                                             "Move Later", "Delete", "Open in Text Editor"])
+        // A cell's menu: "Write…, or Edit Content… on a write, then Clear and Hold, then Attributes ▸ with the row's toggle
+        // menu ... on a channel's row, then the header's items" (as corrected 2026-12-06).
+        XCTAssertEqual(grid.menuNow.titles, ["Edit Content…", "Clear", "Hold", "Attributes", "  Transition", "  Audio transition", "  Grade", "  Gain",
+                                             "Fire", "New Cue After", "Duplicate", "Duplicate Section", "Move Earlier", "Move Later", "Delete", "Open in Text Editor"])
         XCTAssertEqual(grid.menuNow.items.first { $0.title == "Open in Text Editor" }?.isEnabled, true, "since Area 10")
         try XCTUnwrap(grid.menuNow.entry("Clear")).choose()
         XCTAssertEqual(last(rig), ["edit list 42 cue \(c[0]) channel 2 clear"])
@@ -579,6 +580,70 @@ final class EditModeViewTests: XCTestCase {
         try toggle(0)
         XCTAssertEqual(rig.model.settings.laneRows, [3])
         XCTAssertEqual(grid.geometry.laneCount(0), 0)
+    }
+
+    /// Spec 11 §4, "Attributes" (corrected 2026-12-06, G-62, G-63) — "A right-click or ⌃-click on the toggle opens that
+    /// menu: a checked item for each of the four, all checked at first, so the toggle opens and closes the checked lanes
+    /// alone"; a cell's menu holds it under Attributes ▸, its keyboard path (§10).
+    func test_theTogglesMenuChoosesWhichLanesOpen() throws {
+        let rig = try editing()
+        let grid = rig.view.workspace.grid
+        let menu = try XCTUnwrap(grid.lanesMenu(row: 0))
+        XCTAssertEqual(menu.items.map(\.title), ["Transition", "Audio transition", "Grade", "Gain"])
+        XCTAssertEqual(menu.items.map(\.state), [.on, .on, .on, .on], "all four at first")
+        // Only transitions on channel 1: uncheck the rest, each from the menu as it stands.
+        for index in [1, 2, 3] { try XCTUnwrap(grid.lanesMenu(row: 0)).performActionForItem(at: index) }
+        XCTAssertEqual(rig.model.settings.laneAttributes, [1: [.transition]])
+        XCTAssertEqual(try XCTUnwrap(grid.lanesMenu(row: 0)).items.map(\.state), [.on, .off, .off, .off])
+        XCTAssertEqual(grid.geometry.laneCount(0), 0, "unchecking while off leaves the toggle off")
+        rig.model.editing.toggleLanes(row: 0)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(grid.geometry.laneCount(0), 1, "the toggle opens the checked lane alone")
+        XCTAssertTrue(grid.spoken.contains("Transition, default Cut"), "\(grid.spoken)")
+        XCTAssertFalse(grid.spoken.contains("Gain, default 0 dB"))
+        // Channel 2's menu is its own.
+        XCTAssertEqual(try XCTUnwrap(grid.lanesMenu(row: 1)).items.map(\.state), [.on, .on, .on, .on])
+        // A cell's menu: Attributes ▸ with the same items, for the selected row.
+        rig.model.editing.click(cue: 1, row: .channel(1))
+        let attributes = try XCTUnwrap(grid.menuNow.items.first { $0.title == "Attributes" }?.submenu)
+        XCTAssertEqual(attributes.items.map(\.state), [.on, .off, .off, .off])
+        attributes.performActionForItem(at: 2)
+        XCTAssertEqual(rig.model.editing.laneKinds(row: 0), [.transition, .grade])
+        XCTAssertEqual(grid.geometry.laneCount(0), 2)
+        XCTAssertEqual(count(rig), 0, "nothing goes to air")
+    }
+
+    /// Spec 11 §4, "View" (corrected 2026-12-06, G-64) — "A View menu in the workspace's header says whose view of the
+    /// rows the grid shows: Shared View, the one every list uses, or This List's View".
+    func test_theViewMenuGivesAListAViewOfItsOwn() throws {
+        let rig = try editing()
+        let picker = rig.view.workspace.viewPicker
+        XCTAssertFalse(picker.isHidden)
+        XCTAssertEqual(picker.itemTitles, ["Shared View", "This List’s View"])
+        XCTAssertEqual(picker.indexOfSelectedItem, 0)
+        XCTAssertEqual(picker.accessibilityLabel(), "View")
+        picker.selectItem(at: 1)
+        picker.sendAction(picker.action, to: picker.target)
+        XCTAssertTrue(rig.model.editing.hasListView)
+        let list = try XCTUnwrap(rig.model.editing.listUuid)
+        XCTAssertNotNil(rig.model.settings.listViews[list])
+        rig.model.editing.toggleLanes(row: 0)
+        XCTAssertEqual(rig.model.settings.laneRows, [], "the shared view is untouched")
+        // Doxology shows the shared view.
+        rig.model.editing.choose(list: list7, from: .list(list7), item: nil)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(picker.indexOfSelectedItem, 0)
+        XCTAssertEqual(rig.view.workspace.grid.geometry.laneCount(0), 0)
+        // Back on list 42, its own view, then Shared View forgets it.
+        rig.model.editing.choose(list: list, from: .list(list), item: nil)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(picker.indexOfSelectedItem, 1)
+        XCTAssertEqual(rig.view.workspace.grid.geometry.laneCount(0), 4)
+        picker.selectItem(at: 0)
+        picker.sendAction(picker.action, to: picker.target)
+        XCTAssertNil(rig.model.settings.listViews[list])
+        XCTAssertEqual(rig.view.workspace.grid.geometry.laneCount(0), 0)
+        XCTAssertEqual(count(rig), 0, "nothing goes to air")
     }
 
     /// Spec 11 §4, "Attributes" (corrected 2026-12-06, G-59, G-61) — "A click on a lane's cell selects its cue and

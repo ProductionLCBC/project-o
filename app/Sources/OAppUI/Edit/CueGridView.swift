@@ -278,6 +278,11 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
 
     private func showMenu(_ event: NSEvent) {
         let found = hit(event)
+        // Spec 11 §4, "Attributes" (G-62) — "A right-click or ⌃-click on the toggle opens that menu".
+        if case .lanesToggle(let row) = found, let menu = lanesMenu(row: row) {
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            return
+        }
         // The menu acts on the selection: a cue outside it is selected first.
         switch found {
         case .cell(let cue, let row):
@@ -314,6 +319,13 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
             add(says?.writesContent == true ? .editMenuEditContent : .editMenuWrite, enabled: canEdit && exists) { [weak self] in self?.onEditContent?() }
             add(.editStateClear, enabled: canEdit && exists) { [weak editing] in editing?.set(.clear) }
             add(.editStateHold, enabled: canEdit) { [weak editing] in editing?.set(.hold) }
+            // Spec 11 §4 — "then Attributes ▸ with the row's toggle menu ... on a channel's row": the menu's keyboard
+            // path (§10). The view is the app's, so a read-only list has it too.
+            if let row = grid.row(of: channel), let lanes = lanesMenu(row: row) {
+                let item = NSMenuItem(title: Strings.text(.editCuesAttributes), action: nil, keyEquivalent: "")
+                item.submenu = lanes
+                menu.addItem(item)
+            }
             menu.addItem(.separator())
         }
         var canFire = false
@@ -334,7 +346,41 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         return menu
     }
 
+    /// Spec 11 §4, "Attributes" (Adam, 2026-12-06, G-62, G-63) — a row's toggle menu: "a checked item for each of the
+    /// four, all checked at first, so the toggle opens and closes the checked lanes alone"; that channel's own. Nil for a
+    /// "No channel" row, which has no toggle.
+    func lanesMenu(row: Int) -> NSMenu? {
+        guard grid.rows.indices.contains(row), grid.rows[row].exists else { return nil }
+        let menu = NSMenu(title: Strings.text(.editCuesAttributes))
+        menu.autoenablesItems = false
+        let checked = model.editing.laneKinds(row: row)
+        for kind in CueAttribute.Kind.allCases {
+            let item = ClosureMenuItem(title: EditModeWording.name(kind)) { [weak model] in model?.editing.toggleLaneKind(row: row, kind) }
+            item.state = checked.contains(kind) ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    /// The toggle's menu from VoiceOver's menu action, beside the toggle.
+    private func showLanesMenu(row: Int) {
+        guard let menu = lanesMenu(row: row) else { return }
+        let g = geometry
+        let point = NSPoint(x: CueGridGeometry.channelColumn - CueGridGeometry.eyeWidth - CueGridGeometry.attributesWidth, y: g.y(row: row) - scrollY + g.cellHeight(row))
+        menu.popUp(positioning: nil, at: point, in: self)
+    }
+
     // MARK: - Scrolling and zoom
+
+    /// Scrolls the grid to `x` across and `y` down, held to what it can show: for the renders of a scrolled grid.
+    func scroll(toX x: Double, y: Double = 0) {
+        scrollX = x
+        scrollY = y
+        clampScroll()
+        rebuildAccessibility()
+        placeToolTips()
+        needsDisplay = true
+    }
 
     override func scrollWheel(with event: NSEvent) {
         let scale: Double = event.hasPreciseScrollingDeltas ? 1 : 12
@@ -484,9 +530,10 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         let g = geometry
         let catalog = model.store.catalog
         var built: [NSAccessibilityElement] = []
-        func element(_ label: String, _ rect: NSRect, role: NSAccessibility.Role, press: (@MainActor () -> Void)? = nil) {
+        func element(_ label: String, _ rect: NSRect, role: NSAccessibility.Role, menu: (@MainActor () -> Void)? = nil, press: (@MainActor () -> Void)? = nil) {
             let element = PressElement()
             element.onPress = press
+            element.onShowMenu = menu
             element.setAccessibilityRole(role)
             element.setAccessibilityLabel(label)
             element.setAccessibilityParent(self)
@@ -505,9 +552,10 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
                     role: .staticText)
             if row.exists {
                 // Spec 11 §10 as corrected 2026-12-06 — "A row's Attributes toggle is a button that says its state".
-                element(EditModeWording.attributesToggle(row), NSRect(x: left - eye - toggle, y: y, width: toggle, height: g.cellHeight(rowIndex)), role: .button) {
-                    [weak self] in self?.model.editing.toggleLanes(row: rowIndex)
-                }
+                // "with VoiceOver's menu action opening its menu" (G-62).
+                element(EditModeWording.attributesToggle(row), NSRect(x: left - eye - toggle, y: y, width: toggle, height: g.cellHeight(rowIndex)), role: .button,
+                        menu: { [weak self] in self?.showLanesMenu(row: rowIndex) },
+                        press: { [weak self] in self?.model.editing.toggleLanes(row: rowIndex) })
                 element(EditModeWording.eye(row), NSRect(x: left - eye, y: y, width: eye, height: g.cellHeight(rowIndex)), role: .button)
             }
             for (cue, cell) in grid.cells[rowIndex].enumerated() {
@@ -522,9 +570,8 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
                 for (cue, mark) in lane.marks.enumerated() where cue < grid.headers.count {
                     element(EditModeWording.trackingSpoken(mark, kind: lane.kind, cue: grid.headers[cue].number, row: row,
                                                            from: mark.settingCue(at: cue).map { grid.headers[$0].number }, catalog: catalog),
-                            NSRect(x: g.x(cue: cue) - scrollX, y: laneY, width: g.column, height: CueGridGeometry.laneHeight), role: .button) {
-                        [weak self] in self?.clickLane(cue: cue, row: rowIndex, lane: index)
-                    }
+                            NSRect(x: g.x(cue: cue) - scrollX, y: laneY, width: g.column, height: CueGridGeometry.laneHeight), role: .button,
+                            press: { [weak self] in self?.clickLane(cue: cue, row: rowIndex, lane: index) })
                 }
             }
         }
@@ -817,6 +864,16 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
                     for cue in visible where cue < lane.marks.count {
                         drawLane(lane.marks[cue], in: NSRect(x: x(cue), y: laneY, width: column, height: laneHeight), showsText: showsText)
                     }
+                    // G-65 — "the block of a value that still carries into the first column in view stays pinned at the
+                    // lanes' left edge, as a timeline's header does, until its line ends or the next block pushes it off".
+                    if let pin = lane.pinned(firstInView: g.firstCue(scrollX: scrollX)), case .set = lane.marks[pin.from],
+                       let pinned = g.pinnedX(from: pin.from, end: pin.end, scrollX: scrollX) {
+                        let rect = NSRect(x: CGFloat(pinned), y: laneY, width: column, height: laneHeight)
+                        // Over the line it pins above: the lane's well under the block first.
+                        Palette.well.setFill()
+                        NSRect(x: rect.minX + 3, y: rect.minY + 3, width: rect.width - 3, height: rect.height - 6).fill()
+                        drawLane(lane.marks[pin.from], in: rect, showsText: showsText)
+                    }
                 }
                 // "A hidden row's lanes dim with its cells".
                 if row.isHidden {
@@ -1042,10 +1099,18 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
 /// "a press opening its popover as a click does" (Spec 11 §10 as corrected 2026-12-06).
 private final class PressElement: NSAccessibilityElement {
     var onPress: (@MainActor () -> Void)?
+    /// A row's Attributes toggle: "VoiceOver's menu action opening its menu" (Spec 11 §10, G-62).
+    var onShowMenu: (@MainActor () -> Void)?
 
     override func accessibilityPerformPress() -> Bool {
         guard let onPress else { return false }
         MainActor.assumeIsolated { onPress() }
+        return true
+    }
+
+    override func accessibilityPerformShowMenu() -> Bool {
+        guard let onShowMenu else { return false }
+        MainActor.assumeIsolated { onShowMenu() }
         return true
     }
 }

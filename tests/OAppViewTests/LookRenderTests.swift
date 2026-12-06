@@ -379,8 +379,17 @@ final class LookRenderTests: XCTestCase {
         refreshed(rig)
         try region(view, view.workspace, "edit-cue-grid-lanes")
         try shoot(view, "edit-cues-lanes")
-        for row in [0, 1, 2] { rig.model.editing.toggleLanes(row: row) }
+        // G-62 and G-65: channel 1 showing its transition lane alone, the grid zoomed in and scrolled right, cue 1's
+        // dissolve pinned at the lanes' left edge while it still tracks.
         rig.model.editing.toggleHidden(row: 1)
+        for kind in [CueAttribute.Kind.audioTransition, .grade] { rig.model.editing.toggleLaneKind(row: 0, kind) }
+        rig.model.editing.zoom(to: 300)
+        refreshed(rig)
+        view.workspace.grid.scroll(toX: 420)
+        try region(view, view.workspace, "edit-cue-grid-lanes-pinned")
+        rig.model.editing.zoom(to: CueGridZoom.standard)
+        for kind in [CueAttribute.Kind.audioTransition, .grade] { rig.model.editing.toggleLaneKind(row: 0, kind) }
+        for row in [0, 1, 2] { rig.model.editing.toggleLanes(row: row) }
         rig.model.editing.show(tab: .media)
         refreshed(rig)
         try region(view, view.browser, "edit-browser-media")
