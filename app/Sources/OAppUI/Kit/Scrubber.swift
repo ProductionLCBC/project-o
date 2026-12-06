@@ -42,6 +42,9 @@ final class ScrubberView: NSView {
     static let stepMs = 5000
     /// This scrubber's step for the arrow keys and VoiceOver.
     var stepMs = ScrubberView.stepMs
+    /// Whether the head can stand at the very end. Media's last frame is the end of what plays, so the Transport tab's
+    /// stops a millisecond short of its length (§7); the Objects page's stage runs to the end of a transition (Spec 11 §9).
+    var reachesEnd = false
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { isEnabled }
@@ -89,7 +92,11 @@ final class ScrubberView: NSView {
     /// The share of the track at `x`, held between its ends: the whole row takes clicks, the head's ends too.
     func fraction(atX x: CGFloat) -> Double { min(1, max(0, Double((x - track.minX) / track.width))) }
 
-    private func ms(atFraction fraction: Double) -> Int { TransportPanel.position(atFraction: min(1, max(0, fraction)), durationMs: durationMs) }
+    private func ms(atFraction fraction: Double) -> Int {
+        let share = min(1, max(0, fraction))
+        guard reachesEnd else { return TransportPanel.position(atFraction: share, durationMs: durationMs) }
+        return min(durationMs, max(0, Int((share * Double(durationMs)).rounded())))
+    }
 
     // MARK: Pressing, dragging, letting go (the mouse's handlers and the tests drive these)
 
@@ -164,7 +171,7 @@ final class ScrubberView: NSView {
 
     private func step(by deltaMs: Int) {
         guard isEnabled, durationMs > 0, heldMs == nil else { return }
-        let target = TransportPanel.jump(from: positionMs, by: deltaMs, durationMs: durationMs)
+        let target = reachesEnd ? min(durationMs, max(0, positionMs + deltaMs)) : TransportPanel.jump(from: positionMs, by: deltaMs, durationMs: durationMs)
         positionMs = target
         speak()
         onSeek?(target)

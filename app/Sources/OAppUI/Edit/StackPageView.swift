@@ -46,26 +46,8 @@ final class ChoicePopUp: NSPopUpButton {
     }
 }
 
-/// A checkbox that says when it is toggled.
-@MainActor
-final class ChoiceBox: NSButton {
-    var onToggle: ((Bool) -> Void)?
-
-    convenience init(_ title: String) {
-        self.init(checkboxWithTitle: title, target: nil, action: nil)
-        font = .systemFont(ofSize: 12)
-        target = self
-        action = #selector(toggled)
-    }
-
-    @objc private func toggled() { onToggle?(state == .on) }
-
-    /// Toggles as a click would.
-    func toggle() {
-        state = state == .on ? .off : .on
-        toggled()
-    }
-}
+/// A checkbox that says when it is toggled: the kit's (Spec 10 §4, "Checkbox"; Area 22).
+typealias ChoiceBox = KitToggle
 
 /// The ≡ at a slot's left that drags it to a new place: the press, each move and the release, in the list's space.
 @MainActor

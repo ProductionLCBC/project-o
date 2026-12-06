@@ -376,24 +376,25 @@ final class GradeSlider: HeldSlider {
 }
 
 /// Spec 11 §9, "Transitions" — "The preview is the easing curve drawn over the duration"; for an audio transition the
-/// curve starts at its offset from the trigger, which a line marks.
+/// curve starts at its offset from the trigger, which a line marks. As corrected for Area 22: the scrubber under it spans
+/// exactly the plot's width, its head "runs over the curve as a line in the text color with a dot where it crosses; the
+/// curve is drawn neutral, not blue".
 @MainActor
 final class EasingCurveView: NSView {
     var easing = Easing.linear { didSet { needsDisplay = true } }
     var ms = 0 { didSet { needsDisplay = true } }
     var offsetMs = 0 { didSet { needsDisplay = true } }
-    let caption = Kit.label(size: 11.5, color: Palette.dimText)
+    /// The curve's words, "Ease in and out over 1 s": the stage sets them beside Play, over the curve.
+    let caption = Kit.label("", .secondary, color: Palette.dimText)
     /// Where a run of the transition is, from 0 to 1; nil before one.
-    var playhead: Double? { didSet { needsDisplay = true } }
-    /// "a scrub bar over the easing curve": a click or a drag says where.
+    var playhead: Double? { didSet { if playhead != oldValue { needsDisplay = true } } }
+    /// "a scrub bar over the easing curve": a click or a drag on the curve says where, as on the scrubber.
     var onScrub: ((Double) -> Void)?
 
     override var isFlipped: Bool { true }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        caption.alignment = .center
-        addSubview(caption)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
     }
@@ -409,58 +410,78 @@ final class EasingCurveView: NSView {
         setAccessibilityLabel(caption.stringValue)
     }
 
-    override func layout() {
-        super.layout()
-        caption.frame = NSRect(x: 8, y: bounds.height - 22, width: max(0, bounds.width - 16), height: 16)
+    /// The plot: in from the sides as far as the scrubber's track is in from its own, so the two span the same width.
+    var plotFrame: NSRect {
+        NSRect(x: ScrubberView.inset, y: 0, width: max(0, bounds.width - 2 * ScrubberView.inset), height: bounds.height)
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        let plot = NSRect(x: 18, y: 14, width: max(0, bounds.width - 36), height: max(0, bounds.height - 48))
-        guard plot.width > 10, plot.height > 10 else { return }
-        Palette.hairline.setStroke()
-        let frame = NSBezierPath(rect: plot.insetBy(dx: 0.5, dy: 0.5))
-        frame.lineWidth = 1
-        frame.stroke()
+    /// The span of time the plot runs over, and where in it the curve starts and ends.
+    private var times: (start: Int, span: Double, from: Int, to: Int) {
         // Time runs from the earlier of the trigger and the start to the later of the trigger and the end.
         let start = min(0, offsetMs)
         let end = max(max(1, ms) + offsetMs, 0, 1)
-        let span = Double(max(1, end - start))
-        func x(_ t: Int) -> CGFloat { plot.minX + plot.width * CGFloat(Double(t - start) / span) }
+        return (start, Double(max(1, end - start)), offsetMs, offsetMs + max(1, ms))
+    }
+
+    private func x(_ t: Int, in plot: NSRect) -> CGFloat { plot.minX + plot.width * CGFloat(Double(t - times.start) / times.span) }
+
+    /// Where the head's line stands, in the view; nil without a playhead.
+    var headX: CGFloat? {
+        guard let playhead else { return nil }
+        let plot = plotFrame
+        let from = x(times.from, in: plot)
+        return from + (x(times.to, in: plot) - from) * CGFloat(playhead)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let plot = plotFrame
+        guard plot.width > 10, plot.height > 10 else { return }
+        let box = NSBezierPath(roundedRect: plot.insetBy(dx: 0.5, dy: 0.5), xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
+        Palette.well.setFill()
+        box.fill()
+        Palette.hairline.setStroke()
+        box.lineWidth = 1
+        box.stroke()
+        let inside = plot.insetBy(dx: 0, dy: 8)
         if offsetMs != 0 {
-            // The trigger.
-            Palette.browsing.setStroke()
+            // The trigger, dashed and dim: amber keeps its meaning.
+            Palette.dimText.setStroke()
             let trigger = NSBezierPath()
-            trigger.move(to: NSPoint(x: x(0), y: plot.minY))
-            trigger.line(to: NSPoint(x: x(0), y: plot.maxY))
+            trigger.move(to: NSPoint(x: x(0, in: plot), y: plot.minY))
+            trigger.line(to: NSPoint(x: x(0, in: plot), y: plot.maxY))
             trigger.lineWidth = 1
             trigger.setLineDash([3, 3], count: 2, phase: 0)
             trigger.stroke()
         }
-        Palette.selection.setStroke()
         let curve = NSBezierPath()
-        let from = x(offsetMs)
-        let to = x(offsetMs + max(1, ms))
+        let from = x(times.from, in: plot)
+        let to = x(times.to, in: plot)
         let steps = 48
+        func y(_ value: Double) -> CGFloat { inside.maxY - inside.height * CGFloat(value) }
         for step in 0...steps {
             let t = Double(step) / Double(steps)
-            let point = NSPoint(x: from + (to - from) * CGFloat(t), y: plot.maxY - plot.height * CGFloat(EasingCurve.value(easing, at: t)))
+            let point = NSPoint(x: from + (to - from) * CGFloat(t), y: y(EasingCurve.value(easing, at: t)))
             if step == 0 { curve.move(to: point) } else { curve.line(to: point) }
         }
-        if to < plot.maxX { curve.line(to: NSPoint(x: plot.maxX, y: plot.minY)) }
+        if to < plot.maxX { curve.line(to: NSPoint(x: plot.maxX, y: inside.minY)) }
         curve.lineWidth = 2
+        Palette.dimText.setStroke()
         curve.stroke()
-        if let playhead {
-            Palette.live.setFill()
-            NSRect(x: (from + (to - from) * CGFloat(playhead)).rounded() - 1, y: plot.minY, width: 2, height: plot.height).fill()
+        if let playhead, let headX {
+            Palette.text.setFill()
+            NSRect(x: headX.rounded() - 0.75, y: plot.minY, width: 1.5, height: plot.height).fill()
+            let crossing = y(EasingCurve.value(easing, at: playhead))
+            NSBezierPath(ovalIn: NSRect(x: headX - 4, y: crossing - 4, width: 8, height: 8)).fill()
         }
     }
 
-    private var plotFrame: NSRect { NSRect(x: 18, y: 14, width: max(0, bounds.width - 36), height: max(0, bounds.height - 48)) }
-
     private func scrub(_ event: NSEvent) {
-        guard let onScrub, plotFrame.width > 0 else { return }
+        let plot = plotFrame
+        guard let onScrub, plot.width > 0 else { return }
         let point = convert(event.locationInWindow, from: nil)
-        onScrub(min(1, max(0, Double((point.x - plotFrame.minX) / plotFrame.width))))
+        let from = x(times.from, in: plot)
+        let to = x(times.to, in: plot)
+        onScrub(min(1, max(0, Double((point.x - from) / max(1, to - from)))))
     }
 
     override func mouseDown(with event: NSEvent) { scrub(event) }

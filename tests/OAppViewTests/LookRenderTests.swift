@@ -416,11 +416,12 @@ final class LookRenderTests: XCTestCase {
         let stage = view.workspace.objects.stage
         rig.model.editing.selectObject(ObjectKey(.transition, 3))
         refreshed(rig)
-        stage.curve.playhead = 0.4
+        stage.seek(toMs: Int(Double(stage.scrub.durationMs) * 0.4))
         try region(view, view.workspace, "stage-transition-playhead")
         rig.model.editing.selectObject(ObjectKey(.audioTransition, 2))
         refreshed(rig)
-        stage.lanes.playhead = stage.lanes.span.lowerBound + (stage.lanes.span.upperBound - stage.lanes.span.lowerBound) * 0.4
+        stage.seek(toMs: Int(Double(stage.scrub.durationMs) * 0.4))
+        refreshed(rig)
         try region(view, view.workspace, "stage-audio-transition-playhead")
         stage.lanes.playhead = nil
     }

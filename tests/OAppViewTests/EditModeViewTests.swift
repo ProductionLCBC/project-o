@@ -1222,8 +1222,8 @@ final class EditModeViewTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         let stageControls: [NSView] = [page.stage.play, page.stage.loop, page.stage.scrub, page.stage.time]
         XCTAssertEqual(stageControls.map(\.isHidden), [false, false, false, false])
-        XCTAssertEqual(page.stage.scrub.maxValue, Double(try XCTUnwrap(video.entry.durationMs)))
-        XCTAssertTrue(page.stage.time.stringValue.hasPrefix("0 / "), page.stage.time.stringValue)
+        XCTAssertEqual(page.stage.scrub.durationMs, try XCTUnwrap(video.entry.durationMs))
+        XCTAssertEqual(page.stage.time.stringValue, "0:00", "the time played as a clock (Area 22)")
         XCTAssertGreaterThan(page.stage.scrub.frame.width, 100)
         XCTAssertGreaterThan(page.stage.play.frame.minY, page.stage.gradedCaption.frame.maxY, "under the pictures")
         page.stage.play.onPress?()
@@ -1232,8 +1232,9 @@ final class EditModeViewTests: XCTestCase {
         page.stage.play.onPress?()
         XCTAssertFalse(editing.isGradePlaying)
         XCTAssertEqual(page.stage.play.title, "Play")
-        page.stage.scrub.doubleValue = 500
-        page.stage.scrub.sendAction(page.stage.scrub.action, to: page.stage.scrub.target)
+        let videoMs = Double(page.stage.scrub.durationMs)
+        page.stage.scrub.pressDown(atFraction: 500 / videoMs)
+        page.stage.scrub.letGo(atFraction: 500 / videoMs)
         XCTAssertEqual(rig.sent.last { $0.fields["what"] == .string("render") }?.fields["subject"]?.objectValue?["atMs"], .number(500))
         let still = try XCTUnwrap(editing.gradeMediaChoices.first { $0.entry.kind == .image })
         editing.setGradeMedia(still.id)

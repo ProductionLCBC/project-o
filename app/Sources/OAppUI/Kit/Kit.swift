@@ -322,6 +322,9 @@ final class FlatButton: NSControl {
         case primary
         /// The name `danger` had in edit mode; views move onto `.danger` in Area 22's stage 3.
         case dangerTint
+        /// A list's + row (Add Command, Add Channel, a section's add): no fill until hovered, a dashed edge in the strong
+        /// hairline, dim words (Spec 10 §4, "Strong hairline ... a dashed + row"; Adam's drawing of the inspector).
+        case addRow
     }
 
     /// Spec 10 §4, "States" — rest, hover (one step lighter), pressed (two steps), disabled. Selected and focus are
@@ -337,6 +340,8 @@ final class FlatButton: NSControl {
         var edge: NSColor?
         var edgeWidth: CGFloat
         var weight: AppFonts.Weight
+        /// Whether the edge is dashed: a + row's.
+        var dashed = false
     }
 
     /// Spec 10 §4's tables, for every style and state: the one function the button draws from and the tests read.
@@ -370,6 +375,10 @@ final class FlatButton: NSControl {
             steps = (nil, Palette.raised, Palette.raisedHover)
             words = state == .rest ? Palette.dimText : Palette.text
             edge = nil
+        case .addRow:
+            steps = (nil, Palette.raised, Palette.raisedHover)
+            words = state == .rest ? Palette.dimText : Palette.text
+            edge = Palette.hairlineStrong
         }
         var fill: NSColor? = state == .hover ? steps.hover : (state == .pressed ? steps.pressed : steps.rest)
         if isOn {
@@ -396,11 +405,11 @@ final class FlatButton: NSControl {
             weight = .semibold
         }
         if state == .disabled {
-            fill = style == .bare || style == .segment ? nil : Palette.raised
+            fill = style == .bare || style == .segment || style == .addRow ? nil : Palette.raised
             words = Palette.faintText
-            edge = nil
+            edge = style == .addRow ? Palette.hairline : nil
         }
-        return Drawn(fill: fill, words: words, edge: edge, edgeWidth: edgeWidth, weight: weight)
+        return Drawn(fill: fill, words: words, edge: edge, edgeWidth: edgeWidth, weight: weight, dashed: style == .addRow)
     }
 
     /// The state the button is in now.
@@ -618,6 +627,7 @@ final class FlatButton: NSControl {
         if let edge = drawn.edge {
             edge.setStroke()
             path.lineWidth = drawn.edgeWidth * Look.outlineScale
+            if drawn.dashed { path.setLineDash([4, 3], count: 2, phase: 0) }
             path.stroke()
         }
         if let symbol, drawSymbol(symbol, color: text) { return }

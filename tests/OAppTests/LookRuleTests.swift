@@ -25,7 +25,7 @@ final class LookRuleTests: XCTestCase {
         "SettingsWindow.swift",
         "Edit/BrowserView.swift", "Edit/ChannelPageView.swift", "Edit/CommandBrowserView.swift", "Edit/CueGridView.swift",
         "Edit/EditPopovers.swift", "Edit/FormColumn.swift", "Edit/InspectorView.swift", "Edit/MonitorsView.swift",
-        "Edit/ObjectStageView.swift", "Edit/ObjectsPageView.swift", "Edit/PageListView.swift", "Edit/PresetCanvasView.swift",
+        "Edit/ObjectsPageView.swift", "Edit/PageListView.swift", "Edit/PresetCanvasView.swift",
         "Edit/PresetPageView.swift", "Edit/StackPageView.swift", "Edit/StyleForm.swift", "Edit/Text/ChunkTextView.swift",
         "Edit/Text/SheetView.swift", "Edit/Text/TextPageView.swift", "Edit/WorkspaceView.swift",
     ]

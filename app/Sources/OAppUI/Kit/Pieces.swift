@@ -361,3 +361,244 @@ final class PillButton: NSControl {
     /// Whether the title fits the pill as it is laid out; the clipping test reads it (Spec 10 §18).
     var titleFits: Bool { bounds.width >= fitting.width - 0.5 }
 }
+
+// MARK: - Checkbox, radio button, switch
+
+/// Spec 10 §4 — "Checkbox | 14 points square, 4-point corners, the well with a strong hairline edge; checked, blue with a
+/// white check". The radio button and the switch, which §4's table doesn't name, are drawn alike (Area 22, after Adam's
+/// drawing of edit mode's inspector, whose radio buttons are round and whose switch is a capsule with a knob): the well
+/// with a strong hairline edge, or the strong fill for the switch; chosen or on, blue with white. The system's button
+/// keeps its state, its keys and what VoiceOver hears; only the drawing is the kit's.
+@MainActor
+class KitToggle: NSButton {
+    enum Kind: Sendable {
+        case checkbox, radio, toggleSwitch
+    }
+
+    /// How a toggle draws: its mark's fill and edge, the check, dot or knob, and its words.
+    struct Drawn: Equatable {
+        var fill: NSColor
+        var edge: NSColor?
+        var mark: NSColor?
+        var words: NSColor
+    }
+
+    /// The checkbox's and the radio button's mark; the switch's capsule and its knob.
+    static let box: CGFloat = 14
+    static let switchSize = NSSize(width: 30, height: 18)
+    static let knob: CGFloat = 14
+
+    let kind: Kind
+    /// Called with the new state when a click, the keys or `toggle()` change it.
+    var onToggle: ((Bool) -> Void)?
+
+    init(_ title: String, kind: Kind = .checkbox) {
+        self.kind = kind
+        super.init(frame: .zero)
+        let cell = KitToggleCell(textCell: title)
+        cell.kind = kind
+        self.cell = cell
+        setButtonType(kind == .radio ? .radio : .switch)
+        self.title = title
+        font = AppFonts.font(.body)
+        focusRingType = .none
+        target = self
+        action = #selector(toggled)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    /// Spec 10 §4's look for a kind in a state: the one function the cell draws from and the tests read.
+    static func drawn(_ kind: Kind, isOn: Bool, isEnabled: Bool = true) -> Drawn {
+        let words = !isEnabled ? Palette.faintText : (kind == .radio && !isOn ? Palette.dimText : Palette.text)
+        if isOn {
+            return Drawn(fill: isEnabled ? Palette.selection : Palette.strong, edge: nil, mark: isEnabled ? Palette.onSelection : Palette.faintText, words: words)
+        }
+        switch kind {
+        case .checkbox, .radio:
+            return Drawn(fill: Palette.well, edge: isEnabled ? Palette.hairlineStrong : Palette.hairline, mark: nil, words: words)
+        case .toggleSwitch:
+            return Drawn(fill: Palette.strong, edge: nil, mark: isEnabled ? Palette.dimText : Palette.faintText, words: words)
+        }
+    }
+
+    /// The mark's frame in the button's bounds: at its left, in the middle of its height.
+    var markFrame: NSRect { (cell as? KitToggleCell)?.markRect(in: bounds) ?? .zero }
+
+    @objc private func toggled() { onToggle?(state == .on) }
+
+    /// Changes the state as a click would, and says so: a checkbox or a switch turns over, a radio button is chosen.
+    func toggle() {
+        state = kind == .radio || state != .on ? .on : .off
+        toggled()
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { Kit.showFocusRing(true, on: self, around: markFrame, radius: (cell as? KitToggleCell)?.markRadius ?? Kit.Corner.small) }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { Kit.showFocusRing(false, on: self, radius: Kit.Corner.small) }
+        return resigned
+    }
+}
+
+/// The cell that draws a `KitToggle` (Spec 10 §4, "Checkbox").
+final class KitToggleCell: NSButtonCell {
+    var kind = KitToggle.Kind.checkbox
+
+    private var markSize: NSSize {
+        kind == .toggleSwitch ? KitToggle.switchSize : NSSize(width: KitToggle.box, height: KitToggle.box)
+    }
+
+    /// The mark's corner: 4 points for the checkbox; round for the radio button and the switch.
+    var markRadius: CGFloat { kind == .checkbox ? Kit.Corner.small : markSize.height / 2 }
+
+    func markRect(in frame: NSRect) -> NSRect {
+        let size = markSize
+        return NSRect(x: frame.minX, y: floor(frame.midY - size.height / 2), width: size.width, height: size.height)
+    }
+
+    private var wordsFont: NSFont { font ?? AppFonts.font(.body) }
+
+    override var cellSize: NSSize { size }
+
+    override func cellSize(forBounds rect: NSRect) -> NSSize { size }
+
+    /// The mark, the gap and the words; at least the hit area high (Spec 10 §4: "Whatever can be clicked takes clicks
+    /// over at least 20 points").
+    private var size: NSSize {
+        let words = title.isEmpty ? 0 : Kit.Space.small + ceil((title as NSString).size(withAttributes: [.font: wordsFont]).width)
+        return NSSize(width: markSize.width + words, height: max(Kit.hitArea, markSize.height))
+    }
+
+    override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
+        let drawn = KitToggle.drawn(kind, isOn: state == .on, isEnabled: isEnabled)
+        let mark = markRect(in: cellFrame)
+        let flipped = controlView.isFlipped
+        // A point in the mark, from its top left, whichever way the view runs.
+        func point(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
+            NSPoint(x: mark.minX + x, y: flipped ? mark.minY + y : mark.maxY - y)
+        }
+        let shape = NSBezierPath(roundedRect: mark.insetBy(dx: 0.5, dy: 0.5), xRadius: markRadius - 0.5, yRadius: markRadius - 0.5)
+        drawn.fill.setFill()
+        shape.fill()
+        if let edge = drawn.edge {
+            edge.setStroke()
+            shape.lineWidth = 1
+            shape.stroke()
+        }
+        if let color = drawn.mark {
+            switch kind {
+            case .checkbox:
+                let check = NSBezierPath()
+                check.move(to: point(3.5, 7.2))
+                check.line(to: point(6, 9.7))
+                check.line(to: point(10.5, 4.6))
+                check.lineWidth = 1.8
+                check.lineCapStyle = .round
+                check.lineJoinStyle = .round
+                color.setStroke()
+                check.stroke()
+            case .radio:
+                color.setFill()
+                NSBezierPath(ovalIn: NSRect(x: mark.midX - 3, y: mark.midY - 3, width: 6, height: 6)).fill()
+            case .toggleSwitch:
+                let inset = (mark.height - KitToggle.knob) / 2
+                let x = state == .on ? mark.maxX - inset - KitToggle.knob : mark.minX + inset
+                color.setFill()
+                NSBezierPath(ovalIn: NSRect(x: x, y: mark.minY + inset, width: KitToggle.knob, height: KitToggle.knob)).fill()
+            }
+        }
+        guard !title.isEmpty else { return }
+        let attributes: [NSAttributedString.Key: Any] = [.font: wordsFont, .foregroundColor: drawn.words]
+        let words = (title as NSString).size(withAttributes: attributes)
+        let x = mark.maxX + Kit.Space.small
+        (title as NSString).draw(with: NSRect(x: x, y: floor(cellFrame.midY - words.height / 2), width: max(0, cellFrame.maxX - x), height: words.height),
+                                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
+    }
+}
+
+// MARK: - Slider
+
+/// Spec 10 §4 — "Slider | The scrubber's track and head, with its typed number field beside it (Spec 11 §8)". The
+/// system's slider (its value, its keys, VoiceOver's slider) drawn as the scrubber: "A 4-point track in the strong
+/// pressed fill, the played part in the text color; a round 14-point head in the text color, 18 points while hovered or
+/// held, whose focus ring always shows".
+@MainActor
+class KitSlider: NSSlider {
+    override class var cellClass: AnyClass? {
+        get { KitSliderCell.self }
+        set {}
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        focusRingType = .none
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func becomeFirstResponder() -> Bool {
+        needsDisplay = true
+        return super.becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        needsDisplay = true
+        return super.resignFirstResponder()
+    }
+}
+
+/// The cell that draws a `KitSlider`.
+final class KitSliderCell: NSSliderCell {
+    /// While the head is held.
+    private(set) var isHeld = false
+
+    /// The head's diameter now (Spec 10 §4: 14, 18 while held).
+    var headDiameter: CGFloat { isHeld ? ScrubberView.headLarge : ScrubberView.headRest }
+
+    override func startTracking(at startPoint: NSPoint, in controlView: NSView) -> Bool {
+        isHeld = true
+        return super.startTracking(at: startPoint, in: controlView)
+    }
+
+    override func stopTracking(last lastPoint: NSPoint, current stopPoint: NSPoint, in controlView: NSView, mouseIsUp flag: Bool) {
+        isHeld = false
+        super.stopTracking(last: lastPoint, current: stopPoint, in: controlView, mouseIsUp: flag)
+        controlView.needsDisplay = true
+    }
+
+    /// The track: 4 points high, along the middle of the bar AppKit lays out.
+    func track(in rect: NSRect) -> NSRect {
+        NSRect(x: rect.minX, y: rect.midY - 2, width: rect.width, height: 4)
+    }
+
+    override func drawBar(inside rect: NSRect, flipped: Bool) {
+        guard !isVertical else { return super.drawBar(inside: rect, flipped: flipped) }
+        let bar = track(in: rect)
+        Palette.strongPressed.setFill()
+        NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
+        let head = knobRect(flipped: flipped)
+        let played = NSRect(x: bar.minX, y: bar.minY, width: max(0, head.midX - bar.minX), height: bar.height)
+        (isEnabled ? Palette.text : Palette.faintText).setFill()
+        NSBezierPath(roundedRect: played, xRadius: 2, yRadius: 2).fill()
+    }
+
+    override func drawKnob(_ knobRect: NSRect) {
+        guard !isVertical else { return super.drawKnob(knobRect) }
+        let diameter = headDiameter
+        let head = NSRect(x: knobRect.midX - diameter / 2, y: knobRect.midY - diameter / 2, width: diameter, height: diameter)
+        (isEnabled ? Palette.text : Palette.faintText).setFill()
+        NSBezierPath(ovalIn: head).fill()
+        if let view = controlView, view.window?.firstResponder === view {
+            Palette.selection.setStroke()
+            Kit.focusRingPath(around: head, radius: diameter / 2).stroke()
+        }
+    }
+}

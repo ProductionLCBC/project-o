@@ -64,6 +64,16 @@ enum AppFonts {
     static func content(_ font: NSFont, points: CGFloat) -> NSFont {
         font.withSize(points)
     }
+
+    /// A face a document names at the weight a text style gives (Spec 1 §2), on the face's variable 'wght' axis where it
+    /// has one; the face as it is where it hasn't.
+    static func content(_ font: NSFont, wght: Double) -> NSFont {
+        let axis = 0x7767_6874
+        guard let axes = CTFontCopyVariationAxes(font as CTFont) as? [[String: Any]],
+              axes.contains(where: { ($0[kCTFontVariationAxisIdentifierKey as String] as? Int) == axis }) else { return font }
+        let descriptor = font.fontDescriptor.addingAttributes([.init(rawValue: kCTFontVariationAttribute as String): [axis: wght]])
+        return NSFont(descriptor: descriptor, size: font.pointSize) ?? font
+    }
     /// Where the engine's resource bundle keeps its fonts inside the app: in Resources, and beside the engine in Helpers.
     static func folders(in app: URL) -> [URL] {
         ["Contents/Resources/ProjectO_OEngine.bundle/Fonts", "Contents/Helpers/ProjectO_OEngine.bundle/Fonts"].map {

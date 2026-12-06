@@ -120,7 +120,7 @@ enum FormNumber {
 @MainActor
 enum FormColor {
     static func ns(_ color: Color) -> NSColor {
-        NSColor(srgbRed: CGFloat(color.r), green: CGFloat(color.g), blue: CGFloat(color.b), alpha: CGFloat(color.a))
+        Palette.content(red: color.r, green: color.g, blue: color.b, alpha: color.a)
     }
 
     static func value(_ color: NSColor) -> JSONValue {
@@ -142,7 +142,7 @@ enum FormColor {
 /// event the engine sends, its live topics among them, so setting the stored value then would pull the knob from under
 /// the operator's hand.
 @MainActor
-class HeldSlider: NSSlider {
+class HeldSlider: KitSlider {
     private(set) var isDragging = false
     /// The value sent, and when, until the model shows it.
     private var sent: (value: Double, at: TimeInterval)?

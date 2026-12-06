@@ -194,6 +194,68 @@ final class KitLookTests: XCTestCase {
 
     // MARK: - The other pieces
 
+    /// Spec 10 §4 — "Checkbox | 14 points square, 4-point corners, the well with a strong hairline edge; checked, blue with
+    /// a white check"; the radio button and the switch drawn alike (Area 22, after Adam's drawing of the inspector).
+    func test_theCheckboxTheRadioButtonAndTheSwitch() {
+        typealias T = KitToggle
+        let off = T.drawn(.checkbox, isOn: false)
+        XCTAssertEqual(hex(off.fill), "#08090B", "the well")
+        XCTAssertEqual(off.edge.map(alpha), 0.13, "a strong hairline edge")
+        XCTAssertNil(off.mark)
+        XCTAssertEqual(hex(off.words), "#ECEEF2")
+        let on = T.drawn(.checkbox, isOn: true)
+        XCTAssertEqual(hex(on.fill), "#4C8DFF", "checked, blue")
+        XCTAssertEqual(on.mark.map(hex), "#FFFFFF", "with a white check")
+        XCTAssertNil(on.edge)
+        XCTAssertEqual(hex(T.drawn(.checkbox, isOn: false, isEnabled: false).words), "#626975", "disabled: faint words")
+        XCTAssertEqual(hex(T.drawn(.radio, isOn: false).words), "#9AA0AB", "a radio button not chosen: dim words, as a segment's")
+        XCTAssertEqual(hex(T.drawn(.radio, isOn: true).words), "#ECEEF2")
+        XCTAssertEqual(hex(T.drawn(.radio, isOn: true).fill), "#4C8DFF")
+        XCTAssertEqual(hex(T.drawn(.toggleSwitch, isOn: false).fill), "#282C34")
+        XCTAssertEqual(T.drawn(.toggleSwitch, isOn: false).mark.map(hex), "#9AA0AB")
+        XCTAssertEqual(hex(T.drawn(.toggleSwitch, isOn: true).fill), "#4C8DFF")
+
+        let box = KitToggle("Loop")
+        XCTAssertEqual(box.markFrame.size, NSSize(width: 14, height: 14))
+        XCTAssertEqual((box.cell as? KitToggleCell)?.markRadius, 4, "4-point corners")
+        XCTAssertEqual(box.font?.pointSize, 13, "body size")
+        XCTAssertGreaterThanOrEqual(box.fittingSize.height, 20, "clicks over at least 20 points")
+        XCTAssertEqual(box.cell?.accessibilityRole(), .checkBox, "VoiceOver hears a checkbox (AppKit answers for a control from its cell)")
+        var said: [Bool] = []
+        box.onToggle = { said.append($0) }
+        box.toggle()
+        box.toggle()
+        XCTAssertEqual(said, [true, false])
+        let radio = KitToggle("Go", kind: .radio)
+        XCTAssertEqual(radio.cell?.accessibilityRole(), .radioButton)
+        radio.toggle()
+        radio.toggle()
+        XCTAssertEqual(radio.state, .on, "a radio button stays chosen")
+        XCTAssertEqual(KitToggle("", kind: .toggleSwitch).markFrame.size, NSSize(width: 30, height: 18))
+    }
+
+    /// Spec 10 §4 — "Slider | The scrubber's track and head, with its typed number field beside it".
+    func test_theSliderIsDrawnAsTheScrubber() throws {
+        let slider = KitSlider(value: 0.5, minValue: 0, maxValue: 1, target: nil, action: nil)
+        let cell = try XCTUnwrap(slider.cell as? KitSliderCell, "the kit's cell")
+        XCTAssertEqual(cell.headDiameter, 14, "a round 14-point head")
+        XCTAssertEqual(cell.track(in: NSRect(x: 0, y: 0, width: 100, height: 20)).height, 4, "a 4-point track")
+        XCTAssertEqual(slider.focusRingType, .none, "the kit draws its ring")
+        XCTAssertEqual(slider.cell?.accessibilityRole(), .slider, "VoiceOver hears a slider")
+        XCTAssertTrue(HeldSlider(value: 1, minValue: 0, maxValue: 1, target: nil, action: nil).cell is KitSliderCell, "edit mode's sliders")
+    }
+
+    /// Spec 10 §4 — "Strong hairline | ... a dashed + row": Add Command, drawn one way (Area 22).
+    func test_thePlusRow() {
+        let row = FlatButton.drawn(.addRow, .rest)
+        XCTAssertNil(row.fill, "no fill until hovered")
+        XCTAssertTrue(row.dashed)
+        XCTAssertEqual(row.edge.map(alpha), 0.13, "the strong hairline")
+        XCTAssertEqual(hex(row.words), "#9AA0AB")
+        XCTAssertEqual(FlatButton.drawn(.addRow, .hover).fill.map(hex), "#1E2127")
+        XCTAssertFalse(FlatButton.drawn(.plain, .rest).dashed)
+    }
+
     func test_tagsPillsPanelsAndSegmentedControls() {
         XCTAssertEqual(hex(TagView.look(.quiet).fill), "#282C34")
         XCTAssertEqual(hex(TagView.look(.quiet).words), "#9AA0AB")

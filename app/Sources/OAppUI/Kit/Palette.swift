@@ -100,6 +100,9 @@ enum Palette {
     static let transitionBar = rgb(0xECEEF2, 0.6)
     /// A picture's own words, drawn over the picture (a text thumbnail's lines on black).
     static let onPicture = rgb(0xFFFFFF)
+    /// Spec 10 §4, "Checkbox" — "checked, blue with a white check": the check, a chosen radio button's dot and an on
+    /// switch's knob, on the blue.
+    static let onSelection = rgb(0xFFFFFF)
     /// The shadow under words drawn over a picture, so they read on a bright one.
     static let pictureShadow = rgb(0x000000, 0.7)
 
