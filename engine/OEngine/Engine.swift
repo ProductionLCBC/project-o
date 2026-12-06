@@ -111,14 +111,17 @@ public final class Engine: @unchecked Sendable {
             pressure.add(thumbnails)
             let render = self.render
             thumbnails.auxBlocked = { render.isSkippingAux }
-            // Spec 10 §3, the `thumbnails` topic — "A cue thumbnail written, with its stack, list, cue and file".
+            // Spec 10 §3, the `thumbnails` topic — "A cue thumbnail written, with its stack, list, cue and file, and
+            // `changes: true` for a changes-only one (Spec 4 §10, Area 24)".
             thumbnails.onWritten = { [weak self] result, list in
                 guard let self else { return }
-                self.publisher.publish(ApiEvents.event("thumbnails", [
+                var members: [String: JSONValue] = [
                     "stack": .number(Double(result.stack)), "list": .number(Double(list.number)),
                     "listUuid": .string(list.uuid.uuidString.lowercased()), "cue": .string(result.cue.uuidString.lowercased()),
                     "file": .string(ApiQueries.relative(result.url, to: self.machineRoot)),
-                ], seq: self.control.commandLog.lastSeq))
+                ]
+                if result.kind == .changes { members["changes"] = .bool(true) }
+                self.publisher.publish(ApiEvents.event("thumbnails", members, seq: self.control.commandLog.lastSeq))
             }
             setUpRenders()
         }

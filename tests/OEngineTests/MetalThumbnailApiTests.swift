@@ -64,5 +64,64 @@ final class MetalThumbnailApiTests: XCTestCase {
         let other = client.send("query", ["what": .string("thumbnails"), "list": .number(42), "stack": .number(Double(service.stack + 1))])
         engine.tick()
         XCTAssertEqual(client.answer(to: other)?["reason"]?.stringValue?.hasPrefix("notInV1: "), true)
+        for event in events { XCTAssertNil(event["changes"], "a full thumbnail's event is as before") }
+    }
+
+    /// Spec 10 §3 as corrected 2026-12-06 (Area 24) — "with `changes: true`, each cue's changes-only thumbnail (Spec 4
+    /// §10), the answer echoing `changes: true` ... The engine queues the missing ones, and a `thumbnails` event follows
+    /// each"; the topic carries "`changes: true` for a changes-only one".
+    func test_aChangesOnlyQueryQueuesItsOwnFilesAndTheirEventsSayChanges() throws {
+        let metal = try MetalHarness.backend()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("oengine-thumbnails-api-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let engine = try HeadlessEngine(library: EngineFixtures.library(), machine: EngineFixtures.spikeMachine(mainSize: Size(width: 480, height: 270)),
+                                        media: EngineFixtures.media, metal: metal, thumbnailFolder: folder)
+        let service = try XCTUnwrap(engine.engine.thumbnails)
+        engine.tick()
+        let cues = EngineFixtures.list42Cues.map { $0.uuidString.lowercased() }
+
+        let client = ApiTestClient(hub: engine.engine.api)
+        client.send("subscribe", ["topics": .array([.string("thumbnails")])])
+        // The full ones first, drawn and their events sent.
+        _ = client.send("query", ["what": .string("thumbnails"), "list": .number(42)])
+        engine.tick()
+        XCTAssertTrue(waitUntil(30) { service.statistics.rendered == cues.count }, "rendered \(service.statistics.rendered)")
+        service.waitUntilIdle()
+        XCTAssertTrue(waitUntil(5) { client.messages().events("thumbnails").count >= cues.count })
+
+        // Then the changes-only ones: none is drawn yet, whatever the full ones are.
+        let asked = client.send("query", ["what": .string("thumbnails"), "list": .number(42), "changes": .bool(true)])
+        engine.tick()
+        let answer = try XCTUnwrap(client.answer(to: asked))
+        XCTAssertEqual(answer["changes"], .bool(true))
+        let first = try XCTUnwrap(answer["thumbnails"]?.arrayValue?.compactMap(\.objectValue))
+        XCTAssertEqual(first.compactMap { $0["cue"]?.stringValue }, cues)
+        XCTAssertEqual(first.map { $0["file"] }, Array(repeating: .null, count: cues.count), "none is drawn yet")
+        XCTAssertTrue(waitUntil(30) { service.statistics.rendered == 2 * cues.count }, "rendered \(service.statistics.rendered)")
+        service.waitUntilIdle()
+        XCTAssertTrue(waitUntil(5) { client.messages().events("thumbnails").count >= 2 * cues.count })
+        let events = client.messages().events("thumbnails")
+        XCTAssertEqual(events.count, 2 * cues.count, "one event per file written")
+        let changed = events.filter { $0["changes"] == .bool(true) }
+        XCTAssertEqual(changed.count, cues.count)
+        XCTAssertEqual(Set(changed.compactMap { $0["cue"]?.stringValue }), Set(cues))
+        for event in changed {
+            let file = try XCTUnwrap(event["file"]?.stringValue)
+            XCTAssertTrue(file.contains("/1-changes/"), file)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file), "the file it names is there: \(file)")
+        }
+
+        // Asked again, each kind has its own files, and nothing more is drawn.
+        let again = client.send("query", ["what": .string("thumbnails"), "list": .number(42), "changes": .bool(true)])
+        let full = client.send("query", ["what": .string("thumbnails"), "list": .number(42)])
+        engine.tick()
+        let changesFiles = try XCTUnwrap(client.answer(to: again)?["thumbnails"]?.arrayValue?.compactMap { $0.objectValue?["file"]?.stringValue })
+        let fullFiles = try XCTUnwrap(client.answer(to: full)?["thumbnails"]?.arrayValue?.compactMap { $0.objectValue?["file"]?.stringValue })
+        XCTAssertEqual(changesFiles.count, cues.count)
+        XCTAssertEqual(fullFiles.count, cues.count)
+        XCTAssertTrue(changesFiles.allSatisfy { $0.contains("/1-changes/") })
+        XCTAssertTrue(fullFiles.allSatisfy { $0.contains("/1/") && !$0.contains("-changes") })
+        service.waitUntilIdle()
+        XCTAssertEqual(service.statistics.rendered, 2 * cues.count)
     }
 }

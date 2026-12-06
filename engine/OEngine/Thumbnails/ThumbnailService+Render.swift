@@ -30,15 +30,12 @@ extension ThumbnailService {
             // the channels `hide` lists by number draw nothing".
             let size = ThumbnailService.pictureSize(width: width, of: job.geometry.stackSize(stack.number))
             return picture(size) { textures in
-                var states = projectedStates(of: list, through: index + furthestOffset(of: stack, library: roots.library), roots: roots)
+                // Spec 11 §3 as corrected 2026-12-06 (Area 24) — "a hidden channel's content is emptied and its slot
+                // draws as a muted one does".
+                let states = ThumbnailService.hiding(hide, in: projectedStates(of: list, through: index + furthestOffset(of: stack, library: roots.library),
+                                                                              roots: roots))
                 guard index < states.count else { return nil }
-                for position in states.indices {
-                    for number in hide where states[position].channels[number] != nil {
-                        states[position].channels[number]?.content = .empty
-                        states[position].channels[number]?.outgoing = []
-                    }
-                }
-                let pass = stackPass(states: states, index: index, roots: roots, list: list, stack: stack, size: size, target: textures.stack)
+                let pass = stackPass(states: states, index: index, roots: roots, list: list, stack: stack, size: size, target: textures.stack, hidden: hide)
                 var drawn = RenderDrawn(png: Data(), size: size)
                 drawn.missing = ThumbnailService.namesMissingMedia(states[index...], channels: stack.effectiveSlots(library: roots.library).map(\.channel))
                 return (pass, drawn)

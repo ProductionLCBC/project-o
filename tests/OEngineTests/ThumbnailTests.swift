@@ -323,5 +323,160 @@ final class ThumbnailTests: XCTestCase {
         engine.tick(count: 2)
         service.waitUntilIdle()
         XCTAssertEqual(service.statistics.rendered, list.cues.count, "the same list stays warm; nothing renders twice")
+        // Spec 4 §10 as corrected 2026-12-06 (Area 24) — changes-only thumbnails are drawn "only when the app asks for
+        // it ..., never warming them".
+        for cue in list.cues { XCTAssertNil(service.thumbnailURL(forCue: cue.uuid, in: list, kind: .changes)) }
+    }
+
+    // MARK: - Changes-only thumbnails (Spec 4 §10 as corrected 2026-12-06, Area 24)
+
+    /// `render`'s picture of a cue with `hide`, at the thumbnail's width on the thumbnail stack (Spec 11 §3).
+    func rendered(_ service: ThumbnailService, cue index: Int, of list: List, hide: Set<Int>,
+                  file: StaticString = #filePath, line: UInt = #line) throws -> CapturedFrame {
+        let library = service.library, machine = service.machine
+        let stack = try XCTUnwrap(machine.stack(service.stack))
+        let job = RenderQueue.Job(connection: 1, id: .number(1), fileID: "1",
+                                  request: RenderRequest(canvas: "test", width: ThumbnailService.width, subject: .cue(list: list, index: index, stack: stack, hide: hide)),
+                                  library: library, machine: machine, geometry: MachineGeometry(library: library, machine: machine), answer: { _ in })
+        switch service.draw(job) {
+        case .success(let drawn): return try GoldenImage.frame(fromPNG: drawn.png)
+        case .failure(let rejection):
+            XCTFail("\(rejection.reason): \(rejection.message)", file: file, line: line)
+            throw rejection
+        }
+    }
+
+    func frame(_ result: ThumbnailService.Result) throws -> CapturedFrame {
+        try GoldenImage.frame(fromPNG: Data(contentsOf: result.url))
+    }
+
+    /// List 42 with a fifth cue that writes the chorus's words again: a redundant write, so nothing in it is new.
+    func list42WithARedundantCue(_ service: ThumbnailService) throws -> List {
+        var list = try list42(service)
+        var again = list.cues[3]
+        again.uuid = EngineFixtures.uuid("55ee", 5)
+        again.label = "Chorus again"
+        again.commands = again.commands.filter {
+            if case .channelWrite = $0.command { return true }
+            return false
+        }
+        list.cues.append(again)
+        return list
+    }
+
+    /// "the same job's picture of the same projected state with only the channels whose chip at that cue is new (Spec 3
+    /// §3), every other channel hidden as `render` hides one (Spec 11 §3): new content alone, so a redundant write or an
+    /// attribute written to held content draws nothing, and a cue with nothing new draws an empty picture."
+    func test_aChangesOnlyThumbnailIsTheCuesPictureWithOnlyItsNewContent() throws {
+        let service = try service()
+        let list = try list42WithARedundantCue(service)
+        // Cue 1 writes the background on channel 1 and its words on channel 2, everything stack 1 shows: the same picture.
+        let firstFull = try service.render(cue: 1, of: list)
+        let firstChanges = try service.render(cue: 1, of: list, kind: .changes)
+        XCTAssertEqual(firstChanges.outcome, .rendered)
+        XCTAssertEqual(firstChanges.kind, .changes)
+        XCTAssertLessThanOrEqual(GoldenImage.compare(try frame(firstChanges), try frame(firstFull)).maxCodeDifference, 2,
+                                 "cue 1's changes are everything it shows")
+        // Cue 2 writes only its words; the background it holds is hidden.
+        let second = try frame(service.render(cue: 2, of: list, kind: .changes))
+        XCTAssertGreaterThan(lit(second, Frame(x: 0.05, y: 0.1, w: 0.9, h: 0.8)), 100, "cue 2's words are drawn")
+        let edge = second[4, 135]
+        XCTAssertLessThan(edge.r + edge.g + edge.b, 0.02, "the background cue 2 holds isn't")
+        XCTAssertLessThanOrEqual(GoldenImage.compare(second, try rendered(service, cue: 1, of: list, hide: [1])).maxCodeDifference, 2,
+                                 "pixel-equal to render of cue 2 with channel 1 hidden")
+        // Cue 4 writes its words and sets channel 1's gain on the background it holds: an attribute on held content.
+        let fourth = try frame(service.render(cue: 4, of: list, kind: .changes))
+        XCTAssertLessThanOrEqual(GoldenImage.compare(fourth, try rendered(service, cue: 3, of: list, hide: [1])).maxCodeDifference, 2,
+                                 "a gain written to the held background draws nothing")
+        let fourthEdge = fourth[4, 135]
+        XCTAssertLessThan(fourthEdge.r + fourthEdge.g + fourthEdge.b, 0.02)
+        // Cue 5 writes the chorus's words again: redundant, nothing new, an empty picture.
+        let fifthFull = try frame(service.render(cue: 5, of: list))
+        XCTAssertGreaterThan(lit(fifthFull, Frame(x: 0, y: 0, w: 1, h: 1)), 100, "the full thumbnail shows what it holds")
+        let fifth = try frame(service.render(cue: 5, of: list, kind: .changes))
+        XCTAssertEqual(lit(fifth, Frame(x: 0, y: 0, w: 1, h: 1)), 0, "nothing new: an empty picture")
+        XCTAssertEqual(service.statistics.rendered, 6, "two full thumbnails and four changes-only ones; `render`'s pictures aren't thumbnails")
+
+        // With `O_RENDER_DIR`, both kinds of every cue are copied there to be looked at (as LookRenderTests' renders are).
+        if let out = ProcessInfo.processInfo.environment["O_RENDER_DIR"] {
+            let folder = URL(fileURLWithPath: out)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for position in 1...list.cues.count {
+                for kind in [ThumbnailKind.full, .changes] {
+                    let url = try service.render(cue: position, of: list, kind: kind).url
+                    let copy = folder.appendingPathComponent("thumbnail-cue\(position)-\(kind.rawValue).png")
+                    try? FileManager.default.removeItem(at: copy)
+                    try FileManager.default.copyItem(at: url, to: copy)
+                }
+            }
+        }
+    }
+
+    /// "keeps it in `thumbnails/<stack>-changes/`, named by its cue uuid and library version and replaced as the full
+    /// ones are, so writing one kind never removes the other."
+    func test_bothKindsOfACueStandSideBySideEachDroppingOnlyItsOwnStaleVersion() throws {
+        let service = try service()
+        let list = try list42(service)
+        let cue = list.cues[1].uuid
+        let full = try service.render(cue: 2, of: list)
+        let changes = try service.render(cue: 2, of: list, kind: .changes)
+        XCTAssertEqual(full.url.deletingLastPathComponent().lastPathComponent, "1")
+        XCTAssertEqual(changes.url.deletingLastPathComponent().lastPathComponent, "1-changes")
+        XCTAssertEqual(changes.url.lastPathComponent, full.url.lastPathComponent, "named alike: the cue's uuid and its library version")
+        XCTAssertEqual(changes.version, full.version)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: full.url.path), "writing the changes-only one leaves the full one")
+        XCTAssertEqual(service.thumbnailURL(forCue: cue, in: list), full.url)
+        XCTAssertEqual(service.thumbnailURL(forCue: cue, in: list, kind: .changes), changes.url)
+        XCTAssertNotNil(service.thumbnailData(forCue: cue, in: list, kind: .changes))
+        XCTAssertEqual(try service.render(cue: 2, of: list, kind: .changes).outcome, .cached)
+        XCTAssertEqual(try service.render(cue: 2, of: list).outcome, .cached)
+
+        // An edit of the cue: a new version of each. Drawing the changes-only one again drops only its own stale file.
+        var edited = list
+        edited.cues[1].label += " (edited)"
+        let newer = try service.render(cue: 2, of: edited, kind: .changes)
+        XCTAssertEqual(newer.outcome, .rendered)
+        XCTAssertNotEqual(newer.url, changes.url)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: changes.url.path), "its own stale version goes")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: full.url.path), "the full one's stays until it is drawn again")
+        let newerFull = try service.render(cue: 2, of: edited)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: full.url.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: newer.url.path), "drawing the full one leaves the changes-only one")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: newerFull.url.path))
+    }
+
+    /// Spec 4 §10 — "an edit to a cue redraws its thumbnail and those of the cues after it, and the cues before it stay
+    /// cached", for the changes-only kind too: "The library version needs nothing more".
+    func test_anEditDrawsAgainTheChangesOnlyThumbnailsOfTheEditedCueAndThoseAfterIt() throws {
+        let service = try service()
+        let list = try list42(service)
+        let count = list.cues.count
+        for k in 1...count { _ = try service.render(cue: k, of: list, kind: .changes) }
+        var edited = list
+        edited.cues[1].label += " (edited)"
+        edited.version += 1
+        let stackObject = try XCTUnwrap(service.machine.stack(service.stack))
+        let ahead = service.furthestOffset(of: stackObject, library: service.library)
+        for k in 1...count {
+            let outcome = try service.render(cue: k, of: edited, kind: .changes).outcome
+            XCTAssertEqual(outcome, k >= 2 - ahead ? .rendered : .cached, "cue \(k) of \(count)")
+        }
+        XCTAssertEqual(service.statistics.rendered, count + count - max(0, 1 - ahead))
+        for cue in list.cues { XCTAssertNil(service.thumbnailURL(forCue: cue.uuid, in: list, kind: .full), "no full thumbnail was asked for") }
+    }
+
+    /// "The job draws one only when the app asks for it (Spec 10 §3), never warming them, at its pace and in the same
+    /// queue as the full ones": a warm of the changes-only kind draws each missing one in the background.
+    func test_aChangesOnlyWarmDrawsEachMissingOneInTheBackground() throws {
+        let service = try service()
+        let list = try list42(service)
+        _ = try service.render(cue: 1, of: list, kind: .changes)
+        service.warm(list: list, kind: .changes)
+        XCTAssertTrue(waitUntil(20) { service.statistics.rendered == list.cues.count }, "rendered \(service.statistics.rendered)")
+        service.waitUntilIdle()
+        for cue in list.cues {
+            XCTAssertNotNil(service.thumbnailURL(forCue: cue.uuid, in: list, kind: .changes))
+            XCTAssertNil(service.thumbnailURL(forCue: cue.uuid, in: list, kind: .full))
+        }
     }
 }

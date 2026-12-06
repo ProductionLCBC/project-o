@@ -35,6 +35,8 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         public var cue: UUID
         public var stack: Int
         public var version: String
+        /// Spec 4 §10 as corrected 2026-12-06 (Area 24) — the full thumbnail or the changes-only one.
+        public var kind: ThumbnailKind = .full
         public var url: URL
         public var outcome: Outcome
         /// The rendered pixels, premultiplied linear, when the thumbnail was rendered now.
@@ -294,16 +296,16 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         set { lock.lock(); blocked = newValue; lock.unlock() }
     }
 
-    /// The file of a cue's thumbnail at the current library version, if it exists.
-    public func thumbnailURL(forCue cue: UUID, in list: List) -> URL? {
+    /// The file of a cue's thumbnail of `kind` at the current library version, if it exists.
+    public func thumbnailURL(forCue cue: UUID, in list: List, kind: ThumbnailKind = .full) -> URL? {
         guard let version = version(ofCue: cue, in: list) else { return nil }
-        return cache.lookup(ThumbnailKey(cue: cue, stack: stack, version: version))?.url
+        return cache.lookup(ThumbnailKey(cue: cue, stack: stack, version: version, kind: kind))?.url
     }
 
-    /// The PNG of a cue's thumbnail, from memory or disk, if it exists.
-    public func thumbnailData(forCue cue: UUID, in list: List) -> Data? {
+    /// The PNG of a cue's thumbnail of `kind`, from memory or disk, if it exists.
+    public func thumbnailData(forCue cue: UUID, in list: List, kind: ThumbnailKind = .full) -> Data? {
         guard let version = version(ofCue: cue, in: list) else { return nil }
-        return cache.data(for: ThumbnailKey(cue: cue, stack: stack, version: version))
+        return cache.data(for: ThumbnailKey(cue: cue, stack: stack, version: version, kind: kind))
     }
 
     // MARK: - Rendering
@@ -311,7 +313,12 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
     /// Spec 4 §10 — render the thumbnail of the cue at `position` (1-based,
     /// Spec 1 §4) of `list`, or answer from the cache. Synchronous, on the
     /// caller's thread; `warm` runs it on the background queue.
-    public func render(cue position: Int, of list: List) throws -> Result {
+    ///
+    /// Spec 4 §10 as corrected 2026-12-06 (Area 24) — with `kind` `.changes`,
+    /// "the same job's picture of the same projected state with only the
+    /// channels whose chip at that cue is new (Spec 3 §3), every other channel
+    /// hidden as `render` hides one (Spec 11 §3)", kept under its own key.
+    public func render(cue position: Int, of list: List, kind: ThumbnailKind = .full) throws -> Result {
         guard position >= 1, position <= list.cues.count else { throw ThumbnailError.noSuchCue(position) }
         let cue = list.cues[position - 1]
         let roots = (library: library, machine: machine)
@@ -321,12 +328,12 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         let versions = self.versions(of: list)
         guard position <= versions.count else { throw ThumbnailError.noSuchCue(position) }
         let version = versions[position - 1]
-        let key = ThumbnailKey(cue: cue.uuid, stack: stack, version: version)
+        let key = ThumbnailKey(cue: cue.uuid, stack: stack, version: version, kind: kind)
         if let found = cache.lookup(key) {
             lock.lock()
             if found.hit == .memory { stats.hits += 1 } else { stats.diskHits += 1 }
             lock.unlock()
-            return Result(cue: cue.uuid, stack: stack, version: version, url: found.url, outcome: .cached, frame: nil, surfaceID: nil, size: size)
+            return Result(cue: cue.uuid, stack: stack, version: version, kind: kind, url: found.url, outcome: .cached, frame: nil, surfaceID: nil, size: size)
         }
         remakeTexturesIfNeeded()
         lock.lock()
@@ -338,8 +345,18 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         lock.unlock()
         // A raster made for a later box must not push out the lines of an earlier box of the same picture.
         let drawn = textCache.withoutEviction { () -> Bool in
-            let states = projectedStates(of: list, through: position - 1 + furthestOffset(of: stackObject, library: roots.library), roots: roots)
-            let pass = stackPass(states: states, index: position - 1, roots: roots, list: list, stack: stackObject, size: size, target: scratch)
+            let through = position - 1 + furthestOffset(of: stackObject, library: roots.library)
+            let pass: StackPass
+            switch kind {
+            case .full:
+                let states = projectedStates(of: list, through: through, roots: roots)
+                pass = stackPass(states: states, index: position - 1, roots: roots, list: list, stack: stackObject, size: size, target: scratch)
+            case .changes:
+                let steps = projectedSteps(of: list, through: through, roots: roots)
+                let hidden = ThumbnailService.notNew(at: position - 1, of: steps, on: stackObject, library: roots.library)
+                pass = stackPass(states: ThumbnailService.hiding(hidden, in: steps.map(\.state)), index: position - 1, roots: roots, list: list,
+                                 stack: stackObject, size: size, target: scratch, hidden: hidden)
+            }
             return backend.renderOffline(pass, into: target)
         }
         guard drawn else {
@@ -356,7 +373,7 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         stats.rendered += 1
         let hook = written
         lock.unlock()
-        let result = Result(cue: cue.uuid, stack: stack, version: version, url: url, outcome: .rendered,
+        let result = Result(cue: cue.uuid, stack: stack, version: version, kind: kind, url: url, outcome: .rendered,
                             frame: MetalBackend.linearFrame(bgra8: read.bytes, width: read.width, height: read.height),
                             surfaceID: backend.surfaceID(of: target), size: size)
         hook?(result, list)
@@ -390,8 +407,11 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
     /// Spec 4 §10 — the job on "the background queue": every cue of the list
     /// that is not cached, in order, each render waiting out the render
     /// thread's pressure and the 30 Hz pace. The engine calls this when the
-    /// live list changes (Area 5 reading, approved 2026-11-03).
-    public func warm(list: List) {
+    /// live list changes (Area 5 reading, approved 2026-11-03), for the full
+    /// kind alone; as corrected 2026-12-06 (Area 24), the changes-only kind
+    /// is drawn "only when the app asks for it (Spec 10 §3), never warming
+    /// them, at its pace and in the same queue as the full ones".
+    public func warm(list: List, kind: ThumbnailKind = .full) {
         lock.lock()
         stats.queued += 1
         lock.unlock()
@@ -400,7 +420,8 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
                 let cue = list.cues[position - 1]
                 // Spec 11 §3 — the `render` query's pictures are drawn "ahead of thumbnails".
                 runAhead()
-                if let version = version(ofCue: cue.uuid, in: list), cache.lookup(ThumbnailKey(cue: cue.uuid, stack: stack, version: version)) != nil {
+                if let version = version(ofCue: cue.uuid, in: list),
+                   cache.lookup(ThumbnailKey(cue: cue.uuid, stack: stack, version: version, kind: kind)) != nil {
                     continue
                 }
                 // Spec 4 §4 — "skipped first under pressure".
@@ -412,9 +433,9 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
                 }
                 autoreleasepool {
                     do {
-                        _ = try render(cue: position, of: list)
+                        _ = try render(cue: position, of: list, kind: kind)
                     } catch {
-                        log.error("thumbnail of cue \(position) of list \(list.number): \(error)")
+                        log.error("\(kind == .changes ? "changes-only thumbnail" : "thumbnail") of cue \(position) of list \(list.number): \(error)")
                     }
                 }
                 lastRenderNs = MonotonicClock.now().nanoseconds
@@ -510,6 +531,44 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         }
     }
 
+    /// The same fold with each cue's chips: Spec 4 §10 as corrected 2026-12-06 (Area 24) — a changes-only thumbnail
+    /// draws "only the channels whose chip at that cue is new (Spec 3 §3)", from the one fold the app's chips come
+    /// from (Spec 10 §6), so the picture and the chips can't disagree.
+    func projectedSteps(of list: List, through index: Int, roots: (library: Library, machine: Machine)) -> [CueView.Step] {
+        let (library, machine) = roots
+        lock.lock()
+        let missing = self.missing
+        lock.unlock()
+        let variables = self.variables
+        return CueView.fold(list, through: index, library: library, machine: machine, missing: missing) { name, before in
+            variables.value(name, state: before)
+        }
+    }
+
+    /// Spec 4 §10 as corrected 2026-12-06 (Area 24) — "every other channel hidden": the channels of `stack`'s slots
+    /// whose chip at the cue `index` isn't new. "New content alone, so a redundant write or an attribute written to held
+    /// content draws nothing, and a cue with nothing new draws an empty picture."
+    static func notNew(at index: Int, of steps: [CueView.Step], on stack: Stack, library: Library) -> Set<Int> {
+        let new = index < steps.count ? Set(steps[index].chips.filter { $0.state == .new }.map(\.channel)) : []
+        return Set(stack.effectiveSlots(library: library).map(\.channel)).subtracting(new)
+    }
+
+    /// Spec 11 §3 as corrected 2026-12-06 (Area 24) — "a hidden channel's content is emptied and its slot draws as a
+    /// muted one does": in every state drawn (the cue's and those its offset boxes read), each hidden channel holds
+    /// nothing, and nothing goes out from it mid-transition. A number no channel has is ignored. The pass made from
+    /// the states mutes the same channels (`stackPass(..., hidden:)`).
+    static func hiding(_ channels: Set<Int>, in states: [ShowState]) -> [ShowState] {
+        guard !channels.isEmpty else { return states }
+        var states = states
+        for position in states.indices {
+            for number in channels where states[position].channels[number] != nil {
+                states[position].channels[number]?.content = .empty
+                states[position].channels[number]?.outgoing = []
+            }
+        }
+        return states
+    }
+
     /// Spec 4 §10 — "the normal stack pass against poster frames and
     /// rasterized text": the slots resolved as the live plan resolves them,
     /// pixel boxes bound to posters, text through the thumbnail's own cache
@@ -530,9 +589,12 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
     /// The same pass for any stack at any size, into `target`: the thumbnail
     /// stack at 480 wide for a thumbnail, and the stack and width a `render`
     /// asks for (Spec 11 §3: "The cue's projected state on that stack ... as
-    /// the thumbnail job draws it").
+    /// the thumbnail job draws it"). Spec 11 §3 as corrected 2026-12-06 (Area
+    /// 24) — the `hidden` channels' slots draw "as a muted one does (Spec 6
+    /// §2, §3), so its static boxes, a `[Time]` box among them, draw nothing
+    /// either".
     func stackPass(states: [ShowState], index: Int, roots: (library: Library, machine: Machine), list: List, stack stackObject: Stack,
-                   size: PixelSize, target scratch: TextureHandle) -> StackPass {
+                   size: PixelSize, target scratch: TextureHandle, hidden: Set<Int> = []) -> StackPass {
         let library = roots.library
         let stack = stackObject.number
         let state = states[min(index, states.count - 1)]
@@ -540,7 +602,7 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         // Spec 6 §3 — the list being drawn stands as the kept copy, so its field boxes find it even when the
         // library no longer holds that version.
         let inputs = SlotResolver.Inputs(library: library, machine: roots.machine, kept: KeptCopies(list: list), stack: stackObject, size: size,
-                                         muted: state.stacks[stack]?.muted ?? [], text: eager)
+                                         muted: (state.stacks[stack]?.muted ?? []).union(hidden), text: eager)
         // Spec 6 §5 — "[Time], [Date], [Timer N] and [Service In] read the same in every state ... A thumbnail shows
         // them as they were when it rendered": the wall clock now, the live playlist and timers the last build published.
         let variableRoots = VariableRoots(library: library, machine: roots.machine, kept: KeptCopies(list: list))
