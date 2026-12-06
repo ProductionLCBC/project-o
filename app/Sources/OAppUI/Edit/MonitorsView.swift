@@ -10,7 +10,7 @@ import OCore
 @MainActor
 final class PreviewPanelView: PanelView {
     private let model: ShowModel
-    let picker = NSPopUpButton(frame: .zero, pullsDown: false)
+    let picker = PickerPopUp()
     private let frame_ = Surface()
     let picture = NSImageView()
     /// G-30 — on the Stacks page, the stack's live picture, "the stack's preview surface before blackout" (Spec 11 §6).

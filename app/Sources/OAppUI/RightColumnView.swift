@@ -818,9 +818,8 @@ final class DraftField: ShowField, NSTextFieldDelegate {
         // Spec 10 §9 — a popup or timer row's field: Return acts, and Escape "leaves the field and keeps the text".
         super.init(kind: .row)
         stringValue = text
-        font = AppFonts.font(.secondary)
-        bezelStyle = .roundedBezel
         placeholderString = label
+        Kit.dressField(self)
         setAccessibilityLabel(label)
         delegate = self
         target = self

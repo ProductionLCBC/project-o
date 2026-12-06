@@ -220,9 +220,8 @@ extension PromptView {
     /// A checkbox row.
     @discardableResult
     func checkbox(_ label: String, _ isOn: Bool) -> NSButton {
-        let box = NSButton(checkboxWithTitle: Strings.text(.defaultsOn), target: nil, action: nil)
+        let box = KitToggle(Strings.text(.defaultsOn))
         box.state = isOn ? .on : .off
-        box.font = AppFonts.font(.secondary)
         addRow(label, box)
         return box
     }
@@ -231,7 +230,6 @@ extension PromptView {
     @discardableResult
     func popup(_ label: String, _ titles: [String], selected: Int) -> NSPopUpButton {
         let popup = PickerPopUp()
-        popup.font = AppFonts.font(.secondary)
         popup.addItems(withTitles: titles)
         popup.selectItem(at: min(max(0, selected), max(0, titles.count - 1)))
         addRow(label, popup)

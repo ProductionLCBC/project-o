@@ -8,12 +8,11 @@ import OCore
 
 /// A pop-up of numbered choices that says which was picked: a tag per item.
 @MainActor
-final class ChoicePopUp: NSPopUpButton {
+final class ChoicePopUp: PickerPopUp {
     var onChoose: ((Int) -> Void)?
 
     init(label: String) {
-        super.init(frame: .zero, pullsDown: false)
-        font = AppFonts.font(.secondary)
+        super.init()
         target = self
         action = #selector(chose)
         setAccessibilityLabel(label)
@@ -128,8 +127,8 @@ final class SlotRowView: NSView {
         // The preset under the name; the opacity at the right.
         preset.frame = NSRect(x: 46, y: 23, width: max(120, w * 0.42 - 46), height: 20)
         resolves.frame = NSRect(x: preset.frame.maxX + 8, y: 26, width: max(0, w * 0.58 - 100), height: 14)
-        more.frame = NSRect(x: w - 32, y: 4, width: 26, height: 22)
-        percent.frame = NSRect(x: w - 32 - 50, y: 3, width: 44, height: 22)
+        more.frame = NSRect(x: w - 32, y: 3, width: 26, height: Kit.Height.small)
+        percent.frame = NSRect(x: w - 32 - 50, y: 3, width: 44, height: Kit.Height.small)
         let sliderX = w * 0.42 + 8
         opacity.frame = NSRect(x: sliderX, y: 5, width: max(40, percent.frame.minX - 8 - sliderX), height: 18)
     }
@@ -149,7 +148,7 @@ final class StackWorkspaceView: NSView {
     let slotsHeading = Kit.heading(Strings.text(.editStackSlots))
     private(set) var rows: [SlotRowView] = []
     /// Spec 11 §6 — "Under the rows, the list's + row, Add Channel, offers the library's channels the stack doesn't hold".
-    let addChannel = FlatButton("", style: .bare)
+    let addChannel = FlatButton("", style: .addRow)
     let fieldsHeading = Kit.heading(Strings.text(.editStackFields))
     private let labelName = Kit.label(Strings.text(.editFieldLabel), .secondary, color: Palette.dimText)
     let label = EditField()
@@ -180,7 +179,6 @@ final class StackWorkspaceView: NSView {
         base.setAccessibilityLabel(Strings.text(.editStackBase))
         defaultPreset.onChoose = { [weak self] tag in self?.model.editing.setStack("defaultPreset", tag == 0 ? .null : .number(Double(tag))) }
         gamma.onToggle = { [weak self] on in self?.model.editing.setStack("gammaBlend", .bool(on)) }
-        addChannel.leading = true
         addChannel.chevron = false
         addChannel.textSize = .secondary
         addChannel.title = "+  " + Strings.text(.editStackAddChannel)
@@ -319,7 +317,7 @@ final class StackWorkspaceView: NSView {
         y += 24
         let nameWidth = min(first / 2.5, max(110, [labelName, baseName, defaultName].map { Kit.width(of: $0) }.max() ?? 0) + 14)
         labelName.frame = NSRect(x: 14, y: y + 5, width: nameWidth, height: 16)
-        label.frame = NSRect(x: 14 + nameWidth, y: y, width: min(320, first - 28 - nameWidth), height: 26)
+        label.frame = NSRect(x: 14 + nameWidth, y: y, width: min(320, first - 28 - nameWidth), height: Kit.Height.regular)
         y += 34
         baseName.frame = NSRect(x: 14, y: y + 4, width: nameWidth, height: 16)
         let baseSize = base.fitting
@@ -520,14 +518,14 @@ final class StackOutputsView: NSView {
             y += 28
         }
         let setWidth = setDefault.fitting.width
-        setDefault.frame = NSRect(x: pad, y: y + 2, width: setWidth, height: 22)
+        setDefault.frame = NSRect(x: pad, y: y + 2, width: setWidth, height: Kit.Height.small)
         let settingsWidth = changeInSettings.fitting.width
         if settingsWidth > inner - setWidth - 8 {
             // No room beside Set as Default: on the line under it.
             y += 26
-            changeInSettings.frame = NSRect(x: pad, y: y + 2, width: min(settingsWidth, inner), height: 22)
+            changeInSettings.frame = NSRect(x: pad, y: y + 2, width: min(settingsWidth, inner), height: Kit.Height.small)
         } else {
-            changeInSettings.frame = NSRect(x: pad + setWidth + 8, y: y + 2, width: settingsWidth, height: 22)
+            changeInSettings.frame = NSRect(x: pad + setWidth + 8, y: y + 2, width: settingsWidth, height: Kit.Height.small)
         }
         y += 40
         // Audio routing.

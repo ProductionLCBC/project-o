@@ -307,7 +307,7 @@ final class ChannelWorkspaceView: NSView {
             y += height + 8
         }
         place(0, number, height: 26, width: 80)
-        place(1, label, height: 26)
+        place(1, label, height: Kit.Height.regular)
         place(2, defaultPreset)
         place(3, transition)
         place(4, audioTransition)
@@ -339,9 +339,9 @@ final class ChannelWorkspaceView: NSView {
             y += renderSize.frame.height + 8
             sizeX = field
         }
-        width.frame = NSRect(x: sizeX, y: y - 1, width: 64, height: 26)
+        width.frame = NSRect(x: sizeX, y: y - 1, width: 64, height: Kit.Height.regular)
         by.frame = NSRect(x: width.frame.maxX + 4, y: y + 4, width: 12, height: 16)
-        height.frame = NSRect(x: by.frame.maxX + 4, y: y - 1, width: 64, height: 26)
+        height.frame = NSRect(x: by.frame.maxX + 4, y: y - 1, width: 64, height: Kit.Height.regular)
         y += 32
         sizeProblem.frame = NSRect(x: field, y: y - 4, width: max(0, formWidth - nameWidth), height: 15)
         holders.frame = NSRect(x: formColumn + 12, y: 0, width: max(0, w - formColumn - 12), height: bounds.height)
@@ -437,7 +437,7 @@ final class ChannelHoldersView: NSView {
         none.frame = NSRect(x: pad, y: y + 2, width: inner, height: 16)
         for (name, remove) in zip(holderNames, removeButtons) {
             let removeWidth = remove.fitting.width
-            remove.frame = NSRect(x: pad + inner - removeWidth, y: y, width: removeWidth, height: 22)
+            remove.frame = NSRect(x: pad + inner - removeWidth, y: y, width: removeWidth, height: Kit.Height.small)
             name.frame = NSRect(x: pad, y: y + 3, width: max(0, inner - removeWidth - 8), height: 16)
             y += 30
         }

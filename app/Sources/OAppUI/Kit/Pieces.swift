@@ -142,7 +142,7 @@ final class SegmentedView: Surface {
 /// of its choices". The system's pop-up button, its menu and its API, drawn in the kit's look (Area 22: the pool's
 /// menus, the media defaults' and an output's stack were the system's).
 @MainActor
-final class PickerPopUp: NSPopUpButton {
+class PickerPopUp: NSPopUpButton {
     init() {
         super.init(frame: .zero, pullsDown: false)
         isBordered = false
@@ -164,6 +164,9 @@ final class PickerPopUp: NSPopUpButton {
         if resigned { Kit.showFocusRing(false, on: self, radius: Kit.Corner.regular) }
         return resigned
     }
+
+    /// Auto layout and `fittingSize` read what it draws: Spec 10 §4's picker button.
+    override var intrinsicContentSize: NSSize { fitting }
 
     /// The width its chosen value and chevron need.
     var fitting: NSSize {

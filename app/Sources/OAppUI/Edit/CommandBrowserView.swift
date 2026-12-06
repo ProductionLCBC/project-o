@@ -54,6 +54,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         all = model.store.catalog.map { CommandCatalog.groups(catalog: $0, scope: scope) } ?? []
         super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 320))
         search.placeholderString = Strings.text(.editBrowserSearch)
+        Kit.dressSearch(search)
         search.setAccessibilityLabel(Strings.text(.editBrowserSearch))
         search.delegate = self
         search.sendsSearchStringImmediately = true
@@ -120,7 +121,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         let isGroup = node.leaf == nil
         var text = node.title
         if let refused = node.leaf?.refused { text += "  " + refused }
-        let label = Kit.label(text, size: isGroup ? 11.5 : 12, weight: isGroup ? .semibold : .regular,
+        let label = Kit.label(text, isGroup ? .small : .secondary, weight: isGroup ? .semibold : .regular,
                               color: isGroup ? Palette.dimText : (node.leaf?.refused == nil ? Palette.text : Palette.faintText))
         label.setAccessibilityLabel(text)
         return label
@@ -170,8 +171,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
             let name = Kit.label(Strings.text(field.label), .secondary, color: Palette.dimText)
             let control: NSView
             func popup(_ items: [(CommandValue, String)]) -> NSPopUpButton {
-                let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-                popup.font = AppFonts.font(.secondary)
+                let popup = PickerPopUp()
                 popup.addItems(withTitles: items.map(\.1))
                 popup.target = self
                 popup.action = #selector(changed)
@@ -197,12 +197,15 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
             case .lock:
                 control = popup([(.bool(true), Strings.text(.editBrowserLockOn)), (.bool(false), Strings.text(.editBrowserUnlock))])
             case .flag:
-                let box = NSButton(checkboxWithTitle: "", target: self, action: #selector(changed))
+                let box = KitToggle("")
+                box.target = self
+                box.action = #selector(changed)
                 control = box
             case .number, .text, .seconds, .ms, .decibels:
                 let text = NSTextField()
-                text.font = AppFonts.font(.secondary)
-                text.bezelStyle = .roundedBezel
+                text.cell = CenteredFieldCell(textCell: "")
+                text.isEditable = true
+                Kit.dressField(text, digits: field.kind == .text ? .proportional : .tabular)
                 text.delegate = self
                 if field.kind == .decibels { text.stringValue = "0" }
                 if field.kind == .ms { text.placeholderString = Strings.text(.editChipFormOwn) }

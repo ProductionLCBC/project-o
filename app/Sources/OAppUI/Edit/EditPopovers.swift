@@ -214,8 +214,7 @@ final class ContentDraft {
 @MainActor
 enum EditPopovers {
     private static func numbers(_ items: [(number: Int, label: String)], selected: Int?) -> NSPopUpButton {
-        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.font = AppFonts.font(.secondary)
+        let popup = PickerPopUp()
         for item in items {
             popup.addItem(withTitle: item.label.isEmpty ? String(item.number) : "\(item.number) \(item.label)")
             popup.lastItem?.tag = item.number
@@ -225,8 +224,7 @@ enum EditPopovers {
     }
 
     private static func choices(_ titles: [String], selected: Int = 0) -> NSPopUpButton {
-        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-        popup.font = AppFonts.font(.secondary)
+        let popup = PickerPopUp()
         for (index, title) in titles.enumerated() {
             popup.addItem(withTitle: title)
             popup.lastItem?.tag = index
@@ -484,8 +482,7 @@ enum EditPopovers {
             panel.addRow(Strings.text(.editContentFormItem), name)
             let inField = panel.text(Strings.text(.editContentFormIn), SecondsText.text(ms: draft.media?.inMs))
             let outField = panel.text(Strings.text(.editContentFormOut), SecondsText.text(ms: draft.media?.outMs))
-            let loop = NSButton(checkboxWithTitle: Strings.text(.editContentFormLoop), target: nil, action: nil)
-            loop.font = AppFonts.font(.secondary)
+            let loop = KitToggle(Strings.text(.editContentFormLoop))
             loop.state = draft.media?.loop == true ? .on : .off
             panel.addRow(" ", loop)
             kinds.onSelect = { index in

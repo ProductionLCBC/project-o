@@ -217,8 +217,7 @@ final class CommandBarView: Surface, NSTextFieldDelegate {
         self.keys = keys
         super.init(frame: .zero)
         fill = Palette.panel
-        field.font = AppFonts.font(.secondary, .regular, digits: .mono)
-        field.bezelStyle = .roundedBezel
+        Kit.dressField(field, digits: .mono)
         field.placeholderString = Strings.text(.commandBarPlaceholder)
         field.setAccessibilityLabel(Strings.text(.commandBarLabel))
         field.delegate = self

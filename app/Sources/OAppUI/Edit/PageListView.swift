@@ -163,7 +163,7 @@ final class PageListView: PanelView, EditFocus {
     final class SectionViews {
         let heading = Kit.heading("")
         var rows: [PageListRowView] = []
-        let add = FlatButton("", style: .bare)
+        let add = FlatButton("", style: .addRow)
         let empty = Kit.label("", .secondary, color: Palette.faintText)
         var dropRow: Int?
         var move: ((Int, Int) -> Void)?
@@ -495,7 +495,6 @@ final class PageListView: PanelView, EditFocus {
     private func show(_ lists: [Section]) {
         while sections.count < lists.count {
             let views = SectionViews()
-            views.add.leading = true
             views.add.textSize = .secondary
             for view in [views.heading, views.add, views.empty] as [NSView] { document.addSubview(view) }
             sections.append(views)

@@ -103,7 +103,7 @@ final class ObjectWorkspaceView: NSView {
             if let value = Int(text.trimmingCharacters(in: .whitespaces)), value >= 1 { self.model.editing.renumberObject(to: value) } else { self.number.putBack() }
             self.refresh()
         }
-        c.row(Strings.text(.editObjectNumber), [number], widths: [64], height: 26)
+        c.row(Strings.text(.editObjectNumber), [number], widths: [64], height: Kit.Height.regular)
         wrap(fixedNote)
         c.wide(fixedNote, height: 30)
         label.setAccessibilityLabel(Strings.text(.editFieldLabel))
@@ -111,7 +111,7 @@ final class ObjectWorkspaceView: NSView {
             self?.lastField = self?.label
             self?.model.editing.setObject("label", .string(text))
         }
-        c.row(Strings.text(.editFieldLabel), [label], height: 26)
+        c.row(Strings.text(.editFieldLabel), [label], height: Kit.Height.regular)
         // Grades: "Each parameter is a slider with a number field and its identity marked".
         for parameter in GradeParameter.allCases {
             let slider = GradeSlider(parameter)
@@ -142,7 +142,7 @@ final class ObjectWorkspaceView: NSView {
         }
         c.row(Strings.text(.editObjectType), [transitionType, transitionPicker, audioType], height: 24)
         numeric(ms, Strings.text(.editObjectDuration)) { [weak model] value in model?.editing.setObject("ms", .number(max(0, value.rounded()))) }
-        c.row(Strings.text(.editObjectDuration), [ms], widths: [80], height: 26)
+        c.row(Strings.text(.editObjectDuration), [ms], widths: [80], height: Kit.Height.regular)
         easing.onChoose = { [weak model] tag in
             guard Self.easings.indices.contains(tag) else { return }
             model?.editing.setObject("easing", .string(Self.easings[tag].rawValue))
@@ -156,7 +156,7 @@ final class ObjectWorkspaceView: NSView {
             model?.editing.setObject("offsetMs", .number(min(1000, max(-1000, value.rounded()))))
         }
         offset.toolTip = Strings.text(.editObjectOffsetNote)
-        c.row(Strings.text(.editObjectOffset), [offset], widths: [80], height: 26)
+        c.row(Strings.text(.editObjectOffset), [offset], widths: [80], height: Kit.Height.regular)
         // Text styles: "the style form of §8", then Re-apply to Boxes with how many name it.
         style.onSet = { [weak model] field, value in model?.editing.setTextStyle(field, value) }
         style.onCommit = { [weak self] field in self?.lastField = field }
@@ -174,7 +174,7 @@ final class ObjectWorkspaceView: NSView {
             self?.lastField = self?.tileLabel
             self?.model.editing.setObject("tileLabel", .string(text))
         }
-        c.row(Strings.text(.editObjectTileLabel), [tileLabel, tileColor], widths: [nil, 44], height: 26)
+        c.row(Strings.text(.editObjectTileLabel), [tileLabel, tileColor], widths: [nil, 44], height: Kit.Height.regular)
         c.row(Strings.text(.editObjectScope), [scope], widths: [100], height: PillButton.height)
         runOnAir.textSize = .secondary
         runOnAir.onPress = { [weak self] in
@@ -182,7 +182,7 @@ final class ObjectWorkspaceView: NSView {
             self?.window?.makeFirstResponder(nil)
             self?.model.editing.runMacro()
         }
-        c.row(nil, [runOnAir], widths: [max(140, runOnAir.fitting.width + 8)], height: 26)
+        c.row(nil, [runOnAir], widths: [max(140, runOnAir.fitting.width + 8)], height: Kit.Height.regular)
         // "Used by (from `uses`, §3) at its foot".
         c.wide(usedHeading, height: 14)
         wrap(usedBy)
@@ -496,9 +496,9 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
     weak var host: ShowWindowView?
     private(set) var rows: [CommandRowView] = []
     let none = Kit.label(Strings.text(.editObjectNoCommands), .secondary, color: Palette.faintText)
-    let addCommand = FlatButton(Strings.text(.editCommandsAdd), style: .bare)
+    let addCommand = FlatButton(Strings.text(.editCommandsAdd), style: .addRow)
     let asTextName = Kit.label(Strings.text(.editCommandsAsText), .secondary, color: Palette.dimText)
-    let asText = NSSwitch()
+    let asText = KitToggle("", kind: .toggleSwitch)
     let textArea = CommandsTextView()
     private let textScroll = NSScrollView()
     let textErrors = Kit.label("", .small, color: Palette.live)
@@ -511,11 +511,9 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
     init(model: ShowModel) {
         self.model = model
         super.init(frame: .zero)
-        addCommand.leading = true
         addCommand.chevron = false
         addCommand.textSize = .secondary
         addCommand.onPress = { [weak self] in self?.showPalette() }
-        asText.controlSize = .small
         asText.target = self
         asText.action = #selector(toggledText)
         asText.setAccessibilityLabel(Strings.text(.editCommandsAsText))
@@ -695,6 +693,6 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
             row.frame = NSRect(x: 0, y: y, width: width, height: row.wantedHeight)
             y += row.wantedHeight + 4
         }
-        addCommand.frame = NSRect(x: -10, y: y + 2, width: width + 10, height: 28)
+        addCommand.frame = NSRect(x: 0, y: y + 2, width: width, height: Kit.Height.regular)
     }
 }

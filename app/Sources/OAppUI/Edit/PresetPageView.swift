@@ -182,7 +182,7 @@ final class PresetWorkspaceView: NSView {
         let fieldX = sampleKind.frame.maxX + 10
         let sourceWidth = min(260, Kit.width(of: sampleSource))
         let fieldWidth = max(80, w - fieldX - sourceWidth - 28)
-        sampleText.frame = NSRect(x: fieldX, y: sampleY, width: fieldWidth, height: 26)
+        sampleText.frame = NSRect(x: fieldX, y: sampleY, width: fieldWidth, height: Kit.Height.regular)
         sampleMedia.frame = NSRect(x: fieldX, y: sampleY, width: min(320, fieldWidth), height: 26)
         let sourceX = (sampleText.isHidden ? sampleMedia.frame.maxX : sampleText.frame.maxX) + 10
         sampleSource.frame = NSRect(x: sourceX, y: sampleY + 5, width: max(0, w - sourceX - 14), height: 16)

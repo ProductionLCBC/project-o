@@ -41,7 +41,7 @@ final class FormColumn: NSView {
 
     /// A row with a name.
     @discardableResult
-    func row(_ name: String?, _ views: [NSView], widths: [CGFloat?]? = nil, height: CGFloat = 24) -> NSTextField? {
+    func row(_ name: String?, _ views: [NSView], widths: [CGFloat?]? = nil, height: CGFloat = Kit.Height.regular) -> NSTextField? {
         let label = name.map { Kit.label($0, .secondary, color: Palette.dimText) }
         if let label { addSubview(label) }
         for view in views { addSubview(view) }

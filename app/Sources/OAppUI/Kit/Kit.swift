@@ -186,6 +186,13 @@ enum Kit {
         if existing == nil { layer.addSublayer(ring) }
     }
 
+    /// Spec 10 §4 — "Field | ... a search field has the magnifier": the well, a strong hairline edge, 6-point corners, body
+    /// size, its focus the kit's ring.
+    static func dressSearch(_ field: NSSearchField) {
+        dressField(field)
+        (field.cell as? NSSearchFieldCell)?.searchButtonCell?.isBordered = false
+    }
+
     /// The width a single line of this field's text needs, as the cell that
     /// draws it measures it now. (Not `intrinsicContentSize`, which AppKit
     /// keeps from before the text last changed; and not the attributed
@@ -218,8 +225,7 @@ enum Kit {
     static func search(placeholder: String) -> NSSearchField {
         let field = ShowSearchField(frame: .zero)
         field.placeholderString = placeholder
-        field.font = .systemFont(ofSize: 12)
-        field.focusRingType = .default
+        dressSearch(field)
         field.setAccessibilityLabel(placeholder)
         field.sendsSearchStringImmediately = true
         return field
@@ -420,7 +426,7 @@ final class FlatButton: NSControl {
     /// Drawn as a small tag, in that tag's colors: a tag that opens
     /// something is a button like any other (Spec 10 §8).
     var tagStyle: TagView.Style? { didSet { if tagStyle != oldValue { refresh() } } }
-    var title = "" { didSet { if title != oldValue { refresh() } } }
+    var title = "" { didSet { if title != oldValue { refresh(); invalidateIntrinsicContentSize() } } }
     var fontSize: CGFloat = 12 { didSet { if fontSize != oldValue { refresh() } } }
     /// A weight the owner fixes; nil takes the style's (Spec 10 §4: medium, strong and danger semibold, chosen semibold).
     var fontWeight: NSFont.Weight? { didSet { if fontWeight != oldValue { refresh() } } }
@@ -472,6 +478,9 @@ final class FlatButton: NSControl {
         guard style == .segment, fontWeight == nil else { return font_ }
         return .systemFont(ofSize: textSize?.points ?? fontSize, weight: .semibold)
     }
+
+    /// What auto layout reads (the engine banner's row): its words' width at the regular height.
+    override var intrinsicContentSize: NSSize { NSSize(width: fitting.width, height: Kit.Height.regular) }
 
     var fitting: NSSize {
         let width = ceil((title as NSString).size(withAttributes: [.font: measuringFont]).width)

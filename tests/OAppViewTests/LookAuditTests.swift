@@ -71,12 +71,42 @@ enum LookAudit {
                 found.append("\(name): \(height) points high, not one of the reference's sizes")
             }
         }
+        return found + systemControls(in: root)
+    }
+
+    /// The system's own controls left under `root`, each in words: Spec 10 §4 draws "each kind of thing ... one way", so the
+    /// kit's picker button, checkbox, radio button, switch, slider and field stand in for the system's (Area 22).
+    static func systemControls(in root: NSView) -> [String] {
+        var found: [String] = []
+        for control in Audit.all(NSControl.self, in: root) where control.frame.width > 0 {
+            let name = "\(type(of: control)) in \(type(of: control.superview ?? control))"
+            switch control {
+            case is PickerPopUp, is KitToggle, is KitSlider:
+                continue
+            case is NSButton where control.superview is NSSearchField || control.superview is NSTableRowView:
+                // A search field's magnifier and clear button, and an outline's disclosure triangle: parts of those controls.
+                continue
+            case is NSPopUpButton:
+                found.append("\(name): the system's pop-up button, not §4's picker button")
+            case is NSSwitch:
+                found.append("\(name): the system's switch")
+            case is NSSlider:
+                found.append("\(name): the system's slider, not §4's")
+            case let button as NSButton:
+                found.append("\(name): the system's button \"\(button.title)\"")
+            case let picker as NSDatePicker where picker.isBezeled || picker.isBordered:
+                found.append("\(name): the system's bezeled date picker")
+            case let field as NSTextField where field.isBezeled || field.isBordered:
+                found.append("\(name): a bezeled field, not §4's well")
+            default:
+                continue
+            }
+        }
         return found
     }
 }
 
-/// Spec 10 §18, Area 22 — the audits over show mode's rendered states (edit mode's and the Settings window's join them
-/// as Area 22's stage 4 moves them onto the kit).
+/// Spec 10 §18, Area 22 — the audits over show mode's and edit mode's rendered states, and the Settings window's.
 @MainActor
 final class LookAuditTests: XCTestCase {
     typealias Rig = DropsViewTests.Rig
@@ -113,6 +143,60 @@ final class LookAuditTests: XCTestCase {
         audit("browsing a library list")
         rig.model.change { $0.multiviewer = true; $0.showsNotes = true }
         audit("the multiviewer and notes")
+        XCTAssertEqual(found, [], "\n" + found.joined(separator: "\n"))
+    }
+
+    /// Spec 11 §13, "Area 22, the look" — edit mode's six pages, its popovers and the command browser, under the same
+    /// audits (Spec 10 §18).
+    func test_editModeDrawsOnTheReferenceOnEveryPage() throws {
+        let rig = try Rig()
+        let view = rig.view
+        view.frame = NSRect(x: 0, y: 0, width: 1440, height: 1000)
+        view.enterEdit()
+        var found: [String] = []
+        func audit(_ what: String, _ root: NSView? = nil) {
+            settle(rig)
+            found += LookAudit.findings(in: root ?? view).map { "\(what): \($0)" }
+        }
+        rig.model.editing.click(cue: 2, row: .channel(2))
+        audit("the Cues page, a cell selected")
+        rig.model.editing.click(cue: 2, row: .header)
+        audit("the Cues page, a cue selected")
+        rig.model.editing.setTracking(true)
+        audit("the cue grid's tracking lanes")
+        rig.model.editing.setTracking(false)
+        for tab in [BrowserTab.media, .library, .playlists] {
+            rig.model.editing.show(tab: tab)
+            audit("the Browser's \(tab) tab")
+        }
+        // The content popover, a chip's form and the command browser.
+        rig.model.editing.click(cue: 1, row: .channel(1))
+        settle(rig)
+        view.inspector.stateControl.segments[0].press()
+        if let prompt = view.prompt { audit("the content popover", prompt) }
+        view.closePrompt()
+        if view.inspector.chipButtons.count > 2 {
+            view.inspector.chipButtons[2].press()
+            if let prompt = view.prompt { audit("a chip's form", prompt) }
+            view.closePrompt()
+        }
+        let (browser, commands) = CommandBrowser.panel(model: rig.model, macro: nil) { _ in }
+        browser.finish()
+        browser.frame = NSRect(x: 0, y: 0, width: 640, height: 520)
+        browser.layoutSubtreeIfNeeded()
+        found += LookAudit.findings(in: browser).map { "the command browser: \($0)" }
+        _ = commands.select("Write Media…")
+        browser.layoutSubtreeIfNeeded()
+        found += LookAudit.findings(in: browser).map { "the command browser's form: \($0)" }
+        for page in [EditPage.text, .stacks, .channels, .presets] {
+            rig.model.editing.show(page: page)
+            audit("the \(page) page")
+        }
+        rig.model.editing.show(page: .objects)
+        for key in [ObjectKey(.grade, 1), ObjectKey(.transition, 3), ObjectKey(.audioTransition, 2), ObjectKey(.textStyle, 1), ObjectKey(.macro, 2)] {
+            rig.model.editing.selectObject(key)
+            audit("the Objects page, \(key)")
+        }
         XCTAssertEqual(found, [], "\n" + found.joined(separator: "\n"))
     }
 }

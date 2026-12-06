@@ -145,9 +145,9 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
     let noteField = EditField()
 
     // The Trigger column.
-    let goRadio = NSButton(radioButtonWithTitle: Strings.text(.editTriggerGo), target: nil, action: nil)
-    let timeRadio = NSButton(radioButtonWithTitle: Strings.text(.editTriggerTime), target: nil, action: nil)
-    let timecodeRadio = NSButton(radioButtonWithTitle: Strings.text(.editTriggerTimecode), target: nil, action: nil)
+    let goRadio = KitToggle(Strings.text(.editTriggerGo), kind: .radio)
+    let timeRadio = KitToggle(Strings.text(.editTriggerTime), kind: .radio)
+    let timecodeRadio = KitToggle(Strings.text(.editTriggerTimecode), kind: .radio)
     let timeField = EditField()
     private let advanceName = Kit.label(Strings.text(.editTriggerAdvance), .secondary)
     let advanceField = EditField()
@@ -158,9 +158,9 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
     private let commandsScroll = NSScrollView()
     private let commandsDocument = InspectorDocument()
     private(set) var commandRows: [CommandRowView] = []
-    let addCommand = PillButton(Strings.text(.editCommandsAdd), style: .add)
+    let addCommand = FlatButton(Strings.text(.editCommandsAdd), style: .addRow)
     private let asTextName = Kit.label(Strings.text(.editCommandsAsText), .secondary)
-    let asText = NSSwitch()
+    let asText = KitToggle("", kind: .toggleSwitch)
     let selectOne = Kit.label(Strings.text(.editCommandsSelectOne), .secondary)
 
     // Commands as text, over the Commands and Channel columns.
@@ -255,7 +255,6 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         commandsScroll.autohidesScrollers = true
         commandsScroll.documentView = commandsDocument
         addCommand.onPress = { [weak self] in self?.showPalette() }
-        asText.controlSize = .small
         asText.target = self
         asText.action = #selector(toggledText)
         asText.setAccessibilityLabel(Strings.text(.editCommandsAsText))
@@ -684,7 +683,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
             heading.frame = NSRect(x: CGFloat(index) * column + pad, y: top, width: column - 2 * pad, height: 14)
         }
         let rowTop = top + 22
-        let rowHeight: CGFloat = 26
+        let rowHeight = Kit.Height.regular
         let gap: CGFloat = 8
         let inner = column - 2 * pad
         // The names as wide as the widest needs, in the wording the catalog gives them (Spec 10 §18), within the column.
@@ -720,7 +719,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         y += rowHeight + 4
         if !usePrevious.isHidden {
             let size = usePrevious.fitting
-            usePrevious.frame = NSRect(x: x, y: y, width: min(inner, size.width), height: 22)
+            usePrevious.frame = NSRect(x: x, y: y, width: min(inner, size.width), height: Kit.Height.small)
             y += 26
         }
         pairLabel.frame = NSRect(x: x, y: y, width: inner, height: max(0, bounds.height - y - 8))
@@ -742,7 +741,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         let shown = min(listHeight, rowY)
         commandsScroll.frame = NSRect(x: x, y: rowTop, width: inner, height: shown)
         commandsDocument.frame = NSRect(x: 0, y: 0, width: inner, height: max(rowY, shown))
-        addCommand.frame = NSRect(x: x, y: rowTop + shown + (shown > 0 ? 2 : 0), width: inner, height: 26)
+        addCommand.frame = NSRect(x: x, y: rowTop + shown + (shown > 0 ? 2 : 0), width: inner, height: Kit.Height.regular)
 
         // Commands as text: one area over the Commands and Channel columns.
         let wide = 2 * column - 2 * pad
@@ -846,7 +845,7 @@ final class CommandRowView: Surface {
 
     override func layout() {
         super.layout()
-        more.frame = NSRect(x: bounds.width - 26, y: (bounds.height - 22) / 2, width: 22, height: 22)
+        more.frame = NSRect(x: bounds.width - 26, y: (bounds.height - Kit.Height.small) / 2, width: Kit.Height.small, height: Kit.Height.small)
         let width = max(0, bounds.width - 10 - 30)
         name.frame = NSRect(x: 10, y: line.warning == nil ? 6 : 5, width: width, height: 16)
         warning.frame = NSRect(x: 10, y: 22, width: width, height: 14)

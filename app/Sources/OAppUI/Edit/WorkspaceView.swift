@@ -13,7 +13,7 @@ final class WorkspaceView: PanelView {
     private let model: ShowModel
     /// "its cue count and its version", then why the list is read-only, or that another shares its number.
     let meta = Kit.content(Kit.label("", .secondary))
-    let zoom = NSSlider(value: CueGridZoom.standard, minValue: CueGridZoom.range.lowerBound, maxValue: CueGridZoom.range.upperBound, target: nil, action: nil)
+    let zoom = KitSlider(value: CueGridZoom.standard, minValue: CueGridZoom.range.lowerBound, maxValue: CueGridZoom.range.upperBound, target: nil, action: nil)
     let openText = FlatButton(Strings.text(.editCuesOpenText), style: .plain)
     let renumber = FlatButton(Strings.text(.editCuesRenumber), style: .plain)
     /// Spec 11 §4, "Tracking" (G-45) — "A Tracking switch beside the zoom".
@@ -34,7 +34,7 @@ final class WorkspaceView: PanelView {
     /// Spec 11 §5 — the Text page's workspace: the document and the fields column beside it (G-46).
     let text: TextWorkspaceView
     /// Spec 11 §5, "Which text" — "The header's channel picker lists the channels, those whose `usualContent` is text first."
-    let channelPicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    let channelPicker = PickerPopUp()
     /// Spec 11 §5, "The sheet view" (G-50) — "A Sheet toggle in the page's header".
     let sheetToggle = ChoiceBox(Strings.text(.textSheet))
     /// In the sheet view, "Cue removed" with "Add as New Cue and Copy" stand in the header.

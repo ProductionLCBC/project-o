@@ -10,7 +10,7 @@ import OApp
 @MainActor
 final class BannerView: NSView {
     private let label = NSTextField(labelWithString: "")
-    private let restart = NSButton(title: "", target: nil, action: nil)
+    private let restart = FlatButton("", style: .plain)
     private let console = NSTextField(wrappingLabelWithString: "")
     private let stack = NSStackView()
     /// Called when the operator presses Restart the engine; the confirmation is the caller's to ask.
@@ -24,9 +24,7 @@ final class BannerView: NSView {
         label.textColor = Palette.text
         label.lineBreakMode = .byTruncatingTail
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        restart.bezelStyle = .rounded
-        restart.target = self
-        restart.action = #selector(pressedRestart)
+        restart.onPress = { [weak self] in self?.pressedRestart() }
         console.font = AppFonts.font(.small, .regular, digits: .mono)
         console.textColor = Palette.dimText
         console.isSelectable = true
