@@ -37,7 +37,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 19 | Engine API and first run: the local socket and the LAN API, topics and queries, the preview channel, first run | `specs/10-show-mode-ui.md` §2, §3 and §13 | merged | Adam's `approved` on 2026-11-16 as built, with every reading in the brief and its recommended answers; the Spec 4 §12 and Spec 10 §13 corrections applied on the branch (6554d0c), `area/api` merged into `main` with `--no-ff` (73ab889), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. Its leftovers for Area 17 (a new campus name or API port reaching Bonjour and the listener only at the next launch; a screen's mode change moving only the output's window) came with Area 17. |
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
-| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | in progress | Added 2026-12-02; its block carries Area 20's divider step since 2026-12-05. Started 2026-12-05 on `area/look`, its plan approved. Stop 1 the same day (ce4922e, CI green): every region rendered as it is, the benchmark timing each drag step, the draft design reference and four mockups; no app code changed. Adam's answers that day took every recommendation. Stop 2 the same day (31d0152, CI green): the corrections, the kit, and show mode on it, with the right column's divider measured; Adam approved show mode's look on 2026-12-06; stage 4 (edit mode, the Objects page's stage, the Settings window) in progress. |
+| 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | brief waiting for approval | In review on `area/look` (2b35bfc, `swift test` and CI green) since 2026-12-06: Spec 10 §4 the design reference, every view of both modes and the Settings window on the kit, the Objects page's stage on the Transport tab's scrubber, the strip still in every state; its brief (the session's final message) waits for Adam's `approved`, with Next's size his to judge from the Release try-out app. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Waits for Area 22's merge. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | not started | Added 2026-12-02, its tests' citation corrected before the commit on Adam's answer. Waits for Area 22's merge; stops for review on its corrections before any code. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Waits for Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
@@ -48,118 +48,56 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 22, look and consistency, is in progress: stage 4**, on `area/look`. Adam answered
-stop 2 on 2026-12-06 in a form: show mode's look approved, go on to stage 4; a Release
-try-out app built from the branch now (the worktree's `.build/xcode`, the Desktop shortcut
-pointed at it); keep working on the divider's worst step in stage 4. His note: "Make sure the
-next cue button is large enough, hard to tell without seeing the release build." Next is
-about 100 by 40 points at the column's default width (before: about 172 by 50), because
-Hold's kept place and the go-to field share its row; his look at the build decides it.
-
-Stop 2, as it stood: `area/look` at 31d0152
-(pushed, CI green; the app's 1,030 tests green locally), in the worktree
-`.claude/worktrees/area-look`. On the branch since stop 1: the corrections first (b1a0709:
-Spec 10 §4 rewritten as the design reference, §7, §15, §18; Spec 11 §2, §9, §10, §13; the
-four mockups in `docs/mockups/`, proposed side only); the kit (`app/Sources/OAppUI/Kit/`:
-Palette, AppFonts, Kit, Pieces, Scrubber, SwiftUIKit) with `LookRuleTests`, which fails on a
-color or font made outside it (its list of files not yet moved holds only the Settings window
-and edit mode's 19 files, for stage 4) and `KitLookTests`; then every show-mode view on the
-kit, with `RightColumnLookTests`, `TransportLookTests` and `LookAuditTests` (fonts on the
-scale, words at 4.5:1 or better, controls at the reference's sizes, over every rendered state
-of show mode). The right column is four panels; the tabbed panel keeps one height set by its
-new divider (`view.json` `tabsHeight`), so the strip and Clear All stand at the same place in
-all nine states measured (before: 521 to 725 points down); the next row has no band; Next and
-Play are strong neutral buttons; the Transport tab keeps the keyboard's focus through the
-clock's ticks and VoiceOver's value current after a seek. The right column's divider in
-Release, a step: median 14.4 ms, 90th percentile 15.0, worst 17.9 (before: 15.8, 17.1, 33.1),
-after placing the regions only when the mode changes, the grid's cells only on a new column
-count, and the plain panels drawn by their layers in the running app. One CI failure on the
-way, on the hosted runner only (a grid header laid out first at no width), fixed with a test
-(31d0152). The renders after are in the main checkout's
-`.build/area-look-scratch/renders/after-stop2/`, beside `before/`.
-
-Adam answered stop 1 on 2026-12-05 in a form, taking every
-recommendation ("Generally looks good."): the look as drawn; the type scale with body 13
-(11, 12, 13 and 16 points); the tabbed panel's one height set by a divider above the strip,
-kept in `view.json`, starting at the Transport tab's height; Next and Play as strong neutral
-buttons; Clear All his drawing's red tint, edge and red words in both modes; the audio
-transition's playhead draggable like the others; the four mockups committed to
-`docs/mockups/` with the correction, their proposed side only; and every choice the draft
-made beyond the plan (gut-colored words on a lit Clears tile and a new value's chip, panel
-titles at body size, the strip's 44-point header, a neutral remote dot, the gut between
-panels in both modes). Stage 2 puts the corrections on the branch first (Spec 10 §4, §7,
-§18; Spec 11 §2, §9, §10, §13), then the rule, kit and audit tests, then the kit.
-
-Stop 1, as it stood: `area/look` at ce4922e (pushed, CI green, `swift test` green: 2,823
-tests, 4 skipped), in the worktree
-`.claude/worktrees/area-look`, started 2026-12-05. Adam answered the plan's questions that
-day (the playheads he meant are both the block names: the Transport tab's scrubber and seek
-head, and the playheads on the Objects page's stage; what's rough is the blank band above
-the tabs, and the transport, clears and other tabs being of different heights, so Clear All
-and the channels shift under the pointer, and the whole app reading as inconsistent and
-hard to read) and approved the plan. Stage 1 changed no app code. `LookRenderTests` draws
-every region and state offscreen: 113 pictures of `main`'s look, with a table of where the
-right column's parts stand, kept in the main checkout's `.build/area-look-scratch/renders/before/`.
-It measures what Adam named: the strip, with Clear All, stands 521 to 725 points from the
-window's top depending on the tab and the Transport tab's state. Area 20's benchmark now
-times each drag step on its own; before any change, in Release, a step of the right
-column's divider has a median of 15.8 ms, a 90th percentile of 17.1 ms and a worst of
-33.1 ms against its 16 ms target, drawing about three quarters of it. The draft Spec 10 §4
-design reference (`nimbalyst-local/plans/area-22-design-reference-draft.md` in the main
-checkout, with its contrast tables in `.build/area-look-scratch/`) and four mockups, each
-switching between the app's own render and the proposal (`nimbalyst-local/mockups/`:
-`look-reference`, `look-show-window`, `look-edit-cues`, `look-playheads`) were what he
-answered from.
-
-Before it, **Area 20, UI performance, merged** (622e5a0, 2026-12-05), on Adam's `approved` with the
-brief's recommended answers, given after he tried the branch's Release build. His try
-found the channels under the tabbed panel moving late when the taller Transport tab came
-in: showing another tab never asked the window to place the panel again, so the strip
-waited for the next change from elsewhere. That was fixed on the branch first (f8588d7),
-test first, CI green, then merged; `swift test` is green on the merged tree. The area
-measured the app with a benchmark in `tests/OAppViewTests/Bench/` over a long Sunday, then,
-in his order, kept the show grid in place with cue cells that draw their own words, kept
-the pool, strip, preview, top bar, tabs, left column, the Browser's media and the
-inspector's commands in place, fixed the tabs' leak, applied a burst of engine messages in
-one pass, made edit mode refresh only for what it shows, and drew meters and chips only
-when they change. In Release on the long Sunday: a Next 688 → 7.9 ms; ten typed
-characters 50 s → 0.24 s; switching to the long Sunday 1,276 → 94 ms. The two targets
-missed (one step of the right column's divider, the first thumbnails in one pass) are
-accepted, the divider's in Area 22's block. His try-out app is `main`'s Release build,
-rebuilt with the merge, the Desktop shortcut pointed at it. The area's benchmark tables,
-scripts and renders are kept, uncommitted, in the main checkout's
-`.build/area-ui-performance-scratch/`.
-
-Before Area 20, the docs session of 2026-12-02, on `main` in the main checkout, committed the
-section of `docs/build-order.md` Adam had made in Cowork that day, "v1, from Adam's tries —
-before the pilot": Areas 20 to 27 with their prompt blocks, from his tries of 2026-11-30,
-each correcting the specs it names on its branch before its code; and in v1.5, the
-Distribution row widened (Syncthing run by Project O, pausing a location's updates) and an
-Export and import row added. Area 24's block was corrected before the commit, on his
-answer: its tests come from Spec 10 §18's grid tests and Spec 11 §13's render tests beside
-the engine's thumbnail tests, since Spec 4 §16 lists none. The Build tracker has a task
-for each new area, with its prompt checked byte for byte against the file and its
-dependencies, and v1.5's Distribution and Export and import tasks. The area merged before
-Area 20 is Area 7, output sinks (f799f96, 2026-12-01, with the bench run with the card; its records and run scripts are
-kept, uncommitted, in the main checkout's `.build/area-sinks-scratch/`). `main` also has
-the three fixes from Adam's tries of 2026-11-30, each merged on his `approved`: the A/V
-clock fix (b5cdaee), the transport rework with seeking (7c4a7c5) and the decoder fix for
-files with B-frames (ca8d96a). Nothing waits on a branch.
+**Area 22, look and consistency, is in review** on `area/look` at 2b35bfc (pushed, `swift
+test` and CI green), in the worktree `.claude/worktrees/area-look`; its brief, the final
+message of its session of 2026-12-06, waits for Adam's `approved`. On the branch: Spec 10 §4
+rewritten as the design reference and the other corrections (b1a0709, before any code); the
+kit (`app/Sources/OAppUI/Kit/`) and a rule test that fails on any color or font made outside
+it, with nothing left outside; every view of show mode, edit mode and the Settings window on
+the kit, audited over every rendered state for fonts on the scale, words at 4.5:1 and
+controls at the reference's sizes, with no system control left in either mode's window; the
+strip and Clear All at one place for every tab; the Objects page's three playheads as the
+Transport tab's scrubber, moving on the display tick. His Release try-out app is the
+branch's (the worktree's `.build/xcode`, the Desktop shortcut pointed at it); the renders
+before and after and the benchmark tables are in the main checkout's
+`.build/area-look-scratch/`. `main` has everything merged through Area 20; nothing else
+waits on a branch.
 
 ## Needs Adam
 
 ### Briefs waiting for approval
 
-None. Area 20's brief (the final message of its session, 2026-12-05) was answered with
-`approved` and its recommended answers, after Adam's try of the branch's Release build, and
-Area 20 merged (622e5a0) with the fix from that try.
-Area 7's brief was answered with `approved` on 2026-12-01 and Area 7 merged (f799f96); the
-A/V clock fix's, the transport rework's and the decoder fix's on 2026-11-30.
+- **Area 22, look and consistency** — the final message of its session of 2026-12-06, on
+  `area/look` at 2b35bfc. It asks:
+  - *Next's size* (his note at stop 2, "hard to tell without seeing the release build").
+    Next is about 100 by 40 points at the column's default width (before: about 172 by 50),
+    since Hold's kept place and the go-to field share its row. Recommended: judge it in the
+    try-out app; if it is too small, the go-to field moves to the line under the buttons,
+    beside the line that says why, so Next takes the row (about 200 points wide, still 40
+    high), Spec 10 §7 corrected on the branch first.
+  - *Spec 10 §4's two new rows* (Radio button, Switch) and its named overlays from his
+    cue-grid drawing (Spec corrections proposed). Recommended: yes, on the branch before
+    the merge.
+  - *What stays the system's for now*: the Settings window's menu pickers (tinted blue), the
+    first-run sheet's radio buttons, the output confirmation panel's Revert and Keep (Revert
+    answers Return). Recommended: accept; the first two can move in a later look pass.
+  - *The divider's worst step* (Release, a step: median 13 ms, 90th percentile 15, worst
+    15.9 to 17.5 across runs, the first step after the press the slowest; before: 15.8,
+    17.1, 33.1). Recommended: accept.
+
+Area 20's brief was answered with `approved` on 2026-12-05 and Area 20 merged (622e5a0);
+Area 7's on 2026-12-01 (f799f96); the A/V clock fix's, the transport rework's and the
+decoder fix's on 2026-11-30.
 
 ### Decisions
 
-- **Area 22's stop 1** was answered on 2026-12-05 with every recommendation (Now); the
-  answers go into Spec 10 §4 and the other corrections on the branch before stage 2's code.
+- **Area 22's stops** were answered on 2026-12-05 (stop 1, every recommendation: the look
+  as drawn, body 13, the tabbed panel's divider, Next and Play neutral, Clear All his red
+  tint, the audio playhead draggable, the mockups committed proposal-only, every extra
+  kept) and 2026-12-06 (stop 2: show mode's look approved, a Release try-out app from the
+  branch, keep working on the divider). Stop 1's answers are in Spec 10 §4 and §7 and
+  Spec 11 §9 as corrected on the branch (b1a0709); stop 2's asked for no correction. Its
+  brief's questions are above.
 
 - **Output 2's watchdog lines** (Adam's try of the A/V clock fix, 2026-11-30, no card in
   the machine): the external screen presenting nothing for 41 to 49 ms, about a dozen
@@ -435,7 +373,10 @@ A/V clock fix's, the transport rework's and the decoder fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 20's were answered with its `approved` on 2026-12-05; they are the first rows below. Its stops' answers (the order of fixes, the targets, the
+Area 22's, from its stages 2 to 4, are new with its brief of 2026-12-06 and wait for Adam's
+answer; they are the first rows below. Its stops' answers are in Spec 10 §4 and §7 and Spec
+11 §9 as corrected on its branch (b1a0709). Area 20's were answered with its `approved` on
+2026-12-05; they follow. Its stops' answers (the order of fixes, the targets, the
 narrowed thumbnails re-ask, drawn cue cells) are in Spec 10 §6 and §18 and Spec 11 §13 as
 corrected on its branch (8845a02) and in the brief. The docs session of 2026-12-02 made
 none. Area 7's were answered with its `approved` on 2026-12-01; they follow.
@@ -457,6 +398,21 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 10 §4, "How each piece draws" | No row for the radio button or the switch | Drawn as the Checkbox row's kin: a round mark with a 6-point dot, and a 30 by 18 capsule with a 14-point knob; the well and a strong hairline, chosen or on blue with white, after Adam's drawing of the inspector (Area 22) | The trigger's radio buttons as a segmented control and the switch as a checkbox |
+| Spec 10 §4, "Type" | The face of command text (the command bar, commands as text, canonical text) | SF Mono at the scale's sizes (Area 22) | SF Pro with tabular digits |
+| Spec 10 §4, "Colors" | The cue grid's own overlays in Adam's drawing | Named in the palette as drawn: a held channel's bar white at 17%, a text tile's edge and a tracked value's line white at 30%, a hidden row's dim the panel at 60%, selected words blue at 45%, the check's white (Area 22) | Folded into the hairlines, which changes his drawing |
+| Spec 10 §4, "Controls" | Edit mode's form rows and fields, at 24 and 26 points | Fields and their rows at the regular 28, small buttons at 24, a popover's heading at title size; forms grow and scroll sooner (Area 22) | Left at 24 |
+| Spec 10 §4 and §7, "Nothing moves under the pointer" | The tabbed panel's first height and its divider's limits | The Transport tab's one-channel height to start; from the bar and two rows of tiles to leaving the strip its header and one row of cells (Area 22) | The tallest tab's height to start |
+| Spec 10 §7, the kept places | How wide Hold's and Clear Popups' places are | 72 and 112 points, so each fits under either pseudolanguage (Area 22) | The mockup's 64 for Hold |
+| Spec 10 §4, "Segmented control" | A row too narrow for every segment's words | Each segment its words' width and an equal share of what is left; too narrow, 2 points either side, then a size smaller, body down to small (Area 22) | Equal widths, clipping |
+| Spec 10 §4, under Area 20's divider target | Where panels draw by their layers | In the running app and the benchmark; offscreen renders and tests paint as before (Area 22) | Layers everywhere, which offscreen capture doesn't read |
+| Spec 11 §9 and §10, the stage's scrubbers | Their arrow keys' step | A tenth of a second over a transition's curve and the lanes, a second along a grade's video (Area 22) | The Transport tab's five seconds, too coarse for half a second |
+| Spec 11 §9, the stage's times | Which times stand either side | The time played at the left and the whole at the right, as the playheads mockup draws them: seconds for transitions, a clock for a grade's video (Area 22) | The Transport tab's time left at the right |
+| Spec 11 §9, the stage's scrubber | One or three, and where it ends | One, for whichever object shows; over a transition or the lanes it reaches the very end, where the Transport tab's stops a millisecond short of a media's last frame (Area 22) | Three scrubbers |
+| Spec 11 §9, "The lanes are drawn neutral" | The two gains and the marks | The outgoing gain dim, the incoming in the text color; the trigger and the picture's change dashed and dim, as the curve's trigger (they were amber) (Area 22) | Both gains in the text color |
+| Spec 10 §18, the audits over the Settings window | How to audit what SwiftUI draws | The rule test over its source, the SwiftUI pieces tested against the AppKit ones, and renders; the view audit reads AppKit's views only (Area 22) | Auditing rendered pixels |
+| Spec 10 §18, the rule test | OCore's document `Color` read as SwiftUI's | `DocumentColor`, a name for a document's color in the edit forms (Area 22) | An exception in the scanner |
+| Spec 10 §4, "each kind of thing is drawn one way" | What stays the system's | The Settings window's menu pickers (tinted blue), the first-run sheet's radio buttons, the output confirmation panel's Revert and Keep (Revert answers Return) (Area 22) | Every one moved now |
 | Spec 10 §3, under Adam's order "one pass per burst" (2026-12-05) | What arrives together, and how long a pass runs | The messages that come while a hop waits for the main thread, handed over in that hop in order; what comes during the pass goes in the next hop (Area 20) | Draining until nothing waits, which a flood of messages could keep from drawing |
 | Spec 10 §15, "Every change of the live cue is announced" | Several `live` reports in one burst | Each announced as it came, with the source of the command just before it; the `state` answer's live report is where things stand (Area 20) | One announcement for the burst's last live state |
 | Spec 10 §15, "an output that stops presenting" | An output that stops and starts again within one burst | Not announced: the outputs are read once a burst (Area 20) | A check on every outputs report |
@@ -542,6 +498,15 @@ the hidden show grid left alone in edit mode, and the Area 14 row's zoom range m
 480, as §4, G-9 and the code have it (found by the docs session of 2026-12-02). They are
 on `main` with its merge (622e5a0). Stage 3 proposed none.
 
+Area 22's corrections were made on its branch before stage 2's code, on Adam's answers at
+stop 1 (b1a0709): Spec 10 §4 rewritten as the design reference, with §7, §15 and §18;
+Spec 11 §2, §9, §10 and §13. Its brief proposes two more, for the branch before the merge:
+
+- Spec 10 §4's table of pieces has no Radio button or Switch row; the code draws them as
+  the Checkbox row's kin (the table above). The fix: the two rows, as built.
+- Spec 10 §4's colors don't name the cue grid's overlays from Adam's drawing; the code
+  names them in the palette (the table above). The fix: a row each.
+
 Found by the docs session of 2026-12-02, for the next session that corrects that spec:
 
 - Spec 9 §7 and Spec 10 §1 name v1.5's "distribution conventions"; the row is now
@@ -588,8 +553,8 @@ soak before the brief. It runs on the bench Mac in windows Adam sets aside, inde
 the app areas. Nothing here runs unattended. Nothing in app/.
 ```
 
-**In progress beside it:** Area 22, look and consistency (`area/look`, app only), since
-2026-12-05 (Now); Areas 23 to 26 wait for Area 22's merge, and Area 27 for Area 26's.
+**Beside it:** Area 22, look and consistency (`area/look`, app only), waits for Adam's
+`approved` on its brief (Now); Areas 23 to 26 wait for its merge, and Area 27 for Area 26's.
 Besides
 the areas, each on Adam's word:
 
