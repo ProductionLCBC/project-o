@@ -39,7 +39,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-06 on `area/lanes`, plan approved with Adam's answers (the grid-wide switch goes for a per-channel Attributes toggle, kept by channel number for every list); stopped for his look at the mockup (`nimbalyst-local/mockups/area-23-lanes.mockup.html`) before the Spec 11 §4 correction and any code; the branch has no commits of its own yet. |
-| 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | not started | Added 2026-12-02, its tests' citation corrected before the commit on Adam's answer. Can start since Area 22's merge; stops for review on its corrections before any code. |
+| 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | in progress | Started 2026-12-06 on `area/cue-tiles`, plan approved with Adam's answers (a held channel gets no chip unless the cue writes its attributes; changes-only thumbnails a variant of the thumbnail job, cached on disk under their own key and made only when the app asks; `hide` fixed everywhere, a hidden channel muted as well as emptied); the mockup first, then a stop for his look and the corrections before any code. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Can start since Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Can start since Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. |
@@ -47,6 +47,16 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
+
+**Area 24, cue tiles, in progress** (2026-12-06) on `area/cue-tiles`, in its worktree
+`.claude/worktrees/area-cue-tiles`, beside Area 23. The plan is approved with Adam's
+answers in his form, every recommendation taken: a channel the cue only holds gets no chip,
+unless the cue writes its attributes; changes-only thumbnails are a variant of the
+engine's thumbnail job, kept on disk under their own key and made only when the app asks
+for them; `render`'s `hide` is fixed everywhere, a hidden channel's slot muted as well as
+emptied. Next: the mockup of the tile in the main checkout's `nimbalyst-local/mockups/`
+and the corrections' exact text, then a stop for his look before any spec correction or
+code; the branch has no commits of its own yet.
 
 **Area 23, tracking lanes per channel, in progress** (2026-12-06) on `area/lanes`, in its
 worktree `.claude/worktrees/area-lanes`. The plan is approved with Adam's answers in his
