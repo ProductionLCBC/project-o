@@ -18,29 +18,14 @@ final class LookRuleTests: XCTestCase {
         "Kit/SwiftUIKit.swift",
     ]
 
-    /// The views not yet moved onto the kit while Area 22 moves them, region by region (stage 3 show mode, stage 4 edit
-    /// mode and the Settings window). It only shrinks: each file named here must still make a color or a font, so a file
-    /// moved onto the kit leaves the list, and the list is empty when the area ends.
-    static let notYetMoved: Set<String> = [
-        "SettingsWindow.swift",
-    ]
-
     func test_noViewMakesAColorOrAFontOutsideTheKit() throws {
-        let found = try LookScan.violations(under: "app/Sources/OAppUI").filter { !Self.kit.contains($0.file) && !Self.notYetMoved.contains($0.file) }
+        let found = try LookScan.violations(under: "app/Sources/OAppUI").filter { !Self.kit.contains($0.file) }
         XCTAssertTrue(found.isEmpty, "Spec 10 §4 — colors and fonts come from the kit (app/Sources/OAppUI/Kit):\n" + found.map(\.description).joined(separator: "\n"))
-    }
-
-    func test_theListOfViewsNotYetMovedOnlyShrinks() throws {
-        let violating = Set(try LookScan.violations(under: "app/Sources/OAppUI").map(\.file))
-        let moved = Self.notYetMoved.subtracting(violating).sorted()
-        XCTAssertEqual(moved, [], "these make no color or font of their own any more: take them off `notYetMoved`")
     }
 
     func test_theKitsFilesAreThere() throws {
         let missing = Self.kit.filter { !FileManager.default.fileExists(atPath: LookScan.root.appendingPathComponent("app/Sources/OAppUI/" + $0).path) }
         XCTAssertEqual(missing.sorted(), [], "the kit's files")
-        let gone = Self.notYetMoved.filter { !FileManager.default.fileExists(atPath: LookScan.root.appendingPathComponent("app/Sources/OAppUI/" + $0).path) }
-        XCTAssertEqual(gone.sorted(), [], "a file on `notYetMoved` that isn't there")
     }
 
     // MARK: - The scanner's own rules, on sample lines

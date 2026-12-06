@@ -46,3 +46,101 @@ private struct KitButtonBody<Label: View>: View {
             .overlay(RoundedRectangle(cornerRadius: Kit.Corner.regular).stroke(drawn.edge.map(Palette.ui) ?? Palette.uiNone, lineWidth: drawn.edgeWidth))
     }
 }
+
+/// Spec 10 §4 — "Segmented control | A well with 2 points inside; each segment 4-point corners; the chosen one the strong
+/// fill with text words, the rest dim words", in SwiftUI: the Settings window's pairs and choices (Area 22; they were
+/// the system's segmented picker). Each segment is drawn as the AppKit segmented control's (`FlatButton.drawn(.segment)`).
+struct KitSegments<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [(value: Value, title: String)]
+
+    init(selection: Binding<Value>, options: [(value: Value, title: String)]) {
+        _selection = selection
+        self.options = options
+    }
+
+    /// A segment's look, chosen or not: the AppKit control's.
+    @MainActor
+    static func look(chosen: Bool) -> FlatButton.Drawn { FlatButton.drawn(.segment, .rest, isOn: chosen) }
+
+    var body: some View {
+        HStack(spacing: Kit.Space.well) {
+            ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                let chosen = option.value == selection
+                let look = Self.look(chosen: chosen)
+                Button { selection = option.value } label: {
+                    Text(option.title)
+                        .font(AppFonts.ui(.body, look.weight))
+                        .foregroundColor(Palette.ui(look.words))
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(RoundedRectangle(cornerRadius: Kit.Corner.small).fill(look.fill.map(Palette.ui) ?? Palette.uiNone))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
+            }
+        }
+        .padding(Kit.Space.well)
+        .frame(height: Kit.Height.regular)
+        .background(RoundedRectangle(cornerRadius: Kit.Corner.regular).fill(Palette.ui(Palette.well)))
+    }
+}
+
+/// Spec 10 §4 — "Field | Text, search and number fields: the well, a strong hairline edge, 6-point corners, body size;
+/// ... placeholders faint", for a SwiftUI text field.
+@MainActor
+enum KitField {
+    static let height = Kit.Height.regular
+    static let fill = Palette.well
+    static var edge: NSColor { Palette.hairlineStrong }
+}
+
+extension View {
+    /// A SwiftUI text field drawn as §4's field.
+    @MainActor
+    func kitField() -> some View {
+        textFieldStyle(.plain)
+            .font(AppFonts.ui(.body))
+            .foregroundColor(Palette.ui(Palette.text))
+            .padding(.horizontal, Kit.Space.small)
+            .frame(height: KitField.height)
+            .background(RoundedRectangle(cornerRadius: Kit.Corner.regular).fill(Palette.ui(KitField.fill)))
+            .overlay(RoundedRectangle(cornerRadius: Kit.Corner.regular).stroke(Palette.ui(KitField.edge), lineWidth: 1))
+    }
+
+    /// Spec 10 §4 — "List row | 26 points high, body size; ... selected, the blue tint with a 2-point blue edge at its
+    /// left and text words", for a SwiftUI row (the Settings window's sidebar).
+    @MainActor
+    func kitListRow(selected: Bool) -> some View {
+        frame(height: 26)
+            .background(selected ? Palette.ui(Palette.selectionTint) : Palette.uiNone)
+            .overlay(alignment: .leading) {
+                if selected { Rectangle().fill(Palette.ui(Palette.selection)).frame(width: 2) }
+            }
+    }
+
+    /// Spec 10 §4's look for a SwiftUI window or sheet: body size in the text color, the kit's buttons, the selection's
+    /// blue as the tint (Area 22).
+    @MainActor
+    func kitLook() -> some View {
+        font(AppFonts.ui(.body))
+            .foregroundColor(Palette.ui(Palette.text))
+            .tint(Palette.ui(Palette.selection))
+            .buttonStyle(KitButtonStyle())
+    }
+}
+
+/// Spec 10 §4 — "Section heading | Small, semibold, small capitals tracked 6%, dim", as `Kit.heading` draws it.
+struct KitHeading: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title.uppercased())
+            .font(AppFonts.ui(.small, .semibold))
+            .kerning(Kit.headingTracking)
+            .foregroundColor(Palette.ui(Palette.dimText))
+    }
+}

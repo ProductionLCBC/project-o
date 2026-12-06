@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import OApp
 @testable import OAppUI
@@ -243,6 +244,22 @@ final class KitLookTests: XCTestCase {
         XCTAssertEqual(slider.focusRingType, .none, "the kit draws its ring")
         XCTAssertEqual(slider.cell?.accessibilityRole(), .slider, "VoiceOver hears a slider")
         XCTAssertTrue(HeldSlider(value: 1, minValue: 0, maxValue: 1, target: nil, action: nil).cell is KitSliderCell, "edit mode's sliders")
+    }
+
+    /// Spec 10 §4 in SwiftUI (the Settings window, Area 22's stage 4): the segmented control draws each segment as the
+    /// AppKit one does, the field is the well with a strong hairline edge at the regular height, and a section heading
+    /// is `Kit.heading`'s.
+    func test_theSwiftUIPiecesDrawAsTheAppKitOnes() {
+        XCTAssertEqual(KitSegments<Bool>.look(chosen: true), FlatButton.drawn(.segment, .rest, isOn: true))
+        XCTAssertEqual(KitSegments<Bool>.look(chosen: true).fill.map(hex), "#282C34", "the chosen one the strong fill")
+        XCTAssertEqual(hex(KitSegments<Bool>.look(chosen: false).words), "#9AA0AB", "the rest dim words")
+        XCTAssertEqual(KitField.height, 28)
+        XCTAssertEqual(hex(KitField.fill), "#08090B")
+        XCTAssertEqual(alpha(KitField.edge), 0.13)
+        let heading = NSHostingView(rootView: KitHeading("Display"))
+        heading.frame = NSRect(x: 0, y: 0, width: 200, height: 20)
+        heading.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(heading.fittingSize.width, 0)
     }
 
     /// Spec 10 §4 — "Strong hairline | ... a dashed + row": Add Command, drawn one way (Area 22).
