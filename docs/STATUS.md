@@ -255,6 +255,11 @@ fix's on 2026-11-30.
   command landed on in a slow runner. The same code had passed it on the branch and in the
   full local run, and the rerun of the job passed. If it comes back, `startedAtFrame` joins
   the fields the recording blanks (`RecordedAPI.volatile`), in a tooling session.
+- **A socket test that hung once on the hosted runner.** `ApiSocketTests`' test that only
+  the owner can open the socket hung on Area 22's merge push (4ee68d5, 2026-12-06) until
+  the macOS job's twelve-minute limit; the same code had passed on the branch and in the
+  full local run, and the rerun of the job passed. Nothing was changed for it; if it comes
+  back, it wants a bounded wait in a tooling session.
 - **A thumbnail test that timed out once.** `ThumbnailTests`' warm-the-live-list test waits
   for the thumbnail job on a real GPU; in one full local run during Area 12 it gave up
   before the job finished, and it passed on the next full run and alone. It didn't recur
