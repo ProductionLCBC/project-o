@@ -292,7 +292,6 @@ final class CueCellView: Surface, NSViewToolTipOwner {
     /// Where each part is drawn, worked out when the cell is laid out.
     private struct Places {
         var picture = NSRect.zero
-        var text = NSRect.zero
         var label = NSRect.zero
         var trigger = NSRect.zero
         var note = NSRect.zero
@@ -507,12 +506,8 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         if settings.showsThumbnails {
             let picture = CueTileSize.picture(cellWidth: Double(width))
             placed.picture = NSRect(x: left, y: y, width: CGFloat(picture.width), height: CGFloat(picture.height))
-            // The cue's text sits in the middle of the picture's place, as it would on the screen.
-            // The words wrap within the margins a label keeps on each side (its cell's and its text's).
-            let room = placed.picture.insetBy(dx: 8 + Self.textMargin, dy: 8)
-            let needed = Self.textHeight(words.text, width: room.width)
-            let textHeight = min(room.height, ceil(needed))
-            placed.text = NSRect(x: room.minX, y: room.minY + (room.height - textHeight) / 2, width: room.width, height: textHeight)
+            // The cue's text, shown only while no picture has come, is placed when it is drawn (`textPlace`): a step of
+            // the size lays out every cell, most of them out of view (Area 24).
             // "The tags stand at the picture's top right corner, 4 points in".
             for (index, tag) in words.tags.enumerated() {
                 placed.tags.append(NSRect(x: placed.picture.maxX - tag.width - 4, y: placed.picture.minY + 4 + CGFloat(index) * (TagDrawing.height + 4),
@@ -594,7 +589,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
                 style.alignment = .center
                 style.lineBreakMode = .byWordWrapping
                 NSAttributedString(string: words.text, attributes: [.font: Self.textFont, .foregroundColor: Palette.text, .paragraphStyle: style])
-                    .draw(with: places.text, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+                    .draw(with: textPlace, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
             }
         }
         for (index, tag) in words.tags.enumerated() where index < places.tags.count { TagDrawing.draw(tag.text, style: tag.style, in: places.tags[index]) }
@@ -612,6 +607,15 @@ final class CueCellView: Surface, NSViewToolTipOwner {
             path.lineWidth = 2
             path.stroke()
         }
+    }
+
+    /// Where the cue's text stands while no picture has come: "the cue's text, if it has any, on black", in the middle
+    /// of the picture's place, as it would on the screen, wrapping within the margins a label keeps on each side (its
+    /// cell's and its text's).
+    private var textPlace: NSRect {
+        let room = places.picture.insetBy(dx: 8 + Self.textMargin, dy: 8)
+        let height = min(room.height, ceil(Self.textHeight(words.text, width: room.width)))
+        return NSRect(x: room.minX, y: room.minY + (room.height - height) / 2, width: room.width, height: height)
     }
 
     /// One line of words in `rect`, cut short with an ellipsis where it doesn't fit, as a label draws it.
