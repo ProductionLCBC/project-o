@@ -364,7 +364,7 @@ final class PromptView: Surface {
             row.label.frame = NSRect(x: 14, y: y + (height - 16) / 2, width: labelWidth, height: 16)
             var controlWidth = inner - labelWidth - 6
             if let none = row.none {
-                none.sizeToFit()
+                none.frame.size = none.fittingSize
                 none.frame.origin = NSPoint(x: 14 + inner - none.frame.width, y: y + (height - none.frame.height) / 2)
                 controlWidth -= none.frame.width + 8
             }

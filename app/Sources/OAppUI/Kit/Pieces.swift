@@ -429,6 +429,10 @@ class KitToggle: NSButton {
     /// The mark's frame in the button's bounds: at its left, in the middle of its height.
     var markFrame: NSRect { (cell as? KitToggleCell)?.markRect(in: bounds) ?? .zero }
 
+    /// What it draws, the hit area's height included: the newer AppKit of the hosted runner sized a switch-type button
+    /// from its own checkbox (16 points high), not from the cell (Area 22's CI run on 45981fc).
+    override var intrinsicContentSize: NSSize { (cell as? KitToggleCell)?.cellSize ?? super.intrinsicContentSize }
+
     @objc private func toggled() { onToggle?(state == .on) }
 
     /// Changes the state as a click would, and says so: a checkbox or a switch turns over, a radio button is chosen.
