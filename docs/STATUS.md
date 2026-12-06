@@ -39,7 +39,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | brief waiting for approval | Revised brief of 2026-12-06 (the final message of its session), after his try; `area/cue-tiles` at 75e1461, `swift test` and CI green: the specs corrected first on his plan answers and his look at the mockup (5c46eee), the least size 180 on his answer during the app's stage (1aecad5); the engine's changes-only thumbnails and `hide` muting a hidden slot (37b1602); the app's chips, cell size and Changes Only (e05a8de, 5a84705); after his try, the slider's top two cells a row of the grid in place of 480 (82f50b7, d0d264a, 3d1f4b5); a Release try-out app of the branch in the worktree's `.build/xcode`. |
+| 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | brief waiting for approval | Revised brief of 2026-12-06 (the final message of its session), after his try; `area/cue-tiles` at 31ae970, `main` with Area 23 merged into it on his word so his last try covers both, `swift test` and CI green on the merged tree: the specs corrected first on his plan answers and his look at the mockup (5c46eee), the least size 180 on his answer during the app's stage (1aecad5); the engine's changes-only thumbnails and `hide` muting a hidden slot (37b1602); the app's chips, cell size and Changes Only (e05a8de, 5a84705); after his try, the slider's top two cells a row of the grid in place of 480 (82f50b7, d0d264a, 3d1f4b5); a Release try-out app of the branch in the worktree's `.build/xcode`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Can start since Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Can start since Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. |
@@ -49,7 +49,13 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 ## Now
 
 **Area 24, cue tiles, revised brief waiting for approval** (2026-12-06) on
-`area/cue-tiles` (head 75e1461, pushed), in its worktree `.claude/worktrees/area-cue-tiles`.
+`area/cue-tiles` (head 31ae970, pushed), in its worktree `.claude/worktrees/area-cue-tiles`.
+His answer to the revised brief: "It looks fine, merge into main I'll test it then we can
+approve". So `main`, with Area 23, is merged into the branch (31ae970), and his try of the
+rebuilt Release app comes before his `approved`. The merge's two conflicts, both areas
+adding in one place, keep both sides: Spec 11's header and §13's bullets, and a test in
+`ViewSettingsFileTests`. `swift test` passes on the merged tree (2,904 tests), and so
+does CI.
 Built on his plan answers and his look at the mockup, every recommendation taken. The
 specs were corrected first, with the mockup committed (5c46eee); then the engine
 (37b1602): a cue's changes-only thumbnail drawn when the app asks, kept in
@@ -71,10 +77,9 @@ the thumbnails stay at 480 pixels wide for now. Spec 10 §6 and §18 were correc
 benchmark's 1440-point window, which the hosted runner's smaller screen narrows, was made
 to step within the room the grid has (75e1461). `swift test` and CI are green. His try-out
 is a Release build of the branch in the worktree's `.build/xcode`
-(`Build/Products/Release/Project O.app`), rebuilt with the change, and the Desktop
-shortcut opens it, on his word. Nothing of the area is on `main` until his `approved`;
-merging it beside Area 23 meets two conflicts, both additions side by side (Spec 11's
-header and §13's bullets, and a test in `ViewSettingsFileTests`). The session's renders,
+(`Build/Products/Release/Project O.app`), rebuilt from the merged branch, and the Desktop
+shortcut opens it, on his word. Nothing of the area is on `main` until his `approved`. The
+session's renders,
 benchmark logs and thumbnails sheet are in the worktree's
 `.build/area-cue-tiles-scratch/`.
 
@@ -99,19 +104,18 @@ renders, mockups and benchmark tables are kept, uncommitted, in the main checkou
 ### Briefs waiting for approval
 
 - **Area 24, cue tiles** (the revised brief, the final message of its session,
-  2026-12-06; branch `area/cue-tiles` at 75e1461). His try found it good with one change,
-  the slider's top at two cells a row, built on his answers (Now). It asks him to try the
-  rebuilt Release build (relaunch the app), then to decide what the first brief asked and
-  he hasn't answered: the size slider's step, 19.6 ms in Release against Area 20's 16 ms
+  2026-12-06; branch `area/cue-tiles` at 31ae970). His try found it good with one change,
+  the slider's top at two cells a row, built on his answers (Now). He answered the
+  revised brief's merge question, "It looks fine, merge into main I'll test it then we can
+  approve": `main`, with Area 23, is merged into the branch (31ae970), and his try of the
+  rebuilt Release build comes next, then his `approved`. Still unanswered from the first
+  brief, each taken as recommended by a bare `approved`: the size slider's step, 19.6 ms in Release against Area 20's 16 ms
   (recommended: accept it for now, the cells' text lines drawn from kept pictures, as the
   chips are, left to a later session); plain ⌘= for Larger Cues beside ⌘+, which only
   ⌘⇧= and the keypad's + reach (recommended: add it, as Apple's apps do for Zoom In); Spec
   10 §6's VoiceOver example for "+N" made to quote the app (Spec corrections proposed);
-  and the session's readings (the table below, the first rows, one new with this round).
-  And whether `main`, with Area 23, is merged into the branch now, so his try and the
-  tests cover both areas together before his `approved` (recommended), or the two
-  conflicts are resolved at the merge. Recommended: each as built, and `approved` once his
-  try finds nothing to change.
+  and the session's readings (the table below, the first rows, two new with this round).
+  Recommended: each as built, and `approved` once his try finds nothing to change.
 
 Area 23's revised brief (the final message of its session, 2026-12-06) was answered after
 his tries of round two and round three, and approved with one last change, built before
@@ -436,6 +440,7 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 10 §4 as corrected 2026-12-06, `view.json`'s cell size "outside the range" | What it is clamped to, now the top moves with the grid | 180 at the bottom and 2000 points at the top, a guard against a garbled value, so a large size chosen survives a launch on a smaller screen (Area 24, after his try) | The top of the moment, losing the size chosen on a smaller screen |
 | Spec 10 §6 as corrected 2026-12-06, a grid narrowed below the size chosen | What the slider shows, and where a step starts | The width shown, at the slider's top; the slider, a pinch or Larger and Smaller Cues starts from the width shown and sets the size chosen; Larger Cues disabled there (Area 24, after his try) | The size chosen, beyond the slider's top, a step starting from it |
 | Spec 10 §6 as corrected 2026-12-06, "+N" | How "+N" draws | As the dim words it was, inside the cell; a button to VoiceOver, its list on hover (Area 24) | A quiet tag |
 | Spec 10 §4 as corrected 2026-12-06, the View menu | Where the new items stand | The four items of the cells together between separators: Compact Grid, Changes-Only Thumbnails, Larger Cues, Smaller Cues; on the grid's View button, Compact and Changes Only after a separator (Area 24) | One list without separators |
