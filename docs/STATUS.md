@@ -271,8 +271,9 @@ decoder fix's on 2026-11-30.
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
   He opens it from the Desktop shortcut "Project O (test build)", a Finder alias that
-  `.build/desktop-icon/make <app>` in the main checkout repoints; it opens `main`'s Release
-  build since Area 20's merge.
+  `.build/desktop-icon/make <app>` in the main checkout repoints; since 2026-12-06 it opens
+  Area 22's branch build (`.claude/worktrees/area-look/.build/xcode`), for his look before
+  `approved`, and goes back to `main`'s Release build with the merge.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
