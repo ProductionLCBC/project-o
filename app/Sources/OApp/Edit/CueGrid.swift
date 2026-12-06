@@ -95,7 +95,7 @@ public struct CueGridRow: Equatable, Sendable {
 public struct TrackingLane: Equatable, Sendable {
     /// What the lane shows at one cue.
     public enum Mark: Equatable, Sendable {
-        /// "the channel's default shows as nothing".
+        /// Nothing written holds: the channel's default, which "the lane shows ... drawn quiet" (G-69, G-70).
         case none
         /// "the cue that sets the attribute shows a block with its value, as its chip words it"; "a redundant write's
         /// block is amber". The attribute's scope says whether it is a `once` value.
@@ -195,7 +195,11 @@ extension TrackingLane {
         guard marks.indices.contains(first) else { return nil }
         let from: Int
         switch marks[first] {
-        case .none: return nil
+        case .none:
+            // G-69 — "the block of a value, or the default's words": the default from where it begins to hold.
+            var start = first
+            while start > 0, marks[start - 1] == .none { start -= 1 }
+            return (start, marks.indices.first { $0 > first && marks[$0] != .none })
         case .set: from = first
         case .carried(let setting, _): from = setting
         }
@@ -205,6 +209,14 @@ extension TrackingLane {
             return true
         }
         return (from, end)
+    }
+
+    /// Spec 11 §4, "Attributes" (Adam, 2026-12-06, G-69) — whether the channel's default begins to hold at cue `index`:
+    /// "from where it begins to hold (the list's first cue, a reset, or a `once` value falling back to it)", where its
+    /// words show; on through the cues after it that hold it, its line.
+    public func startsDefault(at index: Int) -> Bool {
+        guard marks.indices.contains(index), marks[index] == .none else { return false }
+        return index == 0 || marks[index - 1] != .none
     }
 }
 
@@ -531,9 +543,9 @@ public struct CueGridGeometry: Equatable, Sendable {
     }
 
     /// The channel column's width, the section band's height, a folded row's height and the + column's width, as
-    /// drawn. Spec 11 §4 as corrected 2026-12-06 — "The channel column is 204 points wide, so each lane's header has
-    /// room to name its attribute at the label's edge and show the channel's default" (G-60).
-    public static let channelColumn: Double = 204
+    /// drawn. Spec 11 §4 as corrected 2026-12-06 — "the channel column is 188 points wide, room for the label, the
+    /// toggle and the eye" (G-71).
+    public static let channelColumn: Double = 188
     public static let band: Double = 26
     public static let foldedRow: Double = 28
     public static let addColumn: Double = 60

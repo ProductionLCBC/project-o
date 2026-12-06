@@ -261,9 +261,12 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     /// Spec 11 §4, "Attributes" — each channel's toggle menu: the attributes it opens, in the chips' order (G-62, G-63);
     /// a channel not here opens all four.
     public var laneAttributes: [Int: [CueAttribute.Kind]] = [:]
-    /// Spec 11 §4, "View" (G-64) — the lists that keep a view of their own, by the list's uuid: "`view.json` keeps each
-    /// list's own view by the list's uuid, on this Mac".
+    /// Spec 11 §4, "Independent View" (G-64, G-67, G-68) — each list's own view of the rows, by the list's uuid, kept
+    /// while its toggle is off "for when it is checked again".
     public var listViews: [String: GridRowsView] = [:]
+    /// The lists whose Independent View is checked, by uuid, in order: "`view.json` keeps each list's own view, and
+    /// whether its toggle is on, by the list's uuid".
+    public var independentLists: [String] = []
 
     /// Spec 11 §4, "View" — "Shared View, the one every list uses": the folds, hidden rows, toggles and their menus kept
     /// for every list.
@@ -357,6 +360,8 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.laneAttributes, into: &laneAttributes)
         laneAttributes = GridRowsView.tidied(laneAttributes)
         read(.listViews, into: &listViews)
+        read(.independentLists, into: &independentLists)
+        independentLists = Array(Set(independentLists)).sorted()
         read(.editBrowserWidth, into: &editBrowserWidth)
         read(.editMonitorsWidth, into: &editMonitorsWidth)
         read(.editInspectorHeight, into: &editInspectorHeight)

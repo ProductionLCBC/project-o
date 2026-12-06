@@ -116,8 +116,7 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
 
     // MARK: - Help on hover
 
-    /// Spec 11 §4, "Attributes" — the toggles' tooltip, and each lane header's, which gives a default "too long for its
-    /// room" whole. Placed again whenever the rows move under the fixed channel column.
+    /// Spec 11 §4, "Attributes" — the toggles' tooltip. Placed again whenever the rows move under the fixed channel column.
     private func placeToolTips() {
         removeAllToolTips()
         let g = geometry
@@ -126,10 +125,7 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         for (index, row) in grid.rows.enumerated() where row.exists {
             let y = g.y(row: index) - scrollY
             let toggle = NSRect(x: left - CueGridGeometry.eyeWidth - CueGridGeometry.attributesWidth, y: y, width: CueGridGeometry.attributesWidth, height: g.cellHeight(index))
-            let lanes = NSRect(x: 0, y: y + g.cellHeight(index), width: left, height: Double(g.laneCount(index)) * CueGridGeometry.laneHeight)
-            for rect in [toggle, lanes] where rect.height > 0 && rect.maxY > top && rect.minY < Double(bounds.height) {
-                addToolTip(rect, owner: self, userData: nil)
-            }
+            if toggle.maxY > top, toggle.minY < Double(bounds.height) { addToolTip(toggle, owner: self, userData: nil) }
         }
     }
 
@@ -138,13 +134,6 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         switch geometry.hit(x: Double(point.x), y: Double(point.y), scrollX: scrollX, scrollY: scrollY) {
         case .lanesToggle(let row) where grid.rows.indices.contains(row) && grid.rows[row].exists:
             return Strings.text(.editCuesAttributes)
-        case .channel(let row) where grid.rows.indices.contains(row):
-            let g = geometry
-            let below = Double(point.y) - (g.y(row: row) - scrollY) - g.cellHeight(row)
-            guard below >= 0, g.laneCount(row) > 0 else { return nil }
-            let lanes = grid.rows[row].lanes
-            let lane = Int(below / CueGridGeometry.laneHeight)
-            return lanes.indices.contains(lane) ? EditModeWording.laneHeader(lanes[lane], catalog: model.store.catalog) : nil
         default:
             return nil
         }
@@ -798,27 +787,45 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         tinted.draw(in: NSRect(x: box.midX - symbol.size.width / 2, y: box.midY - symbol.size.height / 2, width: symbol.size.width, height: symbol.size.height))
     }
 
-    /// Spec 11 §4, "Attributes" — a lane's header: its attribute's name at the label's edge, dim, and "the channel's
-    /// default at the column's right as a quiet tag (Spec 10 §4) ... A tag too long for its room ends in "…"". The tag
-    /// ends under the eye's symbol.
+    /// Spec 11 §4, "Attributes" (as corrected 2026-12-06, G-71) — "Each lane's header, in the channel column, names its
+    /// attribute at the label's edge", dim.
     private func drawLaneHeader(_ lane: TrackingLane, in rect: NSRect) {
         let labelX = CGFloat(CueGridGeometry.labelX)
-        let name = EditModeWording.name(lane.kind)
-        let nameFont = AppFonts.font(.small)
-        let nameWidth = ceil((name as NSString).size(withAttributes: [.font: nameFont]).width)
-        text(name, in: NSRect(x: labelX, y: rect.midY - 7, width: min(nameWidth + 1, rect.maxX - labelX - 8), height: 14), color: Palette.dimText)
-        // Spec 10 §4, "Tag": "Tag height, 4-point corners, small size, medium: quiet (strong, dim words)".
+        text(EditModeWording.name(lane.kind), in: NSRect(x: labelX, y: rect.midY - 7, width: rect.maxX - labelX - 8, height: 14), color: Palette.dimText)
+    }
+
+    /// Spec 11 §4, "Attributes" (G-69, G-70) — "Where nothing written holds, the lane shows the channel's default ... from
+    /// where it begins to hold ... and on through the cues that hold it ... drawn quiet, so a written value stands out:
+    /// its words in the dim color with no box, then its line, dimmer than a written value's." Where it begins, its words
+    /// and then its line; at a cue that only holds it, the line across. Returns where the words end, for a pinned one.
+    private func drawDefault(_ lane: TrackingLane, begins: Bool, in rect: NSRect, showsText: Bool) {
+        var lineStart = rect.minX
+        if begins {
+            lineStart = rect.minX + 3
+            if showsText { lineStart = drawDefaultWords(lane, in: rect) + CGFloat(Kit.Space.tight) }
+        }
+        guard lineStart < rect.maxX else { return }
+        let line = NSBezierPath()
+        line.move(to: NSPoint(x: lineStart, y: rect.midY))
+        line.line(to: NSPoint(x: rect.maxX, y: rect.midY))
+        line.lineWidth = 2
+        Palette.holdBar.setStroke()
+        line.stroke()
+    }
+
+    /// The default's words where it begins, at a written block's words' edge; returns where they end.
+    @discardableResult
+    private func drawDefaultWords(_ lane: TrackingLane, in rect: NSRect, clearing: Bool = false) -> CGFloat {
         let words = EditModeWording.laneDefault(lane, catalog: model.store.catalog)
-        let tagFont = AppFonts.font(.small, .medium)
-        let pad: CGFloat = 5
-        let right = rect.maxX - 6
-        let room = right - (labelX + nameWidth + CGFloat(Kit.Space.small))
-        let width = min(ceil((words as NSString).size(withAttributes: [.font: tagFont]).width) + 2 * pad, max(0, room))
-        guard width > 2 * pad + 4 else { return }
-        let tag = NSRect(x: right - width, y: rect.midY - Kit.Height.tag / 2, width: width, height: Kit.Height.tag)
-        Palette.strong.setFill()
-        NSBezierPath(roundedRect: tag, xRadius: Kit.Corner.small, yRadius: Kit.Corner.small).fill()
-        text(words, in: NSRect(x: tag.minX + pad, y: tag.midY - 7, width: tag.width - 2 * pad + 1, height: 14), weight: .medium, color: Palette.dimText)
+        let width = min(ceil((words as NSString).size(withAttributes: [.font: AppFonts.font(.small)]).width) + 1, rect.width - 14)
+        if clearing {
+            // Pinned over the default's own line: the lane's well under the words alone, so the line and the selected
+            // column's wash beside them stay.
+            Palette.well.setFill()
+            NSRect(x: rect.minX + 3, y: rect.minY + 3, width: width + 6 + CGFloat(Kit.Space.tight), height: rect.height - 6).fill()
+        }
+        text(words, in: NSRect(x: rect.minX + 9, y: rect.midY - 7, width: width, height: 14), color: Palette.dimText)
+        return rect.minX + 9 + width
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -862,17 +869,29 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
                 for (index, lane) in row.lanes.prefix(lanes).enumerated() {
                     let laneY = y + height + laneHeight * CGFloat(index)
                     for cue in visible where cue < lane.marks.count {
-                        drawLane(lane.marks[cue], in: NSRect(x: x(cue), y: laneY, width: column, height: laneHeight), showsText: showsText)
+                        let rect = NSRect(x: x(cue), y: laneY, width: column, height: laneHeight)
+                        if lane.marks[cue] == .none {
+                            // G-69 — the default, where nothing written holds.
+                            drawDefault(lane, begins: lane.startsDefault(at: cue), in: rect, showsText: showsText)
+                        } else {
+                            drawLane(lane.marks[cue], in: rect, showsText: showsText)
+                        }
                     }
-                    // G-65 — "the block of a value that still carries into the first column in view stays pinned at the
-                    // lanes' left edge, as a timeline's header does, until its line ends or the next block pushes it off".
-                    if let pin = lane.pinned(firstInView: g.firstCue(scrollX: scrollX)), case .set = lane.marks[pin.from],
+                    // G-65 — "the block of a value, or the default's words, that still carries into the first column in
+                    // view stays pinned at the lanes' left edge, as a timeline's header does, until its line ends or the
+                    // next block pushes it off".
+                    if let pin = lane.pinned(firstInView: g.firstCue(scrollX: scrollX)),
                        let pinned = g.pinnedX(from: pin.from, end: pin.end, scrollX: scrollX) {
                         let rect = NSRect(x: CGFloat(pinned), y: laneY, width: column, height: laneHeight)
-                        // Over the line it pins above: the lane's well under the block first.
-                        Palette.well.setFill()
-                        NSRect(x: rect.minX + 3, y: rect.minY + 3, width: rect.width - 3, height: rect.height - 6).fill()
-                        drawLane(lane.marks[pin.from], in: rect, showsText: showsText)
+                        if lane.marks[pin.from] == .none {
+                            // The default's words alone: its line already runs under them.
+                            if showsText { drawDefaultWords(lane, in: rect, clearing: true) }
+                        } else {
+                            // Over the line it pins above: the lane's well under the block first.
+                            Palette.well.setFill()
+                            NSRect(x: rect.minX + 3, y: rect.minY + 3, width: rect.width - 3, height: rect.height - 6).fill()
+                            drawLane(lane.marks[pin.from], in: rect, showsText: showsText)
+                        }
                     }
                 }
                 // "A hidden row's lanes dim with its cells".

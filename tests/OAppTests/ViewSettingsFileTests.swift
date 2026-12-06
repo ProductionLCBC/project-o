@@ -70,6 +70,7 @@ final class ViewSettingsFileTests: XCTestCase {
         // Spec 11 §4 as corrected 2026-12-06 — the toggles' menus (G-62) and a list's own view (G-64).
         settings.laneAttributes = [1: [.transition]]
         settings.listViews = [Recorded.list42: GridRowsView(foldedRows: [3: false], hiddenRows: [1], laneRows: [2], laneAttributes: [2: [.grade, .gain]])]
+        settings.independentLists = [Recorded.list42]
         settings.editStack = 2
         settings.editOutput = 1
         settings.editSheetChannel = 3
@@ -151,6 +152,8 @@ final class ViewSettingsFileTests: XCTestCase {
         XCTAssertEqual(own.listViews["a"], GridRowsView(foldedRows: [2: true], laneRows: [1, 3], laneAttributes: [1: [.grade]]))
         XCTAssertEqual(ViewSettings().laneAttributes, [:], "all four lanes, unstored")
         XCTAssertEqual(ViewSettings().listViews, [:], "every list on the shared view at first")
+        XCTAssertEqual(ViewSettings().independentLists, [])
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "independentLists": ["b", "a", "b"] }"#.utf8)).independentLists, ["a", "b"])
     }
 
     /// "the app writes nothing else in the roots": the write leaves one file, and never makes the machine folder.

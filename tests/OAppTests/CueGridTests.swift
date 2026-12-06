@@ -267,7 +267,10 @@ final class CueGridTests: XCTestCase {
             document.list.cues[1].commands.append(GuardedCommand(.channelGain(channel: .number(1), db: -3)))
         }
         let gain = try lane(grid, row: 0, .gain)
-        XCTAssertNil(gain.pinned(firstInView: 0), "the default holds at cue 1: nothing to pin")
+        // G-69 — "the block of a value, or the default's words, that still carries into the first column": the default
+        // holds at cue 1 until cue 2 writes a gain.
+        XCTAssertEqual(gain.pinned(firstInView: 0)?.from, 0)
+        XCTAssertEqual(gain.pinned(firstInView: 0)?.end, 1)
         XCTAssertEqual(gain.pinned(firstInView: 1)?.from, 1)
         XCTAssertEqual(gain.pinned(firstInView: 1)?.end, 3)
         XCTAssertEqual(gain.pinned(firstInView: 2)?.from, 1, "cue 3 carries cue 2's value")
@@ -290,6 +293,32 @@ final class CueGridTests: XCTestCase {
         XCTAssertEqual(g.pinnedX(from: 1, end: 3, scrollX: 200), CueGridGeometry.channelColumn)
         XCTAssertEqual(g.pinnedX(from: 1, end: 3, scrollX: 340), CueGridGeometry.channelColumn + 3 * 140 - 340 - 140, "pushed by cue 4's block")
         XCTAssertEqual(g.pinnedX(from: 0, end: nil, scrollX: 400), CueGridGeometry.channelColumn)
+    }
+
+    /// G-69 — "Where nothing written holds, the lane shows the channel's default ... from where it begins to hold (the
+    /// list's first cue, a reset, or a `once` value falling back to it) and on through the cues that hold it".
+    func test_theDefaultShowsFromWhereItBeginsToHold() throws {
+        // Channel 1's gain: the default from cue 1, cue 2 writes −3 dB, cue 3 resets the channel, cue 4 writes −6 dB.
+        let grid = try grid42 { document, _ in
+            document.list.cues[1].commands.append(GuardedCommand(.channelGain(channel: .number(1), db: -3)))
+            document.list.cues[2].commands.append(GuardedCommand(.channelReset(channel: .number(1))))
+        }
+        let gain = try lane(grid, row: 0, .gain)
+        XCTAssertEqual((0..<4).map(gain.startsDefault), [true, false, true, false], "at the list's start and at the reset")
+        XCTAssertEqual(gain.pinned(firstInView: 2)?.from, 2, "the reset's default")
+        XCTAssertEqual(gain.pinned(firstInView: 2)?.end, 3)
+        // A lane nothing writes: the default from cue 1 to the end, its words at cue 1 alone.
+        let grade = try lane(try grid42(), row: 0, .grade)
+        XCTAssertEqual((0..<4).map(grade.startsDefault), [true, false, false, false])
+        XCTAssertEqual(grade.pinned(firstInView: 3)?.from, 0)
+        XCTAssertNil(grade.pinned(firstInView: 3)?.end)
+        XCTAssertFalse(grade.startsDefault(at: 9), "past the list")
+        // A once value falling back to the default at the channel's next content write: the default begins again there.
+        let fallback = try lane(try grid42 { document, _ in
+            document.list.cues[1].commands.append(GuardedCommand(.channelWrite(ChannelWrite(channel: .number(1), content: .text(fields: ["body": "Again"])))))
+        }, row: 0, .transition)
+        XCTAssertEqual(fallback.marks.map(\.isSet), [true, false, false, false])
+        XCTAssertEqual((0..<4).map(fallback.startsDefault), [false, true, false, false])
     }
 
     func test_aClearEndsTheBarAtACap() throws {
@@ -368,7 +397,7 @@ final class CueGridTests: XCTestCase {
     /// Spec 11 §4 as corrected 2026-12-06 — "Each channel row's header holds, beside its eye, an Attributes toggle";
     /// "The channel column is 204 points wide" (G-60). It takes clicks on a folded row too.
     func test_aRowsAttributesToggleSitsBesideItsEye() {
-        XCTAssertEqual(CueGridGeometry.channelColumn, 204)
+        XCTAssertEqual(CueGridGeometry.channelColumn, 188, "G-71: room for the label, the toggle and the eye")
         let g = CueGridGeometry(column: 140, cues: 4, folded: [false, true])
         for row in 0..<2 {
             let middle = g.y(row: row) + g.cellHeight(row) / 2

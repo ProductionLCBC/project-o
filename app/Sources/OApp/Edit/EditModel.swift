@@ -594,15 +594,19 @@ public final class EditModel {
         model.changed([.edit])
     }
 
-    // MARK: - The rows' view (Spec 11 §4, "View", G-64)
+    // MARK: - The rows' view (Spec 11 §4, "Independent View", G-64, G-67, G-68)
 
-    /// "A View menu in the workspace's header says whose view of the rows the grid shows: Shared View, the one every list
-    /// uses, or This List's View": the folds, hidden rows, Attributes toggles and their menus the grid shows now. Every
-    /// change of those goes to the list's own view while it has one, and to the shared one otherwise.
+    /// "A toggle in the workspace's header, Independent View, gives the list a view of the rows of its own ...;
+    /// unchecked, the list uses the shared view every list uses": the folds, hidden rows, Attributes toggles and their
+    /// menus the grid shows now. Every change of those goes to the list's own view while its toggle is checked, and to
+    /// the shared one otherwise.
     public var rowsView: GridRowsView {
-        get { listUuid.flatMap { model.settings.listViews[$0] } ?? model.settings.sharedRows }
+        get {
+            guard hasListView, let uuid = listUuid else { return model.settings.sharedRows }
+            return model.settings.listViews[uuid] ?? model.settings.sharedRows
+        }
         set {
-            if let uuid = listUuid, model.settings.listViews[uuid] != nil {
+            if hasListView, let uuid = listUuid {
                 model.settings.listViews[uuid] = newValue
             } else {
                 model.settings.sharedRows = newValue
@@ -610,14 +614,21 @@ public final class EditModel {
         }
     }
 
-    /// Whether the list shown has a view of its own (This List's View).
-    public var hasListView: Bool { listUuid.map { model.settings.listViews[$0] != nil } ?? false }
+    /// Whether the list shown has its Independent View checked.
+    public var hasListView: Bool { listUuid.map { model.settings.independentLists.contains($0) } ?? false }
 
-    /// "Choosing This List's View gives the list a view of its own, starting as a copy of the shared one ... Choosing
-    /// Shared View again forgets the list's own view. The zoom stays one setting for every list."
+    /// "Checked for the first time, the list's view starts as a copy of the shared one ... Unchecking it returns the list
+    /// to the shared view and keeps its own for when it is checked again. The zoom stays one setting for every list."
     public func useListView(_ own: Bool) {
         guard let uuid = listUuid, own != hasListView else { return }
-        model.settings.listViews[uuid] = own ? model.settings.sharedRows : nil
+        var settings = model.settings
+        if own {
+            if settings.listViews[uuid] == nil { settings.listViews[uuid] = settings.sharedRows }
+            settings.independentLists = Array(Set(settings.independentLists + [uuid])).sorted()
+        } else {
+            settings.independentLists.removeAll { $0 == uuid }
+        }
+        model.settings = settings
         rebuild()
         askPreview()
         model.changed([.edit])

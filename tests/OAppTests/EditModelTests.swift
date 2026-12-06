@@ -704,10 +704,20 @@ final class EditModelTests: XCTestCase {
         XCTAssertEqual(editing.grid.rows.filter(\.showsLanes).map(\.channel), [1, 2])
         XCTAssertEqual(editing.grid.rows.filter(\.isHidden).map(\.channel), [2])
         XCTAssertEqual(editing.grid.rows[0].lanes.map(\.kind), [.transition, .audioTransition, .grade])
-        // Shared View again forgets it.
+        // G-68 — "Unchecking it returns the list to the shared view and keeps its own for when it is checked again."
         editing.useListView(false)
-        XCTAssertNil(rig.model.settings.listViews[list])
+        XCTAssertFalse(editing.hasListView)
+        XCTAssertEqual(rig.model.settings.independentLists, [])
         XCTAssertEqual(editing.grid.rows.filter(\.showsLanes).map(\.channel), [2])
+        XCTAssertEqual(rig.model.settings.listViews[list]?.laneRows, [1, 2], "kept")
+        editing.toggleLanes(row: 2)
+        XCTAssertEqual(rig.model.settings.laneRows, [2, 3], "unchecked, the shared view takes the change")
+        XCTAssertEqual(rig.model.settings.listViews[list]?.laneRows, [1, 2])
+        editing.useListView(true)
+        XCTAssertTrue(editing.hasListView)
+        XCTAssertEqual(rig.model.settings.independentLists, [list])
+        XCTAssertEqual(editing.grid.rows.filter(\.showsLanes).map(\.channel), [1, 2], "its own view, back as it was")
+        XCTAssertEqual(editing.grid.rows.filter(\.isHidden).map(\.channel), [2])
         XCTAssertEqual(rig.commands.filter { !$0.isEmpty }, [], "nothing goes to air")
     }
 

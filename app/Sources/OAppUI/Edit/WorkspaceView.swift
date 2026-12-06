@@ -14,9 +14,9 @@ final class WorkspaceView: PanelView {
     /// "its cue count and its version", then why the list is read-only, or that another shares its number.
     let meta = Kit.content(Kit.label("", .secondary))
     let zoom = KitSlider(value: CueGridZoom.standard, minValue: CueGridZoom.range.lowerBound, maxValue: CueGridZoom.range.upperBound, target: nil, action: nil)
-    /// Spec 11 §4, "View" (Adam, 2026-12-06, G-64) — "A View menu in the workspace's header says whose view of the rows
-    /// the grid shows: Shared View, the one every list uses, or This List's View".
-    let viewPicker = PickerPopUp()
+    /// Spec 11 §4, "Independent View" (Adam, 2026-12-06, G-64, G-67) — "A toggle in the workspace's header, Independent
+    /// View, gives the list a view of the rows of its own".
+    let independentView = ChoiceBox(Strings.text(.editCuesIndependentView))
     let openText = FlatButton(Strings.text(.editCuesOpenText), style: .plain)
     let renumber = FlatButton(Strings.text(.editCuesRenumber), style: .plain)
     /// What stands in the workspace when there is no grid to show: no list chosen, a page not built yet, a list deleted.
@@ -78,13 +78,9 @@ final class WorkspaceView: PanelView {
         zoom.isContinuous = true
         zoom.setAccessibilityLabel(Strings.text(.editCuesZoom))
         zoom.toolTip = Strings.text(.editCuesZoom)
-        viewPicker.controlSize = .small
-        viewPicker.font = AppFonts.font(.secondary)
-        viewPicker.addItems(withTitles: [Strings.text(.editCuesViewShared), Strings.text(.editCuesViewList)])
-        viewPicker.target = self
-        viewPicker.action = #selector(pickedView)
-        viewPicker.setAccessibilityLabel(Strings.text(.editCuesView))
-        viewPicker.toolTip = Strings.text(.editCuesViewHelp)
+        independentView.font = AppFonts.font(.secondary)
+        independentView.toolTip = Strings.text(.editCuesIndependentViewHelp)
+        independentView.onToggle = { [weak model] on in model?.editing.useListView(on) }
         // Spec 11 §4 — the header's "Open in Text Editor (§5)": the Text page on this list, at the selected cue's chunk.
         openText.onPress = { [weak model] in model?.editing.openTextOnSelection() }
         openText.textSize = .secondary
@@ -117,7 +113,7 @@ final class WorkspaceView: PanelView {
             self.text.sheet.pasteboard.clearContents()
             self.text.sheet.pasteboard.setString(text, forType: .string)
         }
-        for view in [meta, zoom, viewPicker, openText, renumber, grid, stacks, channels, presets, objects, text, channelPicker, sheetToggle,
+        for view in [meta, zoom, independentView, openText, renumber, grid, stacks, channels, presets, objects, text, channelPicker, sheetToggle,
                      addRemoved, copyRemoved, notice, message, undo] as [NSView] {
             addSubview(view)
         }
@@ -137,11 +133,6 @@ final class WorkspaceView: PanelView {
         zoom.doubleValue = model.settings.gridZoom
         zoom.setAccessibilityValueDescription(Strings.text(.editCuesZoomValue, Int(model.settings.gridZoom)))
         if !grid.isHidden { grid.refresh() }
-    }
-
-    /// "Choosing This List's View gives the list a view of its own ... Choosing Shared View again forgets the list's own view."
-    @objc private func pickedView() {
-        model.editing.useListView(viewPicker.indexOfSelectedItem == 1)
     }
 
     @objc private func pickedChannel() {
@@ -207,8 +198,8 @@ final class WorkspaceView: PanelView {
         if hasList, cannot == nil, let number = editing.grid.listNumber, sharesNumber(number) { words.append(EditModeWording.sharedNumber(number)) }
         meta.stringValue = words.joined(separator: " · ")
         meta.textColor = cannot == nil ? Palette.dimText : Palette.browsing
-        for view in [zoom, viewPicker, openText, renumber] as [NSView] { view.isHidden = !hasList }
-        viewPicker.selectItem(at: editing.hasListView ? 1 : 0)
+        for view in [zoom, independentView, openText, renumber] as [NSView] { view.isHidden = !hasList }
+        independentView.state = editing.hasListView ? .on : .off
         zoom.doubleValue = model.settings.gridZoom
         zoom.setAccessibilityValueDescription(Strings.text(.editCuesZoomValue, Int(model.settings.gridZoom)))
         // "the other's opens read-only, offering to renumber the first".
@@ -234,7 +225,7 @@ final class WorkspaceView: PanelView {
     /// and the stack's fields fill the body.
     private func refreshStacks() {
         let page = model.editing.stackPage
-        for view in [meta, zoom, viewPicker, openText, renumber, grid, undo, channels, presets, objects, text, channelPicker, sheetToggle, addRemoved, copyRemoved] as [NSView] { view.isHidden = true }
+        for view in [meta, zoom, independentView, openText, renumber, grid, undo, channels, presets, objects, text, channelPicker, sheetToggle, addRemoved, copyRemoved] as [NSView] { view.isHidden = true }
         title.stringValue = page.stack.map { EditModel.name(of: $0) } ?? EditModeWording.page(.stacks)
         title.isHidden = false
         NoticeLine.show(model.editing.notice, in: notice, from: self)
@@ -248,7 +239,7 @@ final class WorkspaceView: PanelView {
     /// Spec 11 §7 and G-31 — the header names the page and holds its menu; the list and the form fill the body.
     private func refreshChannels() {
         let page = model.editing.channelPage
-        for view in [meta, zoom, viewPicker, openText, renumber, grid, undo, stacks, presets, objects, text, channelPicker, sheetToggle, addRemoved, copyRemoved] as [NSView] { view.isHidden = true }
+        for view in [meta, zoom, independentView, openText, renumber, grid, undo, stacks, presets, objects, text, channelPicker, sheetToggle, addRemoved, copyRemoved] as [NSView] { view.isHidden = true }
         title.stringValue = page.channel.map { EditModel.name(of: $0) } ?? EditModeWording.page(.channels)
         title.isHidden = false
         NoticeLine.show(model.editing.notice, in: notice, from: self)
@@ -262,7 +253,7 @@ final class WorkspaceView: PanelView {
     /// Spec 11 §8 and G-32 — "a header naming the preset, with a picker of every preset and the preset's menu".
     private func refreshPresets() {
         let page = model.editing.presetPage
-        for view in [meta, zoom, viewPicker, openText, renumber, grid, undo, stacks, channels, objects, notice, text, channelPicker, sheetToggle, addRemoved, copyRemoved] as [NSView] { view.isHidden = true }
+        for view in [meta, zoom, independentView, openText, renumber, grid, undo, stacks, channels, objects, notice, text, channelPicker, sheetToggle, addRemoved, copyRemoved] as [NSView] { view.isHidden = true }
         title.stringValue = page.preset.map { EditModel.name(of: $0) } ?? EditModeWording.page(.presets)
         title.isHidden = false
         presets.isHidden = page.preset == nil
@@ -275,7 +266,7 @@ final class WorkspaceView: PanelView {
     /// Spec 11 §9 — the header names the selected object, with the notice line; its editor and what it shares fill the body.
     private func refreshObjects() {
         let editing = model.editing
-        for view in [meta, zoom, viewPicker, openText, renumber, grid, undo, stacks, channels, presets, text, channelPicker, sheetToggle, addRemoved, copyRemoved] as [NSView] { view.isHidden = true }
+        for view in [meta, zoom, independentView, openText, renumber, grid, undo, stacks, channels, presets, text, channelPicker, sheetToggle, addRemoved, copyRemoved] as [NSView] { view.isHidden = true }
         title.stringValue = editing.selectedObject.map { editing.objectName($0) } ?? EditModeWording.page(.objects)
         title.isHidden = false
         NoticeLine.show(editing.notice, in: notice, from: self)
@@ -290,7 +281,7 @@ final class WorkspaceView: PanelView {
     /// document and the fields column fill the body.
     private func refreshText() {
         let editing = model.editing
-        for view in [zoom, viewPicker, openText, renumber, grid, undo, stacks, channels, presets, objects] as [NSView] { view.isHidden = true }
+        for view in [zoom, independentView, openText, renumber, grid, undo, stacks, channels, presets, objects] as [NSView] { view.isHidden = true }
         let deleted = editing.isListDeleted
         let hasList = editing.listUuid != nil && !deleted && editing.list != nil
         title.stringValue = hasList ? editing.grid.title : EditModeWording.page(.text)
@@ -380,9 +371,9 @@ final class WorkspaceView: PanelView {
             zoom.frame = NSRect(x: right - 96, y: (h - 18) / 2, width: 96, height: 18)
             right -= 96 + 12
         }
-        if !viewPicker.isHidden {
-            let width = min(200, viewPicker.fittingSize.width + 8)
-            viewPicker.frame = NSRect(x: right - width, y: (h - 22) / 2, width: width, height: 22)
+        if !independentView.isHidden {
+            let width = independentView.fittingSize.width + 4
+            independentView.frame = NSRect(x: right - width, y: (h - 20) / 2, width: width, height: 20)
             right -= width + 12
         }
         let titleWidth = min(Kit.width(of: title), max(0, right - 12 - 40))

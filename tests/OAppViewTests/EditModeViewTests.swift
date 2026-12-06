@@ -613,17 +613,16 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertEqual(count(rig), 0, "nothing goes to air")
     }
 
-    /// Spec 11 §4, "View" (corrected 2026-12-06, G-64) — "A View menu in the workspace's header says whose view of the
-    /// rows the grid shows: Shared View, the one every list uses, or This List's View".
-    func test_theViewMenuGivesAListAViewOfItsOwn() throws {
+    /// Spec 11 §4, "Independent View" (corrected 2026-12-06, G-64, G-67, G-68) — "A toggle in the workspace's header,
+    /// Independent View, gives the list a view of the rows of its own ... Unchecking it returns the list to the shared
+    /// view and keeps its own for when it is checked again."
+    func test_theIndependentViewToggleGivesAListAViewOfItsOwn() throws {
         let rig = try editing()
-        let picker = rig.view.workspace.viewPicker
-        XCTAssertFalse(picker.isHidden)
-        XCTAssertEqual(picker.itemTitles, ["Shared View", "This List’s View"])
-        XCTAssertEqual(picker.indexOfSelectedItem, 0)
-        XCTAssertEqual(picker.accessibilityLabel(), "View")
-        picker.selectItem(at: 1)
-        picker.sendAction(picker.action, to: picker.target)
+        let toggle = rig.view.workspace.independentView
+        XCTAssertFalse(toggle.isHidden)
+        XCTAssertEqual(toggle.title, "Independent View")
+        XCTAssertEqual(toggle.state, .off, "every list on the shared view at first")
+        toggle.toggle()
         XCTAssertTrue(rig.model.editing.hasListView)
         let list = try XCTUnwrap(rig.model.editing.listUuid)
         XCTAssertNotNil(rig.model.settings.listViews[list])
@@ -632,17 +631,18 @@ final class EditModeViewTests: XCTestCase {
         // Doxology shows the shared view.
         rig.model.editing.choose(list: list7, from: .list(list7), item: nil)
         rig.view.layoutSubtreeIfNeeded()
-        XCTAssertEqual(picker.indexOfSelectedItem, 0)
+        XCTAssertEqual(toggle.state, .off)
         XCTAssertEqual(rig.view.workspace.grid.geometry.laneCount(0), 0)
-        // Back on list 42, its own view, then Shared View forgets it.
+        // Back on list 42, its own view; unchecked, the shared view; checked again, its own view as it was.
         rig.model.editing.choose(list: list, from: .list(list), item: nil)
         rig.view.layoutSubtreeIfNeeded()
-        XCTAssertEqual(picker.indexOfSelectedItem, 1)
+        XCTAssertEqual(toggle.state, .on)
         XCTAssertEqual(rig.view.workspace.grid.geometry.laneCount(0), 4)
-        picker.selectItem(at: 0)
-        picker.sendAction(picker.action, to: picker.target)
-        XCTAssertNil(rig.model.settings.listViews[list])
+        toggle.toggle()
         XCTAssertEqual(rig.view.workspace.grid.geometry.laneCount(0), 0)
+        XCTAssertNotNil(rig.model.settings.listViews[list], "kept for when it is checked again")
+        toggle.toggle()
+        XCTAssertEqual(rig.view.workspace.grid.geometry.laneCount(0), 4)
         XCTAssertEqual(count(rig), 0, "nothing goes to air")
     }
 
