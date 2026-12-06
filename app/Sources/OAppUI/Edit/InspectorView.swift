@@ -488,9 +488,14 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         host?.presentAtSelectedCell(panel, fallback: contentButton)
     }
 
-    private func showChip(_ kind: CueAttribute.Kind, at anchor: NSView?) {
+    /// Spec 11 §4, "Attribute chips" — "A click opens a popover with the value ..., a duration where the command takes
+    /// one, the scope, and Remove": from the chip's button, or, from the cue grid, "hanging from the lane's cell"
+    /// (Attributes, corrected 2026-12-06), `rect` being that cell in `anchor`.
+    func showChip(_ kind: CueAttribute.Kind, at anchor: NSView?, rect: NSRect? = nil) {
+        // A lane's click has just moved the selection: the chip is the newly selected cell's, as it now stands.
+        if rect != nil { refresh() }
         guard let chip = inspector.chips.first(where: { $0.kind == kind }), model.editing.cannotEdit == nil else { return }
-        host?.present(EditPopovers.chip(chip, model: model), at: anchor ?? self)
+        host?.present(EditPopovers.chip(chip, model: model), at: anchor ?? self, rect: rect)
     }
 
     // MARK: - Showing the model

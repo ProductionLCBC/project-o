@@ -38,8 +38,8 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-06 on `area/lanes`, plan approved with Adam's answers (the grid-wide switch goes for a per-channel Attributes toggle, kept by channel number for every list); stopped for his look at the mockup (`nimbalyst-local/mockups/area-23-lanes.mockup.html`) before the Spec 11 §4 correction and any code; the branch has no commits of its own yet. |
-| 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | in progress | Started 2026-12-06 on `area/cue-tiles`, plan approved with Adam's answers (a held channel gets no chip unless the cue writes its attributes; changes-only thumbnails a variant of the thumbnail job, cached on disk under their own key and made only when the app asks; `hide` fixed everywhere, a hidden channel muted as well as emptied); the mockup first, then a stop for his look and the corrections before any code. |
+| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
+| 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | brief waiting for approval | Brief of 2026-12-06 (the final message of its session); `area/cue-tiles` at 8e2d036, `swift test` and CI green: the specs corrected first on his plan answers and his look at the mockup (5c46eee), the least size 180 on his answer during the app's stage (1aecad5); the engine's changes-only thumbnails and `hide` muting a hidden slot (37b1602); the app's chips, cell size and Changes Only (e05a8de, 5a84705); a Release try-out app of the branch in the worktree's `.build/xcode`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Can start since Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Can start since Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. |
@@ -48,41 +48,58 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 24, cue tiles, in progress** (2026-12-06) on `area/cue-tiles`, in its worktree
-`.claude/worktrees/area-cue-tiles`, beside Area 23. The plan is approved with Adam's
-answers in his form, every recommendation taken: a channel the cue only holds gets no chip,
-unless the cue writes its attributes; changes-only thumbnails are a variant of the
-engine's thumbnail job, kept on disk under their own key and made only when the app asks
-for them; `render`'s `hide` is fixed everywhere, a hidden channel's slot muted as well as
-emptied. Next: the mockup of the tile in the main checkout's `nimbalyst-local/mockups/`
-and the corrections' exact text, then a stop for his look before any spec correction or
-code; the branch has no commits of its own yet.
+**Area 24, cue tiles, brief waiting for approval** (2026-12-06) on `area/cue-tiles` (head
+8e2d036, pushed), in its worktree `.claude/worktrees/area-cue-tiles`. Built on his plan
+answers and his look at the mockup, every recommendation taken. The specs were corrected
+first, with the mockup committed (5c46eee); then the engine (37b1602): a cue's
+changes-only thumbnail drawn when the app asks, kept in `thumbnails/<stack>-changes/`
+beside the full one, `changes` in the `thumbnails` query and event, and `render`'s `hide`
+muting a hidden channel's slot, so a hidden clock's `[Time]` box draws nothing (it drew
+before); then the app (e05a8de, 5a84705): chips only for what a cue changes, on one line
+fitted to the cell with "+N" inside it; one cell size for every list from 180 to 480 points
+by the header's slider, a pinch and View ▸ Larger and Smaller Cues, the picture 16:9; and
+Changes Only in both View menus with the header's tag. The least size is 180, not the 160
+he approved: the clipping test measured the long trigger at 161 points where the look
+stop's figure was 126, and he chose 180 in the session (Spec 10 §6 and §18 corrected
+first, 1aecad5). `swift test` and CI are green. His try-out is a Release build of the
+branch in the worktree's `.build/xcode` (`Build/Products/Release/Project O.app`), and the
+Desktop shortcut opens it, on his word. Nothing of the area is on `main` until his
+`approved`. The session's renders, benchmark logs and thumbnails sheet are in the
+worktree's `.build/area-cue-tiles-scratch/`.
 
-**Area 23, tracking lanes per channel, in progress** (2026-12-06) on `area/lanes`, in its
-worktree `.claude/worktrees/area-lanes`. The plan is approved with Adam's answers in his
-form: the grid-wide Tracking switch goes, replaced by a per-channel toggle on the cue grid
-called **Attributes**; the toggles are kept by channel number for every list in
-`view.json`, as folded and hidden rows are; a folded row shows no lanes until it is
-unfolded, its toggle keeping its state; a click on a lane where a line carries an earlier
-cue's value sets a new value at the clicked cue. **Stopped for the mockup's look**
-(`nimbalyst-local/mockups/area-23-lanes.mockup.html`, main checkout, untracked): the Cues
-page at 1440 by 900 drawn from the app's grid numbers, with two close-ups. One reading
-departs from the plan: measured, the channel column needs 204 points, not 184, for "Audio
-transition" and a default like "Crossfade" to stand side by side. The look stop also asks
-whether the approved mockup is committed to `docs/mockups/` with the correction. On his OK
-the Spec 11 corrections go on `area/lanes` first, then the tests, then the code; the
-branch has no commits of its own yet.
+**Area 23, tracking lanes per channel, merged** (cdbb662, 2026-12-06) on Adam's
+`approved`, given with one last change built first: the default's words alone in a lane,
+with no line, so a line always means a written value (G-72). `main` now has each channel
+row's Attributes toggle beside its eye, opening that channel's tracked attributes as lanes
+under its cells, its right-click menu choosing which; the channel's default shown in the
+lane where nothing written holds; a click on a lane's cell opening that attribute's chip
+popover; the value or default still tracking pinned at the lanes' left edge as the grid
+scrolls; and an Independent View toggle giving a list its own view of the rows. `main`'s
+Release build is rebuilt with the merge; the Desktop shortcut stays on Area 24's build, on
+his word. The area's renders and logs are kept, uncommitted, in the main checkout's
+`.build/area-lanes-scratch/`.
 
-Area 22, look and consistency, merged (4ee68d5, 2026-12-06) on Adam's `approved`; his
-try-out app is `main`'s Release build, rebuilt with that merge. The area's renders, mockups
-and benchmark tables are kept, uncommitted, in the main checkout's
+Area 22, look and consistency, merged (4ee68d5, 2026-12-06) on Adam's `approved`. Its
+renders, mockups and benchmark tables are kept, uncommitted, in the main checkout's
 `.build/area-look-scratch/` and `nimbalyst-local/mockups/`.
 
 ## Needs Adam
 
 ### Briefs waiting for approval
 
-None. Area 22's brief (the final message of its session, 2026-12-06) was answered with
+- **Area 24, cue tiles** (the brief, the final message of its session, 2026-12-06; branch
+  `area/cue-tiles` at 8e2d036). It asks him to try the branch's Release build (its path in
+  Now), then to decide: the size slider's step, 19.6 ms in Release against Area 20's 16 ms
+  (recommended: accept it for now, the cells' text lines drawn from kept pictures, as the
+  chips are, left to a later session); plain ⌘= for Larger Cues beside ⌘+, which only
+  ⌘⇧= and the keypad's + reach (recommended: add it, as Apple's apps do for Zoom In); Spec
+  10 §6's VoiceOver example for "+N" made to quote the app (Spec corrections proposed);
+  and the session's readings (the table below, the first rows). Recommended: each as
+  built, and `approved` once his try finds nothing to change.
+
+Area 23's revised brief (the final message of its session, 2026-12-06) was answered after
+his tries of round two and round three, and approved with one last change, built before
+the merge (G-72); Area 23 merged (cdbb662). Area 22's brief (2026-12-06) was answered with
 "Rec all, approved" after the spacing round, and Area 22 merged (4ee68d5) with the two §4
 corrections it recommended (fec848a). Area 20's was answered on 2026-12-05 (622e5a0), Area
 7's on 2026-12-01 (f799f96); the A/V clock fix's, the transport rework's and the decoder
@@ -257,13 +274,16 @@ fix's on 2026-11-30.
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (Area 22's on 2026-12-06); its engine reads and writes the real
+  rebuilt after each merge (Area 23's on 2026-12-06); its engine reads and writes the real
   login keychain. The app carries the release engine either way, and no performance
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
   He opens it from the Desktop shortcut "Project O (test build)", a Finder alias that
-  `.build/desktop-icon/make <app>` in the main checkout repoints; it opens `main`'s Release
-  build, rebuilt with Area 22's merge on 2026-12-06.
+  `.build/desktop-icon/make <app>` in the main checkout repoints. Since 2026-12-06 it opens,
+  on his word, Area 24's Release build, in `.claude/worktrees/area-cue-tiles/.build/xcode`,
+  for his try before that brief's answer (it had opened Area 23's, merged since); it goes
+  back to `main`'s build (rebuilt with Area 23's merge) when Area 24 merges or its worktree
+  goes.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -319,7 +339,7 @@ fix's on 2026-11-30.
   whose area has a block holds the common preamble and that block verbatim, with its
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
   2026-11-28, Areas 17 and 18 since 2026-11-29, Area 7 since 2026-12-01, Area 20 since
-  2026-12-05 and Area 22 since 2026-12-06, each with its merge commit linked. The decoder fix, the transport rework and the A/V clock fix
+  2026-12-05 and Areas 22 and 23 since 2026-12-06, each with its merge commit linked. The decoder fix, the transport rework and the A/V clock fix
   are not areas and have no task. Areas 20 to 27 have tasks since 2026-12-02 (`not
   started`, release v1), their prompts proved verbatim by the read-only script in the main
   checkout's `.build/tracker-check/` (`python3 -I check.py <build-order.md> <the Nimbalyst
@@ -368,8 +388,14 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 22's were answered with its `approved` on 2026-12-06 ("Rec all, approved"); they are
-the first rows below. Its stops' answers and the spacing round are in Spec 10 §4 and §7 and
+Area 24's wait on his answer to its brief (2026-12-06); they are the first rows below. His
+answers to its plan and at its look stop are in Spec 10, Spec 4, Spec 11 and Spec 1 as
+corrected on its branch (5c46eee), and his answer on the least size in Spec 10 §6 and §18
+(1aecad5). Area 23's were answered with its `approved` on 2026-12-06 ("consider this
+overall approved"); they follow, the last rounds' first. His answers to its plan, its
+mockup, its review, his try of round two and his approval are in Spec 11 §14 as corrected
+on its branch (G-55 to G-72: 35aa591, 02aa1dd, 688b5ea, 1f3b5a3). Area 22's were answered with its `approved` on 2026-12-06 ("Rec
+all, approved"); they follow. Its stops' answers and the spacing round are in Spec 10 §4 and §7 and
 Spec 11 §9 as corrected on its branch (b1a0709, 73d8ecf, fec848a). Area 20's were answered
 with its `approved` on 2026-12-05; they follow. Its stops' answers (the order of fixes, the targets, the
 narrowed thumbnails re-ask, drawn cue cells) are in Spec 10 §6 and §18 and Spec 11 §13 as
@@ -393,6 +419,27 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 10 §6 as corrected 2026-12-06, "+N" | How "+N" draws | As the dim words it was, inside the cell; a button to VoiceOver, its list on hover (Area 24) | A quiet tag |
+| Spec 10 §4 as corrected 2026-12-06, the View menu | Where the new items stand | The four items of the cells together between separators: Compact Grid, Changes-Only Thumbnails, Larger Cues, Smaller Cues; on the grid's View button, Compact and Changes Only after a separator (Area 24) | One list without separators |
+| Spec 10 §6 and §9 as corrected 2026-12-06, Larger and Smaller Cues | When they work | Disabled at the range's ends; in either mode, edit mode's hidden show grid taking the size when it shows again (Area 24) | Disabled in edit mode, or stepping edit mode's zoom there |
+| Spec 10 §6 as corrected 2026-12-06, the size slider | What its tooltip and VoiceOver say | "Cue size", its value "212 points wide" (Area 24) | "Zoom", as edit mode's slider says |
+| Spec 11 §4 as corrected 2026-12-06, "Independent View" (G-67) | Where the toggle sits and what it says | A checkbox left of the zoom slider, as the Text page's Sheet is, its tooltip "This list keeps its own folds, hidden rows and attribute lanes" (Area 23, round three, approved 2026-12-06) | A switch |
+| Spec 11 §4, the default in the lane (G-69, G-70, G-72) | Where its words sit, at a narrow zoom and when pinned | At a written block's words' edge; below 96 points, where blocks drop their words, nothing; pinned, the lane cleared under its words only while its own words still show beside the channel column (Area 23, round three and the last change, approved 2026-12-06) | The words clipped at the channel column; a short tick below 96 points |
+| Spec 11 §10, VoiceOver once the default is in the lane | What the lane headers and empty cells say | As before: a header "Grade, default None", an empty cell "the channel's default" (Area 23, round three, approved 2026-12-06) | The default's value read in each empty cell |
+| Spec 11 §14, the committed mockup | Whether `docs/mockups/area-23-lanes.mockup.html` follows rounds two and three | Left as the record of what he approved at the look stop (the defaults as tags, the 204-point column) (Area 23, approved 2026-12-06) | Redrawn to the shipped look |
+| Spec 11 §4 as corrected 2026-12-06, the toggle's menu | Its items | One per attribute, named as the chips name them, checked or not; no All or None (Area 23, round two, approved 2026-12-06) | All and None items above the four |
+| Spec 11 §4, the same menu while the toggle is off | Unchecking an item then | Leaves the toggle off, the choice changed for its next opening; only checking turns it on (Area 23, round two, approved 2026-12-06) | Any change of the menu turning the toggle on |
+| Spec 11 §4, "View" (G-64) | Where the View menu sits and what its items say | A pop-up left of the zoom slider, "Shared View" and "This List's View", VoiceOver's "View", a tooltip saying whose view shows (Area 23, round two; superseded by round three's Independent View toggle, G-67) | A segmented control; the menu right of the zoom |
+| Spec 11 §4, "View", whose lists may have their own | A read-only list, a local copy, a list deleted elsewhere | Any list, by its own uuid: a read-only list too (the view is the app's, not the library's), a local copy apart from its master; a deleted list's view stays in `view.json`, unused (Area 23, round two, approved 2026-12-06) | Read-only lists left on the shared view; a deleted list's view removed with it |
+| Spec 11 §4, the pinned block (G-65) | How it draws | The setting block's own look, whole at the lanes' left edge once its column's left edge passes under the channel column, over the lane's well so the line under it doesn't show; one a lane; dimmed with a hidden row; the selected column's wash not drawn under it (Area 23, round two, approved 2026-12-06) | Clipped by the channel column as it scrolls; a "from cue 3" tag (G-65's alternative) |
+| Spec 11 §4 as corrected 2026-12-06, the Attributes toggle | Its size and place in the channel column | Spec 10 §4's 24-point small icon button, centered in a 28-point slot just left of the eye, so it stands 8 points from the eye's symbol (the mockup drew 22 in 26) (Area 23, approved 2026-12-06) | The mockup's 22 points |
+| Spec 11 §4, a lane's header | Where its name and the default's tag sit | The name at the label's edge, dim; the tag ending under the eye's symbol, at least 8 from the name; a tag too long for its room ends in "…", its tooltip giving it whole (Area 23; superseded when the defaults moved into the lanes, G-69, G-71) | The tags in one aligned column; the names under the channel number |
+| Spec 11 §4, the channel column beside a row's lanes | What a click there does | Selects the row; the fold, the toggle and the eye take clicks only beside the row's cells (Area 23, approved 2026-12-06) | The fold and the eye answering over the whole row's height, lanes included |
+| Spec 11 §10 as corrected 2026-12-06, the lane cells | Which of them VoiceOver reads | Every one: a block's value, a line's "from cue 3", an empty one "the channel's default"; a press on any opens its popover, as a click does (Area 23, approved 2026-12-06) | Only the cells that show a block or a line, as before |
+| Spec 11 §4, the lane cell a popover hangs from | Whether it is marked while the popover is open | Tinted blue, as the mockup draws it, until the popover closes (Area 23, approved 2026-12-06) | No mark, as for the content popover's cell |
+| Spec 11 §4 and §2's Live, a click on a lane's cell | What it does with Live on | Fires its cue, as a click on the cell does (G-24), and opens the popover (Area 23, approved 2026-12-06) | Only selects |
+| Spec 11 §4, the content popover with a row's lanes open | Where it hangs | From the selected cell itself, above its lanes (Area 23, approved 2026-12-06; it hung from under the lanes, the cell's rectangle having grown with them) | Under the row's lanes |
+| Spec 11 §2 as corrected 2026-12-06, `view.json` | The Tracking switch's old setting | Ignored, as unknown keys are: every toggle starts off (Area 23, approved 2026-12-06) | Migrated: every channel's toggle on where the switch was on |
 | Spec 10 §7 as corrected 2026-12-06, the next row | Where the go-to field goes once Next fills the row | Under Last, one width with it, with the line that says why beside it under Next: two rows, 12 from every edge (Area 22, approved 2026-12-06) | The go-to field kept at the row's end, Next between it and Last, the line under them as before |
 | Spec 10 §7 as corrected 2026-12-06, Hold | How Hold splits Next's room | Into equal halves, Next on the left, Hold on the right (Area 22, approved 2026-12-06) | Next keeping the larger share |
 | Spec 10 §7 as corrected 2026-12-06, the Transport tab with several channels or none | What its disabled rows show | The scrubber's track with no head, its times as "–:––" in the faint color, the end behavior with none chosen; with nothing to play, one channel's five buttons, disabled, under "No transport" (Area 22, approved 2026-12-06) | Several channels' four buttons with nothing to play |
@@ -506,17 +553,59 @@ Spec 10 §4's spacing rule and §7's next row and Transport tab (73d8ecf); and, 
 approval, §4's Radio button and Switch rows and its rows for the cue grid's overlays
 (fec848a). They are on `main` with its merge (4ee68d5).
 
+Area 23's corrections were made on its branch before its code, on Adam's answers to its
+plan and his look at its mockup (35aa591): Spec 11 §4's Attributes paragraph in place of
+Tracking, with the channel rows naming the toggle and a hidden row's lanes dimming; §2's
+`view.json` sentence; §10's words for the toggle, the lane headers and the lane cells, and
+the toggle's keyboard path; §13's Area 23 bullet, the Area 14 bullet's Tracking clause
+pointing to it; §14's G-55 to G-61, G-45 marked revised; and the approved mockup committed
+beside them. §10's VoiceOver examples were then made to quote what the code says (1f16651).
+On his answers at its review, the same day, before round two's code (02aa1dd): §4's toggle
+menu of single attributes, each channel's own, the View menu with a list's own view, the
+pinned block, and a cell's menu gaining Attributes ▸; §2's `view.json` sentence; §10's
+menu action and keyboard path; §13's Area 23 bullet extended; §14's G-62 to G-66. After his
+try of round two (688b5ea): the Independent View toggle in place of the View menu, the
+defaults in the lanes and out of the headers, the column at 188 points (G-67 to G-71); and at
+his approval, the default without a line (1f3b5a3, G-72). They are on `main` with its merge
+(cdbb662).
+
+Area 24's corrections were made on its branch before its code, on Adam's answers to its
+plan and at its look stop (5c46eee): Spec 10 §3 (`changes` in the `thumbnails` query and
+topic), §4 (the View menu's items, `view.json`'s cell size and Changes Only, the zooms'
+sliders without a typed field), §6 (chips for what a cue changes, the cells' size, Changes
+Only), §9 (⌘+ and ⌘−) and §18; Spec 4 §10 (a cue's changes-only thumbnail); Spec 11 §1, §3
+(`hide` mutes a hidden channel's slot) and §13; Spec 1 §5; with the approved mockup in
+`docs/mockups/cue-tiles.mockup.html`. On his answer during the app's stage, the least size
+180 in place of 160 (1aecad5), the mockup redrawn to it (8e2d036). They wait on the branch
+for his `approved`.
+
+Found by Area 24's app stage, for its branch on his word or the next session that corrects
+Spec 10:
+
+- Spec 10 §6 as corrected on `area/cue-tiles`: its example of what VoiceOver hears for "+N"
+  reads "5 more: 8 Countdown, new, …"; the app says each chip in the chips' own words,
+  "5 more: 8 Countdown: new, …". The fix: the example quoting the app.
+
 Found by the docs session of 2026-12-02, for the next session that corrects that spec:
 
 - Spec 9 §7 and Spec 10 §1 name v1.5's "distribution conventions"; the row is now
   "Distribution" (2026-12-02). The fix: the new name, when the Distribution spec is
   written.
 
+Found while planning Area 24 (2026-12-06), not fixed there:
+
+- Spec 4 §10 and Spec 10 §6: a macro's own commands aren't in a cue's library version
+  (only the media they name, `LibraryVersion`), and a macro edit doesn't make the app ask
+  again for thumbnails, so a cue that runs a changed macro keeps its old picture, of
+  either kind. The fix: the commands of the macros a cue runs fed into its version, as
+  their media are, and a macro edit named among the changes §6 asks again for.
+
 ## Next
 
-**Area 23, tracking lanes per channel** (branch `area/lanes`), in its own Nimbalyst worktree
-session; app only, it draws a mockup first and stops for Adam's look before its Spec 11 §4
-correction and its code. Its prompt, verbatim from `docs/build-order.md`:
+**Area 25, sections** (branch `area/sections`), in its own Nimbalyst worktree session; it
+changes the format, so its first stage is the spec
+correction and a mockup of the marking alone, and it stops for review before any code. Its
+prompt, verbatim from `docs/build-order.md`:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
@@ -533,33 +622,38 @@ message under the four headings in CLAUDE.md. Then stop. Merge only when I write
 ```
 
 ```
-Area: 23, tracking lanes per channel. Spec: docs/specs/11-edit-mode.md §4 (the Tracking
-switch, G-45, and the Channel column's attribute chips), with Spec 3 §2 and §3 for the
-tracked attributes. Starts after Area 22 is merged. From Adam's tries of 2026-11-30:
-normal channel content in the cue grid is fine, but transition, grade, audio transition
-and the rest should be reached on each channel "rather than only being added from the
-bottom right menu"; "I basically just mean the lanes but as a toggle for a channel and
-showing default"; "it should track as it currently does"; transitions and grades track.
-On main: one Tracking switch for every list; lanes only for the attributes some cue of
-the list sets; the channel's default shown as nothing; a click on a block selects the cue
-that set it; values set only through the attribute chips in the inspector's Channel
-column. Propose the Spec 11 §4 correction in the plan: a toggle on each channel row's
-header opens that channel's lanes, one per tracked attribute (transition, audio
-transition, grade, gain) whether or not a cue sets it; each lane's header shows the
-channel's default; blocks and lines track as now; a click on a lane's cell opens the same
-popover as the attribute chip and sends the same edit.cueChannel. Ask Adam whether the
-grid-wide switch stays, and whether the toggles are kept by channel number for every
-list, as hidden rows are. Draw it first as a Nimbalyst mockup in
-~/Developer/project-o/nimbalyst-local/mockups/ and stop for his look; on his OK the
-correction goes on the branch before the code. Tests first, from §13's Tracking tests,
-extended. App only: the edits it sends exist.
+Area: 25, sections. Spec: docs/specs/7-cues-lists-and-playlists.md (sections), Spec 1 §2
+(a cue's section), Spec 5 §4 (edit.section: duplicate, move, remove), Spec 3 §5 (section
+jumps), Spec 10 §6 (the edge and its hues) and Spec 11 §4 and §5 (the cue grid's section
+band; the text editor's margin, its section lines and repeats). Starts after Area 22 is
+merged. From Adam's tries of 2026-11-30: "ability to change color of section markers";
+"more clarity on how sections are marked (perhaps bolding the origin section track
+origin)"; "ability to copy sections and for them to be able to be distinguished from one
+next to it". On main: a section is a run of consecutive cues that share a section label,
+so Duplicate Section, which puts the copy just after the original under the same label,
+makes one section of the two (one band, one color, and the next duplicate, move or remove
+takes both), as a pasted repeat in the text editor does; the hues come from a fixed
+palette of eight, common names always the same hue and other names a hue by a hash; a
+jump fires the first cue whose section matches. This changes the format and the edit
+path, so the first stage is the spec correction alone: a section with a start of its own,
+so two adjacent sections with one label stay two (for example a flag on the cue that
+starts a section, or the label kept only on that cue), with the migration of existing
+lists; Duplicate Section and repeats making distinct sections; a section's start drawn
+in bold in the show grid, the cue grid and the text editor's margin; colors that can be
+changed, by name across the library, per section, or both (ask Adam); what a jump does
+with two sections of one label. Draw the marking as a Nimbalyst mockup in
+~/Developer/project-o/nimbalyst-local/mockups/. Stop for review; on Adam's OK the
+correction goes on the branch before any code. Then core (the format, the migration, the
+fold) and the engine's edit path, tests first; stop for review; then the app. Nothing in
+core/ or engine/ runs unattended.
 ```
 
-**Beside it:** Area 21, output performance and quality (`area/output-performance`,
-engine only), whenever Adam sets the bench Mac aside; its first measuring run is the soak
-Area 17 owes, and nothing in it runs unattended. Areas 24, 25 and 26 can start once Area
-22 has merged, as it now has, each in its own session after the one before it; Area 27
-waits for Area 26's merge. Besides the areas, each on Adam's word:
+**Beside it:** Area 24 waits on Adam's answer to its brief, after his try of its build;
+Area 23 has merged. Area 21, output performance and quality
+(`area/output-performance`, engine only), whenever Adam sets the bench Mac aside; its first
+measuring run is the soak Area 17 owes, and nothing in it runs unattended. Area 26 can start
+after Area 25's session, in its own; Area 27 waits for Area 26's merge. Besides the areas,
+each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….

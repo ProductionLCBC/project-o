@@ -7,8 +7,9 @@ import OCore
 /// "On a write the chip is a rider; with Clear or Hold it is a standalone
 /// attribute command, which is always `track` (Spec 1 §6)".
 public struct CueAttribute: Equatable, Sendable {
-    /// In the chips' order: "transition, audio transition (E9), grade and gain".
-    public enum Kind: String, CaseIterable, Sendable {
+    /// In the chips' order: "transition, audio transition (E9), grade and gain". Codable by its name, for the
+    /// Attributes toggles' menus in `view.json` (Spec 11 §4, G-62).
+    public enum Kind: String, CaseIterable, Codable, Sendable {
         case transition, audioTransition, grade, gain
     }
 
@@ -81,17 +82,20 @@ public struct CueGridRow: Equatable, Sendable {
     public var isFolded: Bool
     /// Spec 11 §4 — "an eye that hides the channel from the Preview monitor's picture alone" (corrected 2026-11-24).
     public var isHidden = false
-    /// Spec 11 §4, "Tracking" (G-45) — "a thin lane ... for each of those attributes that some cue of the list sets on
-    /// that channel", in the chips' order; none for a channel number no channel has, which the fold doesn't hold.
+    /// Spec 11 §4, "Attributes" (as corrected 2026-12-06) — "a lane under its cells for each of the four, in the chips'
+    /// order, whether or not a cue sets it"; none for a channel number no channel has, which "has no toggle".
     public var lanes: [TrackingLane] = []
+    /// Spec 11 §4, "Attributes" — the row's Attributes toggle, "kept by channel number for every list" (G-57). A folded
+    /// row "shows none, and its toggle keeps its state for when the row is opened".
+    public var showsLanes = false
 }
 
-/// Spec 11 §4, "Tracking" (Adam, 2026-11-27, G-45) — one tracked attribute of one channel across the list, "as a
-/// lighting console's tracking sheet does".
+/// Spec 11 §4, "Attributes" (Adam, 2026-11-27, G-45; revised 2026-12-06, G-55) — one tracked attribute of one channel
+/// across the list, "as a lighting console's tracking sheet does".
 public struct TrackingLane: Equatable, Sendable {
     /// What the lane shows at one cue.
     public enum Mark: Equatable, Sendable {
-        /// "the channel's default shows as nothing".
+        /// Nothing written holds: the channel's default, which "the lane shows ... drawn quiet" (G-69, G-70).
         case none
         /// "the cue that sets the attribute shows a block with its value, as its chip words it"; "a redundant write's
         /// block is amber". The attribute's scope says whether it is a `once` value.
@@ -105,7 +109,8 @@ public struct TrackingLane: Equatable, Sendable {
             return false
         }
 
-        /// "A click on a block or a line selects the cue that set it": the mark at cue `index`, its setting cue.
+        /// The cue whose value the mark at cue `index` shows: that cue for a block, the setting cue for a line (VoiceOver
+        /// says "from cue 3").
         public func settingCue(at index: Int) -> Int? {
             switch self {
             case .none: return nil
@@ -118,15 +123,31 @@ public struct TrackingLane: Equatable, Sendable {
     public var kind: CueAttribute.Kind
     /// One a cue.
     public var marks: [Mark]
+    /// Spec 11 §4, "Attributes" — what the lane's header shows: "the channel's default transition, audio transition and
+    /// gain (Spec 1 §2), and None for grade", which is nil.
+    public var channelDefault: CueAttribute?
 
-    public init(kind: CueAttribute.Kind, marks: [Mark]) {
+    public init(kind: CueAttribute.Kind, marks: [Mark], channelDefault: CueAttribute? = nil) {
         self.kind = kind
         self.marks = marks
+        self.channelDefault = channelDefault
     }
 
-    /// The lanes of one channel from the list's fold: each attribute some cue sets, in the chips' order.
-    static func lanes(channel: Int, list: List, steps: [CueView.Step]) -> [TrackingLane] {
-        CueAttribute.Kind.allCases.compactMap { kind in
+    /// Spec 11 §4, "Attributes" — the channel's default of one attribute, as a chip words a value "but without a
+    /// duration": Spec 1 §2's `defaults.transition`, `defaults.audioTransition` and `defaults.gain`; a grade has none.
+    static func channelDefault(_ kind: CueAttribute.Kind, of defaults: ChannelDefaults) -> CueAttribute? {
+        switch kind {
+        case .transition: CueAttribute(kind: .transition, ref: defaults.transition, scope: .track, isRider: false)
+        case .audioTransition: CueAttribute(kind: .audioTransition, ref: defaults.audioTransition, scope: .track, isRider: false)
+        case .grade: nil
+        case .gain: CueAttribute(kind: .gain, db: defaults.gain, scope: .track, isRider: false)
+        }
+    }
+
+    /// The lanes of one channel from the list's fold: "one for each of the four, in the chips' order, whether or not a
+    /// cue sets it", each with the channel's default.
+    static func lanes(channel: Int, defaults: ChannelDefaults, list: List, steps: [CueView.Step]) -> [TrackingLane] {
+        CueAttribute.Kind.allCases.map { kind in
             var marks: [Mark] = []
             // The cue that last set a value from here on, and the one that last set a value for once: a once value
             // that falls back returns to the tracked one before it (Spec 3 §3 rule 3).
@@ -159,8 +180,43 @@ public struct TrackingLane: Equatable, Sendable {
                     marks.append(.none)
                 }
             }
-            return marks.contains(where: { $0 != .none }) ? TrackingLane(kind: kind, marks: marks) : nil
+            return TrackingLane(kind: kind, marks: marks, channelDefault: channelDefault(kind, of: defaults))
         }
+    }
+}
+
+extension TrackingLane {
+    /// Spec 11 §4, "Attributes" (Adam, 2026-12-06, G-65) — "As the grid scrolls right, the block of a value that still
+    /// carries into the first column in view stays pinned at the lanes' left edge ... until its line ends or the next
+    /// block pushes it off": with cue `first` (from 0) the first column in view, the cue that set the value shown there,
+    /// and the cue where its line ends (the next block, a reset or a `once` fall-back), nil when it runs to the list's
+    /// end. Nil where the default holds at `first`.
+    public func pinned(firstInView first: Int) -> (from: Int, end: Int?)? {
+        guard marks.indices.contains(first) else { return nil }
+        let from: Int
+        switch marks[first] {
+        case .none:
+            // G-69 — "the block of a value, or the default's words": the default from where it begins to hold.
+            var start = first
+            while start > 0, marks[start - 1] == .none { start -= 1 }
+            return (start, marks.indices.first { $0 > first && marks[$0] != .none })
+        case .set: from = first
+        case .carried(let setting, _): from = setting
+        }
+        let end = marks.indices.first { index in
+            guard index > first else { return false }
+            if case .carried(let setting, _) = marks[index], setting == from { return false }
+            return true
+        }
+        return (from, end)
+    }
+
+    /// Spec 11 §4, "Attributes" (Adam, 2026-12-06, G-69) — whether the channel's default begins to hold at cue `index`:
+    /// "from where it begins to hold (the list's first cue, a reset, or a `once` value falling back to it)", where its
+    /// words show; on through the cues after it that hold it, its line.
+    public func startsDefault(at index: Int) -> Bool {
+        guard marks.indices.contains(index), marks[index] == .none else { return false }
+        return index == 0 || marks[index - 1] != .none
     }
 }
 
@@ -332,9 +388,10 @@ public struct CueGridModel: Equatable, Sendable {
             }
         }
 
-        // Spec 11 §4, "Tracking" (G-45) — each channel's lanes, from the same fold.
-        for index in model.rows.indices where model.rows[index].exists {
-            model.rows[index].lanes = TrackingLane.lanes(channel: model.rows[index].channel, list: list, steps: steps)
+        // Spec 11 §4, "Attributes" — each channel's four lanes, from the same fold, with its defaults.
+        for index in model.rows.indices {
+            guard let channel = channels.first(where: { $0.number == model.rows[index].channel }) else { continue }
+            model.rows[index].lanes = TrackingLane.lanes(channel: channel.number, defaults: channel.defaults, list: list, steps: steps)
         }
 
         model.cells = rows.map { row in
@@ -477,14 +534,18 @@ public struct CueGridGeometry: Equatable, Sendable {
         case fold(row: Int)
         /// The row's eye, at the channel column's right end.
         case eye(row: Int)
+        /// Spec 11 §4, "Attributes" (corrected 2026-12-06) — the row's Attributes toggle, "beside its eye".
+        case lanesToggle(row: Int)
         case cell(cue: Int, row: Int)
-        /// Spec 11 §4, "Tracking" (G-45) — one of a row's lanes, at a cue.
+        /// Spec 11 §4, "Attributes" — one of a row's lanes, at a cue.
         case lane(cue: Int, row: Int, lane: Int)
         case nothing
     }
 
-    /// The channel column's width, the section band's height, a folded row's height and the + column's width, as drawn.
-    public static let channelColumn: Double = 160
+    /// The channel column's width, the section band's height, a folded row's height and the + column's width, as
+    /// drawn. Spec 11 §4 as corrected 2026-12-06 — "the channel column is 188 points wide, room for the label, the
+    /// toggle and the eye" (G-71).
+    public static let channelColumn: Double = 188
     public static let band: Double = 26
     public static let foldedRow: Double = 28
     public static let addColumn: Double = 60
@@ -492,14 +553,19 @@ public struct CueGridGeometry: Equatable, Sendable {
     public static let foldWidth: Double = 26
     /// The eye's width, at the channel column's right edge (Spec 11 §4, corrected 2026-11-24).
     public static let eyeWidth: Double = 26
+    /// The Attributes toggle's width, just left of the eye (Spec 11 §4, corrected 2026-12-06): its 24-point button
+    /// centered here stands 8 points from the eye's symbol (Spec 10 §4, "Spacing": "the controls of a row 8 apart").
+    public static let attributesWidth: Double = 28
+    /// Where a row's label and a lane's name start, and how far the label may run.
+    public static let labelX: Double = 50
 
-    /// Spec 11 §4, "Tracking" (G-45) — a lane's height, under its row's cells.
+    /// Spec 11 §4, "Attributes" — a lane's height, under its row's cells.
     public static let laneHeight: Double = 20
 
     public var column: Double
     public var cues: Int
     public var folded: [Bool]
-    /// How many lanes each row shows: none while the switch is off, and none for a folded row.
+    /// How many lanes each row shows: none while its Attributes toggle is off, and none for a folded row.
     public var lanes: [Int]
 
     public init(column: Double, cues: Int, folded: [Bool], lanes: [Int] = []) {
@@ -563,8 +629,12 @@ public struct CueGridGeometry: Equatable, Sendable {
             // A row scrolled under the headers isn't under the point.
             if y >= max(top, Self.band + header), y < bottom {
                 if overChannels {
+                    // The fold, the toggle and the eye stand beside the row's cells; beside its lanes are their headers.
+                    guard y < top + cellHeight(row) else { return .channel(row: row) }
                     if x < Self.foldWidth { return .fold(row: row) }
-                    return x >= Self.channelColumn - Self.eyeWidth ? .eye(row: row) : .channel(row: row)
+                    if x >= Self.channelColumn - Self.eyeWidth { return .eye(row: row) }
+                    if x >= Self.channelColumn - Self.eyeWidth - Self.attributesWidth { return .lanesToggle(row: row) }
+                    return .channel(row: row)
                 }
                 guard cue >= 0, cue < cues else { return .nothing }
                 let below = y - top - cellHeight(row)
@@ -577,6 +647,20 @@ public struct CueGridGeometry: Equatable, Sendable {
             top = bottom
         }
         return .nothing
+    }
+
+    /// Spec 11 §4, "Attributes" (G-65) — the first cue whose column shows, at least in part, right of the channel column.
+    public func firstCue(scrollX: Double) -> Int {
+        max(0, min(cues - 1, Int(max(0, scrollX) / column)))
+    }
+
+    /// Spec 11 §4, "Attributes" (G-65) — where a pinned block stands in the view: "pinned at the lanes' left edge, as a
+    /// timeline's header does, until its line ends or the next block pushes it off", so it slides left ahead of the
+    /// column at `end`. Nil while the block shows in its own place.
+    public func pinnedX(from: Int, end: Int?, scrollX: Double) -> Double? {
+        guard x(cue: from) - scrollX < Self.channelColumn else { return nil }
+        guard let end else { return Self.channelColumn }
+        return min(Self.channelColumn, x(cue: end) - scrollX - column)
     }
 
     /// How far across the grid should be scrolled to bring a cue's column

@@ -261,8 +261,31 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     public var gridZoom = CueGridZoom.standard
     /// Spec 11 §4 — "a row the operator folds or opens stays so for every list, by channel number".
     public var foldedRows: [Int: Bool] = [:]
-    /// Spec 11 §4, "Tracking" (G-45) — "The switch is off at first, and `view.json` keeps it, one setting for every list."
-    public var gridTracking = false
+    /// Spec 11 §4, "Attributes" (corrected 2026-12-06) — the channels whose rows show their lanes: "The toggles are off
+    /// at first, and `view.json` keeps them by channel number for every list, as folded and hidden rows are" (G-57);
+    /// in number order. The Tracking switch's old `gridTracking` key is ignored, as unknown keys are.
+    public var laneRows: [Int] = []
+    /// Spec 11 §4, "Attributes" — each channel's toggle menu: the attributes it opens, in the chips' order (G-62, G-63);
+    /// a channel not here opens all four.
+    public var laneAttributes: [Int: [CueAttribute.Kind]] = [:]
+    /// Spec 11 §4, "Independent View" (G-64, G-67, G-68) — each list's own view of the rows, by the list's uuid, kept
+    /// while its toggle is off "for when it is checked again".
+    public var listViews: [String: GridRowsView] = [:]
+    /// The lists whose Independent View is checked, by uuid, in order: "`view.json` keeps each list's own view, and
+    /// whether its toggle is on, by the list's uuid".
+    public var independentLists: [String] = []
+
+    /// Spec 11 §4, "View" — "Shared View, the one every list uses": the folds, hidden rows, toggles and their menus kept
+    /// for every list.
+    public var sharedRows: GridRowsView {
+        get { GridRowsView(foldedRows: foldedRows, hiddenRows: hiddenRows, laneRows: laneRows, laneAttributes: laneAttributes) }
+        set {
+            foldedRows = newValue.foldedRows
+            hiddenRows = newValue.hiddenRows
+            laneRows = newValue.laneRows
+            laneAttributes = newValue.laneAttributes
+        }
+    }
     /// Spec 11 §4 — "Hidden rows are kept by channel number for every list, in `view.json`, as folded ones are"
     /// (corrected 2026-11-24); in number order.
     public var hiddenRows: [Int] = []
@@ -340,9 +363,15 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.mediaView, into: &mediaView)
         read(.gridZoom, into: &gridZoom)
         read(.foldedRows, into: &foldedRows)
-        read(.gridTracking, into: &gridTracking)
+        read(.laneRows, into: &laneRows)
+        laneRows = Array(Set(laneRows)).sorted()
         read(.hiddenRows, into: &hiddenRows)
         hiddenRows = Array(Set(hiddenRows)).sorted()
+        read(.laneAttributes, into: &laneAttributes)
+        laneAttributes = GridRowsView.tidied(laneAttributes)
+        read(.listViews, into: &listViews)
+        read(.independentLists, into: &independentLists)
+        independentLists = Array(Set(independentLists)).sorted()
         read(.editBrowserWidth, into: &editBrowserWidth)
         read(.editMonitorsWidth, into: &editMonitorsWidth)
         read(.editInspectorHeight, into: &editInspectorHeight)
@@ -398,6 +427,46 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         recentMedia.removeAll { $0 == id }
         recentMedia.insert(id, at: 0)
         if recentMedia.count > 20 { recentMedia.removeLast(recentMedia.count - 20) }
+    }
+}
+
+/// Spec 11 §4, "View" (Adam, 2026-12-06, G-64) — one view of the cue grid's rows: "its folds, hidden rows, toggles and
+/// their choices", shared by every list or a list's own. Read as the rest of `view.json` is: each field that reads is
+/// taken, and each that doesn't keeps its default.
+public struct GridRowsView: Codable, Equatable, Sendable {
+    /// "a row the operator folds or opens stays so", by channel number.
+    public var foldedRows: [Int: Bool]
+    /// The hidden rows' channels, in number order.
+    public var hiddenRows: [Int]
+    /// The channels whose Attributes toggle is on, in number order.
+    public var laneRows: [Int]
+    /// Each channel's toggle menu (G-62, G-63): the attributes it opens, in the chips' order; absent, all four.
+    public var laneAttributes: [Int: [CueAttribute.Kind]]
+
+    public init(foldedRows: [Int: Bool] = [:], hiddenRows: [Int] = [], laneRows: [Int] = [], laneAttributes: [Int: [CueAttribute.Kind]] = [:]) {
+        self.foldedRows = foldedRows
+        self.hiddenRows = hiddenRows
+        self.laneRows = laneRows
+        self.laneAttributes = laneAttributes
+    }
+
+    private enum CodingKeys: String, CodingKey { case foldedRows, hiddenRows, laneRows, laneAttributes }
+
+    public init(from decoder: Decoder) throws {
+        self.init()
+        guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
+        if let found = try? c.decodeIfPresent([Int: Bool].self, forKey: .foldedRows) { foldedRows = found }
+        if let found = try? c.decodeIfPresent([Int].self, forKey: .hiddenRows) { hiddenRows = Array(Set(found)).sorted() }
+        if let found = try? c.decodeIfPresent([Int].self, forKey: .laneRows) { laneRows = Array(Set(found)).sorted() }
+        if let found = try? c.decodeIfPresent([Int: [CueAttribute.Kind]].self, forKey: .laneAttributes) { laneAttributes = Self.tidied(found) }
+    }
+
+    /// The menus' choices as kept: in the chips' order, each once; a channel choosing all four, or none, isn't kept.
+    public static func tidied(_ choices: [Int: [CueAttribute.Kind]]) -> [Int: [CueAttribute.Kind]] {
+        choices.reduce(into: [:]) { kept, choice in
+            let kinds = CueAttribute.Kind.allCases.filter(choice.value.contains)
+            if !kinds.isEmpty, kinds.count < CueAttribute.Kind.allCases.count { kept[choice.key] = kinds }
+        }
     }
 }
 

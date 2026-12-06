@@ -138,32 +138,70 @@ final class CueGridTests: XCTestCase {
         XCTAssertFalse(try grid42().cells[0][1].hasMark)
     }
 
-    // MARK: - Tracking (Spec 11 §4, "Tracking", G-45)
+    // MARK: - Attributes (Spec 11 §4, "Attributes", G-45 as revised 2026-12-06, G-55 to G-61)
 
-    private typealias Mark = TrackingLane.Mark
+    private func lane(_ grid: CueGridModel, row: Int, _ kind: CueAttribute.Kind) throws -> TrackingLane {
+        try XCTUnwrap(grid.rows[row].lanes.first { $0.kind == kind })
+    }
 
-    /// "each open row gets a thin lane under its cells for each of those attributes that some cue of the list sets on
-    /// that channel"; "the cue that sets the attribute shows a block with its value"; "a line carries it through each
-    /// cue after that holds it"; "A `once` value's block is outlined and its line dashed, since it holds only until the
-    /// channel's next content write".
-    func test_aLaneForEachAttributeACueSetsWithItsBlockAndItsLine() throws {
+    /// "On, an open row gets a lane under its cells for each of the four, in the chips' order, whether or not a cue sets
+    /// it"; "A "No channel" row has no toggle"; each lane's header shows "the channel's default transition, audio
+    /// transition and gain (Spec 1 §2), and None for grade".
+    func test_everyChannelHasAllFourLanesWithItsDefaults() throws {
+        let grid = try grid42()
+        for row in grid.rows.indices {
+            XCTAssertEqual(grid.rows[row].lanes.map(\.kind), [.transition, .audioTransition, .grade, .gain], "row \(row)")
+            XCTAssertEqual(grid.rows[row].lanes.map(\.marks.count), [4, 4, 4, 4])
+        }
+        // Channel 3, the clock, is never written: its four lanes stand, empty.
+        XCTAssertTrue(grid.rows[2].lanes.allSatisfy { $0.marks.allSatisfy { $0 == .none } })
+        // The fixture's channels default to transition 1, audio transition 1 and 0 dB.
+        XCTAssertEqual(grid.rows[0].lanes.map(\.channelDefault), [
+            CueAttribute(kind: .transition, ref: 1, scope: .track, isRider: false),
+            CueAttribute(kind: .audioTransition, ref: 1, scope: .track, isRider: false),
+            nil,
+            CueAttribute(kind: .gain, db: 0, scope: .track, isRider: false),
+        ])
+        // Read from the row's own channel.
+        let changed = try grid42 { _, catalog in
+            guard let index = catalog.channels.firstIndex(where: { $0.number == 2 }) else { return }
+            catalog.channels[index].defaults = ChannelDefaults(transition: 2, audioTransition: 2, gain: -3)
+        }
+        XCTAssertEqual(changed.rows[1].lanes.map(\.channelDefault), [
+            CueAttribute(kind: .transition, ref: 2, scope: .track, isRider: false),
+            CueAttribute(kind: .audioTransition, ref: 2, scope: .track, isRider: false),
+            nil,
+            CueAttribute(kind: .gain, db: -3, scope: .track, isRider: false),
+        ])
+        XCTAssertEqual(changed.rows[0].lanes[0].channelDefault?.ref, 1, "the other channels keep theirs")
+        // A channel number no channel has: no lanes.
+        let stray = try grid42 { document, _ in
+            document.list.cues[1].commands.append(GuardedCommand(.channelGain(channel: .number(9), db: -3)))
+        }
+        XCTAssertEqual(stray.rows.last?.exists, false)
+        XCTAssertEqual(stray.rows.last?.lanes, [])
+    }
+
+    /// "the cue that sets the attribute shows a block with its value"; "a line carries it through each cue after that
+    /// holds it"; "A `once` value's block is outlined and its line dashed, since it holds only until the channel's next
+    /// content write"; "Where the default holds, the lane shows nothing."
+    func test_eachLaneShowsItsBlocksAndLinesAsTheyTrack() throws {
         let grid = try grid42()
         // Channel 1: cue 1's write dissolves once (transition 2 for 1 s), and nothing writes the channel after it, so
         // the once value holds to the end; cue 4 sets its gain from there on.
-        XCTAssertEqual(grid.rows[0].lanes.map(\.kind), [.transition, .gain])
-        XCTAssertEqual(grid.rows[0].lanes[0].marks, [
+        XCTAssertEqual(try lane(grid, row: 0, .transition).marks, [
             .set(CueAttribute(kind: .transition, ref: 2, ms: 1000, scope: .once, isRider: true), isRedundant: false),
             .carried(from: 0, isOnce: true), .carried(from: 0, isOnce: true), .carried(from: 0, isOnce: true),
         ])
-        XCTAssertEqual(grid.rows[0].lanes[1].marks, [.none, .none, .none,
-                                                     .set(CueAttribute(kind: .gain, db: -6, scope: .track, isRider: false), isRedundant: false)])
+        XCTAssertEqual(try lane(grid, row: 0, .gain).marks, [.none, .none, .none,
+                                                             .set(CueAttribute(kind: .gain, db: -6, scope: .track, isRider: false), isRedundant: false)])
+        XCTAssertEqual(try lane(grid, row: 0, .audioTransition).marks, [.none, .none, .none, .none], "set by no cue: the default holds")
+        XCTAssertEqual(try lane(grid, row: 0, .grade).marks, [.none, .none, .none, .none])
         // Channel 2: cue 4's text writes an audio transition once and grade 1 from here on.
-        XCTAssertEqual(grid.rows[1].lanes.map(\.kind), [.audioTransition, .grade])
-        XCTAssertEqual(grid.rows[1].lanes[0].marks.last, .set(CueAttribute(kind: .audioTransition, ref: 2, scope: .once, isRider: true), isRedundant: false))
-        XCTAssertEqual(grid.rows[1].lanes[1].marks.last, .set(CueAttribute(kind: .grade, ref: 1, ms: 2000, scope: .track, isRider: true), isRedundant: false))
-        XCTAssertEqual(grid.rows[1].lanes[1].marks.dropLast(), [.none, .none, .none], "the channel's default shows as nothing")
-        // Channel 3: nothing sets anything, so no lane.
-        XCTAssertEqual(grid.rows[2].lanes, [])
+        XCTAssertEqual(try lane(grid, row: 1, .audioTransition).marks.last, .set(CueAttribute(kind: .audioTransition, ref: 2, scope: .once, isRider: true), isRedundant: false))
+        XCTAssertEqual(try lane(grid, row: 1, .grade).marks.last, .set(CueAttribute(kind: .grade, ref: 1, ms: 2000, scope: .track, isRider: true), isRedundant: false))
+        XCTAssertEqual(try lane(grid, row: 1, .grade).marks.dropLast(), [.none, .none, .none], "the channel's default shows as nothing")
+        XCTAssertEqual(try lane(grid, row: 1, .transition).marks, [.none, .none, .none, .none])
     }
 
     /// "stops where another cue sets it, a reset returns it to the channel's default, or a write's `once` value falls
@@ -178,10 +216,10 @@ final class CueGridTests: XCTestCase {
             // Cue 3 resets channel 1: its gain, set by nothing yet, stays default; cue 4 sets it.
             document.list.cues[2].commands.append(GuardedCommand(.channelReset(channel: .number(1))))
         }
-        let transition = try XCTUnwrap(grid.rows[0].lanes.first { $0.kind == .transition })
+        let transition = try lane(grid, row: 0, .transition)
         XCTAssertEqual(transition.marks.map(\.isSet), [true, false, false, false])
         XCTAssertEqual(transition.marks[1], .none, "the once value fell back at cue 2's write")
-        let grade = try XCTUnwrap(grid.rows[1].lanes.first { $0.kind == .grade })
+        let grade = try lane(grid, row: 1, .grade)
         XCTAssertEqual(grade.marks[0], .none)
         XCTAssertEqual(grade.marks[1], .set(CueAttribute(kind: .grade, ref: 1, scope: .track, isRider: false), isRedundant: false))
         XCTAssertEqual(grade.marks[2], .set(CueAttribute(kind: .grade, ref: 1, scope: .track, isRider: false), isRedundant: true), "the value it already had")
@@ -190,29 +228,97 @@ final class CueGridTests: XCTestCase {
             document.list.cues[1].commands.append(GuardedCommand(.channelGain(channel: .number(1), db: -3)))
             document.list.cues[2].commands.append(GuardedCommand(.channelReset(channel: .number(1))))
         }
-        let gain = try XCTUnwrap(reset.rows[0].lanes.first { $0.kind == .gain })
+        let gain = try lane(reset, row: 0, .gain)
         XCTAssertEqual(gain.marks[0], .none)
         XCTAssertTrue(gain.marks[1].isSet)
         XCTAssertEqual(gain.marks[2], .none, "a reset returns it to the channel's default")
         XCTAssertTrue(gain.marks[3].isSet)
-        // "A click on a block or a line selects the cue that set it".
-        XCTAssertEqual(TrackingLane.Mark.carried(from: 1, isOnce: false).settingCue(at: 3), 1)
-        XCTAssertEqual(gain.marks[1].settingCue(at: 1), 1)
-        XCTAssertNil(gain.marks[0].settingCue(at: 0))
     }
 
-    /// "a folded row gets none": the geometry gives an open row its lanes while the switch is on, and a folded one none.
-    func test_theSwitchGivesOpenRowsTheirLanesInTheGeometry() throws {
-        let grid = try grid42()
-        let off = CueGridGeometry(column: 140, cues: 4, folded: grid.rows.map(\.isFolded))
-        let on = CueGridGeometry(column: 140, cues: 4, folded: grid.rows.map(\.isFolded), lanes: grid.rows.map { $0.isFolded ? 0 : $0.lanes.count })
-        XCTAssertEqual(on.rowHeight(0), off.rowHeight(0) + 2 * CueGridGeometry.laneHeight)
-        XCTAssertEqual(on.rowHeight(2), off.rowHeight(2), "a folded row has no lane")
-        // Under a row's cells, a point is over a lane; in the channel column, over the row.
-        let laneY = on.y(row: 0) + off.rowHeight(0) + CueGridGeometry.laneHeight * 1.5
-        XCTAssertEqual(on.hit(x: CueGridGeometry.channelColumn + 140 * 2 + 10, y: laneY), .lane(cue: 2, row: 0, lane: 1))
+    /// "On, an open row gets a lane under its cells for each of the four ...; a folded row shows none, and its toggle
+    /// keeps its state for when the row is opened."
+    func test_aToggledOpenRowShowsItsFourLanesAndAFoldedOneNoneUntilItIsOpened() throws {
+        let off = CueGridGeometry(column: 140, cues: 4, folded: [false, false, true])
+        // Rows 1 and 3 toggled on, row 3 folded.
+        let on = CueGridGeometry(column: 140, cues: 4, folded: [false, false, true], lanes: [4, 0, 4])
+        XCTAssertEqual(on.laneCount(0), 4)
+        XCTAssertEqual(on.rowHeight(0), off.rowHeight(0) + 4 * CueGridGeometry.laneHeight)
+        XCTAssertEqual(on.rowHeight(1), off.rowHeight(1), "its toggle is off")
+        XCTAssertEqual(on.laneCount(2), 0, "folded: none until it is opened")
+        XCTAssertEqual(on.rowHeight(2), CueGridGeometry.foldedRow)
+        let opened = CueGridGeometry(column: 140, cues: 4, folded: [false, false, false], lanes: [4, 0, 4])
+        XCTAssertEqual(opened.laneCount(2), 4)
+        XCTAssertEqual(opened.rowHeight(2), CueGridZoom.rowHeight(column: 140) + 4 * CueGridGeometry.laneHeight)
+        // Under a row's cells, a point is over a lane; in the channel column, over the row, whatever is above it.
+        let laneY = on.y(row: 0) + on.cellHeight(0) + CueGridGeometry.laneHeight * 3.5
+        XCTAssertEqual(on.hit(x: CueGridGeometry.channelColumn + 140 * 2 + 10, y: laneY), .lane(cue: 2, row: 0, lane: 3))
         XCTAssertEqual(on.hit(x: 60, y: laneY), .channel(row: 0))
+        XCTAssertEqual(on.hit(x: 4, y: laneY), .channel(row: 0), "a lane's header isn't the fold")
+        XCTAssertEqual(on.hit(x: CueGridGeometry.channelColumn - 4, y: laneY), .channel(row: 0), "nor the eye")
         XCTAssertEqual(on.hit(x: CueGridGeometry.channelColumn + 10, y: on.y(row: 0) + 10), .cell(cue: 0, row: 0))
+        XCTAssertEqual(on.y(row: 1), on.y(row: 0) + on.rowHeight(0), "the next row starts under the lanes")
+    }
+
+    /// G-65 — "As the grid scrolls right, the block of a value that still carries into the first column in view stays
+    /// pinned at the lanes' left edge, as a timeline's header does, until its line ends or the next block pushes it off."
+    func test_theValueStillTrackingPinsAtTheLeftEdgeUntilItsLineEnds() throws {
+        // Channel 1's gain: set at cue 2, carried through cue 3, set again by list 42's cue 4.
+        let grid = try grid42 { document, _ in
+            document.list.cues[1].commands.append(GuardedCommand(.channelGain(channel: .number(1), db: -3)))
+        }
+        let gain = try lane(grid, row: 0, .gain)
+        // G-69 — "the block of a value, or the default's words, that still carries into the first column": the default
+        // holds at cue 1 until cue 2 writes a gain.
+        XCTAssertEqual(gain.pinned(firstInView: 0)?.from, 0)
+        XCTAssertEqual(gain.pinned(firstInView: 0)?.end, 1)
+        XCTAssertEqual(gain.pinned(firstInView: 1)?.from, 1)
+        XCTAssertEqual(gain.pinned(firstInView: 1)?.end, 3)
+        XCTAssertEqual(gain.pinned(firstInView: 2)?.from, 1, "cue 3 carries cue 2's value")
+        XCTAssertEqual(gain.pinned(firstInView: 2)?.end, 3, "until cue 4's block")
+        XCTAssertEqual(gain.pinned(firstInView: 3)?.from, 3)
+        XCTAssertNil(gain.pinned(firstInView: 3)?.end, "the last line runs to the end")
+        // Cue 1's once dissolve carries to the end of the list.
+        let transition = try lane(grid, row: 0, .transition)
+        XCTAssertEqual(transition.pinned(firstInView: 3)?.from, 0)
+        XCTAssertNil(transition.pinned(firstInView: 3)?.end)
+        XCTAssertNil(transition.pinned(firstInView: 9), "past the list")
+
+        // Where it stands: at the lanes' left edge once its own place has scrolled under the channel column, pushed
+        // left by the column where its line ends.
+        let g = CueGridGeometry(column: 140, cues: 4, folded: [false, false, true], lanes: [4, 0, 0])
+        XCTAssertEqual(g.firstCue(scrollX: 0), 0)
+        XCTAssertEqual(g.firstCue(scrollX: 200), 1)
+        XCTAssertEqual(g.firstCue(scrollX: 5000), 3)
+        XCTAssertNil(g.pinnedX(from: 1, end: 3, scrollX: 100), "cue 2 still shows in its own place")
+        XCTAssertEqual(g.pinnedX(from: 1, end: 3, scrollX: 200), CueGridGeometry.channelColumn)
+        XCTAssertEqual(g.pinnedX(from: 1, end: 3, scrollX: 340), CueGridGeometry.channelColumn + 3 * 140 - 340 - 140, "pushed by cue 4's block")
+        XCTAssertEqual(g.pinnedX(from: 0, end: nil, scrollX: 400), CueGridGeometry.channelColumn)
+    }
+
+    /// G-69 — "Where nothing written holds, the lane shows the channel's default ... from where it begins to hold (the
+    /// list's first cue, a reset, or a `once` value falling back to it) and on through the cues that hold it".
+    func test_theDefaultShowsFromWhereItBeginsToHold() throws {
+        // Channel 1's gain: the default from cue 1, cue 2 writes −3 dB, cue 3 resets the channel, cue 4 writes −6 dB.
+        let grid = try grid42 { document, _ in
+            document.list.cues[1].commands.append(GuardedCommand(.channelGain(channel: .number(1), db: -3)))
+            document.list.cues[2].commands.append(GuardedCommand(.channelReset(channel: .number(1))))
+        }
+        let gain = try lane(grid, row: 0, .gain)
+        XCTAssertEqual((0..<4).map(gain.startsDefault), [true, false, true, false], "at the list's start and at the reset")
+        XCTAssertEqual(gain.pinned(firstInView: 2)?.from, 2, "the reset's default")
+        XCTAssertEqual(gain.pinned(firstInView: 2)?.end, 3)
+        // A lane nothing writes: the default from cue 1 to the end, its words at cue 1 alone.
+        let grade = try lane(try grid42(), row: 0, .grade)
+        XCTAssertEqual((0..<4).map(grade.startsDefault), [true, false, false, false])
+        XCTAssertEqual(grade.pinned(firstInView: 3)?.from, 0)
+        XCTAssertNil(grade.pinned(firstInView: 3)?.end)
+        XCTAssertFalse(grade.startsDefault(at: 9), "past the list")
+        // A once value falling back to the default at the channel's next content write: the default begins again there.
+        let fallback = try lane(try grid42 { document, _ in
+            document.list.cues[1].commands.append(GuardedCommand(.channelWrite(ChannelWrite(channel: .number(1), content: .text(fields: ["body": "Again"])))))
+        }, row: 0, .transition)
+        XCTAssertEqual(fallback.marks.map(\.isSet), [true, false, false, false])
+        XCTAssertEqual((0..<4).map(fallback.startsDefault), [false, true, false, false])
     }
 
     func test_aClearEndsTheBarAtACap() throws {
@@ -285,7 +391,20 @@ final class CueGridTests: XCTestCase {
         let middle = g.y(row: 1) + g.rowHeight(1) / 2
         XCTAssertEqual(g.hit(x: 4, y: middle), .fold(row: 1))
         XCTAssertEqual(g.hit(x: CueGridGeometry.channelColumn - 4, y: middle), .eye(row: 1))
-        XCTAssertEqual(g.hit(x: CueGridGeometry.channelColumn - CueGridGeometry.eyeWidth - 2, y: middle), .channel(row: 1))
+        XCTAssertEqual(g.hit(x: CueGridGeometry.channelColumn - CueGridGeometry.eyeWidth - CueGridGeometry.attributesWidth - 2, y: middle), .channel(row: 1))
+    }
+
+    /// Spec 11 §4 as corrected 2026-12-06 — "Each channel row's header holds, beside its eye, an Attributes toggle";
+    /// "The channel column is 204 points wide" (G-60). It takes clicks on a folded row too.
+    func test_aRowsAttributesToggleSitsBesideItsEye() {
+        XCTAssertEqual(CueGridGeometry.channelColumn, 188, "G-71: room for the label, the toggle and the eye")
+        let g = CueGridGeometry(column: 140, cues: 4, folded: [false, true])
+        for row in 0..<2 {
+            let middle = g.y(row: row) + g.cellHeight(row) / 2
+            XCTAssertEqual(g.hit(x: CueGridGeometry.channelColumn - CueGridGeometry.eyeWidth - 4, y: middle), .lanesToggle(row: row))
+            XCTAssertEqual(g.hit(x: CueGridGeometry.channelColumn - CueGridGeometry.eyeWidth - CueGridGeometry.attributesWidth + 2, y: middle), .lanesToggle(row: row))
+            XCTAssertEqual(g.hit(x: CueGridGeometry.channelColumn - CueGridGeometry.eyeWidth + 2, y: middle), .eye(row: row))
+        }
     }
 
     func test_theGridsGeometryFindsWhatIsUnderAPoint() {

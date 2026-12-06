@@ -13,12 +13,15 @@ import OCore
 /// while the grid scrolls", which is a matter of where each part is drawn.
 /// `CueGridGeometry` says where a part sits and what is under the pointer.
 @MainActor
-final class CueGridView: Surface, EditFocus {
+final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
     private let model: ShowModel
     var machineRoot: URL? { didSet { needsDisplay = true } }
     weak var host: ShowWindowView?
     /// Opens the content popover on the selected cell (Spec 11 §4); the inspector owns it.
     var onEditContent: (() -> Void)?
+    /// Spec 11 §4, "Attributes" — opens an attribute chip's popover, hanging from a lane's cell (the rectangle, in this
+    /// view); the inspector owns the chip.
+    var onEditAttribute: ((CueAttribute.Kind, NSRect) -> Void)?
 
     /// How far the grid is scrolled, across and down, under its fixed parts.
     private(set) var scrollX: Double = 0
@@ -48,9 +51,9 @@ final class CueGridView: Surface, EditFocus {
     private var selection: CueGridSelection { model.editing.selection }
 
     var geometry: CueGridGeometry {
-        // Spec 11 §4, "Tracking" (G-45) — "On, each open row gets a thin lane under its cells".
+        // Spec 11 §4, "Attributes" — "On, an open row gets a lane under its cells for each of the four".
         CueGridGeometry(column: model.settings.gridZoom, cues: grid.headers.count, folded: grid.rows.map(\.isFolded),
-                        lanes: model.editing.isTracking ? grid.rows.map(\.lanes.count) : [])
+                        lanes: grid.rows.map { $0.showsLanes ? $0.lanes.count : 0 })
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -74,6 +77,7 @@ final class CueGridView: Surface, EditFocus {
             keepSelectionInView()
         }
         rebuildAccessibility()
+        placeToolTips()
         needsDisplay = true
     }
 
@@ -107,6 +111,36 @@ final class CueGridView: Surface, EditFocus {
         super.layout()
         clampScroll()
         rebuildAccessibility()
+        placeToolTips()
+    }
+
+    // MARK: - Help on hover
+
+    /// Spec 11 §4, "Attributes" — the toggles' tooltip. Placed again whenever the rows move under the fixed channel column.
+    private func placeToolTips() {
+        removeAllToolTips()
+        let g = geometry
+        let left = CueGridGeometry.channelColumn
+        let top = CueGridGeometry.band + g.header
+        for (index, row) in grid.rows.enumerated() where row.exists {
+            let y = g.y(row: index) - scrollY
+            let toggle = NSRect(x: left - CueGridGeometry.eyeWidth - CueGridGeometry.attributesWidth, y: y, width: CueGridGeometry.attributesWidth, height: g.cellHeight(index))
+            if toggle.maxY > top, toggle.minY < Double(bounds.height) { addToolTip(toggle, owner: self, userData: nil) }
+        }
+    }
+
+    /// The help the pointer finds at a point of the grid.
+    func help(at point: NSPoint) -> String? {
+        switch geometry.hit(x: Double(point.x), y: Double(point.y), scrollX: scrollX, scrollY: scrollY) {
+        case .lanesToggle(let row) where grid.rows.indices.contains(row) && grid.rows[row].exists:
+            return Strings.text(.editCuesAttributes)
+        default:
+            return nil
+        }
+    }
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
+        help(at: point) ?? ""
     }
 
     // MARK: - The pointer
@@ -156,11 +190,13 @@ final class CueGridView: Surface, EditFocus {
         case .eye(let row):
             // A row for a channel number no channel has has no eye: its name answers the click.
             if grid.rows[row].exists { model.editing.toggleHidden(row: row) } else { model.editing.select(row: .channel(grid.rows[row].channel)) }
+        case .lanesToggle(let row):
+            // Spec 11 §4, "Attributes" — "A "No channel" row has no toggle": its name answers the click, as for the eye.
+            if grid.rows[row].exists { model.editing.toggleLanes(row: row) } else { model.editing.select(row: .channel(grid.rows[row].channel)) }
         case .channel(let row):
             model.editing.select(row: .channel(grid.rows[row].channel))
         case .lane(let cue, let row, let lane):
-            // "A click on a block or a line selects the cue that set it, on that channel's row."
-            model.editing.clickLane(cue: cue, row: row, lane: lane)
+            clickLane(cue: cue, row: row, lane: lane, shift: flags.contains(.shift), command: flags.contains(.command))
         case .corner, .nothing:
             break
         }
@@ -168,6 +204,36 @@ final class CueGridView: Surface, EditFocus {
 
     /// A selected header pressed among several: selected alone if the press ends without a drag.
     private var selectOnUp: Int?
+
+    /// Spec 11 §4, "Attributes" (corrected 2026-12-06) — "A click on a lane's cell selects its cue and channel, as a
+    /// click on the cell does, and opens the same popover as that attribute's chip in the inspector (below), hanging
+    /// from the lane's cell ... ⇧ and ⌘ only select." VoiceOver's press on a lane's cell comes here too (Spec 11 §10).
+    private func clickLane(cue: Int, row: Int, lane: Int, shift: Bool = false, command: Bool = false) {
+        guard let kind = model.editing.clickLane(cue: cue, row: row, lane: lane, shift: shift, command: command) else { return }
+        // The grid keeps the new selection in view first, so the popover points where the lane's cell now is.
+        refresh()
+        onEditAttribute?(kind, laneRect(cue: cue, row: row, lane: lane))
+        // The cell the popover hangs from is tinted while it is open, as the mockup draws it.
+        anchoredLane = (cue, row, lane)
+        needsDisplay = true
+    }
+
+    /// The lane's cell an open chip popover hangs from.
+    private var anchoredLane: (cue: Int, row: Int, lane: Int)?
+
+    /// The window closed its popover: the lane's cell is no longer tinted.
+    func promptClosed() {
+        guard anchoredLane != nil else { return }
+        anchoredLane = nil
+        needsDisplay = true
+    }
+
+    /// A lane's cell in the view, for its popover.
+    func laneRect(cue: Int, row: Int, lane: Int) -> NSRect {
+        let g = geometry
+        let top = g.y(row: row) - scrollY + g.cellHeight(row) + Double(lane) * CueGridGeometry.laneHeight
+        return NSRect(x: g.x(cue: cue) - scrollX, y: top, width: g.column, height: CueGridGeometry.laneHeight)
+    }
 
     /// "Headers drag to a new place".
     override func mouseDragged(with event: NSEvent) {
@@ -201,6 +267,11 @@ final class CueGridView: Surface, EditFocus {
 
     private func showMenu(_ event: NSEvent) {
         let found = hit(event)
+        // Spec 11 §4, "Attributes" (G-62) — "A right-click or ⌃-click on the toggle opens that menu".
+        if case .lanesToggle(let row) = found, let menu = lanesMenu(row: row) {
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            return
+        }
         // The menu acts on the selection: a cue outside it is selected first.
         switch found {
         case .cell(let cue, let row):
@@ -237,6 +308,13 @@ final class CueGridView: Surface, EditFocus {
             add(says?.writesContent == true ? .editMenuEditContent : .editMenuWrite, enabled: canEdit && exists) { [weak self] in self?.onEditContent?() }
             add(.editStateClear, enabled: canEdit && exists) { [weak editing] in editing?.set(.clear) }
             add(.editStateHold, enabled: canEdit) { [weak editing] in editing?.set(.hold) }
+            // Spec 11 §4 — "then Attributes ▸ with the row's toggle menu ... on a channel's row": the menu's keyboard
+            // path (§10). The view is the app's, so a read-only list has it too.
+            if let row = grid.row(of: channel), let lanes = lanesMenu(row: row) {
+                let item = NSMenuItem(title: Strings.text(.editCuesAttributes), action: nil, keyEquivalent: "")
+                item.submenu = lanes
+                menu.addItem(item)
+            }
             menu.addItem(.separator())
         }
         var canFire = false
@@ -257,7 +335,41 @@ final class CueGridView: Surface, EditFocus {
         return menu
     }
 
+    /// Spec 11 §4, "Attributes" (Adam, 2026-12-06, G-62, G-63) — a row's toggle menu: "a checked item for each of the
+    /// four, all checked at first, so the toggle opens and closes the checked lanes alone"; that channel's own. Nil for a
+    /// "No channel" row, which has no toggle.
+    func lanesMenu(row: Int) -> NSMenu? {
+        guard grid.rows.indices.contains(row), grid.rows[row].exists else { return nil }
+        let menu = NSMenu(title: Strings.text(.editCuesAttributes))
+        menu.autoenablesItems = false
+        let checked = model.editing.laneKinds(row: row)
+        for kind in CueAttribute.Kind.allCases {
+            let item = ClosureMenuItem(title: EditModeWording.name(kind)) { [weak model] in model?.editing.toggleLaneKind(row: row, kind) }
+            item.state = checked.contains(kind) ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    /// The toggle's menu from VoiceOver's menu action, beside the toggle.
+    private func showLanesMenu(row: Int) {
+        guard let menu = lanesMenu(row: row) else { return }
+        let g = geometry
+        let point = NSPoint(x: CueGridGeometry.channelColumn - CueGridGeometry.eyeWidth - CueGridGeometry.attributesWidth, y: g.y(row: row) - scrollY + g.cellHeight(row))
+        menu.popUp(positioning: nil, at: point, in: self)
+    }
+
     // MARK: - Scrolling and zoom
+
+    /// Scrolls the grid to `x` across and `y` down, held to what it can show: for the renders of a scrolled grid.
+    func scroll(toX x: Double, y: Double = 0) {
+        scrollX = x
+        scrollY = y
+        clampScroll()
+        rebuildAccessibility()
+        placeToolTips()
+        needsDisplay = true
+    }
 
     override func scrollWheel(with event: NSEvent) {
         let scale: Double = event.hasPreciseScrollingDeltas ? 1 : 12
@@ -265,6 +377,7 @@ final class CueGridView: Surface, EditFocus {
         scrollY -= Double(event.scrollingDeltaY) * scale
         clampScroll()
         rebuildAccessibility()
+        placeToolTips()
         needsDisplay = true
     }
 
@@ -311,7 +424,8 @@ final class CueGridView: Surface, EditFocus {
         let g = geometry
         let x = g.x(cue: cue) - scrollX
         if case .channel(let channel) = selection.row, let row = grid.row(of: channel) {
-            return NSRect(x: x, y: g.y(row: row) - scrollY, width: g.column, height: g.rowHeight(row))
+            // The cell itself, above the row's lanes, which a popover hangs from (Spec 11 §4).
+            return NSRect(x: x, y: g.y(row: row) - scrollY, width: g.column, height: g.cellHeight(row))
         }
         return NSRect(x: x, y: CueGridGeometry.band, width: g.column, height: g.header)
     }
@@ -405,8 +519,10 @@ final class CueGridView: Surface, EditFocus {
         let g = geometry
         let catalog = model.store.catalog
         var built: [NSAccessibilityElement] = []
-        func element(_ label: String, _ rect: NSRect, role: NSAccessibility.Role) {
-            let element = NSAccessibilityElement()
+        func element(_ label: String, _ rect: NSRect, role: NSAccessibility.Role, menu: (@MainActor () -> Void)? = nil, press: (@MainActor () -> Void)? = nil) {
+            let element = PressElement()
+            element.onPress = press
+            element.onShowMenu = menu
             element.setAccessibilityRole(role)
             element.setAccessibilityLabel(label)
             element.setAccessibilityParent(self)
@@ -416,25 +532,35 @@ final class CueGridView: Surface, EditFocus {
         for (index, header) in grid.headers.enumerated() {
             element(EditModeWording.header(header), NSRect(x: g.x(cue: index) - scrollX, y: CueGridGeometry.band, width: g.column, height: g.header), role: .button)
         }
+        let left = CueGridGeometry.channelColumn
+        let eye = CueGridGeometry.eyeWidth
+        let toggle = CueGridGeometry.attributesWidth
         for (rowIndex, row) in grid.rows.enumerated() {
             let y = g.y(row: rowIndex) - scrollY
-            let eye = CueGridGeometry.eyeWidth
-            element(EditModeWording.rowSpoken(row), NSRect(x: 0, y: y, width: CueGridGeometry.channelColumn - (row.exists ? eye : 0), height: g.cellHeight(rowIndex)),
+            element(EditModeWording.rowSpoken(row), NSRect(x: 0, y: y, width: left - (row.exists ? eye + toggle : 0), height: g.cellHeight(rowIndex)),
                     role: .staticText)
             if row.exists {
-                element(EditModeWording.eye(row), NSRect(x: CueGridGeometry.channelColumn - eye, y: y, width: eye, height: g.cellHeight(rowIndex)), role: .button)
+                // Spec 11 §10 as corrected 2026-12-06 — "A row's Attributes toggle is a button that says its state".
+                // "with VoiceOver's menu action opening its menu" (G-62).
+                element(EditModeWording.attributesToggle(row), NSRect(x: left - eye - toggle, y: y, width: toggle, height: g.cellHeight(rowIndex)), role: .button,
+                        menu: { [weak self] in self?.showLanesMenu(row: rowIndex) },
+                        press: { [weak self] in self?.model.editing.toggleLanes(row: rowIndex) })
+                element(EditModeWording.eye(row), NSRect(x: left - eye, y: y, width: eye, height: g.cellHeight(rowIndex)), role: .button)
             }
             for (cue, cell) in grid.cells[rowIndex].enumerated() {
                 element(EditModeWording.cell(cell, cue: cue + 1, row: row, catalog: catalog),
                         NSRect(x: g.x(cue: cue) - scrollX, y: y, width: g.column, height: g.cellHeight(rowIndex)), role: .button)
             }
-            // G-45 — each lane's marks, where it shows one: the setting cue's value, or what a cue holds from it.
+            // "each lane's header is an element that says its attribute and the channel's default, and each lane's cell
+            // what it shows at that cue ..., or the default, a press opening its popover as a click does".
             for (index, lane) in row.lanes.prefix(g.laneCount(rowIndex)).enumerated() {
                 let laneY = y + g.cellHeight(rowIndex) + Double(index) * CueGridGeometry.laneHeight
-                for (cue, mark) in lane.marks.enumerated() where mark != .none && cue < grid.headers.count {
+                element(EditModeWording.laneHeader(lane, catalog: catalog), NSRect(x: 0, y: laneY, width: left, height: CueGridGeometry.laneHeight), role: .staticText)
+                for (cue, mark) in lane.marks.enumerated() where cue < grid.headers.count {
                     element(EditModeWording.trackingSpoken(mark, kind: lane.kind, cue: grid.headers[cue].number, row: row,
                                                            from: mark.settingCue(at: cue).map { grid.headers[$0].number }, catalog: catalog),
-                            NSRect(x: g.x(cue: cue) - scrollX, y: laneY, width: g.column, height: CueGridGeometry.laneHeight), role: .button)
+                            NSRect(x: g.x(cue: cue) - scrollX, y: laneY, width: g.column, height: CueGridGeometry.laneHeight), role: .button,
+                            press: { [weak self] in self?.clickLane(cue: cue, row: rowIndex, lane: index) })
                 }
             }
         }
@@ -636,6 +762,60 @@ final class CueGridView: Surface, EditFocus {
         }
     }
 
+    /// Spec 11 §4, "Attributes" (corrected 2026-12-06) — the row's toggle: "Spec 10 §4's small icon button, its symbol
+    /// dim while off and in the text color on the strong fill while on". Centered in its slot beside the eye.
+    private func drawAttributesToggle(on: Bool, in slot: NSRect) {
+        let side = Kit.Height.small
+        let box = NSRect(x: slot.midX - side / 2, y: slot.midY - side / 2, width: side, height: side)
+        if on {
+            let shape = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
+            Palette.strong.setFill()
+            shape.fill()
+            Palette.hairlineStrong.setStroke()
+            shape.lineWidth = 1
+            shape.stroke()
+        }
+        guard let symbol = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: AppFonts.Size.small.points, weight: .regular)) else { return }
+        let tint = on ? Palette.text : Palette.dimText
+        let tinted = NSImage(size: symbol.size, flipped: false) { bounds in
+            symbol.draw(in: bounds)
+            tint.set()
+            bounds.fill(using: .sourceAtop)
+            return true
+        }
+        tinted.draw(in: NSRect(x: box.midX - symbol.size.width / 2, y: box.midY - symbol.size.height / 2, width: symbol.size.width, height: symbol.size.height))
+    }
+
+    /// Spec 11 §4, "Attributes" (as corrected 2026-12-06, G-71) — "Each lane's header, in the channel column, names its
+    /// attribute at the label's edge", dim.
+    private func drawLaneHeader(_ lane: TrackingLane, in rect: NSRect) {
+        let labelX = CGFloat(CueGridGeometry.labelX)
+        text(EditModeWording.name(lane.kind), in: NSRect(x: labelX, y: rect.midY - 7, width: rect.maxX - labelX - 8, height: 14), color: Palette.dimText)
+    }
+
+    /// Spec 11 §4, "Attributes" (G-69, G-70, G-72) — "Where nothing written holds, the lane shows the channel's default
+    /// ...: its words where it begins to hold (the list's first cue, a reset, or a `once` value falling back to it) ...
+    /// drawn quiet, its words in the dim color with no box and no line after them, so a line in a lane always means a
+    /// written value has taken over from the default." At a cue that only holds it, nothing.
+    private func drawDefault(_ lane: TrackingLane, begins: Bool, in rect: NSRect, showsText: Bool) {
+        guard begins, showsText else { return }
+        drawDefaultWords(lane, in: rect)
+    }
+
+    /// The default's words where it begins, at a written block's words' edge.
+    private func drawDefaultWords(_ lane: TrackingLane, in rect: NSRect, clearing: Bool = false) {
+        let words = EditModeWording.laneDefault(lane, catalog: model.store.catalog)
+        let width = min(ceil((words as NSString).size(withAttributes: [.font: AppFonts.font(.small)]).width) + 1, rect.width - 14)
+        if clearing {
+            // Pinned over its own words, still showing in part beside the channel column: the lane's well under the
+            // pinned words alone, so the selected column's wash beside them stays.
+            Palette.well.setFill()
+            NSRect(x: rect.minX + 3, y: rect.minY + 3, width: width + 6 + CGFloat(Kit.Space.tight), height: rect.height - 6).fill()
+        }
+        text(words, in: NSRect(x: rect.minX + 9, y: rect.midY - 7, width: width, height: 14), color: Palette.dimText)
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         let g = geometry
@@ -658,17 +838,55 @@ final class CueGridView: Surface, EditFocus {
             let height = CGFloat(g.cellHeight(rowIndex))
             let lanes = g.laneCount(rowIndex)
             guard y + CGFloat(g.rowHeight(rowIndex)) > top, y < bounds.height else { continue }
-            // G-45 — the lanes, under the cells.
+            // Spec 11 §4, "Attributes" — the row's lanes, under its cells.
             if lanes > 0 {
                 let laneHeight = CGFloat(CueGridGeometry.laneHeight)
                 let area = NSRect(x: left, y: y + height, width: max(0, bounds.width - left), height: laneHeight * CGFloat(lanes))
                 Palette.well.setFill()
                 area.fill()
+                // "a selected cue's blue wash runs through them".
+                Palette.selectionWash.setFill()
+                for cue in visible where selected.contains(cue) {
+                    NSRect(x: x(cue), y: area.minY, width: column, height: area.height).fill()
+                }
+                // The lane's cell a chip popover hangs from, while it is open.
+                if let anchor = anchoredLane, anchor.row == rowIndex, anchor.lane < lanes, host?.prompt != nil {
+                    Palette.selectionTint.setFill()
+                    NSRect(x: x(anchor.cue), y: area.minY + laneHeight * CGFloat(anchor.lane), width: column, height: laneHeight).fill()
+                }
                 for (index, lane) in row.lanes.prefix(lanes).enumerated() {
                     let laneY = y + height + laneHeight * CGFloat(index)
                     for cue in visible where cue < lane.marks.count {
-                        drawLane(lane.marks[cue], in: NSRect(x: x(cue), y: laneY, width: column, height: laneHeight), showsText: showsText)
+                        let rect = NSRect(x: x(cue), y: laneY, width: column, height: laneHeight)
+                        if lane.marks[cue] == .none {
+                            // G-69 — the default, where nothing written holds.
+                            drawDefault(lane, begins: lane.startsDefault(at: cue), in: rect, showsText: showsText)
+                        } else {
+                            drawLane(lane.marks[cue], in: rect, showsText: showsText)
+                        }
                     }
+                    // G-65 — "the block of a value, or the default's words, that still carries into the first column in
+                    // view stays pinned at the lanes' left edge, as a timeline's header does, until its line ends or the
+                    // next block pushes it off".
+                    if let pin = lane.pinned(firstInView: g.firstCue(scrollX: scrollX)),
+                       let pinned = g.pinnedX(from: pin.from, end: pin.end, scrollX: scrollX) {
+                        let rect = NSRect(x: CGFloat(pinned), y: laneY, width: column, height: laneHeight)
+                        if lane.marks[pin.from] == .none {
+                            // The default's words alone; cleared under only while its own words still show in part.
+                            let ownShows = g.x(cue: pin.from) - scrollX + g.column > CueGridGeometry.channelColumn
+                            if showsText { drawDefaultWords(lane, in: rect, clearing: ownShows) }
+                        } else {
+                            // Over the line it pins above: the lane's well under the block first.
+                            Palette.well.setFill()
+                            NSRect(x: rect.minX + 3, y: rect.minY + 3, width: rect.width - 3, height: rect.height - 6).fill()
+                            drawLane(lane.marks[pin.from], in: rect, showsText: showsText)
+                        }
+                    }
+                }
+                // "A hidden row's lanes dim with its cells".
+                if row.isHidden {
+                    Palette.dimmed.setFill()
+                    area.fill()
                 }
                 Palette.hairline.setFill()
                 NSRect(x: left, y: area.maxY - 1, width: area.width, height: 1).fill()
@@ -715,14 +933,14 @@ final class CueGridView: Surface, EditFocus {
             let rect = NSRect(x: 0, y: y, width: left, height: height)
             (selection.row == .channel(row.channel) ? Palette.raised : Palette.panel).setFill()
             rect.fill()
-            // G-45 — "named in the channel column".
+            // Spec 11 §4, "Attributes" — "each lane's header has room to name its attribute at the label's edge and show
+            // the channel's default at the column's right as a quiet tag".
             if lanes > 0 {
                 let laneHeight = CGFloat(CueGridGeometry.laneHeight)
                 Palette.panel.setFill()
                 NSRect(x: 0, y: rect.maxY, width: left, height: laneHeight * CGFloat(lanes)).fill()
                 for (index, lane) in row.lanes.prefix(lanes).enumerated() {
-                    text(EditModeWording.name(lane.kind), in: NSRect(x: 50, y: rect.maxY + laneHeight * CGFloat(index) + (laneHeight - 13) / 2, width: left - 58, height: 13),
-                         color: Palette.dimText)
+                    drawLaneHeader(lane, in: NSRect(x: 0, y: rect.maxY + laneHeight * CGFloat(index), width: left, height: laneHeight))
                 }
                 Palette.hairline.setFill()
                 NSRect(x: 0, y: rect.maxY + laneHeight * CGFloat(lanes) - 1, width: left, height: 1).fill()
@@ -743,8 +961,16 @@ final class CueGridView: Surface, EditFocus {
             arrow.fill()
             text(String(row.channel), in: NSRect(x: 24, y: rect.midY - 7, width: 18, height: 14), color: Palette.dimText, alignment: .right, mono: true)
             let eye = CGFloat(CueGridGeometry.eyeWidth)
-            text(EditModeWording.row(row), in: NSRect(x: 50, y: rect.midY - 7, width: left - 58 - (row.exists ? eye - 6 : 0), height: 14),
+            let toggle = CGFloat(CueGridGeometry.attributesWidth)
+            let labelX = CGFloat(CueGridGeometry.labelX)
+            text(EditModeWording.row(row), in: NSRect(x: labelX, y: rect.midY - 7, width: left - labelX - 8 - (row.exists ? eye - 6 + toggle : 0), height: 14),
                  color: !row.exists ? Palette.browsing : (row.isFolded || row.isHidden ? Palette.dimText : Palette.text))
+            // Spec 11 §4, "Attributes" — "beside its eye, an Attributes toggle ... Spec 10 §4's small icon button, its
+            // symbol dim while off and in the text color on the strong fill while on; it stays drawn and takes clicks on a
+            // folded row". A "No channel" row has none.
+            if row.exists {
+                drawAttributesToggle(on: row.showsLanes, in: NSRect(x: left - eye - toggle, y: rect.midY - toggle / 2, width: toggle, height: toggle))
+            }
             // Spec 11 §4 — "an eye that hides the channel from the Preview monitor's picture alone, as a timeline hides a track".
             if row.exists, let symbol = NSImage(systemSymbolName: row.isHidden ? "eye.slash" : "eye", accessibilityDescription: nil)?
                 .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: AppFonts.Size.small.points, weight: .regular)) {
@@ -874,5 +1100,25 @@ final class CueGridView: Surface, EditFocus {
         NSRect(x: 0, y: top - 1, width: bounds.width, height: 1).fill()
         Palette.hairlineStrong.setFill()
         NSRect(x: left - 1, y: 0, width: 1, height: bounds.height).fill()
+    }
+}
+
+/// One of the grid's parts to VoiceOver whose press does what a click does: a row's Attributes toggle, and a lane's cell,
+/// "a press opening its popover as a click does" (Spec 11 §10 as corrected 2026-12-06).
+private final class PressElement: NSAccessibilityElement {
+    var onPress: (@MainActor () -> Void)?
+    /// A row's Attributes toggle: "VoiceOver's menu action opening its menu" (Spec 11 §10, G-62).
+    var onShowMenu: (@MainActor () -> Void)?
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onPress else { return false }
+        MainActor.assumeIsolated { onPress() }
+        return true
+    }
+
+    override func accessibilityPerformShowMenu() -> Bool {
+        guard let onShowMenu else { return false }
+        MainActor.assumeIsolated { onShowMenu() }
+        return true
     }
 }
