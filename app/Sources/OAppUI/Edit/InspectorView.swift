@@ -22,7 +22,7 @@ final class EditField: ShowField {
         super.init(kind: kind)
         (cell as? NSTextFieldCell)?.sendsActionOnEndEditing = commitsOnLeave
         (cell as? NSTextFieldCell)?.allowsUndo = true
-        font = .systemFont(ofSize: 12)
+        font = AppFonts.font(.secondary)
         isBordered = false
         drawsBackground = true
         backgroundColor = Palette.well
@@ -87,27 +87,6 @@ final class EditField: ShowField {
     }
 }
 
-/// A field's cell that sets its line in the middle of the field's height,
-/// a little in from its edges; a field of several lines starts at its top.
-final class CenteredFieldCell: NSTextFieldCell {
-    override func drawingRect(forBounds rect: NSRect) -> NSRect {
-        var drawn = super.drawingRect(forBounds: rect).insetBy(dx: 4, dy: 0)
-        guard usesSingleLineMode || !wraps else {
-            drawn.origin.y += 4
-            drawn.size.height -= 6
-            return drawn
-        }
-        let face = font ?? .systemFont(ofSize: 12)
-        let line = ceil(face.ascender - face.descender + face.leading) + 2
-        let spare = drawn.height - line
-        if spare > 0 {
-            drawn.origin.y += floor(spare / 2)
-            drawn.size.height = line
-        }
-        return drawn
-    }
-}
-
 /// Seconds as a field shows and takes them: "seconds, to a tenth" (Spec 11 §4).
 @MainActor
 enum SecondsText {
@@ -145,8 +124,8 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
 
     // The header.
     private let liveDot = DotView()
-    let notice = Kit.content(Kit.label(size: 11.5, weight: .medium))
-    let fireNote = Kit.label(size: 11.5)
+    let notice = Kit.content(Kit.label("", .secondary, weight: .medium))
+    let fireNote = Kit.label("", .secondary)
     let previous = FlatButton("‹", style: .plain)
     let next = FlatButton("›", style: .plain)
     let fire = FlatButton(Strings.text(.editFire), style: .dangerTint)
@@ -156,9 +135,9 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
                             Kit.heading(Strings.text(.editColumnCommands)), Kit.heading("")]
 
     // The Cue column.
-    private let labelName = Kit.label(Strings.text(.editFieldLabel), size: 12)
-    private let sectionName = Kit.label(Strings.text(.editFieldSection), size: 12)
-    private let noteName = Kit.label(Strings.text(.editFieldNote), size: 12)
+    private let labelName = Kit.label(Strings.text(.editFieldLabel), .secondary)
+    private let sectionName = Kit.label(Strings.text(.editFieldSection), .secondary)
+    private let noteName = Kit.label(Strings.text(.editFieldNote), .secondary)
     let labelField = EditField()
     let sectionField = EditField()
     let sectionMenu = FlatButton("▾", style: .bare)
@@ -166,35 +145,35 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
     let noteField = EditField()
 
     // The Trigger column.
-    let goRadio = NSButton(radioButtonWithTitle: Strings.text(.editTriggerGo), target: nil, action: nil)
-    let timeRadio = NSButton(radioButtonWithTitle: Strings.text(.editTriggerTime), target: nil, action: nil)
-    let timecodeRadio = NSButton(radioButtonWithTitle: Strings.text(.editTriggerTimecode), target: nil, action: nil)
+    let goRadio = KitToggle(Strings.text(.editTriggerGo), kind: .radio)
+    let timeRadio = KitToggle(Strings.text(.editTriggerTime), kind: .radio)
+    let timecodeRadio = KitToggle(Strings.text(.editTriggerTimecode), kind: .radio)
     let timeField = EditField()
-    private let advanceName = Kit.label(Strings.text(.editTriggerAdvance), size: 12)
+    private let advanceName = Kit.label(Strings.text(.editTriggerAdvance), .secondary)
     let advanceField = EditField()
-    let pairLabel = Kit.label(size: 11)
+    let pairLabel = Kit.label("", .small)
     let usePrevious = FlatButton(Strings.text(.editTriggerUsePrevious), style: .plain)
 
     // The Commands column.
     private let commandsScroll = NSScrollView()
     private let commandsDocument = InspectorDocument()
     private(set) var commandRows: [CommandRowView] = []
-    let addCommand = PillButton(Strings.text(.editCommandsAdd), style: .add)
-    private let asTextName = Kit.label(Strings.text(.editCommandsAsText), size: 12)
-    let asText = NSSwitch()
-    let selectOne = Kit.label(Strings.text(.editCommandsSelectOne), size: 11.5)
+    let addCommand = FlatButton(Strings.text(.editCommandsAdd), style: .addRow)
+    private let asTextName = Kit.label(Strings.text(.editCommandsAsText), .secondary)
+    let asText = KitToggle("", kind: .toggleSwitch)
+    let selectOne = Kit.label(Strings.text(.editCommandsSelectOne), .secondary)
 
     // Commands as text, over the Commands and Channel columns.
     private let textScroll = NSScrollView()
     let textArea = CommandsTextView()
-    let textErrors = Kit.label(size: 11)
+    let textErrors = Kit.label("", .small)
     private(set) var showsText = false
     /// The cue the text area holds, so another cue selected commits or discards it first.
     private var textCue: UUID?
 
     // The Channel column.
     let stateControl = SegmentedView([Strings.text(.editStateWrite), Strings.text(.editStateClear), Strings.text(.editStateHold)])
-    private let contentName = Kit.label(Strings.text(.editContent), size: 12)
+    private let contentName = Kit.label(Strings.text(.editContent), .secondary)
     let contentButton = FlatButton("", style: .plain)
     private var chipNames: [NSTextField] = []
     private(set) var chipButtons: [PillButton] = []
@@ -215,7 +194,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         for (button, key) in [(previous, StringKey.editPreviousCue), (next, .editNextCue)] {
             button.setAccessibilityLabel(Strings.text(key))
             button.toolTip = Strings.text(key)
-            button.fontSize = 14
+            button.textSize = .body
         }
         // "‹ and › (Previous Cue, Next Cue), which move the selection, never the pointer".
         previous.onPress = { [weak model] in model?.editing.step(false) }
@@ -239,14 +218,14 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         for (radio, selector) in [(goRadio, #selector(pickedGo)), (timeRadio, #selector(pickedTime)), (timecodeRadio, #selector(pickedTimecode))] {
             radio.target = self
             radio.action = selector
-            radio.font = .systemFont(ofSize: 12)
+            radio.font = AppFonts.font(.secondary)
         }
         // "Timecode shows, disabled, as v2."
         timecodeRadio.isEnabled = false
         timecodeRadio.toolTip = Strings.text(.editTriggerTimecodeLater)
         for field in [timeField, advanceField] {
             field.alignment = .right
-            field.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+            field.font = AppFonts.font(.secondary, .regular, digits: .tabular)
         }
         timeField.setAccessibilityLabel(Strings.text(.editTriggerTime))
         advanceField.setAccessibilityLabel(Strings.text(.editTriggerAdvance))
@@ -265,7 +244,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         pairLabel.maximumNumberOfLines = 4
         pairLabel.lineBreakMode = .byWordWrapping
         pairLabel.cell?.wraps = true
-        usePrevious.fontSize = 11.5
+        usePrevious.textSize = .secondary
         usePrevious.onPress = { [weak self] in
             guard let self, let ms = self.inspector.previousVideoMs else { return }
             self.model.editing.setTrigger(.time(ms: ms))
@@ -276,7 +255,6 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         commandsScroll.autohidesScrollers = true
         commandsScroll.documentView = commandsDocument
         addCommand.onPress = { [weak self] in self?.showPalette() }
-        asText.controlSize = .small
         asText.target = self
         asText.action = #selector(toggledText)
         asText.setAccessibilityLabel(Strings.text(.editCommandsAsText))
@@ -302,10 +280,10 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
 
         stateControl.fills = true
         stateControl.onSelect = { [weak self] index in self?.pickedState(index) }
-        contentButton.fontSize = 12
+        contentButton.textSize = .secondary
         contentButton.onPress = { [weak self] in self?.editContent() }
         for kind in CueAttribute.Kind.allCases {
-            let name = Kit.label(EditModeWording.name(kind), size: 12, color: Palette.dimText)
+            let name = Kit.label(EditModeWording.name(kind), .secondary, color: Palette.dimText)
             let button = PillButton()
             button.onPress = { [weak self, weak button] in self?.showChip(kind, at: button) }
             chipNames.append(name)
@@ -705,7 +683,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
             heading.frame = NSRect(x: CGFloat(index) * column + pad, y: top, width: column - 2 * pad, height: 14)
         }
         let rowTop = top + 22
-        let rowHeight: CGFloat = 26
+        let rowHeight = Kit.Height.regular
         let gap: CGFloat = 8
         let inner = column - 2 * pad
         // The names as wide as the widest needs, in the wording the catalog gives them (Spec 10 §18), within the column.
@@ -741,7 +719,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         y += rowHeight + 4
         if !usePrevious.isHidden {
             let size = usePrevious.fitting
-            usePrevious.frame = NSRect(x: x, y: y, width: min(inner, size.width), height: 22)
+            usePrevious.frame = NSRect(x: x, y: y, width: min(inner, size.width), height: Kit.Height.small)
             y += 26
         }
         pairLabel.frame = NSRect(x: x, y: y, width: inner, height: max(0, bounds.height - y - 8))
@@ -763,7 +741,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         let shown = min(listHeight, rowY)
         commandsScroll.frame = NSRect(x: x, y: rowTop, width: inner, height: shown)
         commandsDocument.frame = NSRect(x: 0, y: 0, width: inner, height: max(rowY, shown))
-        addCommand.frame = NSRect(x: x, y: rowTop + shown + (shown > 0 ? 2 : 0), width: inner, height: 26)
+        addCommand.frame = NSRect(x: x, y: rowTop + shown + (shown > 0 ? 2 : 0), width: inner, height: Kit.Height.regular)
 
         // Commands as text: one area over the Commands and Channel columns.
         let wide = 2 * column - 2 * pad
@@ -823,12 +801,12 @@ final class InspectorDocument: NSView {
 @MainActor
 final class CommandRowView: Surface {
     let line: CueCommandLine
-    let name = Kit.content(Kit.label(size: 12))
-    let warning = Kit.label(size: 11)
+    let name = Kit.content(Kit.label("", .secondary))
+    let warning = Kit.label("", .small)
     let more = FlatButton("⋯", style: .bare)
     var makeMenu: (() -> NSMenu?)?
     /// The row last clicked: "Add inserts the command after the selected one, or at the end."
-    private(set) var isChosen = false { didSet { fill = isChosen ? Palette.raisedHigh : Palette.raised } }
+    private(set) var isChosen = false { didSet { fill = isChosen ? Palette.strong : Palette.raised } }
 
     init(_ line: CueCommandLine) {
         self.line = line
@@ -867,7 +845,7 @@ final class CommandRowView: Surface {
 
     override func layout() {
         super.layout()
-        more.frame = NSRect(x: bounds.width - 26, y: (bounds.height - 22) / 2, width: 22, height: 22)
+        more.frame = NSRect(x: bounds.width - 26, y: (bounds.height - Kit.Height.small) / 2, width: Kit.Height.small, height: Kit.Height.small)
         let width = max(0, bounds.width - 10 - 30)
         name.frame = NSRect(x: 10, y: line.warning == nil ? 6 : 5, width: width, height: 16)
         warning.frame = NSRect(x: 10, y: 22, width: width, height: 14)
@@ -885,7 +863,7 @@ final class CommandsTextView: NSTextView {
         self.init(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
         isRichText = false
         allowsUndo = true
-        font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        font = AppFonts.font(.secondary, .regular, digits: .mono)
         textColor = Palette.text
         backgroundColor = Palette.well
         insertionPointColor = Palette.text

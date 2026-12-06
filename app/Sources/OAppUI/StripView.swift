@@ -34,11 +34,11 @@ final class StripCellView: Surface {
     private(set) var built: Built
     let badge = FlatButton(style: .plain)
     private let picture = SurfaceView()
-    private let text = Kit.content(Kit.label(size: 9.5, weight: .medium))
-    let label = Kit.content(Kit.label(size: 12.5, weight: .semibold))
-    let kind = Kit.label(size: 11)
-    let detail = Kit.content(Kit.label(size: 11))
-    let remaining = Kit.label(size: 11, mono: true)
+    private let text = Kit.content(Kit.label("", .small, weight: .medium))
+    let label = Kit.content(Kit.label("", .secondary, weight: .semibold))
+    let kind = Kit.label("", .small)
+    let detail = Kit.content(Kit.label("", .small))
+    let remaining = Kit.label("", .small, digits: .tabular)
     private var tags: [TagView] = []
     private(set) var buttons: [FlatButton] = []
     private(set) var dots: [FlatButton] = []
@@ -57,17 +57,19 @@ final class StripCellView: Surface {
         self.showsOriginUntil = showsOriginUntil
         built = Built(cell, model: model)
         super.init(frame: .zero)
-        radius = 9
+        // It draws nothing but its surface: in the running app its layer draws that (Area 22, the dividers).
+        drawnByLayer = true
+        radius = Kit.Corner.regular
         fill = Palette.raised
         outlineWidth = 1.5
         let number = cell.number
         badge.title = "\(number)"
         badge.isOnRaised = true
-        badge.fontSize = 12
+        badge.textSize = .secondary
         badge.setAccessibilityLabel(Strings.text(.stripSelect, number))
         // "the number badge toggles a channel in or out".
         badge.onPress = { [weak model] in model?.toggleSelection(number) }
-        kind.textColor = Palette.faintText
+        kind.textColor = Palette.dimText
         detail.textColor = Palette.dimText
         remaining.textColor = Palette.dimText
         remaining.alignment = .right
@@ -136,7 +138,16 @@ final class StripCellView: Surface {
                 case .stop: made = FlatButton(Strings.text(.transportStop)) { [weak model] in model?.send(Actions.transport(.stop, channels: [number])) }
                 case .clear: made = FlatButton(Strings.text(.transportClear)) { [weak model] in model?.send(Actions.clear(channel: number)) }
                 }
-                made.fontSize = 10.5
+                // Spec 10 §7 as corrected 2026-12-05 — "Play, Pause and Stop are §4's small icon buttons and Clear a small
+                // button, 4 points apart".
+                switch button {
+                case .play: made.symbol = "play.fill"
+                case .pause: made.symbol = "pause.fill"
+                case .stop: made.symbol = "stop.fill"
+                case .clear: break
+                }
+                made.symbolSize = AppFonts.Size.small.points
+                made.textSize = .secondary
                 made.isOnRaised = true
                 return made
             }
@@ -314,13 +325,14 @@ final class StripCellView: Surface {
         detail.frame = NSRect(x: x, y: 31, width: max(20, tagRight - x - 4), height: 14)
         var bx = x
         for button in buttons {
-            let size = button.fitting
-            button.frame = NSRect(x: bx, y: 51, width: size.width - 4, height: 21)
-            bx += size.width
+            let width = button.symbol == nil ? button.fitting.width : Kit.Height.small
+            button.frame = NSRect(x: bx, y: 49, width: width, height: Kit.Height.small)
+            bx += width + Kit.Space.tight
         }
         var dx = right
         for (button, mark) in zip(dots, dotMarks).reversed() {
-            button.frame = NSRect(x: dx - 18, y: 51, width: 18, height: 18)
+            // Spec 10 §7 — each stack dot has "a hit area of at least 16 points".
+            button.frame = NSRect(x: dx - 16, y: 53, width: 16, height: 16)
             mark.frame = NSRect(x: 4, y: 4, width: 10, height: 10)
             dx -= 20
         }
@@ -489,11 +501,18 @@ final class StripView: Surface {
     let clearSelected = FlatButton(Strings.text(.stripClearSelected), style: .plain)
     let all = FlatButton(Strings.text(.stripAll), style: .bare)
     let none = FlatButton(Strings.text(.stripNone), style: .bare)
-    let view = NSPopUpButton(frame: .zero, pullsDown: false)
+    /// The view: all channels, or one stack's, as §4's picker button.
+    let view = FlatButton("", style: .plain)
     private let scroll = NSScrollView()
     private let document = Surface()
     private(set) var cells: [StripCellView] = []
-    static let headerHeight: CGFloat = 72
+    /// Spec 10 §4 as corrected 2026-12-06 — the strip holds its content 12 from each edge: Clear All's row (28), 8,
+    /// All, None and the view (24), 12, then the cells.
+    static let headerHeight: CGFloat = Kit.inset + Kit.Height.regular + Kit.controlGap + Kit.Height.small + Kit.rowGap
+    /// Spec 10 §7 as corrected 2026-12-05 — the strip keeps "its header and one cell" when the tabbed panel is dragged.
+    static var leastHeight: CGFloat { headerHeight + StripCellView.height + Kit.Space.small }
+    /// Clear Popups' place, kept while it is hidden (Spec 10 §7 as corrected: "in a place kept for it").
+    static let clearPopupsWidth: CGFloat = 112
     /// Spec 10 §15 — the keyboard's focus among the channels' cells: ⌥ with the arrows moves it, ⌥Return or ⌥Space
     /// selects that channel alone, as a click on its thumbnail does, and ⌃Return opens the cell's menu.
     private(set) lazy var focus: FocusGroup = {
@@ -534,8 +553,9 @@ final class StripView: Surface {
         self.model = model
         self.mach = mach
         super.init(frame: .zero)
-        // "Clear All has no hold-to-confirm: it is the panic button."
-        clearAll.fontWeight = .semibold
+        // "Clear All has no hold-to-confirm: it is the panic button." §4's danger button, at the regular size.
+        for button in [clearAll, clearPopups, clearSelected] { button.textSize = .body }
+        for button in [all, none] { button.textSize = .secondary }
         clearAll.onPress = { [weak model] in model?.send(Actions.clearAll()) }
         clearPopups.onPress = { [weak model] in
             guard let model else { return }
@@ -547,10 +567,9 @@ final class StripView: Surface {
         }
         all.onPress = { [weak model] in model?.selectAll() }
         none.onPress = { [weak model] in model?.selectNone() }
-        view.font = .systemFont(ofSize: 11.5)
-        view.isBordered = false
-        view.target = self
-        view.action = #selector(viewed)
+        view.textSize = .secondary
+        view.leading = true
+        view.dropMenu = NSMenu()
         view.setAccessibilityLabel(Strings.text(.stripView))
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -567,8 +586,7 @@ final class StripView: Surface {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    @objc private func viewed() {
-        let tag = view.selectedItem?.tag ?? 0
+    private func viewed(_ tag: Int) {
         model.show(stripStack: tag == 0 ? nil : tag)
     }
 
@@ -596,15 +614,24 @@ final class StripView: Surface {
         let selected = !model.selection.channels.isEmpty
         clearSelected.isEnabled = selected && away == nil
         clearSelected.reason = reason
-        clearSelected.fontWeight = selected ? .semibold : .medium
-        view.removeAllItems()
-        view.addItem(withTitle: Strings.text(.stripViewAll))
-        view.lastItem?.tag = 0
-        for stack in (model.store.catalog?.stacks ?? []).sorted(by: { $0.number < $1.number }) {
-            view.addItem(withTitle: Strings.text(.previewStack, stack.number, stack.label))
-            view.lastItem?.tag = stack.number
+        clearSelected.style = selected ? .strong : .plain
+        let choices = [(Strings.text(.stripViewAll), 0)] + (model.store.catalog?.stacks ?? []).sorted(by: { $0.number < $1.number }).map {
+            (Strings.text(.previewStack, $0.number, $0.label), $0.number)
         }
-        view.selectItem(withTag: model.settings.stripStack ?? 0)
+        if choices.map(\.0) != viewChoices.map(\.0) || choices.map(\.1) != viewChoices.map(\.1) {
+            viewChoices = choices
+            let menu = NSMenu()
+            for (title, tag) in choices {
+                let entry = ClosureMenuItem(title: title) { [weak self] in self?.viewed(tag) }
+                entry.tag = tag
+                menu.addItem(entry)
+            }
+            view.dropMenu = menu
+        }
+        let chosen = model.settings.stripStack ?? 0
+        for entry in view.dropMenu?.items ?? [] { entry.state = entry.tag == chosen ? .on : .off }
+        let title = choices.first { $0.1 == chosen }?.0 ?? ""
+        if view.title != title { view.title = title }
         // In place (Area 20, Adam's order of 2026-12-05): a channel's cell keeps its view and takes what it shows now,
         // its parts brought up to date where they stand.
         var kept = Dictionary(cells.map { ($0.cell.number, $0) }, uniquingKeysWith: { first, _ in first })
@@ -733,32 +760,38 @@ final class StripView: Surface {
         for cell in cells { cell.draw(mach: mach) }
     }
 
+    /// The view picker's choices as last made: made again only when the stacks change (Area 20: in place).
+    private var viewChoices: [(String, Int)] = []
+
     override func layout() {
         super.layout()
-        let w = bounds.width
-        // "Clear All, wide, red and set apart by a gap from Clear Selected", which sits at the far side; Clear
-        // Popups "shows beside it" while a slot is set. Under them, All, None and the view.
-        let clearAllWidth = max(96, clearAll.fitting.width + 16)
-        clearAll.frame = NSRect(x: 0, y: 4, width: clearAllWidth, height: 30)
-        if !clearPopups.isHidden {
-            let size = clearPopups.fitting
-            clearPopups.frame = NSRect(x: clearAllWidth + 6, y: 7, width: size.width, height: 24)
-        }
-        let selectedSize = clearSelected.fitting
-        clearSelected.frame = NSRect(x: w - selectedSize.width, y: 7, width: selectedSize.width, height: 24)
-        var x: CGFloat = 0
+        let pad = Kit.inset
+        let w = bounds.width - 2 * pad
+        let regular = Kit.Height.regular
+        // "Clear All, wide, §4's danger button and set apart by a gap from Clear Selected", which sits at the far side;
+        // Clear Popups "shows beside it, in a place kept for it". Under them, All, None and the view.
+        let top = pad
+        let clearAllWidth = max(112, clearAll.fitting.width + 2 * Kit.Space.large)
+        clearAll.frame = NSRect(x: pad, y: top, width: clearAllWidth, height: regular)
+        clearPopups.frame = NSRect(x: clearAll.frame.maxX + Kit.Space.small, y: top, width: max(Self.clearPopupsWidth, clearPopups.fitting.width), height: regular)
+        let selectedWidth = max(clearSelected.fitting.width, FlatButton(clearSelected.title, style: .strong).fitting.width)
+        clearSelected.frame = NSRect(x: pad + w - selectedWidth, y: top, width: selectedWidth, height: regular)
+        let rowTop = top + regular + Kit.controlGap
+        // All and None are borderless: placed by their words, All's at the panel's 12 under Clear All's edge.
+        var x = pad - all.wordsInset
         for button in [all, none] {
             let size = button.fitting
-            button.frame = NSRect(x: x, y: 42, width: size.width, height: 22)
-            x += size.width + 2
+            button.frame = NSRect(x: x, y: rowTop, width: size.width, height: Kit.Height.small)
+            x += size.width
         }
-        view.frame = NSRect(x: max(x + 8, w - 170), y: 40, width: min(170, w - x - 8), height: 26)
-        scroll.frame = NSRect(x: 0, y: Self.headerHeight, width: w, height: max(0, bounds.height - Self.headerHeight))
+        let viewWidth = min(180, max(view.fitting.width, 120))
+        view.frame = NSRect(x: pad + w - viewWidth, y: rowTop, width: viewWidth, height: Kit.Height.small)
+        scroll.frame = NSRect(x: pad, y: Self.headerHeight, width: w, height: max(0, bounds.height - Self.headerHeight - pad))
         let width = scroll.contentSize.width
         for (index, cell) in cells.enumerated() {
-            cell.frame = NSRect(x: 0, y: CGFloat(index) * (StripCellView.height + 6), width: width, height: StripCellView.height)
+            cell.frame = NSRect(x: 0, y: CGFloat(index) * (StripCellView.height + Kit.Space.small), width: width, height: StripCellView.height)
         }
-        document.frame = NSRect(x: 0, y: 0, width: width, height: max(scroll.contentSize.height, CGFloat(cells.count) * (StripCellView.height + 6)))
+        document.frame = NSRect(x: 0, y: 0, width: width, height: max(scroll.contentSize.height, CGFloat(cells.count) * (StripCellView.height + Kit.Space.small)))
     }
 }
 
@@ -769,7 +802,8 @@ final class PoolTileView: Surface, NSDraggingSource {
     static func size(_ size: ViewSettings.TileSize) -> NSSize {
         switch size {
         case .small: return NSSize(width: 108, height: 82)
-        case .medium: return NSSize(width: 140, height: 98)
+        // Wide enough for a tile's kind line at Spec 10 §4's secondary size in a translation 40% longer (Area 22).
+        case .medium: return NSSize(width: 152, height: 106)
         case .large: return NSSize(width: 190, height: 130)
         }
     }
@@ -781,10 +815,10 @@ final class PoolTileView: Surface, NSDraggingSource {
     private var pressedAt: NSPoint?
     let tile: PoolTile
     private let picture = NSImageView()
-    private let glyph = Kit.label(size: 18)
-    let name = Kit.content(Kit.label(size: 11, weight: .medium))
-    let kind = Kit.label(size: 10)
-    private let duration = Kit.label(size: 9.5, weight: .medium, mono: true)
+    private let glyph = Kit.label("", .title)
+    let name = Kit.content(Kit.label("", .small, weight: .medium))
+    let kind = Kit.label("", .small)
+    private let duration = Kit.label("", .small, weight: .medium, digits: .tabular)
     private var overlay: TagView?
     var onClick: ((_ clicks: Int, NSEvent) -> Void)?
 
@@ -795,8 +829,8 @@ final class PoolTileView: Surface, NSDraggingSource {
         self.tile = tile
         self.isSelected = isSelected
         super.init(frame: NSRect(origin: .zero, size: Self.size))
-        radius = 8
-        fill = isSelected ? Palette.raisedHigh : Palette.raised
+        radius = Kit.Corner.regular
+        fill = isSelected ? Palette.strong : Palette.raised
         if isSelected {
             outline = Palette.selection
             outlineWidth = 1.5
@@ -809,7 +843,7 @@ final class PoolTileView: Surface, NSDraggingSource {
         picture.setAccessibilityElement(false)
         // "for audio its kind glyph and duration".
         glyph.stringValue = tile.kind == .audio || tile.kind == .audioSet ? "♪" : ""
-        glyph.textColor = Palette.faintText
+        glyph.textColor = Palette.dimText
         glyph.alignment = .center
         glyph.setAccessibilityElement(false)
         if let file = tile.tile, let root = machineRoot {
@@ -819,7 +853,7 @@ final class PoolTileView: Surface, NSDraggingSource {
         var kindText = ShowWording.kind(tile.kind)
         if tile.isOnThisMac { kindText += " · " + Strings.text(.poolThisMac) }
         kind.stringValue = kindText
-        kind.textColor = Palette.faintText
+        kind.textColor = Palette.dimText
         duration.stringValue = tile.durationMs.map { TimeText.clock(ms: $0) } ?? ""
         duration.textColor = Palette.text
         duration.alignment = .right
@@ -903,10 +937,10 @@ final class PoolView: Surface {
     var machineRoot: URL?
     private let title = Kit.heading(Strings.text(.poolTitle))
     let search = Kit.search(placeholder: Strings.text(.poolSearch))
-    let kind = NSPopUpButton(frame: .zero, pullsDown: false)
-    let sort = NSPopUpButton(frame: .zero, pullsDown: false)
+    let kind = PickerPopUp()
+    let sort = PickerPopUp()
     /// "tile size".
-    let size = NSPopUpButton(frame: .zero, pullsDown: false)
+    let size = PickerPopUp()
     let usedInList = FlatButton(Strings.text(.poolUsedInList), style: .bare)
     let replaced = FlatButton(Strings.text(.poolReplaced), style: .bare)
     let importMedia = FlatButton(Strings.text(.poolImport), style: .plain)
@@ -946,17 +980,18 @@ final class PoolView: Surface {
     /// What the pool says for a few seconds about something tried there (Spec 10 §10).
     let notice = NoticeLabel()
     /// "the selected item's details", under the header's controls.
-    let details = Kit.content(Kit.label(size: 11))
+    let details = Kit.content(Kit.label("", .small))
     /// "The header shows the jobs as the `media` topic reports them, each
     /// file's progress and outcome, and keeps refusals, with their reasons,
     /// until dismissed."
     private(set) var jobs: [ImportRowView] = []
-    let moreJobs = Kit.label(size: 11)
+    let moreJobs = Kit.label("", .small)
     let dismissAll = FlatButton(Strings.text(.importDismissAll), style: .bare)
-    static let headerHeight: CGFloat = 40
+    /// Spec 10 §4 as corrected 2026-12-06 — the header's row (24), 12 from the top; the tiles 12 under it.
+    static let headerHeight: CGFloat = Kit.inset + Kit.Height.small
     /// Spec 10 §6, "The divider" — collapsed, the panel "shows the pool's header and one strip of the twenty most
-    /// recently used items": this height.
-    static let collapsedHeight: CGFloat = headerHeight + PoolTileView.size.height + 14
+    /// recently used items": this height, 12 over and under the strip.
+    static let collapsedHeight: CGFloat = headerHeight + Kit.inset + PoolTileView.size.height + Kit.inset
 
     init(model: ShowModel) {
         self.model = model
@@ -965,7 +1000,7 @@ final class PoolView: Surface {
         search.target = self
         search.action = #selector(searched)
         for (popup, action) in [(kind, #selector(kindPicked)), (sort, #selector(sortPicked)), (size, #selector(sizePicked))] {
-            popup.font = .systemFont(ofSize: 11.5)
+            popup.font = AppFonts.font(.secondary)
             popup.isBordered = false
             popup.target = self
             popup.action = action
@@ -976,8 +1011,8 @@ final class PoolView: Surface {
         sort.setAccessibilityLabel(Strings.text(.poolSortName))
         for key in [StringKey.poolSizeSmall, .poolSizeMedium, .poolSizeLarge] { size.addItem(withTitle: Strings.text(key)) }
         size.setAccessibilityLabel(Strings.text(.poolSize))
-        usedInList.fontSize = 11
-        replaced.fontSize = 11
+        usedInList.textSize = .small
+        replaced.textSize = .small
         usedInList.onPress = { [weak self] in self?.toggleUsed() }
         replaced.onPress = { [weak model] in model?.setPool { $0.replacedOnly.toggle() } }
         // "Import… (⌘I, a file dialog)".
@@ -986,8 +1021,8 @@ final class PoolView: Surface {
         details.setAccessibilityLabel(Strings.text(.poolDetails))
         notice.maximumNumberOfLines = 1
         notice.lineBreakMode = .byTruncatingTail
-        moreJobs.textColor = Palette.faintText
-        dismissAll.fontSize = 11
+        moreJobs.textColor = Palette.dimText
+        dismissAll.textSize = .small
         dismissAll.onPress = { [weak model] in model?.imports.dismissAll() }
         // "Files dropped on the pool from outside".
         registerForDraggedTypes([.fileURL])
@@ -1197,55 +1232,66 @@ final class PoolView: Surface {
     override func layout() {
         super.layout()
         let w = bounds.width
-        title.frame = NSRect(x: 16, y: 13, width: 84, height: 14)
+        // Spec 10 §4 as corrected 2026-12-06 — the header's row (24) 12 from the top and sides, every control on its
+        // middle; 8 between controls, 12 between groups.
+        let pad = Kit.inset, control = Kit.Height.small, rowY = Kit.inset
+        let within = Kit.controlGap, group = Kit.rowGap
+        let titleWidth = Kit.width(of: title)
+        title.frame = NSRect(x: pad, y: rowY + (control - 14) / 2, width: titleWidth, height: 14)
         let importSize = importMedia.fitting
-        importMedia.frame = NSRect(x: w - 14 - importSize.width, y: 8, width: importSize.width, height: 24)
-        var right = importMedia.frame.minX - 8
+        importMedia.frame = NSRect(x: w - pad - importSize.width, y: rowY, width: importSize.width, height: control)
+        var right = importMedia.frame.minX - group
         for button in [replaced, usedInList] {
             let size = button.fitting
-            button.frame = NSRect(x: right - size.width, y: 9, width: size.width, height: 22)
-            right -= size.width + 2
+            button.frame = NSRect(x: right - size.width, y: rowY, width: size.width, height: control)
+            right -= size.width + within
         }
-        size.frame = NSRect(x: right - 84, y: 7, width: 84, height: 26)
-        sort.frame = NSRect(x: size.frame.minX - 104, y: 7, width: 104, height: 26)
-        kind.frame = NSRect(x: sort.frame.minX - 72, y: 7, width: 72, height: 26)
-        search.frame = NSRect(x: 104, y: 8, width: max(60, min(220, kind.frame.minX - 116)), height: 24)
+        right += within - group
+        size.frame = NSRect(x: right - 92, y: rowY, width: 92, height: control)
+        sort.frame = NSRect(x: size.frame.minX - within - 104, y: rowY, width: 104, height: control)
+        kind.frame = NSRect(x: sort.frame.minX - within - 72, y: rowY, width: 72, height: control)
+        let searchX = title.frame.maxX + group
+        search.frame = NSRect(x: searchX, y: rowY, width: max(60, min(220, kind.frame.minX - group - searchX)), height: control)
         // Under the controls: what was tried and couldn't be, or the selected item's details; then the imports.
         var top = Self.headerHeight
         if !notice.isHidden {
-            notice.frame = NSRect(x: 16, y: top - 2, width: w - 32, height: 16)
-            top += 18
+            notice.frame = NSRect(x: pad, y: top + within, width: w - 2 * pad, height: 16)
+            top += within + 16
         } else if !details.isHidden {
-            details.frame = NSRect(x: 16, y: top - 2, width: w - 32, height: 15)
-            top += 18
+            details.frame = NSRect(x: pad, y: top + within, width: w - 2 * pad, height: 15)
+            top += within + 16
         }
         for job in jobs {
-            job.frame = NSRect(x: 16, y: top, width: w - 30, height: ImportRowView.height)
+            job.frame = NSRect(x: pad, y: top, width: w - 2 * pad, height: ImportRowView.height)
             top += ImportRowView.height
         }
         if !moreJobs.isHidden {
             let allWidth = dismissAll.isHidden ? 0 : dismissAll.fitting.width
-            dismissAll.frame = NSRect(x: w - 14 - allWidth, y: top + 1, width: allWidth, height: 20)
-            moreJobs.frame = NSRect(x: 16, y: top + 3, width: max(0, w - 46 - allWidth), height: 15)
+            dismissAll.frame = NSRect(x: w - pad - allWidth + dismissAll.wordsInset, y: top + 1, width: allWidth, height: 20)
+            moreJobs.frame = NSRect(x: pad, y: top + 3, width: max(0, w - 2 * pad - allWidth), height: 15)
             top += ImportRowView.height
         }
+        // The folder rail and the tiles, 12 under the header: the rail's rows 4 in from the panel's edge, their words at
+        // 12; the tiles 12 apart, 12 from the panel's far edge.
         let railWidth: CGFloat = rail.isHidden ? 0 : 150
-        rail.frame = NSRect(x: 0, y: top, width: railWidth, height: max(0, bounds.height - top))
+        let railTop = top + pad - 2
+        rail.frame = NSRect(x: 0, y: railTop, width: railWidth, height: max(0, bounds.height - railTop))
         scroll.frame = NSRect(x: railWidth, y: top, width: w - railWidth, height: max(0, bounds.height - top))
         let width = scroll.contentSize.width
-        let gap: CGFloat = 10
-        var x: CGFloat = 12
-        var y: CGFloat = 4
+        let gap = group
+        let first: CGFloat = railWidth > 0 ? Kit.Space.tight : pad
+        var x = first
+        var y: CGFloat = pad
         let each = tileSize
         for tile in tiles {
-            if x + each.width > width - 8, x > 12 {
-                x = 12
+            if x + each.width > width - pad, x > first {
+                x = first
                 y += each.height + gap
             }
             tile.frame = NSRect(origin: NSPoint(x: x, y: y), size: each)
             x += each.width + gap
         }
-        document.frame = NSRect(x: 0, y: 0, width: width, height: max(scroll.contentSize.height, y + each.height + 8))
+        document.frame = NSRect(x: 0, y: 0, width: width, height: max(scroll.contentSize.height, y + each.height + pad))
     }
 
     override func draw(_ dirtyRect: NSRect) {

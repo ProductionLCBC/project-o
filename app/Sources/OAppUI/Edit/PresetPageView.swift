@@ -10,13 +10,13 @@ import OCore
 final class PresetWorkspaceView: NSView {
     private let model: ShowModel
     private(set) var tabs: [FlatButton] = []
-    let otherHeading = Kit.label(Strings.text(.editPresetOtherStacks), size: 11, color: Palette.faintText)
+    let otherHeading = Kit.label(Strings.text(.editPresetOtherStacks), .small, color: Palette.faintText)
     /// Under the tabs: what the tab draws, and what can be done about it.
-    let layoutNote = Kit.label(size: 11.5, color: Palette.dimText)
+    let layoutNote = Kit.label("", .secondary, color: Palette.dimText)
     let copyFromAny = FlatButton(Strings.text(.editPresetCopyFromAny), style: .plain)
     let removeLayout = FlatButton(Strings.text(.editPresetRemoveLayout), style: .plain)
     let canvas: LayoutCanvasView
-    let sampleName = Kit.label(Strings.text(.editPresetSample), size: 11.5, color: Palette.dimText)
+    let sampleName = Kit.label(Strings.text(.editPresetSample), .secondary, color: Palette.dimText)
     let sampleKind = SegmentedView([Strings.text(.editPresetSampleText), Strings.text(.editPresetSampleMedia), Strings.text(.editPresetSampleEmpty)], small: true)
     let sampleText = EditField()
     /// "the engine's test pattern at first ..., or a pool item chosen after it", in the media chooser (G-42).
@@ -24,7 +24,7 @@ final class PresetWorkspaceView: NSView {
     /// The window, which opens the chooser.
     weak var host: ShowWindowView?
     /// Names the cue's list by its title, which the library wrote: it may truncate.
-    let sampleSource = Kit.content(Kit.label(size: 11, color: Palette.faintText))
+    let sampleSource = Kit.content(Kit.label("", .small, color: Palette.faintText))
     private var tabKeys: [LayoutKey] = []
     var machineRoot: URL? { didSet { canvas.machineRoot = machineRoot } }
 
@@ -34,7 +34,7 @@ final class PresetWorkspaceView: NSView {
         self.model = model
         canvas = LayoutCanvasView(model: model)
         super.init(frame: .zero)
-        for button in [copyFromAny, removeLayout] { button.fontSize = 11.5 }
+        for button in [copyFromAny, removeLayout] { button.textSize = .secondary }
         copyFromAny.onPress = { [weak model] in model?.editing.copyLayoutFromAny() }
         removeLayout.onPress = { [weak model] in model?.editing.removeStackLayout() }
         sampleKind.setAccessibilityLabel(Strings.text(.editPresetSample))
@@ -43,7 +43,7 @@ final class PresetWorkspaceView: NSView {
         }
         sampleText.setAccessibilityLabel(Strings.text(.editPresetSampleField))
         sampleText.onCommit = { [weak model] text in model?.editing.setSampleText(text) }
-        sampleMedia.fontSize = 12
+        sampleMedia.textSize = .secondary
         sampleMedia.leading = true
         sampleMedia.chevron = true
         sampleMedia.setAccessibilityLabel(Strings.text(.editPresetSampleMedia))
@@ -88,7 +88,7 @@ final class PresetWorkspaceView: NSView {
         let titles = page.tabs.map { Self.title(of: $0) } + page.otherStacks.map { Strings.text(.editPresetOtherTab, $0) }
         while tabs.count < keys.count {
             let button = FlatButton("", style: .bare)
-            button.fontSize = 12
+            button.textSize = .secondary
             addSubview(button)
             tabs.append(button)
         }
@@ -182,7 +182,7 @@ final class PresetWorkspaceView: NSView {
         let fieldX = sampleKind.frame.maxX + 10
         let sourceWidth = min(260, Kit.width(of: sampleSource))
         let fieldWidth = max(80, w - fieldX - sourceWidth - 28)
-        sampleText.frame = NSRect(x: fieldX, y: sampleY, width: fieldWidth, height: 26)
+        sampleText.frame = NSRect(x: fieldX, y: sampleY, width: fieldWidth, height: Kit.Height.regular)
         sampleMedia.frame = NSRect(x: fieldX, y: sampleY, width: min(320, fieldWidth), height: 26)
         let sourceX = (sampleText.isHidden ? sampleMedia.frame.maxX : sampleText.frame.maxX) + 10
         sampleSource.frame = NSRect(x: sourceX, y: sampleY + 5, width: max(0, w - sourceX - 14), height: 16)
@@ -195,20 +195,20 @@ final class PresetWorkspaceView: NSView {
 @MainActor
 final class PresetInspectorView: PanelView {
     private let model: ShowModel
-    let notice = Kit.content(Kit.label(size: 11.5, weight: .medium))
+    let notice = Kit.content(Kit.label("", .secondary, weight: .medium))
     weak var host: ShowWindowView?
     // The preset and Used by.
     let presetColumn = FormColumn()
     let presetHeading = Kit.heading(Strings.text(.editPresetHeading))
     let number = EditField()
-    let builtInNote = Kit.label(Strings.text(.editPresetBuiltIn), size: 11, color: Palette.faintText)
+    let builtInNote = Kit.label(Strings.text(.editPresetBuiltIn), .small, color: Palette.faintText)
     let label = EditField()
     let usedHeading = Kit.heading(Strings.text(.editPresetUsedBy))
-    let usedBy = Kit.label(size: 11.5, color: Palette.text)
+    let usedBy = Kit.label("", .secondary, color: Palette.text)
     // The box's properties.
     let propertyColumn = FormColumn()
     let propertyHeading = Kit.heading(Strings.text(.editPresetBox))
-    let selectNote = Kit.label(Strings.text(.editPresetSelectBox), size: 11.5, color: Palette.faintText)
+    let selectNote = Kit.label(Strings.text(.editPresetSelectBox), .secondary, color: Palette.faintText)
     let binding = SegmentedView([Strings.text(.editPresetPixels), Strings.text(.editPresetField), Strings.text(.editPresetStatic)], small: true)
     let fieldName = EditField()
     let staticText = EditField()
@@ -221,7 +221,7 @@ final class PresetInspectorView: PanelView {
     let frameH = EditField()
     /// "X", "Y", "W" and "H" over the frame's fields, as percentages of the stack.
     let frameLetters: [NSTextField] = [StringKey.editPresetX, .editPresetY, .editPresetW, .editPresetH].map { key in
-        let letter = Kit.label(Strings.text(key) + " %", size: 10, color: Palette.faintText)
+        let letter = Kit.label(Strings.text(key) + " %", .small, color: Palette.faintText)
         letter.setAccessibilityElement(false)
         return letter
     }
@@ -239,8 +239,8 @@ final class PresetInspectorView: PanelView {
     // The text style.
     let styleColumn = FormColumn()
     let styleHeading = Kit.heading(Strings.text(.editPresetStyle))
-    let noStyle = Kit.label(Strings.text(.editPresetNoStyle), size: 11.5, color: Palette.faintText)
-    let fromStyle = Kit.label(size: 11.5, color: Palette.dimText)
+    let noStyle = Kit.label(Strings.text(.editPresetNoStyle), .secondary, color: Palette.faintText)
+    let fromStyle = Kit.label("", .secondary, color: Palette.dimText)
     let applyStyle = FlatButton(Strings.text(.editPresetApplyStyle), style: .plain)
     let reapply = FlatButton(Strings.text(.editPresetReapply), style: .plain)
     let saveAsStyle = FlatButton(Strings.text(.editPresetSaveAsStyle), style: .plain)
@@ -346,7 +346,7 @@ final class PresetInspectorView: PanelView {
             self?.model.editing.setBinding(.static(text: text))
         }
         // "Static text is a field with a Variables ▸ menu that inserts Spec 6 §5's names ..., sent on commit."
-        variables.fontSize = 11.5
+        variables.textSize = .secondary
         variables.setAccessibilityLabel(Strings.text(.editPresetVariables))
         c.row(Strings.text(.editPresetStaticText), [staticText], height: 26)
         c.row("", [variables], widths: [110], height: 24)
@@ -428,10 +428,10 @@ final class PresetInspectorView: PanelView {
         c.wide(styleHeading, height: 14)
         c.wide(noStyle, height: 18)
         c.wide(fromStyle, height: 16)
-        applyStyle.fontSize = 11
-        reapply.fontSize = 11
+        applyStyle.textSize = .small
+        reapply.textSize = .small
         reapply.onPress = { [weak model] in model?.editing.reapplyStyle() }
-        saveAsStyle.fontSize = 11
+        saveAsStyle.textSize = .small
         saveAsStyle.onPress = { [weak self] in self?.askStyleName() }
         c.row(nil, [applyStyle, reapply], widths: [nil, nil], height: 24)
         c.row(nil, [saveAsStyle], widths: [max(120, saveAsStyle.fitting.width + 8)], height: 24)

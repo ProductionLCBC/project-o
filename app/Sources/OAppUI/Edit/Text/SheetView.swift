@@ -34,7 +34,7 @@ final class SheetTextView: NSTextView, TextEditorField {
     static let sectionWidth: CGFloat = 96
     static let numberWidth: CGFloat = 34
     static var margin: CGFloat { sectionWidth + numberWidth }
-    static let font = NSFont.systemFont(ofSize: 15)
+    static let font = AppFonts.font(.title)
     static var lineHeight: CGFloat { ceil(font.ascender - font.descender + font.leading) + 4 }
 
     /// The segment whose text an edit under way changes.
@@ -60,7 +60,7 @@ final class SheetTextView: NSTextView, TextEditorField {
         textColor = Palette.text
         insertionPointColor = Palette.text
         typingAttributes = Self.attributes(color: Palette.text, gap: false)
-        selectedTextAttributes = [.backgroundColor: Palette.selection.withAlphaComponent(0.45), .foregroundColor: Palette.text]
+        selectedTextAttributes = [.backgroundColor: Palette.selectedText, .foregroundColor: Palette.text]
         // The field grows with its text, so its scroll view reaches a long song's last line: a text view made in code
         // keeps the frame it was made with as its largest size, and grows no taller than that, unless told otherwise.
         isVerticallyResizable = true
@@ -476,7 +476,7 @@ final class SheetTextView: NSTextView, TextEditorField {
 
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
-        let numberAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .semibold),
+        let numberAttributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(.small, .semibold, digits: .tabular),
                                                                .foregroundColor: Palette.faintText]
         let right = bounds.width - 16
         for (index, segment) in sheet.segments.enumerated() {
@@ -493,7 +493,7 @@ final class SheetTextView: NSTextView, TextEditorField {
             }
             // "a section's label in the margin at its first cue".
             if let section = segment.section {
-                let label = NSAttributedString(string: section, attributes: [.font: NSFont.systemFont(ofSize: 11.5, weight: .semibold),
+                let label = NSAttributedString(string: section, attributes: [.font: AppFonts.font(.secondary, .semibold),
                                                                               .foregroundColor: Palette.section(segment.hue) ?? Palette.dimText])
                 let size = label.size()
                 let width = min(size.width, Self.sectionWidth - 14)
@@ -508,7 +508,7 @@ final class SheetTextView: NSTextView, TextEditorField {
                 path.line(to: NSPoint(x: right, y: y))
                 path.lineWidth = 1
                 path.setLineDash([4, 3], count: 2, phase: 0)
-                NSColor(white: 1, alpha: 0.18).setStroke()
+                Palette.hairlineStrong.setStroke()
                 path.stroke()
             }
         }

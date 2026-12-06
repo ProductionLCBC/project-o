@@ -81,10 +81,10 @@ final class DividerView: NSView {
 /// Back on This Screen while they are released" (corrected 2026-11-24).
 @MainActor
 final class OutputDetailsView: Surface {
-    let title = Kit.content(Kit.label(size: 13, weight: .semibold))
+    let title = Kit.content(Kit.label("", .body, weight: .semibold))
     private(set) var rows: [(name: NSTextField, value: NSTextField)] = []
-    private let stackName = Kit.label(Strings.text(.outputStack), size: 12)
-    let stack = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let stackName = Kit.label(Strings.text(.outputStack), .secondary)
+    let stack = PickerPopUp()
     /// The screen's button, under the Stack menu; nil for an output on a card or the network.
     private(set) var screenButton: FlatButton?
     private let onStack: (Int) -> Void
@@ -107,8 +107,8 @@ final class OutputDetailsView: Surface {
         title.stringValue = Strings.text(.outputTitle, details.number, details.label)
         addSubview(title)
         for row in ShowWording.rows(details) {
-            let name = Kit.label(row.name, size: 12, color: Palette.dimText)
-            let value = Kit.content(Kit.label(row.value, size: 12, mono: true))
+            let name = Kit.label(row.name, .secondary, color: Palette.dimText)
+            let value = Kit.content(Kit.label(row.value, .secondary, digits: .tabular))
             value.alignment = .right
             value.toolTip = row.value
             // VoiceOver reads a row as one thing: "Format, 1920 × 1080 · 60p".
@@ -119,7 +119,7 @@ final class OutputDetailsView: Surface {
             rows.append((name, value))
         }
         stackName.textColor = Palette.dimText
-        stack.font = .systemFont(ofSize: 12)
+        stack.font = AppFonts.font(.secondary)
         for entry in stacks.sorted(by: { $0.number < $1.number }) {
             stack.addItem(withTitle: Strings.text(.previewStack, entry.number, entry.label))
             stack.lastItem?.tag = entry.number

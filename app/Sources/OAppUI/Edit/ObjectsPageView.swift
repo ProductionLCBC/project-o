@@ -16,17 +16,17 @@ final class ObjectWorkspaceView: NSView {
     /// The object, one tall column.
     let editor = FormColumn()
     let heading = Kit.heading("")
-    let selectNote = Kit.label(Strings.text(.editObjectSelectOne), size: 12, color: Palette.faintText)
+    let selectNote = Kit.label(Strings.text(.editObjectSelectOne), .secondary, color: Palette.faintText)
     // Its number and label.
     let number = EditField()
-    let fixedNote = Kit.label(Strings.text(.editObjectFixed), size: 11, color: Palette.faintText)
+    let fixedNote = Kit.label(Strings.text(.editObjectFixed), .small, color: Palette.faintText)
     let label = EditField()
     // Grades.
     private(set) var sliders: [GradeParameter: GradeSlider] = [:]
     private(set) var gradeFields: [GradeParameter: EditField] = [:]
     let tint = FormColorWell(label: Strings.text(.editGradeTint))
     // Transitions and audio transitions.
-    let transitionType = Kit.label(size: 12)
+    let transitionType = Kit.label("", .secondary)
     /// A new transition's type, "picked from the three"; 1–3 show theirs as text.
     let transitionPicker = ChoicePopUp(label: Strings.text(.editObjectType))
     let audioType = ChoicePopUp(label: Strings.text(.editObjectType))
@@ -36,7 +36,7 @@ final class ObjectWorkspaceView: NSView {
     let offset = EditField()
     // Text styles.
     let style = StyleForm()
-    let styleBoxes = Kit.label(size: 11.5, color: Palette.dimText)
+    let styleBoxes = Kit.label("", .secondary, color: Palette.dimText)
     let reapply = FlatButton(Strings.text(.editObjectReapply), style: .plain)
     // Macros.
     let scope = PillButton()
@@ -45,7 +45,7 @@ final class ObjectWorkspaceView: NSView {
     let tileLabel = EditField()
     // Used by, at the foot.
     let usedHeading = Kit.heading(Strings.text(.editObjectUsedBy))
-    let usedBy = Kit.label(size: 11.5, color: Palette.text)
+    let usedBy = Kit.label("", .secondary, color: Palette.text)
     /// The rest of the width: the object's preview, or a macro's commands.
     let stage: ObjectStageView
     /// The field committed last: outlined in red while the engine's refusal of it stands (Spec 11 §2).
@@ -103,7 +103,7 @@ final class ObjectWorkspaceView: NSView {
             if let value = Int(text.trimmingCharacters(in: .whitespaces)), value >= 1 { self.model.editing.renumberObject(to: value) } else { self.number.putBack() }
             self.refresh()
         }
-        c.row(Strings.text(.editObjectNumber), [number], widths: [64], height: 26)
+        c.row(Strings.text(.editObjectNumber), [number], widths: [64], height: Kit.Height.regular)
         wrap(fixedNote)
         c.wide(fixedNote, height: 30)
         label.setAccessibilityLabel(Strings.text(.editFieldLabel))
@@ -111,7 +111,7 @@ final class ObjectWorkspaceView: NSView {
             self?.lastField = self?.label
             self?.model.editing.setObject("label", .string(text))
         }
-        c.row(Strings.text(.editFieldLabel), [label], height: 26)
+        c.row(Strings.text(.editFieldLabel), [label], height: Kit.Height.regular)
         // Grades: "Each parameter is a slider with a number field and its identity marked".
         for parameter in GradeParameter.allCases {
             let slider = GradeSlider(parameter)
@@ -142,7 +142,7 @@ final class ObjectWorkspaceView: NSView {
         }
         c.row(Strings.text(.editObjectType), [transitionType, transitionPicker, audioType], height: 24)
         numeric(ms, Strings.text(.editObjectDuration)) { [weak model] value in model?.editing.setObject("ms", .number(max(0, value.rounded()))) }
-        c.row(Strings.text(.editObjectDuration), [ms], widths: [80], height: 26)
+        c.row(Strings.text(.editObjectDuration), [ms], widths: [80], height: Kit.Height.regular)
         easing.onChoose = { [weak model] tag in
             guard Self.easings.indices.contains(tag) else { return }
             model?.editing.setObject("easing", .string(Self.easings[tag].rawValue))
@@ -156,13 +156,13 @@ final class ObjectWorkspaceView: NSView {
             model?.editing.setObject("offsetMs", .number(min(1000, max(-1000, value.rounded()))))
         }
         offset.toolTip = Strings.text(.editObjectOffsetNote)
-        c.row(Strings.text(.editObjectOffset), [offset], widths: [80], height: 26)
+        c.row(Strings.text(.editObjectOffset), [offset], widths: [80], height: Kit.Height.regular)
         // Text styles: "the style form of §8", then Re-apply to Boxes with how many name it.
         style.onSet = { [weak model] field, value in model?.editing.setTextStyle(field, value) }
         style.onCommit = { [weak self] field in self?.lastField = field }
         style.onPutBack = { [weak self] in self?.refresh() }
         style.addRows(to: c)
-        reapply.fontSize = 11.5
+        reapply.textSize = .secondary
         reapply.onPress = { [weak model] in model?.editing.reapplyToBoxes() }
         wrap(styleBoxes)
         c.wide(styleBoxes, height: 30)
@@ -174,15 +174,15 @@ final class ObjectWorkspaceView: NSView {
             self?.lastField = self?.tileLabel
             self?.model.editing.setObject("tileLabel", .string(text))
         }
-        c.row(Strings.text(.editObjectTileLabel), [tileLabel, tileColor], widths: [nil, 44], height: 26)
+        c.row(Strings.text(.editObjectTileLabel), [tileLabel, tileColor], widths: [nil, 44], height: Kit.Height.regular)
         c.row(Strings.text(.editObjectScope), [scope], widths: [100], height: PillButton.height)
-        runOnAir.fontSize = 12
+        runOnAir.textSize = .secondary
         runOnAir.onPress = { [weak self] in
             // "commits an open field first".
             self?.window?.makeFirstResponder(nil)
             self?.model.editing.runMacro()
         }
-        c.row(nil, [runOnAir], widths: [max(140, runOnAir.fitting.width + 8)], height: 26)
+        c.row(nil, [runOnAir], widths: [max(140, runOnAir.fitting.width + 8)], height: Kit.Height.regular)
         // "Used by (from `uses`, §3) at its foot".
         c.wide(usedHeading, height: 14)
         wrap(usedBy)
@@ -220,7 +220,7 @@ final class ObjectWorkspaceView: NSView {
         }
         tint.isHidden = grade == nil
         // "white is identity": a clear tint does nothing, as white does.
-        if let grade { tint.show(grade.tint.a == 0 ? .white : FormColor.ns(grade.tint)) }
+        if let grade { tint.show(FormColor.ns(grade.tint.a == 0 ? DocumentColor(r: 1, g: 1, b: 1, a: 1) : grade.tint)) }
         // Transitions and audio transitions.
         let transition = editing.selectedTransition
         let audio = editing.selectedAudioTransition
@@ -239,7 +239,7 @@ final class ObjectWorkspaceView: NSView {
                                  selected: Self.transitionTypes.firstIndex(of: transition.type) ?? 1)
             ms.show(String(transition.ms), subject: subject)
             easing.set(easings, selected: Self.easings.firstIndex(of: transition.easing) ?? 0)
-            transitionColor.show(FormColor.ns(transition.color ?? Color(r: 0, g: 0, b: 0, a: 1)))
+            transitionColor.show(FormColor.ns(transition.color ?? DocumentColor(r: 0, g: 0, b: 0, a: 1)))
         }
         if let audio {
             audioType.set(Self.audioTypes.enumerated().map { (EditModeWording.audioTransitionType($0.element), $0.offset) },
@@ -376,24 +376,25 @@ final class GradeSlider: HeldSlider {
 }
 
 /// Spec 11 §9, "Transitions" — "The preview is the easing curve drawn over the duration"; for an audio transition the
-/// curve starts at its offset from the trigger, which a line marks.
+/// curve starts at its offset from the trigger, which a line marks. As corrected for Area 22: the scrubber under it spans
+/// exactly the plot's width, its head "runs over the curve as a line in the text color with a dot where it crosses; the
+/// curve is drawn neutral, not blue".
 @MainActor
 final class EasingCurveView: NSView {
     var easing = Easing.linear { didSet { needsDisplay = true } }
     var ms = 0 { didSet { needsDisplay = true } }
     var offsetMs = 0 { didSet { needsDisplay = true } }
-    let caption = Kit.label(size: 11.5, color: Palette.dimText)
+    /// The curve's words, "Ease in and out over 1 s": the stage sets them beside Play, over the curve.
+    let caption = Kit.label("", .secondary, color: Palette.dimText)
     /// Where a run of the transition is, from 0 to 1; nil before one.
-    var playhead: Double? { didSet { needsDisplay = true } }
-    /// "a scrub bar over the easing curve": a click or a drag says where.
+    var playhead: Double? { didSet { if playhead != oldValue { needsDisplay = true } } }
+    /// "a scrub bar over the easing curve": a click or a drag on the curve says where, as on the scrubber.
     var onScrub: ((Double) -> Void)?
 
     override var isFlipped: Bool { true }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        caption.alignment = .center
-        addSubview(caption)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
     }
@@ -409,58 +410,78 @@ final class EasingCurveView: NSView {
         setAccessibilityLabel(caption.stringValue)
     }
 
-    override func layout() {
-        super.layout()
-        caption.frame = NSRect(x: 8, y: bounds.height - 22, width: max(0, bounds.width - 16), height: 16)
+    /// The plot: in from the sides as far as the scrubber's track is in from its own, so the two span the same width.
+    var plotFrame: NSRect {
+        NSRect(x: ScrubberView.inset, y: 0, width: max(0, bounds.width - 2 * ScrubberView.inset), height: bounds.height)
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        let plot = NSRect(x: 18, y: 14, width: max(0, bounds.width - 36), height: max(0, bounds.height - 48))
-        guard plot.width > 10, plot.height > 10 else { return }
-        Palette.hairline.setStroke()
-        let frame = NSBezierPath(rect: plot.insetBy(dx: 0.5, dy: 0.5))
-        frame.lineWidth = 1
-        frame.stroke()
+    /// The span of time the plot runs over, and where in it the curve starts and ends.
+    private var times: (start: Int, span: Double, from: Int, to: Int) {
         // Time runs from the earlier of the trigger and the start to the later of the trigger and the end.
         let start = min(0, offsetMs)
         let end = max(max(1, ms) + offsetMs, 0, 1)
-        let span = Double(max(1, end - start))
-        func x(_ t: Int) -> CGFloat { plot.minX + plot.width * CGFloat(Double(t - start) / span) }
+        return (start, Double(max(1, end - start)), offsetMs, offsetMs + max(1, ms))
+    }
+
+    private func x(_ t: Int, in plot: NSRect) -> CGFloat { plot.minX + plot.width * CGFloat(Double(t - times.start) / times.span) }
+
+    /// Where the head's line stands, in the view; nil without a playhead.
+    var headX: CGFloat? {
+        guard let playhead else { return nil }
+        let plot = plotFrame
+        let from = x(times.from, in: plot)
+        return from + (x(times.to, in: plot) - from) * CGFloat(playhead)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let plot = plotFrame
+        guard plot.width > 10, plot.height > 10 else { return }
+        let box = NSBezierPath(roundedRect: plot.insetBy(dx: 0.5, dy: 0.5), xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
+        Palette.well.setFill()
+        box.fill()
+        Palette.hairline.setStroke()
+        box.lineWidth = 1
+        box.stroke()
+        let inside = plot.insetBy(dx: 0, dy: 8)
         if offsetMs != 0 {
-            // The trigger.
-            Palette.browsing.setStroke()
+            // The trigger, dashed and dim: amber keeps its meaning.
+            Palette.dimText.setStroke()
             let trigger = NSBezierPath()
-            trigger.move(to: NSPoint(x: x(0), y: plot.minY))
-            trigger.line(to: NSPoint(x: x(0), y: plot.maxY))
+            trigger.move(to: NSPoint(x: x(0, in: plot), y: plot.minY))
+            trigger.line(to: NSPoint(x: x(0, in: plot), y: plot.maxY))
             trigger.lineWidth = 1
             trigger.setLineDash([3, 3], count: 2, phase: 0)
             trigger.stroke()
         }
-        Palette.selection.setStroke()
         let curve = NSBezierPath()
-        let from = x(offsetMs)
-        let to = x(offsetMs + max(1, ms))
+        let from = x(times.from, in: plot)
+        let to = x(times.to, in: plot)
         let steps = 48
+        func y(_ value: Double) -> CGFloat { inside.maxY - inside.height * CGFloat(value) }
         for step in 0...steps {
             let t = Double(step) / Double(steps)
-            let point = NSPoint(x: from + (to - from) * CGFloat(t), y: plot.maxY - plot.height * CGFloat(EasingCurve.value(easing, at: t)))
+            let point = NSPoint(x: from + (to - from) * CGFloat(t), y: y(EasingCurve.value(easing, at: t)))
             if step == 0 { curve.move(to: point) } else { curve.line(to: point) }
         }
-        if to < plot.maxX { curve.line(to: NSPoint(x: plot.maxX, y: plot.minY)) }
+        if to < plot.maxX { curve.line(to: NSPoint(x: plot.maxX, y: inside.minY)) }
         curve.lineWidth = 2
+        Palette.dimText.setStroke()
         curve.stroke()
-        if let playhead {
-            Palette.live.setFill()
-            NSRect(x: (from + (to - from) * CGFloat(playhead)).rounded() - 1, y: plot.minY, width: 2, height: plot.height).fill()
+        if let playhead, let headX {
+            Palette.text.setFill()
+            NSRect(x: headX.rounded() - 0.75, y: plot.minY, width: 1.5, height: plot.height).fill()
+            let crossing = y(EasingCurve.value(easing, at: playhead))
+            NSBezierPath(ovalIn: NSRect(x: headX - 4, y: crossing - 4, width: 8, height: 8)).fill()
         }
     }
 
-    private var plotFrame: NSRect { NSRect(x: 18, y: 14, width: max(0, bounds.width - 36), height: max(0, bounds.height - 48)) }
-
     private func scrub(_ event: NSEvent) {
-        guard let onScrub, plotFrame.width > 0 else { return }
+        let plot = plotFrame
+        guard let onScrub, plot.width > 0 else { return }
         let point = convert(event.locationInWindow, from: nil)
-        onScrub(min(1, max(0, Double((point.x - plotFrame.minX) / plotFrame.width))))
+        let from = x(times.from, in: plot)
+        let to = x(times.to, in: plot)
+        onScrub(min(1, max(0, Double((point.x - from) / max(1, to - from)))))
     }
 
     override func mouseDown(with event: NSEvent) { scrub(event) }
@@ -474,13 +495,13 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
     private let model: ShowModel
     weak var host: ShowWindowView?
     private(set) var rows: [CommandRowView] = []
-    let none = Kit.label(Strings.text(.editObjectNoCommands), size: 12, color: Palette.faintText)
-    let addCommand = FlatButton(Strings.text(.editCommandsAdd), style: .bare)
-    let asTextName = Kit.label(Strings.text(.editCommandsAsText), size: 12, color: Palette.dimText)
-    let asText = NSSwitch()
+    let none = Kit.label(Strings.text(.editObjectNoCommands), .secondary, color: Palette.faintText)
+    let addCommand = FlatButton(Strings.text(.editCommandsAdd), style: .addRow)
+    let asTextName = Kit.label(Strings.text(.editCommandsAsText), .secondary, color: Palette.dimText)
+    let asText = KitToggle("", kind: .toggleSwitch)
     let textArea = CommandsTextView()
     private let textScroll = NSScrollView()
-    let textErrors = Kit.label(size: 11, color: Palette.live)
+    let textErrors = Kit.label("", .small, color: Palette.live)
     private(set) var showsText = false
     /// The macro the text area holds.
     private var textMacro: Int?
@@ -490,11 +511,9 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
     init(model: ShowModel) {
         self.model = model
         super.init(frame: .zero)
-        addCommand.leading = true
         addCommand.chevron = false
-        addCommand.fontSize = 12
+        addCommand.textSize = .secondary
         addCommand.onPress = { [weak self] in self?.showPalette() }
-        asText.controlSize = .small
         asText.target = self
         asText.action = #selector(toggledText)
         asText.setAccessibilityLabel(Strings.text(.editCommandsAsText))
@@ -674,6 +693,6 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
             row.frame = NSRect(x: 0, y: y, width: width, height: row.wantedHeight)
             y += row.wantedHeight + 4
         }
-        addCommand.frame = NSRect(x: -10, y: y + 2, width: width + 10, height: 28)
+        addCommand.frame = NSRect(x: 0, y: y + 2, width: width, height: Kit.Height.regular)
     }
 }

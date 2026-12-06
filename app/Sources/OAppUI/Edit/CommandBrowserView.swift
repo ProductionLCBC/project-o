@@ -28,13 +28,13 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
     /// Where the pool's tiles are, for a media field.
     var machineRoot: URL?
     private(set) var nodes: [BrowserNode] = []
-    let search = NSSearchField()
+    let search = KitSearchField()
     let outline = NSOutlineView()
     private let scroll = NSScrollView()
-    let formTitle = Kit.label(size: 12.5, weight: .semibold)
-    let pick = Kit.label(Strings.text(.editBrowserPick), size: 12, color: Palette.faintText)
+    let formTitle = Kit.label("", .secondary, weight: .semibold)
+    let pick = Kit.label(Strings.text(.editBrowserPick), .secondary, color: Palette.faintText)
     /// The picked command's canonical text (Spec 2 §4), as the form is filled.
-    let preview = Kit.content(Kit.label(size: 11.5, color: Palette.dimText, mono: true))
+    let preview = Kit.content(Kit.label("", .secondary, color: Palette.dimText, digits: .tabular))
     private(set) var names: [NSTextField] = []
     /// One per field, in the fields' order.
     private(set) var controls: [NSView] = []
@@ -54,6 +54,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         all = model.store.catalog.map { CommandCatalog.groups(catalog: $0, scope: scope) } ?? []
         super.init(frame: NSRect(x: 0, y: 0, width: 600, height: 320))
         search.placeholderString = Strings.text(.editBrowserSearch)
+        Kit.dressSearch(search)
         search.setAccessibilityLabel(Strings.text(.editBrowserSearch))
         search.delegate = self
         search.sendsSearchStringImmediately = true
@@ -120,7 +121,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         let isGroup = node.leaf == nil
         var text = node.title
         if let refused = node.leaf?.refused { text += "  " + refused }
-        let label = Kit.label(text, size: isGroup ? 11.5 : 12, weight: isGroup ? .semibold : .regular,
+        let label = Kit.label(text, isGroup ? .small : .secondary, weight: isGroup ? .semibold : .regular,
                               color: isGroup ? Palette.dimText : (node.leaf?.refused == nil ? Palette.text : Palette.faintText))
         label.setAccessibilityLabel(text)
         return label
@@ -167,11 +168,10 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
         fields = leaf?.fields ?? []
         let catalog = model.store.catalog ?? Catalog()
         for field in fields {
-            let name = Kit.label(Strings.text(field.label), size: 11.5, color: Palette.dimText)
+            let name = Kit.label(Strings.text(field.label), .secondary, color: Palette.dimText)
             let control: NSView
             func popup(_ items: [(CommandValue, String)]) -> NSPopUpButton {
-                let popup = NSPopUpButton(frame: .zero, pullsDown: false)
-                popup.font = .systemFont(ofSize: 12)
+                let popup = PickerPopUp()
                 popup.addItems(withTitles: items.map(\.1))
                 popup.target = self
                 popup.action = #selector(changed)
@@ -197,12 +197,15 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
             case .lock:
                 control = popup([(.bool(true), Strings.text(.editBrowserLockOn)), (.bool(false), Strings.text(.editBrowserUnlock))])
             case .flag:
-                let box = NSButton(checkboxWithTitle: "", target: self, action: #selector(changed))
+                let box = KitToggle("")
+                box.target = self
+                box.action = #selector(changed)
                 control = box
             case .number, .text, .seconds, .ms, .decibels:
                 let text = NSTextField()
-                text.font = .systemFont(ofSize: 12.5)
-                text.bezelStyle = .roundedBezel
+                text.cell = CenteredFieldCell(textCell: "")
+                text.isEditable = true
+                Kit.dressField(text, digits: field.kind == .text ? .proportional : .tabular)
                 text.delegate = self
                 if field.kind == .decibels { text.stringValue = "0" }
                 if field.kind == .ms { text.placeholderString = Strings.text(.editChipFormOwn) }
@@ -217,7 +220,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
             // "a popup's text has the Variables ▸ menu".
             if leaf?.kind == .popupSet, field.kind == .text, let text = control as? NSTextField {
                 let variables = FlatButton(Strings.text(.editPresetVariables), style: .plain)
-                variables.fontSize = 11.5
+                variables.textSize = .secondary
                 let menu = NSMenu()
                 for word in EditPopovers.variableNames(catalog: catalog) {
                     menu.addItem(ClosureMenuItem(title: word) { [weak self, weak text] in
@@ -228,7 +231,7 @@ final class CommandBrowserView: NSView, NSOutlineViewDataSource, NSOutlineViewDe
                 }
                 variables.dropMenu = menu
                 variables.setAccessibilityLabel(Strings.text(.editPresetVariables))
-                let blank = Kit.label("", size: 11.5)
+                let blank = Kit.label("", .secondary)
                 rows.append((blank, variables))
                 addSubview(blank)
                 addSubview(variables)
@@ -325,7 +328,7 @@ enum CommandBrowser {
         panel.addRow("", browser, height: 320)
         // "a line at the browser's foot takes any command typed in canonical text (Spec 2 §4)".
         let typed = panel.text(Strings.text(.editBrowserTyped), "")
-        typed.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
+        typed.font = AppFonts.font(.secondary, .regular, digits: .mono)
         let options = model.editing.parseOptions
         panel.onSave = {
             let line = typed.stringValue.trimmingCharacters(in: .whitespaces)

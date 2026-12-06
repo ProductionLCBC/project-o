@@ -12,14 +12,14 @@ import OCore
 final class WorkspaceView: PanelView {
     private let model: ShowModel
     /// "its cue count and its version", then why the list is read-only, or that another shares its number.
-    let meta = Kit.content(Kit.label(size: 12))
-    let zoom = NSSlider(value: CueGridZoom.standard, minValue: CueGridZoom.range.lowerBound, maxValue: CueGridZoom.range.upperBound, target: nil, action: nil)
+    let meta = Kit.content(Kit.label("", .secondary))
+    let zoom = KitSlider(value: CueGridZoom.standard, minValue: CueGridZoom.range.lowerBound, maxValue: CueGridZoom.range.upperBound, target: nil, action: nil)
     let openText = FlatButton(Strings.text(.editCuesOpenText), style: .plain)
     let renumber = FlatButton(Strings.text(.editCuesRenumber), style: .plain)
     /// Spec 11 §4, "Tracking" (G-45) — "A Tracking switch beside the zoom".
     let tracking = ChoiceBox(Strings.text(.editCuesTracking))
     /// What stands in the workspace when there is no grid to show: no list chosen, a page not built yet, a list deleted.
-    let message = Kit.label(size: 13)
+    let message = Kit.label("", .body)
     /// "A page whose object is deleted under it says "Deleted", with Undo while that delete is the history's top group."
     let undo = FlatButton(Strings.text(.menuUndo), style: .plain)
     let grid: CueGridView
@@ -34,14 +34,14 @@ final class WorkspaceView: PanelView {
     /// Spec 11 §5 — the Text page's workspace: the document and the fields column beside it (G-46).
     let text: TextWorkspaceView
     /// Spec 11 §5, "Which text" — "The header's channel picker lists the channels, those whose `usualContent` is text first."
-    let channelPicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    let channelPicker = PickerPopUp()
     /// Spec 11 §5, "The sheet view" (G-50) — "A Sheet toggle in the page's header".
     let sheetToggle = ChoiceBox(Strings.text(.textSheet))
     /// In the sheet view, "Cue removed" with "Add as New Cue and Copy" stand in the header.
     let addRemoved = FlatButton(Strings.text(.textAddAsNewCue), style: .plain)
     let copyRemoved = FlatButton(Strings.text(.textCopy), style: .plain)
     /// Spec 11 §2, "Rejections and warnings" — on a page with no inspector, the notice line stands in this header.
-    let notice = Kit.content(Kit.label(size: 11.5, weight: .medium))
+    let notice = Kit.content(Kit.label("", .secondary, weight: .medium))
     var machineRoot: URL? {
         didSet {
             grid.machineRoot = machineRoot
@@ -79,9 +79,9 @@ final class WorkspaceView: PanelView {
         zoom.toolTip = Strings.text(.editCuesZoom)
         // Spec 11 §4 — the header's "Open in Text Editor (§5)": the Text page on this list, at the selected cue's chunk.
         openText.onPress = { [weak model] in model?.editing.openTextOnSelection() }
-        openText.fontSize = 11.5
-        renumber.fontSize = 11.5
-        tracking.font = .systemFont(ofSize: 11.5)
+        openText.textSize = .secondary
+        renumber.textSize = .secondary
+        tracking.font = AppFonts.font(.secondary)
         tracking.onToggle = { [weak model] on in model?.editing.setTracking(on) }
         renumber.onPress = { [weak self] in self?.askRenumber() }
         message.textColor = Palette.faintText
@@ -92,19 +92,19 @@ final class WorkspaceView: PanelView {
         undo.onPress = { [weak model] in model?.undo() }
         notice.isHidden = true
         channelPicker.controlSize = .small
-        channelPicker.font = .systemFont(ofSize: 11.5)
+        channelPicker.font = AppFonts.font(.secondary)
         channelPicker.target = self
         channelPicker.action = #selector(pickedChannel)
         channelPicker.setAccessibilityLabel(Strings.text(.textChannelPicker))
-        sheetToggle.font = .systemFont(ofSize: 11.5)
+        sheetToggle.font = AppFonts.font(.secondary)
         sheetToggle.onToggle = { [weak model] on in model?.editing.text.setSheet(on) }
         // ⇧Tab out of the text editor reaches the header's channel picker, where the keyboard can take it.
         text.onTabBack = { [weak self] in
             guard let self else { return false }
             return self.window?.makeFirstResponder(self.channelPicker) ?? false
         }
-        addRemoved.fontSize = 11.5
-        copyRemoved.fontSize = 11.5
+        addRemoved.textSize = .secondary
+        copyRemoved.textSize = .secondary
         addRemoved.onPress = { [weak model] in model?.editing.text.addRemovedAsNewCue() }
         copyRemoved.onPress = { [weak self] in
             guard let self, let text = self.model.editing.text.copyRemoved() else { return }

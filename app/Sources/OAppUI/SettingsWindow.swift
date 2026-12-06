@@ -258,7 +258,9 @@ struct SettingsView: View {
             page
         }
         .padding(4)
-        .background(Color(nsColor: Palette.window))
+        // Spec 10 §4 — the gut between panels, in both modes and the Settings window.
+        .background(Palette.ui(Palette.gut))
+        .kitLook()
         .frame(minWidth: 860, minHeight: 600)
         .sheet(isPresented: Binding(get: { observer.question != nil }, set: { if !$0 { observer.question = nil } })) {
             if let question = observer.question { QuestionSheet(question: question, observer: observer) }
@@ -278,35 +280,35 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(SettingsPage.allCases, id: \.self) { page in
                 Button { observer.page = page } label: {
-                    Text(page.title).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).frame(height: 28)
-                        .background(observer.page == page ? Color(nsColor: Palette.selection).opacity(0.16) : Color.clear)
-                        .cornerRadius(4)
+                    Text(page.title).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10)
+                        .kitListRow(selected: observer.page == page)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(page.title)
             }
             Spacer()
         }
-        .padding(6)
+        .padding(.vertical, 6)
         .frame(width: 196)
-        .background(Color(nsColor: Palette.panel))
-        .cornerRadius(6)
+        .background(Palette.ui(Palette.panel))
+        .cornerRadius(Kit.Corner.regular)
     }
 
     @ViewBuilder private var page: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text(observer.page.title).font(.system(size: 14, weight: .semibold))
+                Text(observer.page.title).font(AppFonts.ui(.title, .semibold))
                 if let reason = observer.readOnly {
-                    Text(reason).foregroundColor(Color(nsColor: Palette.browsing))
+                    Text(reason).foregroundColor(Palette.ui(Palette.browsing))
                 }
                 SettingsPageView(observer: observer, page: observer.page)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(nsColor: Palette.panel))
-        .cornerRadius(6)
+        .background(Palette.ui(Palette.panel))
+        .cornerRadius(Kit.Corner.regular)
     }
 }
 
@@ -431,9 +433,9 @@ struct SettingsPageView: View {
 
     @ViewBuilder private var variables: some View {
         SettingsRow(Strings.text(.settingsTimeFormat)) {
-            Picker("", selection: Binding(get: { settings.timeFormat }, set: { new in
+            KitSegments(selection: Binding(get: { settings.timeFormat }, set: { new in
                 observer.commit("timeFormat", SettingsEdits.machine("timeFormat", .string(new)))
-            })) { ForEach(VariableFormat.times, id: \.self) { Text($0).tag($0) } }.pickerStyle(.segmented).labelsHidden().frame(width: 300)
+            }), options: VariableFormat.times.map { ($0, $0) }).frame(width: 300)
         }
         SettingsRow(Strings.text(.settingsTimeZone), refusal: observer.refusals["timeZone"]) {
             Picker("", selection: Binding(get: { settings.timeZone }, set: { zone in
@@ -497,7 +499,7 @@ struct SettingsPageView: View {
         return SettingsRow(Strings.text(.settingsApiToken), refusal: lock.tokenProblem.map { EditWording.rejection($0) }) {
             HStack(spacing: 6) {
                 if let shown = lock.shownToken {
-                    Text(shown).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                    Text(shown).font(AppFonts.ui(.secondary, digits: .mono)).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
                         .frame(maxWidth: 300, alignment: .leading)
                 } else {
                     faint("••••••••••••")
@@ -560,10 +562,10 @@ struct SettingsPageView: View {
 
     // MARK: - Controls
 
-    func faint(_ text: String) -> some View { Text(text).foregroundColor(Color(nsColor: Palette.dimText)) }
+    func faint(_ text: String) -> some View { Text(text).foregroundColor(Palette.ui(Palette.dimText)) }
 
     func note(_ text: String) -> some View {
-        Text(text).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.faintText)).padding(.vertical, 6)
+        Text(text).font(AppFonts.ui(.small)).foregroundColor(Palette.ui(Palette.dimText)).padding(.vertical, 6)
     }
 
     /// Spec 10 §11 — "Fields commit on Return or when they lose focus, and a rejected value springs back with the
@@ -645,13 +647,8 @@ struct SettingsPageView: View {
 /// Two options side by side, the first selected when `selected`: the mockup's switch.
 @MainActor
 func pair(selected first: Bool, _ a: String, _ b: String, choose: @escaping (Bool) -> Void) -> some View {
-    Picker("", selection: Binding(get: { first }, set: { choose($0) })) {
-        Text(a).tag(true)
-        Text(b).tag(false)
-    }
-    .pickerStyle(.segmented)
-    .labelsHidden()
-    .frame(width: 180)
+    KitSegments(selection: Binding(get: { first }, set: { choose($0) }), options: [(true, a), (false, b)])
+        .frame(width: 180)
 }
 
 /// A row as the mockup draws it: the label at 180 points, the control, a hairline below.
@@ -669,16 +666,16 @@ struct SettingsRow<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
-                Text(label).foregroundColor(Color(nsColor: Palette.dimText)).frame(width: 180, alignment: .leading)
+                Text(label).foregroundColor(Palette.ui(Palette.dimText)).frame(width: 180, alignment: .leading)
                 VStack(alignment: .leading, spacing: 2) {
                     content
-                    if let refusal { Text(refusal).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.live)) }
+                    if let refusal { Text(refusal).font(AppFonts.ui(.small)).foregroundColor(Palette.ui(Palette.live)) }
                 }
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 6)
             .frame(minHeight: 34)
-            Rectangle().fill(Color(nsColor: Palette.hairline)).frame(height: 1)
+            Rectangle().fill(Palette.ui(Palette.hairline)).frame(height: 1)
         }
     }
 }
@@ -689,8 +686,7 @@ struct SettingsSection: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        Text(title.uppercased()).font(.system(size: 11, weight: .semibold)).kerning(0.6)
-            .foregroundColor(Color(nsColor: Palette.faintText)).padding(.top, 16).padding(.bottom, 6)
+        KitHeading(title).padding(.top, 16).padding(.bottom, 6)
     }
 }
 
@@ -711,7 +707,7 @@ struct SettingsField: View {
 
     var body: some View {
         TextField(placeholder, text: Binding(get: { draft ?? sent ?? text }, set: { draft = $0 }))
-            .textFieldStyle(.roundedBorder)
+            .kitField()
             .frame(maxWidth: width)
             .focused($focused)
             .onSubmit { send() }
@@ -742,7 +738,7 @@ struct RenumberButton: View {
             .popover(isPresented: $open) {
                 HStack {
                     Text(Strings.text(.settingsRenumberTo))
-                    TextField("", text: $typed).frame(width: 60).onSubmit { go() }
+                    TextField("", text: $typed).kitField().frame(width: 60).onSubmit { go() }
                     Button(Strings.text(.settingsRenumber)) { go() }.keyboardShortcut(.defaultAction)
                 }
                 .padding(12)
@@ -777,13 +773,13 @@ struct OutputsPage: View {
                 }
                 .frame(width: 150)
                 Spacer()
-                Text(OutputPacing.words(observer.model.store.engine.tick)).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.faintText))
+                Text(OutputPacing.words(observer.model.store.engine.tick)).font(AppFonts.ui(.small)).foregroundColor(Palette.ui(Palette.dimText))
             }
-            if let refusal = observer.refusals["add"] { Text(refusal).foregroundColor(Color(nsColor: Palette.live)) }
+            if let refusal = observer.refusals["add"] { Text(refusal).foregroundColor(Palette.ui(Palette.live)) }
             ForEach(outputs, id: \.uuid) { output in
                 OutputRow(observer: observer, output: output, outputs: outputs)
             }
-            if outputs.isEmpty { Text(Strings.text(.settingsNoOutputs)).foregroundColor(Color(nsColor: Palette.dimText)) }
+            if outputs.isEmpty { Text(Strings.text(.settingsNoOutputs)).foregroundColor(Palette.ui(Palette.dimText)) }
         }
     }
 }
@@ -797,7 +793,7 @@ struct OutputRow: View {
         let key = "output \(output.number)"
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("\(output.number)").font(.system(size: 13, weight: .semibold)).frame(width: 24, alignment: .leading)
+                Text("\(output.number)").font(AppFonts.ui(.body, .semibold)).frame(width: 24, alignment: .leading)
                 SettingsField(text: output.label, width: 260, reset: observer.resets) { observer.commit(key, SettingsEdits.output(output.number, "label", .string($0))) }
                 Spacer()
                 RenumberButton { to in observer.commit(key, SettingsEdits.renumber(.output, output.number, to: to)) }
@@ -831,13 +827,13 @@ struct OutputRow: View {
                         observer.commit(key, SettingsEdits.output(output.number, "genlock", value), asking: question)
                     }
                 } else {
-                    Text("—").foregroundColor(Color(nsColor: Palette.faintText))
+                    Text("—").foregroundColor(Palette.ui(Palette.dimText))
                 }
             }
             SettingsSection(Strings.text(.settingsSectionStackEditor))
-            SettingsRow(Strings.text(.settingsDefaultStack)) { Text("\(output.defaultStack)").foregroundColor(Color(nsColor: Palette.dimText)) }
+            SettingsRow(Strings.text(.settingsDefaultStack)) { Text("\(output.defaultStack)").foregroundColor(Palette.ui(Palette.dimText)) }
             SettingsRow(Strings.text(.settingsTransitions)) {
-                Text("\(output.transitions.switch) · \(output.transitions.blackout)").foregroundColor(Color(nsColor: Palette.dimText))
+                Text("\(output.transitions.switch) · \(output.transitions.blackout)").foregroundColor(Palette.ui(Palette.dimText))
             }
             HStack {
                 // Spec 10 §11 — "edited in the stack editor, which Edit in Stack Editor opens on it (E6, Spec 11 §6)".
@@ -846,12 +842,12 @@ struct OutputRow: View {
                     observer.model.editing.open(page: .stacks)
                 }
                 .disabled(observer.model.editing.cannotOpen != nil)
-                if let refusal = observer.refusals[key] { Text(refusal).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.live)) }
+                if let refusal = observer.refusals[key] { Text(refusal).font(AppFonts.ui(.small)).foregroundColor(Palette.ui(Palette.live)) }
             }
             .padding(.top, 8)
         }
         .padding(12)
-        .background(Color(nsColor: Palette.raised))
+        .background(Palette.ui(Palette.raised))
         .cornerRadius(6)
     }
 
@@ -868,9 +864,9 @@ struct OutputRow: View {
             }.labelsHidden().frame(width: 260)
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                Text(formatWords(output.format)).foregroundColor(Color(nsColor: Palette.dimText))
+                Text(formatWords(output.format)).foregroundColor(Palette.ui(Palette.dimText))
                 if output.kind == .display {
-                    Text(Strings.text(.settingsDisplayMode)).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.faintText))
+                    Text(Strings.text(.settingsDisplayMode)).font(AppFonts.ui(.small)).foregroundColor(Palette.ui(Palette.dimText))
                 }
             }
         }
@@ -903,7 +899,7 @@ struct AudioOutputsPage: View {
                 }
             }
             .frame(width: 170)
-            if let refusal = observer.refusals["addAudio"] { Text(refusal).foregroundColor(Color(nsColor: Palette.live)) }
+            if let refusal = observer.refusals["addAudio"] { Text(refusal).foregroundColor(Palette.ui(Palette.live)) }
             ForEach(observer.catalog?.audioOutputs ?? [], id: \.uuid) { audio in
                 AudioOutputRow(observer: observer, audio: audio)
             }
@@ -919,7 +915,7 @@ struct AudioOutputRow: View {
         let key = "audio \(audio.number)"
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("\(audio.number)").font(.system(size: 13, weight: .semibold)).frame(width: 24, alignment: .leading)
+                Text("\(audio.number)").font(AppFonts.ui(.body, .semibold)).frame(width: 24, alignment: .leading)
                 SettingsField(text: audio.label, width: 260, reset: observer.resets) { observer.commit(key, SettingsEdits.audioOutput(audio.number, "label", .string($0))) }
                 Spacer()
                 RenumberButton { to in observer.commit(key, SettingsEdits.renumber(.audioOutput, audio.number, to: to)) }
@@ -930,7 +926,7 @@ struct AudioOutputRow: View {
             }
             .padding(.bottom, 6)
             SettingsRow(Strings.text(.settingsKind)) {
-                Text(audio.kind == .device ? Strings.text(.settingsKindDevice) : Strings.text(.settingsKindEmbedded)).foregroundColor(Color(nsColor: Palette.dimText))
+                Text(audio.kind == .device ? Strings.text(.settingsKindDevice) : Strings.text(.settingsKindEmbedded)).foregroundColor(Palette.ui(Palette.dimText))
             }
             SettingsRow(Strings.text(.settingsDevice)) { device(key) }
             SettingsRow(Strings.text(.settingsChannels)) {
@@ -949,7 +945,7 @@ struct AudioOutputRow: View {
                     SettingsField(text: String(audio.delayMs), width: 70, reset: observer.resets) { typed in
                         observer.commit(key, SettingsEdits.audioOutput(audio.number, "delayMs", Int(typed).map { .number(Double($0)) } ?? .string(typed)))
                     }
-                    Text(Strings.text(.settingsMs)).foregroundColor(Color(nsColor: Palette.dimText))
+                    Text(Strings.text(.settingsMs)).foregroundColor(Palette.ui(Palette.dimText))
                 }
             }
             SettingsRow(Strings.text(.settingsFallback)) {
@@ -962,10 +958,10 @@ struct AudioOutputRow: View {
                     ForEach(fallback.isEmpty || audioDevices.contains(fallback) ? audioDevices : [fallback] + audioDevices, id: \.self) { Text(name($0)).tag($0) }
                 }.labelsHidden().frame(width: 260)
             }
-            if let refusal = observer.refusals[key] { Text(refusal).font(.system(size: 11)).foregroundColor(Color(nsColor: Palette.live)).padding(.top, 6) }
+            if let refusal = observer.refusals[key] { Text(refusal).font(AppFonts.ui(.small)).foregroundColor(Palette.ui(Palette.live)).padding(.top, 6) }
         }
         .padding(12)
-        .background(Color(nsColor: Palette.raised))
+        .background(Palette.ui(Palette.raised))
         .cornerRadius(6)
     }
 
@@ -1044,7 +1040,7 @@ struct KeysPage: View {
                     }
                 }
             }
-            if let refusal = observer.refusals["keys"] { Text(refusal).foregroundColor(Color(nsColor: Palette.live)).padding(.top, 6) }
+            if let refusal = observer.refusals["keys"] { Text(refusal).foregroundColor(Palette.ui(Palette.live)).padding(.top, 6) }
             // "other devices' rows (MIDI, Stream Deck, the scheduler) are shown as they are, each its own section as v1.5
             // makes them editable".
             if !others.isEmpty {
@@ -1052,8 +1048,8 @@ struct KeysPage: View {
                 ForEach(Array(others.enumerated()), id: \.offset) { _, binding in
                     SettingsRow(trigger(binding)) { commandWords(binding.command) }
                 }
-                Text(Strings.counted(.settingsOthersKept, others.count, others.count)).font(.system(size: 11))
-                    .foregroundColor(Color(nsColor: Palette.faintText)).padding(.top, 8)
+                Text(Strings.counted(.settingsOthersKept, others.count, others.count)).font(AppFonts.ui(.small))
+                    .foregroundColor(Palette.ui(Palette.dimText)).padding(.top, 8)
             }
         }
     }
@@ -1068,8 +1064,8 @@ struct KeysPage: View {
         let plain = KeyWording.plain(command)
         let text = CommandText.print(command) ?? command.cmd
         return VStack(alignment: .leading, spacing: 1) {
-            Text(plain).foregroundColor(Color(nsColor: Palette.text))
-            if plain != text { Text(text).font(.system(size: 11, design: .monospaced)).foregroundColor(Color(nsColor: Palette.faintText)) }
+            Text(plain).foregroundColor(Palette.ui(Palette.text))
+            if plain != text { Text(text).font(AppFonts.ui(.small, digits: .mono)).foregroundColor(Palette.ui(Palette.dimText)) }
         }
     }
 
@@ -1083,10 +1079,10 @@ struct KeysPage: View {
         SettingsRow(Strings.text(.settingsPressKey, observer.secondsLeft)) {
             HStack {
                 commandWords(command)
-                if let note = observer.recorder?.message { Text(note.words).foregroundColor(Color(nsColor: Palette.browsing)) }
+                if let note = observer.recorder?.message { Text(note.words).foregroundColor(Palette.ui(Palette.browsing)) }
             }
         }
-        .background(Color(nsColor: Palette.selection).opacity(0.12))
+        .background(Palette.ui(Palette.selectionTint))
     }
 }
 
@@ -1098,8 +1094,8 @@ struct QuestionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(question.words.title).font(.system(size: 14, weight: .semibold))
-            Text(question.words.body).foregroundColor(Color(nsColor: Palette.dimText))
+            Text(question.words.title).font(AppFonts.ui(.title, .semibold))
+            Text(question.words.body).foregroundColor(Palette.ui(Palette.dimText))
             HStack {
                 Spacer()
                 Button(question.goAhead) {
@@ -1115,6 +1111,8 @@ struct QuestionSheet: View {
         }
         .padding(16)
         .frame(width: 420)
+        .background(Palette.ui(Palette.panel))
+        .kitLook()
     }
 }
 

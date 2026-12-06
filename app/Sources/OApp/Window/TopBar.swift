@@ -190,6 +190,9 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     public var leftSplit = 0.5
     public var panel = PanelState.default
     public var tabbedPanelCollapsed = false
+    /// Spec 10 §7 as corrected 2026-12-05 (Area 22) — the tabbed panel's one height, which "the divider between it and
+    /// the strip sets ... and `view.json` keeps"; nil for where "it starts at the Transport tab's height with one channel".
+    public var tabsHeight: Double?
     /// Nil for the machine's thumbnail stack.
     public var previewStack: Int?
     public var multiviewer = false
@@ -286,6 +289,8 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.leftSplit, into: &leftSplit)
         read(.panel, into: &panel)
         read(.tabbedPanelCollapsed, into: &tabbedPanelCollapsed)
+        read(.tabsHeight, into: &tabsHeight)
+        if let height = tabsHeight, !height.isFinite || height <= 0 { tabsHeight = nil }
         read(.previewStack, into: &previewStack)
         read(.multiviewer, into: &multiviewer)
         read(.showsThumbnails, into: &showsThumbnails)

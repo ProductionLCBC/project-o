@@ -41,6 +41,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     let leftDivider = DividerView(axis: .columns, label: Strings.text(.dividerLeft))
     let rightDivider = DividerView(axis: .columns, label: Strings.text(.dividerRight))
     let poolDivider = DividerView(axis: .rows, label: Strings.text(.dividerPool))
+    /// Spec 10 §7 as corrected 2026-12-05 (Area 22) — "the divider between it and the strip sets" the tabbed panel's height.
+    let tabsDivider = DividerView(axis: .rows, label: Strings.text(.dividerTabs))
     /// Spec 11 §2 — "The gaps beside the Browser, the monitors and the inspector drag to resize them".
     let browserDivider = DividerView(axis: .columns, label: Strings.text(.editDividerBrowser))
     let monitorsDivider = DividerView(axis: .columns, label: Strings.text(.editDividerMonitors))
@@ -116,9 +118,11 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         fill = Palette.gut
         for panel in [grid, commandBar, pool] as [Surface] { dress(panel, asPanel: true) }
         dress(left, asPanel: true)
+        // Spec 10 §4 — "The right column is four panels, as edit mode's monitors are".
+        for panel in [preview, nextRow, tabs, strip] as [Surface] { dress(panel, asPanel: true) }
         previewPanel.mach = mach
         for view in [grid, commandBar, pool, browser, left, workspace, previewPanel, programPanel, inspector, presetInspector, pageList, preview, nextRow, tabs, strip, topBar, banner,
-                     leftDivider, rightDivider, poolDivider, browserDivider, monitorsDivider, inspectorDivider] as [NSView] {
+                     leftDivider, rightDivider, poolDivider, tabsDivider, browserDivider, monitorsDivider, inspectorDivider] as [NSView] {
             addSubview(view)
         }
         for view in [browser, workspace, previewPanel, programPanel, inspector, presetInspector, pageList] as [NSView] { view.isHidden = true }
@@ -142,6 +146,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         model.onRevealCue = { [weak self] item, list, cue in self?.grid.scrollTo(cue: cue, item: item, list: list) }
         model.editing.onLocked = { [weak self] in self?.offerUnsentText() }
         commandBar.isHidden = !keys.showsCommandBar
+        // Each mode's regions shown or hidden from the start, so a change that leaves the mode alone places nothing.
+        placeModes()
         // The window opens the fields in place and the panels the regions' edits ask for (Spec 10 §10).
         left.host = self
         grid.host = self
@@ -196,6 +202,15 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             self.model.change { $0.panel = PoolDivider.snap(height: Double(height), center: center, collapsed: Double(PoolView.collapsedHeight)) }
         }
         poolDivider.onDoubleClick = { [weak self] in self?.model.change { $0.panel = PoolDivider.toggled($0.panel) } }
+        // The tabbed panel's height, held by `TabsView.height(available:)`; `view.json` keeps where the drag ends.
+        tabsDivider.onBegin = { [weak self] in self?.dragStart = Double(self?.tabs.frame.height ?? 0) }
+        tabsDivider.onDrag = { [weak self] delta in
+            guard let self else { return }
+            let start = self.dragStart
+            let available = self.rightColumnAvailable
+            let held = max(TabsView.leastHeight, min(CGFloat(start) + delta, available - StripView.leastHeight))
+            self.model.resize { $0.tabsHeight = Double(held) }
+        }
         // Edit mode's: each starts from the size the panel has now, as laid out, and `view.json` keeps where it ends.
         browserDivider.onBegin = { [weak self] in self?.dragStart = Double(self?.browser.frame.width ?? 0) }
         browserDivider.onDrag = { [weak self] delta in
@@ -641,10 +656,27 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         }
     }
 
+    /// What `placeModes` decided from, last time: a change that leaves it the same shows and hides nothing (Area 22: a
+    /// divider's step showed and hid every region again).
+    private struct Placed: Equatable {
+        var mode: WindowMode
+        var page: EditPage
+        var commandBar: Bool
+        var browserTab: BrowserTab
+    }
+
+    private var placed: Placed?
+    /// How many times the regions were placed: what the test that a divider's step places none reads.
+    private(set) var placements = 0
+
     /// Shows or hides each mode's regions, and tells the left column which tab of the Browser it is.
     private func placeModes() {
+        let now = Placed(mode: model.mode, page: model.editing.page, commandBar: keys.showsCommandBar, browserTab: model.settings.browserTab)
+        guard now != placed else { return }
+        placed = now
+        placements += 1
         let editing = model.mode == .edit
-        for view in [grid, pool, preview, nextRow, tabs, strip, leftDivider, rightDivider, poolDivider] as [NSView] { view.isHidden = editing }
+        for view in [grid, pool, preview, nextRow, tabs, strip, leftDivider, rightDivider, poolDivider, tabsDivider] as [NSView] { view.isHidden = editing }
         commandBar.isHidden = editing || !keys.showsCommandBar
         for view in [workspace, previewPanel, programPanel, browserDivider, monitorsDivider] as [NSView] {
             view.isHidden = !editing
@@ -760,7 +792,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
                 left.needsLayout = true
                 left.needsDisplay = true
             }
-            needsDisplay = true
+            // The ground is one fill under the panels: moving them asks nothing of it (Area 22: each step of a divider
+            // marked the whole window).
         }
         needsLayout = true
     }
@@ -891,64 +924,58 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         rightDivider.frame = NSRect(x: leftWidth + centerWidth - half, y: top, width: DividerView.thickness, height: height)
         poolDivider.frame = NSRect(x: centerX, y: pool.frame.minY - gap / 2 - half, width: centerInner, height: DividerView.thickness)
 
-        // The right column's panel, drawn by `draw(_:)`; its parts sit inside it.
-        rightPanel = NSRect(x: leftWidth + centerWidth + gap / 2, y: top, width: rightWidth - gap / 2 - gap, height: height)
-        let rx = rightPanel.minX + 10
-        let rw = rightPanel.width - 20
-        var y = top + 10
-        let previewHeight = model.settings.multiviewer ? min(height * 0.42, rw * 0.9) : rw * 9 / 16 + 30
+        // Spec 10 §4 — "The right column is four panels ...: the preview, the next row, the tabbed panel and the strip, each
+        // with its own edge, 4 points apart." The tabbed panel keeps one height, whatever it shows (§7 as corrected).
+        let rx = leftWidth + centerWidth + gap / 2
+        let rw = rightWidth - gap / 2 - gap
+        var y = top
+        let pictureWidth = rw - 2 * Kit.Space.regular
+        let previewHeight = model.settings.multiviewer ? min(height * 0.42, rw * 0.9) : pictureWidth * 9 / 16 + PreviewView.chrome
         preview.frame = NSRect(x: rx, y: y, width: rw, height: previewHeight)
-        y += previewHeight + 10
+        y += previewHeight + gap
         nextRow.frame = NSRect(x: rx, y: y, width: rw, height: NextRowView.height)
-        y += NextRowView.height + 4
+        y += NextRowView.height + gap
+        rightColumnAvailable = max(0, top + height - y - gap)
         // "While it is less than 1000 points high the tabbed panel collapses to its tab bar ... and the strip takes the space".
         let collapsed = PanelCollapseRule.isCollapsed(windowHeight: Double(bounds.height), setting: model.settings.tabbedPanelCollapsed)
         if tabs.isCollapsed != collapsed { tabs.isCollapsed = collapsed }
-        let tabsHeight = tabs.wantedHeight
+        let tabsHeight = tabs.height(available: rightColumnAvailable)
         tabs.frame = NSRect(x: rx, y: y, width: rw, height: tabsHeight)
-        y += tabsHeight + 10
-        strip.frame = NSRect(x: rx, y: y, width: rw, height: max(0, rightPanel.maxY - y - 10))
+        tabsDivider.frame = NSRect(x: rx, y: tabs.frame.maxY + gap / 2 - half, width: rw, height: DividerView.thickness)
+        tabsDivider.isHidden = collapsed
+        y += tabsHeight + gap
+        strip.frame = NSRect(x: rx, y: y, width: rw, height: max(0, top + height - y))
         keysOverlay?.frame = bounds
-        // The ground and the right column's panel, drawn again only when they move (Area 20, Adam's order of
-        // 2026-12-05: "the layout stops redrawing the top bar and right column"): every refresh lays the window out.
-        let ground = Ground(bounds: bounds, rightPanel: rightPanel)
+        // The ground, drawn again only when it moves (Area 20, Adam's order of 2026-12-05: "the layout stops redrawing
+        // the top bar and right column"): every refresh lays the window out.
+        let ground = Ground(bounds: bounds)
         if ground != groundDrawn {
             groundDrawn = ground
             needsDisplay = true
         }
     }
 
-    /// Where the window's ground last put the right column's panel.
+    /// The right column's height under the next row: what the tabbed panel and the strip share.
+    private(set) var rightColumnAvailable: CGFloat = 0
+
+    /// The window's ground as it was last drawn.
     private struct Ground: Equatable {
         var bounds: NSRect
-        var rightPanel: NSRect
     }
 
     private var groundDrawn: Ground?
 
-    /// Show mode's right column, as a panel the window draws under its parts.
-    private var rightPanel = NSRect.zero
-
     /// Spec 10 §4 — "Both modes draw their regions alike: each a panel with a hairline outline and rounded corners".
     /// The grid keeps its own outline, which turns amber while it browses.
     private func dress(_ view: Surface, asPanel: Bool) {
-        view.radius = asPanel ? 6 : 0
+        view.radius = asPanel ? Kit.Corner.regular : 0
         view.wantsLayer = true
-        view.layer?.cornerRadius = asPanel ? 6 : 0
+        view.layer?.cornerRadius = asPanel ? Kit.Corner.regular : 0
         view.layer?.masksToBounds = asPanel
         if view !== grid { view.outline = asPanel ? Palette.hairline : nil }
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        // Edit mode's panels draw themselves, on the darker ground.
-        guard model.mode == .show, !rightPanel.isEmpty else { return }
-        let path = NSBezierPath(roundedRect: rightPanel.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
-        Palette.panel.setFill()
-        path.fill()
-        Palette.hairline.setStroke()
-        path.lineWidth = 1
-        path.stroke()
+        if asPanel { view.fill = Palette.panel }
+        // The panels a column's divider resizes, which draw nothing else of their own, are drawn by their layers.
+        view.drawnByLayer = asPanel && [grid, preview, nextRow, tabs, strip].contains { $0 === view }
     }
 
     // MARK: - An output's details (Spec 10 §8)

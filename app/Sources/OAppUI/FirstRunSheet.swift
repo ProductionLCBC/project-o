@@ -73,8 +73,8 @@ struct FirstRunSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(Strings.text(.firstRunTitle)).font(.title2.weight(.semibold))
-            Text(Strings.text(.firstRunIntro)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(Strings.text(.firstRunTitle)).font(AppFonts.ui(.title, .semibold))
+            Text(Strings.text(.firstRunIntro)).foregroundColor(Palette.ui(Palette.dimText)).fixedSize(horizontal: false, vertical: true)
             LabeledContent(Strings.text(.firstRunCampus)) {
                 TextField(Strings.text(.firstRunCampusPlaceholder), text: $model.campus)
                     .textFieldStyle(.roundedBorder)
@@ -93,7 +93,7 @@ struct FirstRunSheet: View {
                 folderRow(.firstRunMachineFolder, model.machine) { model.machine = $0 }
             }
             ForEach(model.sentences, id: \.self) { sentence in
-                Label(sentence, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                Label(sentence, systemImage: "exclamationmark.triangle").foregroundColor(Palette.ui(Palette.browsingText)).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()

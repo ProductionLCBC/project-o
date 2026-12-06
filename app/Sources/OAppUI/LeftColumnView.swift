@@ -113,6 +113,8 @@ final class RowView: Surface, NSDraggingSource {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         Palette.selection.setFill()
+        // Spec 10 §4 — "List row | ... selected, the blue tint with a 2-point blue edge at its left".
+        if content.isSelected { NSRect(x: 0, y: 0, width: 2, height: bounds.height).fill() }
         switch dropMark {
         case .none: break
         case .onto:
@@ -125,10 +127,10 @@ final class RowView: Surface, NSDraggingSource {
         }
     }
 
-    private let triangle = Kit.label(size: 9)
+    private let triangle = Kit.label("", .small)
     private let dot = DotView()
-    let title = Kit.content(Kit.label(size: 12.5))
-    private let trailing = Kit.content(Kit.label(size: 11, mono: true))
+    let title = Kit.content(Kit.label("", .secondary))
+    private let trailing = Kit.content(Kit.label("", .small, digits: .tabular))
     private var tags: [TagView] = []
     private(set) var content: RowContent
     var onClick: ((_ option: Bool) -> Void)?
@@ -139,11 +141,11 @@ final class RowView: Surface, NSDraggingSource {
     init(_ content: RowContent) {
         self.content = content
         super.init(frame: .zero)
-        radius = 6
+        radius = Kit.Corner.regular
         outlineWidth = 1.5
-        triangle.textColor = Palette.faintText
+        triangle.textColor = Palette.dimText
         dot.color = Palette.live
-        trailing.textColor = Palette.faintText
+        trailing.textColor = Palette.dimText
         trailing.alignment = .right
         for view in [triangle, dot, title, trailing] as [NSView] { addSubview(view) }
         setAccessibilityElement(true)
@@ -170,13 +172,13 @@ final class RowView: Surface, NSDraggingSource {
     }
 
     private func show(_ content: RowContent, tagsChanged: Bool) {
-        fill = content.isSelected ? Palette.selection.withAlphaComponent(0.22) : nil
+        fill = content.isSelected ? Palette.selectionTint : nil
         outline = content.isRevealed ? Palette.selection : nil
         if content.isHeading {
             Kit.setHeading(title, content.title)
         } else {
             title.stringValue = content.title
-            title.textColor = content.isRed ? Palette.live : (content.isDimmed ? Palette.faintText : Palette.text)
+            title.textColor = content.isRed ? Palette.live : (content.isDimmed ? Palette.dimText : Palette.text)
         }
         triangle.stringValue = content.disclosure.map { $0 ? "▼" : "▶" } ?? ""
         dot.isHidden = !content.hasLiveDot
@@ -785,31 +787,44 @@ final class LeftColumnView: Surface {
         for view in [playlistsTitle, newPlaylist, playlists] as [NSView] { view.isHidden = tab != nil && tab != .playlists }
         for view in [libraryTitle, search, library] as [NSView] { view.isHidden = tab != nil && tab != .library }
         self.split.isHidden = tab != nil
+        // Spec 10 §4 as corrected 2026-12-06 — a heading's row (24) 12 from the top, its words at 12, + at the far 12;
+        // the search field (28) 8 under it, 12 from the sides; the rows 4 in from the sides, their words at 12.
+        let pad = Kit.inset
+        let headingRow = Kit.Height.small
+        let noticeHeight = notice.height(width: w - 2 * pad)
+        notice.frame = NSRect(x: pad, y: bounds.height - noticeHeight - pad, width: w - 2 * pad, height: noticeHeight)
+        let foot = bounds.height - (noticeHeight > 0 ? noticeHeight + pad + Kit.controlGap : 0)
+        func heading(_ title: NSTextField, at top: CGFloat) {
+            title.frame = NSRect(x: pad, y: top + (headingRow - 14) / 2, width: w - 2 * pad - headingRow, height: 14)
+        }
+        func plus(at top: CGFloat) {
+            let size = newPlaylist.fitting
+            newPlaylist.frame = NSRect(x: w - pad - size.width + newPlaylist.wordsInset, y: top, width: size.width, height: headingRow)
+        }
         if let tab {
-            let noticeHeight = notice.height(width: w - 28)
-            notice.frame = NSRect(x: 14, y: bounds.height - noticeHeight - 8, width: w - 28, height: noticeHeight)
-            let foot = bounds.height - (noticeHeight > 0 ? noticeHeight + 14 : 0)
             playlistsTitle.isHidden = true
             libraryTitle.isHidden = true
             if tab == .playlists {
-                newPlaylist.frame = NSRect(x: w - 34, y: 6, width: 24, height: 24)
-                playlists.frame = NSRect(x: 0, y: 34, width: w, height: max(0, foot - 34))
+                plus(at: pad)
+                let top = pad + headingRow + Kit.Space.tight
+                playlists.frame = NSRect(x: 0, y: top, width: w, height: max(0, foot - top))
             } else if tab == .library {
-                search.frame = NSRect(x: 12, y: 10, width: w - 24, height: 24)
-                library.frame = NSRect(x: 0, y: 42, width: w, height: max(0, foot - 42))
+                search.frame = NSRect(x: pad, y: pad, width: w - 2 * pad, height: Kit.Height.regular)
+                let top = search.frame.maxY + Kit.Space.tight
+                library.frame = NSRect(x: 0, y: top, width: w, height: max(0, foot - top))
             }
             return
         }
         let split = floor(bounds.height * CGFloat(model.settings.leftSplit))
-        playlistsTitle.frame = NSRect(x: 14, y: 12, width: w - 60, height: 14)
-        newPlaylist.frame = NSRect(x: w - 34, y: 6, width: 24, height: 24)
-        playlists.frame = NSRect(x: 0, y: 34, width: w, height: max(0, split - 34))
-        libraryTitle.frame = NSRect(x: 14, y: split + 12, width: w - 28, height: 14)
-        search.frame = NSRect(x: 10, y: split + 34, width: w - 20, height: 24)
+        heading(playlistsTitle, at: pad)
+        plus(at: pad)
+        let playlistsTop = pad + headingRow + Kit.Space.tight
+        playlists.frame = NSRect(x: 0, y: playlistsTop, width: w, height: max(0, split - playlistsTop))
+        heading(libraryTitle, at: split + pad)
+        search.frame = NSRect(x: pad, y: split + pad + headingRow + Kit.controlGap, width: w - 2 * pad, height: Kit.Height.regular)
         // What the column says about an edit stands at its foot, over the library's last rows.
-        let noticeHeight = notice.height(width: w - 28)
-        notice.frame = NSRect(x: 14, y: bounds.height - noticeHeight - 8, width: w - 28, height: noticeHeight)
-        library.frame = NSRect(x: 0, y: split + 64, width: w, height: max(0, bounds.height - split - 64 - (noticeHeight > 0 ? noticeHeight + 14 : 0)))
+        let libraryTop = search.frame.maxY + Kit.Space.tight
+        library.frame = NSRect(x: 0, y: libraryTop, width: w, height: max(0, foot - libraryTop))
         self.split.frame = NSRect(x: 0, y: split - DividerView.thickness / 2, width: w, height: DividerView.thickness)
     }
 

@@ -15,9 +15,10 @@ final class WindowInPlaceTests: XCTestCase {
         try await MainActor.run { try ViewStrings.install() }
     }
 
-    /// The plan's stop-1 finding — "each remake also leaks one object per popup slot": the Popups tab's clear-after
-    /// menus each kept a target that no redraw let go.
-    func test_redrawingThePopupsTabKeepsOneMenuTargetPerSlot() throws {
+    /// The plan's stop-1 finding (Area 20) — "each remake also leaks one object per popup slot": the Popups tab's
+    /// clear-after menus each kept a target that no redraw let go. Since Area 22 each is §4's picker button whose menu
+    /// items hold their own actions, so a redraw keeps no target at all.
+    func test_redrawingThePopupsTabKeepsNoMenuTargetBehind() throws {
         // Tall enough that the tabbed panel is open (Spec 10 §7: under a thousand points it is its bar).
         let rig = try Rig(size: NSSize(width: 1440, height: 1100))
         rig.view.layoutSubtreeIfNeeded()
@@ -25,9 +26,10 @@ final class WindowInPlaceTests: XCTestCase {
         tabs.show(.popups)
         let slots = rig.model.store.catalog?.settings?.popups ?? 0
         XCTAssertGreaterThan(slots, 0)
-        XCTAssertEqual(tabs.keptTargets, slots)
+        let kept = tabs.keptTargets
         for _ in 0..<5 { tabs.refresh() }
-        XCTAssertEqual(tabs.keptTargets, slots, "one per slot, however often it is drawn")
+        XCTAssertEqual(tabs.keptTargets, kept, "however often it is drawn")
+        XCTAssertEqual(kept, 0)
     }
 
     /// Spec 10 §7, "The preview" — each stack keeps its tile through a report, a blackout shows on it in place, and
@@ -77,10 +79,10 @@ final class WindowInPlaceTests: XCTestCase {
         XCTAssertFalse(marked.contains("TopBarView"), "\(marked)")
     }
 
-    /// Adam's try of 2026-12-05 — "the channels under the transport, macro etc area take a while to shift when the
-    /// transport comes in as its taller than the other elements": the panel takes its new height and the strip moves
-    /// under it as soon as a tab of another height shows (Spec 10 §7, "The tabbed panel").
-    func test_theStripMovesAtOnceWhenATabOfAnotherHeightShows() throws {
+    /// Spec 10 §7 as corrected 2026-12-05 (Area 22) — "switching tabs, a change of the Transport tab's state and the
+    /// panel's own content never move the strip or Clear All". Adam's try of that day found the strip moving late when
+    /// the taller Transport tab came in (Area 20 made it move at once); Area 22 keeps it still.
+    func test_theStripStaysPutWhicheverTabShows() throws {
         let rig = try Rig(size: NSSize(width: 1440, height: 1100))
         rig.model.selectOnly(1)
         rig.view.layoutSubtreeIfNeeded()
@@ -88,14 +90,71 @@ final class WindowInPlaceTests: XCTestCase {
         let strip = rig.view.strip
         tabs.show(.clears)
         rig.view.layoutSubtreeIfNeeded()
-        let clears = tabs.frame.height
+        let top = strip.frame.minY
+        let height = tabs.frame.height
         for tab in [TabsView.Tab.transport, .clears, .popups, .macros, .transport] {
             tabs.show(tab)
             rig.view.layoutSubtreeIfNeeded()
-            XCTAssertEqual(tabs.frame.height, tabs.wantedHeight, "\(tab): the panel takes its height at once")
-            XCTAssertEqual(strip.frame.minY, tabs.frame.maxY + 10, "\(tab): the strip moves under it at once")
+            XCTAssertEqual(tabs.frame.height, height, "\(tab): one height for every tab")
+            XCTAssertEqual(strip.frame.minY, top, "\(tab): the strip stays where it is")
         }
-        XCTAssertNotEqual(tabs.frame.height, clears, "the Transport tab is taller than the Clears tab")
+    }
+
+    /// Spec 10 §18, Area 22 — "The right column's divider: a step lays out only the center and the right column, places
+    /// no cue cell again while the grid keeps its column count, and redraws neither the whole window nor edit mode's
+    /// regions". Area 20's review found a step at 16.6 ms against its 16 ms target, much of it these.
+    func test_aStepOfTheRightColumnsDividerLaysOutOnlyWhatItMoves() throws {
+        let bench = try Bench(counts: LongSunday.small)
+        defer { bench.stop() }
+        try bench.goLive()
+        bench.settle()
+        let view = bench.view
+        view.layoutSubtreeIfNeeded()
+        bench.display()
+        let modes = view.placements
+        let document = view.grid.document
+        let cells = document.placements
+        let columns = GridDocument.columns(width: document.frame.width)
+        let divider = view.rightDivider
+        divider.onBegin?()
+        for step in 1...3 {
+            divider.onDrag?(CGFloat(-step))
+            view.layoutSubtreeIfNeeded()
+            let marked = bench.marked()
+            XCTAssertEqual(view.placements, modes, "step \(step): no region shown or hidden again")
+            if GridDocument.columns(width: document.frame.width) == columns {
+                XCTAssertEqual(document.placements, cells, "step \(step): no cue cell placed again while the columns stay")
+            }
+            XCTAssertFalse(marked.contains("ShowWindowView"), "step \(step): the whole window isn't drawn again: \(marked)")
+            for region in ["WorkspaceView", "BrowserView", "InspectorView", "PreviewPanelView", "ProgramPanelView"] {
+                XCTAssertFalse(marked.contains(region), "step \(step): edit mode's \(region) is left alone")
+            }
+            bench.display()
+        }
+        divider.onEnd?()
+        // A width that changes the column count does place the cells again.
+        bench.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.max }
+        view.layoutSubtreeIfNeeded()
+        bench.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.min }
+        view.layoutSubtreeIfNeeded()
+        if GridDocument.columns(width: document.frame.width) != columns {
+            XCTAssertGreaterThan(document.placements, cells, "a new column count places them")
+        }
+    }
+
+    /// The hosted runner's failure of 8b0e524: a grid first laid out at no width gave a header a negative width, AppKit
+    /// moved its origin to make the frame whole, and a later width that kept the columns widened it from there. Its
+    /// headers stand at the margin whatever width came first.
+    func test_aGridFirstLaidOutAtNoWidthPlacesItsHeadersAtTheMargin() throws {
+        let rig = try Rig()
+        let document = rig.view.grid.document
+        document.arrange(width: 0, contentChanged: true)
+        document.arrange(width: 800)
+        XCTAssertFalse(document.headers.isEmpty)
+        for (view, _) in document.headers {
+            XCTAssertEqual(view.frame.minX, GridDocument.margin, "at the margin")
+            XCTAssertEqual(view.frame.width, 800 - 2 * GridDocument.margin)
+        }
     }
 
     /// The panel's fold set to what it is already doesn't draw the tab again; the window draws it once per change.

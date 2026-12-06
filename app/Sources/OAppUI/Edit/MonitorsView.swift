@@ -10,13 +10,13 @@ import OCore
 @MainActor
 final class PreviewPanelView: PanelView {
     private let model: ShowModel
-    let picker = NSPopUpButton(frame: .zero, pullsDown: false)
+    let picker = PickerPopUp()
     private let frame_ = Surface()
     let picture = NSImageView()
     /// G-30 — on the Stacks page, the stack's live picture, "the stack's preview surface before blackout" (Spec 11 §6).
     let live = SurfaceView()
     /// On the Channels page, the channel's text, which has no picture of its own, or that it is empty.
-    let caption = Kit.content(Kit.label(size: 13))
+    let caption = Kit.content(Kit.label("", .body))
     var mach: MachLink?
     var machineRoot: URL? { didSet { refresh() } }
     private var shownFile: String?
@@ -24,7 +24,7 @@ final class PreviewPanelView: PanelView {
     init(model: ShowModel) {
         self.model = model
         super.init(title: Strings.text(.editPreview))
-        picker.font = .systemFont(ofSize: 12)
+        picker.font = AppFonts.font(.secondary)
         picker.isBordered = false
         picker.target = self
         picker.action = #selector(picked)
@@ -190,9 +190,9 @@ final class ProgramPanelView: PanelView, NSTextFieldDelegate {
     let pill = PillButton()
     private let frame_ = Surface()
     private let picture = SurfaceView()
-    private let blackout = Kit.label(Strings.text(.previewBlackout), size: 12, weight: .semibold, color: Palette.browsing)
-    let line = Kit.content(Kit.label(size: 11.5))
-    let countdown = Kit.label(size: 11.5, weight: .semibold, mono: true)
+    private let blackout = Kit.label(Strings.text(.previewBlackout), .secondary, weight: .semibold, color: Palette.browsing)
+    let line = Kit.content(Kit.label("", .secondary))
+    let countdown = Kit.label("", .secondary, weight: .semibold, digits: .tabular)
     let goTo = EditField(kind: .goTo, commitsOnLeave: false)
     let next = FlatButton(Strings.text(.nextNext), style: .plain)
     let clearAll = FlatButton(Strings.text(.clearsClearAll), style: .dangerTint)
@@ -216,7 +216,7 @@ final class ProgramPanelView: PanelView, NSTextFieldDelegate {
         countdown.alignment = .right
         goTo.onEscape = { [weak self] in self?.refresh() }
         goTo.placeholderString = Strings.text(.editGoTo)
-        goTo.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        goTo.font = AppFonts.font(.secondary, .regular, digits: .tabular)
         goTo.delegate = self
         goTo.target = self
         goTo.action = #selector(went)

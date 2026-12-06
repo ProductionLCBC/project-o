@@ -269,7 +269,7 @@ final class LayoutCanvasView: NSView, EditFocus {
 
     override func draw(_ dirtyRect: NSRect) {
         let r = stackRect
-        NSColor.black.setFill()
+        Palette.picture.setFill()
         r.fill()
         image?.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
         let editing = model.editing
@@ -277,7 +277,7 @@ final class LayoutCanvasView: NSView, EditFocus {
         let state = editing.presetState
         let boxes = page.layout?.boxes ?? []
         let frames = self.frames
-        let font = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+        let font = AppFonts.font(.small, .semibold)
         for (index, box) in boxes.enumerated() where frames.indices.contains(index) {
             let rect = self.rect(of: frames[index]).insetBy(dx: 0.5, dy: 0.5)
             let selected = page.ownsLayout && index == state.box
@@ -291,7 +291,7 @@ final class LayoutCanvasView: NSView, EditFocus {
                 Palette.live.setStroke()
                 path.lineWidth = 1.5
             } else {
-                NSColor.white.withAlphaComponent(page.ownsLayout ? 0.55 : 0.3).setStroke()
+                (page.ownsLayout ? Palette.dimText : Palette.markLine).setStroke()
                 path.lineWidth = 1
                 path.setLineDash([4, 3], count: 2, phase: 0)
             }
@@ -303,8 +303,10 @@ final class LayoutCanvasView: NSView, EditFocus {
             if let overflow { notes.append(Strings.text(.editPresetLinesCut, overflow.linesCut)) }
             if let fallback = state.fallbackFonts[index] { notes.append(Strings.text(.editPresetFallbackFont, fallback)) }
             var y = rect.minY + 3
-            for (line, color) in [(words, selected ? Palette.selection : NSColor.black.withAlphaComponent(0.65))] + notes.map({ ($0, Palette.live) }) {
-                let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
+            // A tag on the picture: white words on its shadow; on the blue or the red, the gut color's (Spec 10 §4, "Readable").
+            for (line, color) in [(words, selected ? Palette.selection : Palette.pictureShadow)] + notes.map({ ($0, Palette.live) }) {
+                let onSolid = color == Palette.selection || color == Palette.live
+                let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: onSolid ? Palette.onSolid : Palette.onPicture]
                 let size = (line as NSString).size(withAttributes: attributes)
                 let pill = NSRect(x: rect.minX + 3, y: y, width: min(size.width + 8, max(0, rect.width - 6)), height: size.height + 2)
                 color.setFill()
@@ -320,11 +322,11 @@ final class LayoutCanvasView: NSView, EditFocus {
             }
         }
         // The lines a drag snapped to.
-        Palette.selection.withAlphaComponent(0.8).setFill()
+        Palette.selection.setFill()
         for x in snapLines.xs { NSRect(x: r.minX + CGFloat(x) * r.width - 0.5, y: r.minY, width: 1, height: r.height).fill() }
         for y in snapLines.ys { NSRect(x: r.minX, y: r.minY + CGFloat(y) * r.height - 0.5, width: r.width, height: 1).fill() }
         if window?.firstResponder === self {
-            Palette.selection.withAlphaComponent(0.6).setStroke()
+            Palette.selection.setStroke()
             let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 1.5, dy: 1.5), xRadius: 5, yRadius: 5)
             ring.lineWidth = 2
             ring.stroke()

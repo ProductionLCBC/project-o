@@ -453,13 +453,13 @@ final class CueGridView: Surface, EditFocus {
         return PictureStore.shared.picture(at: root.appendingPathComponent(file)) { [weak self] _ in self?.needsDisplay = true }
     }
 
-    private func text(_ string: String, in rect: NSRect, size: CGFloat = 11, weight: NSFont.Weight = .regular, color: NSColor,
+    private func text(_ string: String, in rect: NSRect, size: AppFonts.Size = .small, weight: AppFonts.Weight = .regular, color: NSColor,
                       alignment: NSTextAlignment = .left, lines: Int = 1, mono: Bool = false) {
         guard rect.width > 4, rect.height > 4, !string.isEmpty else { return }
         let style = NSMutableParagraphStyle()
         style.alignment = alignment
         style.lineBreakMode = lines == 1 ? .byTruncatingTail : .byWordWrapping
-        let font: NSFont = mono ? .monospacedDigitSystemFont(ofSize: size, weight: weight) : .systemFont(ofSize: size, weight: weight)
+        let font = AppFonts.font(size, weight, digits: mono ? .tabular : .proportional)
         let options: NSString.DrawingOptions = lines == 1 ? [.usesLineFragmentOrigin, .truncatesLastVisibleLine] : [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
         (string as NSString).draw(with: rect, options: options, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style], context: nil)
     }
@@ -492,24 +492,24 @@ final class CueGridView: Surface, EditFocus {
         var missing = false
         switch cell.content {
         case .media(_, let item)?:
-            Palette.raisedHigh.setFill()
+            Palette.strong.setFill()
             tile.fill()
             if let image = picture(item?.tile) { fillPicture(image, in: tile) }
             if let item { missing = item.overlay != .none } else { missing = true }
             if showsText {
                 let name = item?.name ?? Strings.text(.editCellMissing)
-                NSColor.black.withAlphaComponent(0.45).setFill()
+                Palette.pictureShadow.setFill()
                 NSRect(x: tile.minX, y: tile.maxY - 18, width: tile.width, height: 18).fill()
-                text(name, in: NSRect(x: tile.minX + 6, y: tile.maxY - 16, width: tile.width - 12, height: 14), color: .white)
+                text(name, in: NSRect(x: tile.minX + 6, y: tile.maxY - 16, width: tile.width - 12, height: 14), color: Palette.onPicture)
             }
         case .text(let words)?:
-            NSColor.black.setFill()
+            Palette.picture.setFill()
             tile.fill()
             if showsText {
-                text(words, in: tile.insetBy(dx: 8, dy: 6), weight: .semibold, color: .white, alignment: .center, lines: 3)
+                text(words, in: tile.insetBy(dx: 8, dy: 6), weight: .semibold, color: Palette.onPicture, alignment: .center, lines: 3)
             }
         case .slide?, .input?:
-            Palette.raisedHigh.setFill()
+            Palette.strong.setFill()
             tile.fill()
             if showsText, let content = cell.content {
                 text(EditModeWording.content(content), in: NSRect(x: tile.minX + 6, y: tile.midY - 7, width: tile.width - 12, height: 14), color: Palette.dimText, alignment: .center)
@@ -520,7 +520,7 @@ final class CueGridView: Surface, EditFocus {
         NSGraphicsContext.restoreGraphicsState()
         var isText = false
         if case .text? = cell.content { isText = true }
-        (missing ? Palette.live : (isText ? NSColor(white: 1, alpha: 0.3) : Palette.hairline)).setStroke()
+        (missing ? Palette.live : (isText ? Palette.markLine : Palette.hairline)).setStroke()
         shape.lineWidth = 1
         if missing { shape.setLineDash([4, 3], count: 2, phase: 0) }
         shape.stroke()
@@ -529,11 +529,11 @@ final class CueGridView: Surface, EditFocus {
         var right = tile.maxX - 4
         if let ms = cell.badgeMs {
             let words = EditModeWording.badge(ms: ms)
-            let width = ceil((words as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 10.5)]).width) + 10
+            let width = ceil((words as NSString).size(withAttributes: [.font: AppFonts.font(.small)]).width) + 10
             let badge = NSRect(x: right - width, y: tile.minY + 4, width: width, height: 16)
-            NSColor.black.withAlphaComponent(0.65).setFill()
+            Palette.pictureShadow.setFill()
             NSBezierPath(roundedRect: badge, xRadius: 8, yRadius: 8).fill()
-            text(words, in: NSRect(x: badge.minX, y: badge.minY + 1.5, width: width, height: 13), size: 10.5, color: Palette.text, alignment: .center)
+            text(words, in: NSRect(x: badge.minX, y: badge.minY + 1.5, width: width, height: 13), color: Palette.text, alignment: .center)
             right = badge.minX - 4
         }
         if cell.hasMark { mark(at: NSPoint(x: right - 5, y: tile.minY + 12)) }
@@ -541,7 +541,7 @@ final class CueGridView: Surface, EditFocus {
 
     private func drawCell(_ cell: CueGridCell, in rect: NSRect, folded: Bool, showsText: Bool) {
         let mid = rect.midY
-        let bar = NSColor(white: 1, alpha: 0.17)
+        let bar = Palette.holdBar
         switch cell.state {
         case .write:
             if cell.hasTail {
@@ -551,13 +551,13 @@ final class CueGridView: Surface, EditFocus {
             if folded {
                 // "In a folded row a write is a strip of its tile".
                 let strip = NSRect(x: rect.minX + 5, y: mid - 6, width: rect.width - 10, height: 12)
-                let path = NSBezierPath(roundedRect: strip, xRadius: 3, yRadius: 3)
+                let path = NSBezierPath(roundedRect: strip, xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
                 if case .text? = cell.content {
-                    NSColor.black.setFill()
+                    Palette.picture.setFill()
                     path.fill()
-                    NSColor(white: 1, alpha: 0.3).setStroke()
+                    Palette.markLine.setStroke()
                 } else {
-                    Palette.raisedHigh.setFill()
+                    Palette.strong.setFill()
                     path.fill()
                     if case .media(_, let item)? = cell.content, let image = picture(item?.tile) {
                         NSGraphicsContext.saveGraphicsState()
@@ -591,7 +591,7 @@ final class CueGridView: Surface, EditFocus {
             Palette.dimText.setFill()
             NSBezierPath(roundedRect: NSRect(x: rect.midX - 1, y: mid - capHeight / 2, width: 2, height: capHeight), xRadius: 1, yRadius: 1).fill()
             if !folded, showsText {
-                text(Strings.text(.editCuesClear), in: NSRect(x: rect.midX + 8, y: mid - 7, width: rect.width / 2 - 10, height: 14), color: Palette.faintText)
+                text(Strings.text(.editCuesClear), in: NSRect(x: rect.midX + 8, y: mid - 7, width: rect.width / 2 - 10, height: 14), color: Palette.dimText)
             }
             if cell.hasMark { mark(at: NSPoint(x: rect.midX - 10, y: mid)) }
         }
@@ -611,18 +611,18 @@ final class CueGridView: Surface, EditFocus {
             line.line(to: NSPoint(x: rect.maxX, y: mid))
             line.lineWidth = 2
             if isOnce { line.setLineDash([4, 3], count: 2, phase: 0) }
-            NSColor(white: 1, alpha: 0.32).setStroke()
+            Palette.markLine.setStroke()
             line.stroke()
         case .set(let attribute, let isRedundant):
             let block = NSRect(x: rect.minX + 3, y: rect.minY + 3, width: rect.width - 3, height: rect.height - 6)
-            let shape = NSBezierPath(roundedRect: block, xRadius: 3, yRadius: 3)
+            let shape = NSBezierPath(roundedRect: block, xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
             let once = attribute.scope == .once
             if isRedundant {
-                Palette.browsing.withAlphaComponent(once ? 0.12 : 0.3).setFill()
+                (once ? Palette.browsingTint : Palette.browsingTintPressed).setFill()
                 shape.fill()
-                Palette.browsing.setStroke()
+                Palette.browsingEdge.setStroke()
             } else {
-                (once ? Palette.panel : Palette.raisedHigh).setFill()
+                (once ? Palette.panel : Palette.strong).setFill()
                 shape.fill()
                 (once ? Palette.dimText : Palette.hairlineStrong).setStroke()
             }
@@ -631,7 +631,7 @@ final class CueGridView: Surface, EditFocus {
             shape.stroke()
             if showsText {
                 text(EditModeWording.value(attribute, catalog: model.store.catalog), in: NSRect(x: block.minX + 6, y: block.midY - 7, width: block.width - 10, height: 14),
-                     size: 10.5, color: isRedundant ? Palette.browsing : Palette.text)
+                     color: isRedundant ? Palette.browsingText : Palette.text)
             }
         }
     }
@@ -662,7 +662,7 @@ final class CueGridView: Surface, EditFocus {
             if lanes > 0 {
                 let laneHeight = CGFloat(CueGridGeometry.laneHeight)
                 let area = NSRect(x: left, y: y + height, width: max(0, bounds.width - left), height: laneHeight * CGFloat(lanes))
-                Palette.well.withAlphaComponent(0.55).setFill()
+                Palette.well.setFill()
                 area.fill()
                 for (index, lane) in row.lanes.prefix(lanes).enumerated() {
                     let laneY = y + height + laneHeight * CGFloat(index)
@@ -676,13 +676,13 @@ final class CueGridView: Surface, EditFocus {
             for cue in visible {
                 let rect = NSRect(x: x(cue), y: y, width: column, height: height)
                 if selected.contains(cue) {
-                    Palette.selection.withAlphaComponent(0.06).setFill()
+                    Palette.selectionWash.setFill()
                     rect.fill()
                 }
                 drawCell(grid.cells[rowIndex][cue], in: rect, folded: row.isFolded, showsText: showsText)
                 // Spec 11 §4 — a hidden row's "cells dim".
                 if row.isHidden {
-                    Palette.panel.withAlphaComponent(0.6).setFill()
+                    Palette.dimmed.setFill()
                     rect.fill()
                 }
                 Palette.hairline.setFill()
@@ -691,7 +691,7 @@ final class CueGridView: Surface, EditFocus {
                 let isSelected = selected.contains(cue) && selection.row == .channel(row.channel)
                 let isDrop = dropCell?.cue == cue && dropCell?.row == rowIndex
                 if isDrop {
-                    Palette.selection.withAlphaComponent(0.16).setFill()
+                    Palette.selectionTint.setFill()
                     rect.fill()
                 }
                 if isSelected || isDrop {
@@ -722,7 +722,7 @@ final class CueGridView: Surface, EditFocus {
                 NSRect(x: 0, y: rect.maxY, width: left, height: laneHeight * CGFloat(lanes)).fill()
                 for (index, lane) in row.lanes.prefix(lanes).enumerated() {
                     text(EditModeWording.name(lane.kind), in: NSRect(x: 50, y: rect.maxY + laneHeight * CGFloat(index) + (laneHeight - 13) / 2, width: left - 58, height: 13),
-                         size: 10.5, color: Palette.faintText)
+                         color: Palette.dimText)
                 }
                 Palette.hairline.setFill()
                 NSRect(x: 0, y: rect.maxY + laneHeight * CGFloat(lanes) - 1, width: left, height: 1).fill()
@@ -741,14 +741,14 @@ final class CueGridView: Surface, EditFocus {
             arrow.close()
             Palette.dimText.setFill()
             arrow.fill()
-            text(String(row.channel), in: NSRect(x: 24, y: rect.midY - 7, width: 18, height: 14), color: Palette.faintText, alignment: .right, mono: true)
+            text(String(row.channel), in: NSRect(x: 24, y: rect.midY - 7, width: 18, height: 14), color: Palette.dimText, alignment: .right, mono: true)
             let eye = CGFloat(CueGridGeometry.eyeWidth)
             text(EditModeWording.row(row), in: NSRect(x: 50, y: rect.midY - 7, width: left - 58 - (row.exists ? eye - 6 : 0), height: 14),
                  color: !row.exists ? Palette.browsing : (row.isFolded || row.isHidden ? Palette.dimText : Palette.text))
             // Spec 11 §4 — "an eye that hides the channel from the Preview monitor's picture alone, as a timeline hides a track".
             if row.exists, let symbol = NSImage(systemSymbolName: row.isHidden ? "eye.slash" : "eye", accessibilityDescription: nil)?
-                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 11, weight: .regular)) {
-                let tint = row.isHidden ? Palette.browsing : Palette.faintText
+                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: AppFonts.Size.small.points, weight: .regular)) {
+                let tint = row.isHidden ? Palette.browsing : Palette.dimText
                 let tinted = NSImage(size: symbol.size, flipped: false) { bounds in
                     symbol.draw(in: bounds)
                     tint.set()
@@ -784,13 +784,13 @@ final class CueGridView: Surface, EditFocus {
             let header = grid.headers[cue]
             let rect = NSRect(x: x(cue), y: headerTop, width: column, height: headerHeight)
             if selected.contains(cue) {
-                Palette.selection.withAlphaComponent(0.16).setFill()
+                Palette.selectionTint.setFill()
                 rect.fill()
             }
             // The line with its number, the live dot and its trigger.
             let number = String(header.number)
-            text(number, in: NSRect(x: rect.minX + 8, y: rect.minY + 7, width: column - 16, height: 14), color: Palette.faintText, mono: true)
-            let numberWidth = ceil((number as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)]).width)
+            text(number, in: NSRect(x: rect.minX + 8, y: rect.minY + 7, width: column - 16, height: 14), color: Palette.dimText, mono: true)
+            let numberWidth = ceil((number as NSString).size(withAttributes: [.font: AppFonts.font(.small, .regular, digits: .tabular)]).width)
             if header.isLive {
                 Palette.live.setFill()
                 NSBezierPath(ovalIn: NSRect(x: rect.minX + 8 + numberWidth + 5, y: rect.minY + 10.5, width: 7, height: 7)).fill()
@@ -799,11 +799,11 @@ final class CueGridView: Surface, EditFocus {
                 // The trigger takes what the number and the dot leave of the line.
                 let from = rect.minX + 8 + numberWidth + (header.isLive ? 18 : 6)
                 text(ShowWording.trigger(header), in: NSRect(x: from, y: rect.minY + 7, width: max(0, rect.maxX - 8 - from), height: 14),
-                     color: header.isArmed ? Palette.browsing : Palette.faintText, alignment: .right)
+                     color: header.isArmed ? Palette.browsing : Palette.dimText, alignment: .right)
             }
             // "the cue's thumbnail on the thumbnail stack ..., which stands where a title would".
             let thumb = NSRect(x: rect.minX + 8, y: rect.minY + 26, width: column - 16, height: (column - 16) * 9 / 16)
-            let shape = NSBezierPath(roundedRect: thumb, xRadius: 3, yRadius: 3)
+            let shape = NSBezierPath(roundedRect: thumb, xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
             Palette.well.setFill()
             shape.fill()
             if let image = picture(header.thumbnail) {
@@ -816,7 +816,7 @@ final class CueGridView: Surface, EditFocus {
                 NSGraphicsContext.restoreGraphicsState()
             } else if showsText, let words = header.text {
                 // Until the engine's file arrives, the cue's text on black, as the show grid shows it.
-                text(words, in: thumb.insetBy(dx: 6, dy: 4), size: 10, color: Palette.dimText, alignment: .center, lines: 3)
+                text(words, in: thumb.insetBy(dx: 6, dy: 4), color: Palette.dimText, alignment: .center, lines: 3)
             }
             Palette.hairline.setStroke()
             shape.lineWidth = 1
@@ -852,7 +852,7 @@ final class CueGridView: Surface, EditFocus {
             path.lineWidth = 1
             path.setLineDash([3, 2], count: 2, phase: 0)
             path.stroke()
-            text("+", in: NSRect(x: box.minX, y: box.midY - 12, width: 36, height: 22), size: 18, color: Palette.faintText, alignment: .center)
+            text("+", in: NSRect(x: box.minX, y: box.midY - 12, width: 36, height: 22), size: .title, color: Palette.dimText, alignment: .center)
         }
         // A header being dragged: where it would land.
         if let reorder {
@@ -864,8 +864,9 @@ final class CueGridView: Surface, EditFocus {
         // The corner, and the lines where the fixed parts meet what scrolls.
         Palette.panel.setFill()
         NSRect(x: 0, y: 0, width: left, height: top).fill()
+        // Spec 10 §4 — "Section heading | Small, semibold, small capitals tracked 6%, dim".
         let heading = NSAttributedString(string: Strings.text(.editCuesChannelHeading).uppercased(), attributes: [
-            .kern: 0.8, .font: NSFont.systemFont(ofSize: 10.5, weight: .semibold), .foregroundColor: Palette.faintText,
+            .kern: Kit.headingTracking, .font: AppFonts.font(.small, .semibold), .foregroundColor: Palette.dimText,
         ])
         heading.draw(at: NSPoint(x: 12, y: headerTop + (headerHeight - 13) / 2))
         Palette.hairline.setFill()

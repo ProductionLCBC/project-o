@@ -89,7 +89,7 @@ final class PictureStore {
 @MainActor
 enum ChipDrawing {
     static let size = NSSize(width: 20, height: 16)
-    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 9.5, weight: .semibold)
+    private static let font = AppFonts.font(.small, .semibold, digits: .tabular)
 
     /// What a chip looks like: drawn once into a picture for each (Area 20, Adam's order of 2026-12-05: "chips' drawing
     /// cached"), since laying out its number as text was most of what a cell's drawing cost.
@@ -133,19 +133,21 @@ enum ChipDrawing {
     /// Draws one chip's shapes and number in `bounds`, in flipped coordinates.
     static func drawShapes(_ chip: CueChip, in bounds: NSRect) {
         let rect = bounds.insetBy(dx: 1, dy: 1)
-        let path = NSBezierPath(roundedRect: rect, xRadius: 3.5, yRadius: 3.5)
+        // Spec 10 §4 — "Chip | Tag height, 4-point corners, small size, semibold; its four states as §6 draws them, a new
+        // value's digits in the gut color on its blue".
+        let path = NSBezierPath(roundedRect: rect, xRadius: Kit.Corner.small, yRadius: Kit.Corner.small)
         var text = Palette.dimText
         switch chip.state {
         case .new:
             Palette.selection.setFill()
             path.fill()
-            text = .white
+            text = Palette.onSolid
         case .held:
-            Palette.faintText.setStroke()
+            Palette.dimText.setStroke()
             path.lineWidth = Look.outlineScale
             path.stroke()
         case .redundant:
-            Palette.browsing.withAlphaComponent(0.28).setFill()
+            Palette.browsingTintPressed.setFill()
             path.fill()
             Palette.browsing.setStroke()
             path.lineWidth = 1
@@ -155,9 +157,9 @@ enum ChipDrawing {
             stripe.line(to: NSPoint(x: rect.maxX - 2, y: rect.minY + 2))
             stripe.lineWidth = 1.5
             stripe.stroke()
-            text = Palette.browsing
+            text = Palette.browsingText
         case .clear:
-            Palette.faintText.setStroke()
+            Palette.dimText.setStroke()
             path.lineWidth = Look.outlineScale
             path.stroke()
         }
@@ -186,14 +188,14 @@ enum ChipDrawing {
 @MainActor
 enum TagDrawing {
     static let height: CGFloat = 16
-    private static let font = NSFont.systemFont(ofSize: 10, weight: .medium)
+    private static let font = AppFonts.font(.small, .medium)
 
     private static func look(_ style: TagView.Style) -> (fill: NSColor, outline: NSColor?, text: NSColor) {
         switch style {
-        case .quiet: return (Palette.raisedHigh, nil, Palette.dimText)
-        case .red: return (Palette.live.withAlphaComponent(0.18), nil, Palette.live)
-        case .amber: return (Palette.browsing.withAlphaComponent(0.18), nil, Palette.browsing)
-        case .dashedRed: return (Palette.live.withAlphaComponent(0.10), Palette.live, Palette.live)
+        case .quiet: return (Palette.strong, nil, Palette.dimText)
+        case .red: return (Palette.liveTint, nil, Palette.liveText)
+        case .amber: return (Palette.browsingTint, nil, Palette.browsingText)
+        case .dashedRed: return (Palette.liveTint, Palette.live, Palette.liveText)
         }
     }
 
@@ -231,11 +233,11 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         (settings.showsThumbnails ? 110 : 0) + (settings.showsChips ? 24 : 0) + 30 + (settings.showsNotes ? 16 : 0)
     }
 
-    private static let labelFont = NSFont.systemFont(ofSize: 12.5, weight: .semibold)
-    private static let triggerFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-    private static let noteFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
-    private static let textFont = NSFont.systemFont(ofSize: 11.5, weight: .medium)
-    private static let moreFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium)
+    private static let labelFont = AppFonts.font(.secondary, .semibold)
+    private static let triggerFont = AppFonts.font(.small, .regular, digits: .tabular)
+    private static let noteFont = AppFonts.font(.small, .regular)
+    private static let textFont = AppFonts.font(.secondary, .medium)
+    private static let moreFont = AppFonts.font(.small, .medium, digits: .tabular)
     /// The margin a wrapping label keeps on each side of its words: its cell's two points and its text's.
     private static let textMargin: CGFloat = 4
 
@@ -324,7 +326,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         self.machineRoot = machineRoot
         settings = model.settings
         super.init(frame: .zero)
-        radius = 9
+        radius = Kit.Corner.regular
         registerForDraggedTypes(Dragging.withFiles)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -357,7 +359,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
     private func show(_ cell: CueCell, in section: GridSection, was: (cell: CueCell, section: GridSection)?) {
         let old = was?.cell
         if old?.matchesSearch != cell.matchesSearch {
-            fill = cell.matchesSearch ? Palette.selection.withAlphaComponent(0.20).blended(withFraction: 0.5, of: Palette.raised) : Palette.raised
+            fill = cell.matchesSearch ? Palette.searchMatch : Palette.raised
         }
         // "a red outline on the live cue, with no tag, and nothing else in the grid drawn as an outline of its weight".
         if old?.isLive != cell.isLive {
@@ -434,7 +436,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
     /// The trigger's words; the armed cue's count down (Spec 10 §6: "Auto 0:08" in amber).
     func refreshTrigger() {
         let trigger = ShowWording.trigger(cell, armedMs: cell.isArmed ? model.countdownMs : nil)
-        let color = cell.isArmed ? Palette.browsing : Palette.faintText
+        let color = cell.isArmed ? Palette.browsing : Palette.dimText
         guard trigger != words.trigger || color != words.triggerColor else { return }
         // The trigger shows whole, and the label takes what is left: words of another width lay the cell out again.
         words.trigger = trigger
@@ -553,7 +555,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         if let more = words.more, let rect = places.more { Self.drawLine(more.text, in: rect, font: Self.moreFont, color: Palette.dimText) }
         Self.drawLine(words.label, in: places.label, font: Self.labelFont, color: Palette.text)
         if settings.showsTriggers {
-            Self.drawLine(words.trigger, in: places.trigger, font: Self.triggerFont, color: words.triggerColor ?? Palette.faintText, alignment: .right)
+            Self.drawLine(words.trigger, in: places.trigger, font: Self.triggerFont, color: words.triggerColor ?? Palette.dimText, alignment: .right)
         }
         if !words.note.isEmpty { Self.drawLine(words.note, in: places.note, font: Self.noteFont, color: Palette.dimText) }
         // A drag the cell would take: the selection's blue, inside the live cue's red when it is that one.
@@ -692,8 +694,8 @@ final class CueCellView: Surface, NSViewToolTipOwner {
 final class ListHeaderView: Surface {
     static let height: CGFloat = 34
     private let dot = DotView()
-    let title = Kit.content(Kit.label(size: 13.5, weight: .semibold))
-    let detail = Kit.label(size: 11.5)
+    let title = Kit.content(Kit.label("", .body, weight: .semibold))
+    let detail = Kit.label("", .secondary)
     private var tags: [TagView] = []
     /// The section the header names; `apply` changes it in place (Spec 10 §18, Area 20).
     private(set) var section: GridSection
@@ -704,7 +706,7 @@ final class ListHeaderView: Surface {
         self.section = section
         super.init(frame: .zero)
         dot.color = Palette.live
-        detail.textColor = Palette.faintText
+        detail.textColor = Palette.dimText
         for view in [dot, title, detail] as [NSView] { addSubview(view) }
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
@@ -970,7 +972,7 @@ final class GridDocument: Surface {
         let placedNow = Set(ordered.map(ObjectIdentifier.init))
         ordered += subviews.filter { !placedNow.contains(ObjectIdentifier($0)) }
         if !subviews.elementsEqual(ordered, by: ===) { subviews = ordered }
-        arrange(width: superview?.bounds.width ?? bounds.width)
+        arrange(width: superview?.bounds.width ?? bounds.width, contentChanged: true)
     }
 
     /// Where a section belongs, which its views are kept by: the playlist item, or the library's list, or a header's words.
@@ -983,20 +985,49 @@ final class GridDocument: Surface {
     private var machineRoot: URL?
     private var isSpeaking = false
 
-    /// Lays everything out for a width and takes the height that needs.
-    func arrange(width: CGFloat) {
-        let margin: CGFloat = 20
-        let gap: CGFloat = 12
+    /// Spec 10 §4 as corrected 2026-12-06 — the cells 12 from the panel's sides, 12 apart.
+    static let margin = Kit.inset
+    static let gap = Kit.rowGap
+
+    /// How many cells a row holds at `width`.
+    static func columns(width: CGFloat) -> Int {
+        max(1, Int((width - 2 * GridDocument.margin + gap) / (CueCellView.width + gap)))
+    }
+
+    /// The column count and the cells' height the cells were last placed for: a width that keeps both moves no cell.
+    private var placedFor: (columns: Int, cellHeight: CGFloat)?
+    /// How many times the cells were placed: what the test that a divider's step places none reads (Area 22).
+    private(set) var placements = 0
+
+    /// Lays everything out for a width and takes the height that needs. A change of width alone that keeps the column
+    /// count only widens the list headers: no cue cell is placed again (Area 22, "the right column's divider": "a step
+    /// ... places no cue cell again while the grid keeps its column count").
+    func arrange(width: CGFloat, contentChanged: Bool = false) {
+        let margin = Self.margin
+        let gap = Self.gap
         let cellHeight = CueCellView.height(settings: settings)
+        let columns = Self.columns(width: width)
+        if !contentChanged, let placedFor, placedFor.columns == columns, placedFor.cellHeight == cellHeight {
+            // The whole frame, so a header first laid out at no width (its origin moved by AppKit) comes back to the margin.
+            let headerWidth = max(0, width - margin * 2)
+            for (view, _) in headers where view.frame.minX != margin || view.frame.width != headerWidth {
+                view.frame = NSRect(x: margin, y: view.frame.minY, width: headerWidth, height: view.frame.height)
+            }
+            let size = NSSize(width: width, height: max(contentBottom + 18 + 8, superview?.bounds.height ?? 0))
+            if frame.size != size { frame.size = size }
+            return
+        }
+        placedFor = (columns, cellHeight)
+        placements += 1
         var y: CGFloat = 12
         var index = 0
         for (view, section) in headers {
             if section.kind == .header {
-                view.frame = NSRect(x: margin, y: y + 8, width: width - margin * 2, height: 14)
+                view.frame = NSRect(x: margin, y: y + 8, width: max(0, width - margin * 2), height: 14)
                 y += 30
                 continue
             }
-            view.frame = NSRect(x: margin, y: y, width: width - margin * 2, height: ListHeaderView.height)
+            view.frame = NSRect(x: margin, y: y, width: max(0, width - margin * 2), height: ListHeaderView.height)
             y += ListHeaderView.height + 4
             var x = margin
             var placed = false
@@ -1062,20 +1093,22 @@ final class GridDocument: Surface {
 final class GridView: Surface {
     private let model: ShowModel
     var machineRoot: URL?
-    let title = Kit.content(Kit.label(size: 17, weight: .semibold))
-    let detail = Kit.label(size: 12)
+    let title = Kit.content(Kit.label("", .title, weight: .semibold))
+    let detail = Kit.label("", .secondary)
     /// "From the library: Next stops at its last cue", on a line of its own.
-    let fromLibrary = Kit.label(Strings.text(.gridFromLibrary), size: 11.5)
+    let fromLibrary = Kit.label(Strings.text(.gridFromLibrary), .secondary)
     private var browsing: TagView?
     let search = Kit.search(placeholder: Strings.text(.gridSearch))
     let view = FlatButton(Strings.text(.gridView), style: .plain)
     let scroll = NSScrollView()
     let document = GridDocument()
-    let empty = Kit.label(Strings.text(.gridEmpty), size: 13)
+    let empty = Kit.label(Strings.text(.gridEmpty), .body)
     private var firstLine: FirstLineView?
     /// Spec 10 §14, "The last state" — the banner about what the engine put back, or didn't.
     private(set) var restoreLine: RestoreLineView?
-    static let headerHeight: CGFloat = 56
+    /// Spec 10 §4 as corrected 2026-12-06 — the header's row, 12 from the top; the cells' document holds its first
+    /// line 12 under it.
+    static let headerHeight: CGFloat = Kit.inset + Kit.Height.regular
     /// The window, which opens the fields in place and the small panels (Spec 10 §10).
     weak var host: ShowWindowView?
     /// What the grid says for a few seconds beside what was tried (Spec 10 §10).
@@ -1126,10 +1159,12 @@ final class GridView: Surface {
     init(model: ShowModel) {
         self.model = model
         super.init(frame: .zero)
+        // It draws nothing but its surface: in the running app its layer draws that (Area 22, the dividers).
+        drawnByLayer = true
         fill = Palette.window
         detail.textColor = Palette.dimText
         fromLibrary.textColor = Palette.browsing
-        empty.textColor = Palette.faintText
+        empty.textColor = Palette.dimText
         empty.alignment = .center
         search.target = self
         search.action = #selector(searched)
@@ -1388,30 +1423,35 @@ final class GridView: Surface {
             restoreLine.frame = NSRect(x: 0, y: top, width: w, height: height)
             top += height
         }
+        // Spec 10 §4 as corrected 2026-12-06 — the header's row (28) 12 from the top and sides: the title and its count
+        // at the left, the search field and View at the right, on the row's middle; 8 between them, 12 between groups.
+        let pad = Kit.inset
+        let row = Kit.Height.regular
+        let rowY = top + pad
         let viewSize = view.fitting
-        view.frame = NSRect(x: w - 20 - viewSize.width, y: top + 15, width: viewSize.width, height: 26)
+        view.frame = NSRect(x: w - pad - viewSize.width, y: rowY, width: viewSize.width, height: row)
         let searchWidth: CGFloat = min(220, max(120, w * 0.24))
-        search.frame = NSRect(x: view.frame.minX - 10 - searchWidth, y: top + 16, width: searchWidth, height: 24)
+        search.frame = NSRect(x: view.frame.minX - Kit.controlGap - searchWidth, y: rowY, width: searchWidth, height: row)
         // The count and "Browsing" are the app's wording and show whole; the title takes what is left.
-        let fixed = Kit.width(of: detail) + (browsing.map { $0.fitting.width + 10 } ?? 0) + 24
-        let titleWidth = min(Kit.width(of: title), max(60, search.frame.minX - 20 - fixed))
-        title.frame = NSRect(x: 20, y: top + 16, width: titleWidth, height: 22)
-        var x = 20 + titleWidth + 12
+        let fixed = Kit.width(of: detail) + (browsing.map { $0.fitting.width + Kit.controlGap } ?? 0) + 2 * Kit.rowGap
+        let titleWidth = min(Kit.width(of: title), max(60, search.frame.minX - pad - fixed))
+        title.frame = NSRect(x: pad, y: rowY + (row - 22) / 2, width: titleWidth, height: 22)
+        var x = pad + titleWidth + Kit.rowGap
         if let browsing {
             let size = browsing.fitting
-            browsing.frame = NSRect(x: x, y: top + 20, width: size.width, height: size.height)
-            x += size.width + 10
+            browsing.frame = NSRect(x: x, y: rowY + (row - size.height) / 2, width: size.width, height: size.height)
+            x += size.width + Kit.controlGap
         }
-        detail.frame = NSRect(x: x, y: top + 21, width: Kit.width(of: detail), height: 16)
-        let noteHeight: CGFloat = fromLibrary.isHidden ? 0 : 20
-        fromLibrary.frame = NSRect(x: 20, y: top + Self.headerHeight - 8, width: w - 40, height: 16)
-        // What the grid says about an edit stands under its header, for its few seconds.
-        let noticeHeight = notice.height(width: w - 40)
-        notice.frame = NSRect(x: 20, y: top + Self.headerHeight - 8 + noteHeight, width: w - 40, height: noticeHeight)
-        let headerHeight = Self.headerHeight + noteHeight + (noticeHeight > 0 ? noticeHeight + 4 : 0)
+        detail.frame = NSRect(x: x, y: rowY + (row - 16) / 2, width: Kit.width(of: detail), height: 16)
+        // Under the row: the note that the list is the library's, then what the grid says about an edit, each 8 under.
+        let noteHeight: CGFloat = fromLibrary.isHidden ? 0 : 16 + Kit.controlGap
+        fromLibrary.frame = NSRect(x: pad, y: top + Self.headerHeight + Kit.controlGap, width: w - 2 * pad, height: 16)
+        let noticeHeight = notice.height(width: w - 2 * pad)
+        notice.frame = NSRect(x: pad, y: top + Self.headerHeight + noteHeight + Kit.controlGap, width: w - 2 * pad, height: noticeHeight)
+        let headerHeight = Self.headerHeight + noteHeight + (noticeHeight > 0 ? noticeHeight + Kit.controlGap : 0)
         scroll.frame = NSRect(x: 0, y: top + headerHeight, width: w, height: max(0, bounds.height - top - headerHeight))
         document.arrange(width: scroll.contentSize.width)
-        empty.frame = NSRect(x: 20, y: bounds.height / 2 - 10, width: w - 40, height: 20)
+        empty.frame = NSRect(x: pad, y: bounds.height / 2 - 10, width: w - 2 * pad, height: 20)
     }
 }
 
@@ -1422,13 +1462,13 @@ final class GridView: Surface {
 @MainActor
 final class FirstLineView: Surface {
     static let height: CGFloat = 40
-    let text = Kit.content(Kit.label(size: 12.5))
+    let text = Kit.content(Kit.label("", .secondary))
     let settings = FlatButton(Strings.text(.firstSettings), style: .plain)
     let dismiss = FlatButton(Strings.text(.firstDismiss), style: .bare)
 
     init(_ line: FirstWindowLine, onDismiss: @escaping () -> Void) {
         super.init(frame: .zero)
-        fill = Palette.selection.withAlphaComponent(0.14)
+        fill = Palette.selectionTint
         var sentences: [String] = []
         for output in line.outputs { sentences.append(Strings.text(.firstOutput, output.number, output.device)) }
         sentences.append(Strings.text(.firstDefaults))
@@ -1461,7 +1501,7 @@ final class FirstLineView: Surface {
 @MainActor
 final class RestoreLineView: Surface {
     let banner: RestoreBanner
-    let text = Kit.content(Kit.label(size: 12.5))
+    let text = Kit.content(Kit.label("", .secondary))
     let setTimers = FlatButton(Strings.text(.restoreTimersAgain), style: .plain)
     let fireAgain = FlatButton(style: .plain)
     let dismiss = FlatButton(Strings.text(.firstDismiss), style: .bare)
@@ -1469,7 +1509,7 @@ final class RestoreLineView: Surface {
     init(_ banner: RestoreBanner, model: ShowModel) {
         self.banner = banner
         super.init(frame: .zero)
-        fill = Palette.browsing.withAlphaComponent(0.14)
+        fill = Palette.browsingTint
         text.stringValue = StateWording.banner(banner).joined(separator: " ")
         text.maximumNumberOfLines = 3
         text.lineBreakMode = .byWordWrapping

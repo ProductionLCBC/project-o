@@ -417,7 +417,8 @@ final class DropsViewTests: XCTestCase {
         pool.jobs[0].button.press()
         XCTAssertEqual(pool.jobs.count, 0)
         rig.view.layoutSubtreeIfNeeded()
-        XCTAssertEqual(pool.rail.frame.minY, PoolView.headerHeight)
+        // The rail's first row 12 under the header, as the tiles are (its rows stand 2 points into the rail).
+        XCTAssertEqual(pool.rail.frame.minY, PoolView.headerHeight + Kit.inset - 2)
 
         // More than the header has room for.
         XCTAssertTrue(pool.accept(.files((1...5).map { "/x/\($0).txt" })))

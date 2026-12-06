@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The design reference</title>
+<style>
+/* The mockup's own chrome: the switches over the drawing. Not part of the design. */
+html, body { margin: 0; background: #000; }
+body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; color: #ECEEF2; }
+.mk-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #2a2d33;
+          border-bottom: 1px solid #3a3e46; font-size: 13px; }
+.mk-bar b { font-weight: 600; }
+.mk-bar .mk-sw { display: inline-flex; background: #15171B; border-radius: 6px; padding: 2px; gap: 2px; }
+.mk-bar .mk-sw > span { padding: 4px 10px; border-radius: 4px; color: #9AA0AB; cursor: pointer; white-space: nowrap; }
+.mk-bar .mk-sw > span.on { background: #4a4f5a; color: #fff; font-weight: 600; }
+.mk-bar .mk-note { color: #9AA0AB; font-size: 12px; margin-left: auto; text-align: right; }
+body.mode-asis .proposed, body.mode-proposed .asis { display: none !important; }
+body.mode-asis .only-proposed { visibility: hidden; }
+.mk-page { padding: 16px; }
+.mk-h { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #ECEEF2; }
+.mk-h:first-child { margin-top: 0; }
+.mk-p { font-size: 13px; color: #b9bec7; margin: 0 0 12px; max-width: 980px; line-height: 1.45; }
+.mk-cap { font-size: 12px; color: #9AA0AB; margin: 6px 0 14px; }
+.fit { position: relative; width: 100%; overflow: hidden; }
+.fit > * { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.mk-shot { display: block; max-width: 100%; height: auto; border: 1px solid #2a2d33; }
+.mk-shots { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-shots figure { margin: 0; }
+.mk-shots figcaption { font-size: 12px; color: #9AA0AB; margin-top: 6px; max-width: 520px; }
+
+/* Area 22 — the proposed design reference (draft Spec 10 §4) as CSS, shared by the four look mockups. */
+:root {
+  --gut: #060708; --panel: #15171B; --raised: #1E2127; --raised-hover: #252830;
+  --strong: #282C34; --strong-hover: #2E323B; --strong-pressed: #343944;
+  --well: #08090B; --picture: #000000;
+  --hairline: rgba(255,255,255,0.07); --hairline-strong: rgba(255,255,255,0.13);
+  --text: #ECEEF2; --dim: #9AA0AB; --faint: #626975;
+  --red: #F2453D; --red-tint: rgba(242,69,61,0.14); --red-edge: rgba(242,69,61,0.5); --red-text: #FF8D87;
+  --green: #30C36B; --green-tint: rgba(48,195,107,0.14); --green-edge: rgba(48,195,107,0.5); --green-text: #5BD88E;
+  --amber: #F5A623; --amber-tint: rgba(245,166,35,0.18); --amber-edge: rgba(245,166,35,0.5); --amber-text: #F3C06B;
+  --blue: #4C8DFF; --blue-tint: rgba(76,141,255,0.16); --blue-wash: rgba(76,141,255,0.06); --blue-text: #8DB6FF;
+  --s-verse: #2CB5A9; --s-chorus: #8B6CF6; --s-bridge: #D45DB5; --s-pre: #5B74E8; --s-tag: #9BC53D; --s-intro: #3BB6DE; --s-outro: #7A8BA8; --s-other: #B07CC6;
+  --r-sm: 4px; --r: 6px;
+  --h-lg: 40px; --h: 28px; --h-sm: 24px; --h-pill: 20px; --h-tag: 16px;
+  /* The recommended scale: macOS's own, body 13. */
+  --fs-small: 11px; --fs-sec: 12px; --fs-body: 13px; --fs-title: 16px; --fs-mark: 11px;
+}
+/* Adam's cue-grid drawing's scale: body 12, with 10 for marks that are not words. */
+body.scale-b { --fs-small: 11px; --fs-sec: 11px; --fs-body: 12px; --fs-title: 15px; --fs-mark: 10px; }
+/* Increase Contrast. */
+body.more-contrast { --hairline: rgba(255,255,255,0.20); --hairline-strong: rgba(255,255,255,0.28); }
+
+.k { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; font-size: var(--fs-body); line-height: 1.35; color: var(--text); }
+.k * { box-sizing: border-box; }
+.tnum { font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); } .faint { color: var(--faint); } .sec { font-size: var(--fs-sec); } .small { font-size: var(--fs-small); }
+.spacer { flex: 1; }
+.is-focus, .k :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Panels */
+.k-panel { background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.k-phead { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--hairline); }
+.k-ptitle { font-weight: 600; white-space: nowrap; }
+.k-pbody { flex: 1; min-height: 0; overflow: auto; }
+.k-sect { font-size: var(--fs-small); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+
+/* Buttons */
+.k-btn { height: var(--h); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; flex: none;
+         font-family: inherit; font-size: var(--fs-body); font-weight: 500; color: var(--text); background: var(--raised);
+         border: 1px solid var(--hairline); border-radius: var(--r); white-space: nowrap; cursor: default; }
+.k-btn:hover, .k-btn.is-hover { background: var(--raised-hover); }
+.k-btn:active, .k-btn.is-pressed { background: var(--strong); }
+.k-btn.strong { background: var(--strong); font-weight: 600; }
+.k-btn.strong:hover, .k-btn.strong.is-hover { background: var(--strong-hover); }
+.k-btn.strong:active, .k-btn.strong.is-pressed { background: var(--strong-pressed); }
+.k-btn.danger { background: var(--red-tint); border-color: var(--red-edge); color: var(--red-text); font-weight: 600; }
+.k-btn.danger:hover, .k-btn.danger.is-hover { background: rgba(242,69,61,0.22); }
+.k-btn.danger:active, .k-btn.danger.is-pressed { background: rgba(242,69,61,0.30); }
+.k-btn.amber { background: var(--amber-tint); border-color: transparent; color: var(--amber-text); }
+.k-btn.amber:hover, .k-btn.amber.is-hover { background: rgba(245,166,35,0.26); }
+.k-btn.amber:active, .k-btn.amber.is-pressed { background: rgba(245,166,35,0.34); }
+.k-btn.bare { background: none; border-color: transparent; }
+.k-btn.bare:hover, .k-btn.bare.is-hover { background: var(--raised); }
+.k-btn.bare:active, .k-btn.bare.is-pressed { background: var(--raised-hover); }
+.k-btn.lit { background: var(--red); border-color: var(--red); color: var(--gut); font-weight: 600; } /* a lit Clears tile: a state; gut words, 5.5:1 */
+.k-btn.some { border-color: var(--red); border-width: 1.5px; }
+.k-btn.icon { width: var(--h); padding: 0; }
+.k-btn.sm { height: var(--h-sm); padding: 0 10px; } .k-btn.sm.icon { width: var(--h-sm); padding: 0; }
+.k-btn.lg { height: var(--h-lg); padding: 0 20px; font-size: var(--fs-title); font-weight: 600; }
+.k-btn.lg.icon { width: var(--h-lg); padding: 0; }
+.k-btn.wide { padding: 0 20px; }
+.k-btn:disabled, .k-btn.is-disabled { color: var(--faint); border-color: transparent; background: var(--raised); }
+.k-btn.bare:disabled, .k-btn.bare.is-disabled { background: none; }
+.k-btn svg { display: block; }
+
+/* Segmented control: the tab bar, Show and Edit, the three-way control, the end behavior */
+.k-seg { height: var(--h); display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border-radius: var(--r); flex: none; }
+.k-seg.sm { height: var(--h-sm); }
+.k-seg > span { display: grid; place-items: center; padding: 0 12px; border-radius: var(--r-sm); color: var(--dim); font-weight: 500; white-space: nowrap; cursor: default; }
+.k-seg > span:hover, .k-seg > span.is-hover { background: var(--raised); color: var(--text); }
+.k-seg > span.on { background: var(--strong); color: var(--text); font-weight: 600; }
+.k-seg > span.is-disabled { color: var(--faint); background: none; }
+.k-seg.fill { display: flex; width: 100%; } .k-seg.fill > span { flex: 1; padding: 0 6px; }
+
+/* Fields */
+.k-field { height: var(--h); display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; background: var(--well);
+           border: 1px solid var(--hairline-strong); border-radius: var(--r); white-space: nowrap; overflow: hidden; }
+.k-field.sm { height: var(--h-sm); }
+.k-field .ph { color: var(--faint); }
+.k-field.num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.k-field svg { color: var(--dim); flex: none; }
+.k-field.is-hover { border-color: rgba(255,255,255,0.22); }
+.k-field.is-disabled { color: var(--faint); border-color: var(--hairline); }
+.k-field.is-error { border-color: var(--red); }
+
+/* Picker button: the chosen value and a chevron */
+.k-picker { height: var(--h); display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; background: var(--raised); border: 1px solid var(--hairline);
+            border-radius: var(--r); color: var(--text); font-weight: 500; white-space: nowrap; flex: none; justify-content: space-between; }
+.k-picker.sm { height: var(--h-sm); }
+.k-picker:hover, .k-picker.is-hover { background: var(--raised-hover); }
+.k-picker.is-pressed { background: var(--strong); }
+.k-picker.is-disabled { color: var(--faint); border-color: transparent; }
+.k-picker svg { color: var(--dim); flex: none; }
+
+/* Checkbox */
+.k-check { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.k-check i { width: 14px; height: 14px; flex: none; border-radius: var(--r-sm); background: var(--well); border: 1px solid var(--hairline-strong); display: grid; place-items: center; }
+.k-check.on i { background: var(--blue); border-color: var(--blue); }
+.k-check.on i::after { content: ""; width: 7px; height: 4px; border-left: 1.8px solid #fff; border-bottom: 1.8px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.k-check.is-hover i { border-color: rgba(255,255,255,0.28); }
+.k-check.is-disabled { color: var(--faint); } .k-check.is-disabled i { border-color: var(--hairline); }
+.k-check.is-focus { outline: none; } .k-check.is-focus i { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* The scrubber, and every slider */
+.k-scrub { position: relative; height: 24px; flex: 1; min-width: 60px; cursor: pointer; touch-action: none; }
+.k-scrub .track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--strong-pressed); }
+.k-scrub .played { position: absolute; left: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--text); }
+.k-scrub .head { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text);
+                 box-shadow: 0 0 0 2px var(--panel); transition: width .08s, height .08s, margin .08s, top .08s; }
+.k-scrub:hover .head, .k-scrub.is-hover .head, .k-scrub.held .head { width: 18px; height: 18px; margin-left: -9px; top: 3px; }
+.k-scrub.is-focus { outline: none; } .k-scrub.is-focus .head { outline: 2px solid var(--blue); outline-offset: 2px; }
+.k-scrub.is-disabled .played, .k-scrub.is-disabled .head { background: var(--faint); }
+.k-scrubrow { display: flex; align-items: center; gap: 10px; }
+.k-scrubrow .t { font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; flex: none; min-width: 38px; }
+.k-scrubrow .t.r { text-align: right; }
+
+/* List rows */
+.k-row { height: 26px; padding: 0 12px; display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: default; }
+.k-row:hover, .k-row.is-hover { background: var(--raised); }
+.k-row.sel { background: var(--blue-tint); box-shadow: inset 2px 0 0 var(--blue); }
+.k-row .num { color: var(--dim); font-variant-numeric: tabular-nums; }
+.k-row .tri { width: 10px; color: var(--dim); font-size: var(--fs-mark); flex: none; }
+.k-row.is-disabled { color: var(--faint); }
+
+/* Chips (Spec 10 §6's legend), pills, tags, dots */
+.k-chip { position: relative; height: var(--h-tag); min-width: 18px; padding: 0 4px; border-radius: var(--r-sm); display: inline-grid; place-items: center;
+          font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.k-chip.new { background: var(--blue); color: var(--gut); }
+.k-chip.held { border: 1px solid var(--dim); color: var(--dim); }
+.k-chip.redundant { background: repeating-linear-gradient(135deg, rgba(245,166,35,0.42) 0 3px, rgba(245,166,35,0.16) 3px 6px); color: var(--amber-text); }
+.k-chip.clear { border: 1px solid var(--dim); color: var(--dim); text-decoration: line-through; }
+.k-chip .attr { position: absolute; top: -2px; right: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--raised); }
+.k-pill { height: var(--h-pill); display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; flex: none; border-radius: 999px; background: var(--raised);
+          color: var(--dim); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; }
+.k-pill.set { color: var(--text); } .k-pill.live { background: var(--red-tint); color: var(--red-text); } .k-pill.ok { background: var(--green-tint); color: var(--green-text); }
+.k-tag { height: var(--h-tag); display: inline-flex; align-items: center; padding: 0 5px; border-radius: var(--r-sm); font-size: var(--fs-small); font-weight: 500;
+         white-space: nowrap; flex: none; background: var(--strong); color: var(--dim); }
+.k-tag.red { background: var(--red-tint); color: var(--red-text); }
+.k-tag.amber { background: var(--amber-tint); color: var(--amber-text); }
+.k-tag.dashed { background: rgba(242,69,61,0.10); color: var(--red-text); outline: 1px dashed var(--red); outline-offset: -1px; }
+.k-tag.btn:hover, .k-tag.is-hover { filter: brightness(1.25); }
+.k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; display: inline-block; }
+.k-dot.ok { background: var(--green); } .k-dot.blue { background: var(--blue); }
+.k-dot.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--red); }
+.k-dot.hollow.amber { box-shadow: inset 0 0 0 1.5px var(--amber); } .k-dot.hollow.gray { box-shadow: inset 0 0 0 1.5px var(--faint); }
+
+/* Meter and the transition bar */
+.k-meter { width: 4px; height: 36px; border-radius: 2px; background: var(--strong); position: relative; overflow: hidden; flex: none; }
+.k-meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--green) 0 70%, var(--amber) 70% 90%, var(--red) 90%); }
+.k-tbar { position: absolute; left: 0; bottom: 0; height: 3px; background: rgba(236,238,242,0.6); border-radius: 0 2px 2px 0; }
+
+</style>
+</head>
+<body class="k">
+<div class="mk-bar"><b>The design reference</b><span class="mk-note">Spec 10 §4’s design reference, as Adam approved it on 2026-12-05 (Area 22), with body 13 type.</span></div>
+<style>
+  .ref { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); padding: 16px; }
+  .card > .k-sect { margin-bottom: 12px; display: block; }
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .rule { background: var(--raised); border-radius: var(--r); padding: 12px; }
+  .rule b { display: block; font-size: var(--fs-title); font-weight: 600; margin-bottom: 4px; }
+  .swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  .sw2 { display: flex; flex-direction: column; gap: 4px; }
+  .sw2 .chip { height: 44px; border-radius: var(--r); border: 1px solid var(--hairline-strong); }
+  .sw2 .n { font-weight: 600; } .sw2 .v { font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; } .sw2 .u { font-size: var(--fs-sec); color: var(--dim); }
+  .meanings { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .meaning { border-radius: var(--r); padding: 12px; background: var(--raised); display: flex; flex-direction: column; gap: 8px; }
+  .meaning .bar { height: 6px; border-radius: 3px; }
+  .meaning .demo { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .hues { display: flex; gap: 6px; margin-top: 10px; }
+  .hues span { width: 28px; height: 16px; border-radius: var(--r-sm); }
+  table.ct { border-collapse: collapse; width: 100%; max-width: 900px; }
+  table.ct th { text-align: left; font-size: var(--fs-small); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); padding: 6px 8px; border-bottom: 1px solid var(--hairline); }
+  table.ct td { padding: 6px 8px; border-bottom: 1px solid var(--hairline); }
+  table.ct .sw { display: inline-grid; place-items: center; width: 64px; height: 26px; border-radius: var(--r-sm); font-weight: 500; }
+  table.ct .bad { margin-left: 6px; font-size: var(--fs-small); color: var(--red-text); background: var(--red-tint); padding: 1px 5px; border-radius: 4px; }
+  .types { display: grid; grid-template-columns: 140px 70px 1fr; gap: 10px 16px; align-items: baseline; }
+  .types .r { color: var(--dim); font-size: var(--fs-sec); }
+  .types .px { color: var(--dim); font-size: var(--fs-sec); font-variant-numeric: tabular-nums; }
+  .digits { display: flex; gap: 24px; margin-top: 12px; }
+  .digits div { background: var(--raised); border-radius: var(--r); padding: 8px 12px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .space { display: flex; align-items: flex-end; gap: 14px; }
+  .space div { background: var(--blue-tint); box-shadow: inset 0 0 0 1px var(--blue); }
+  .space figure { margin: 0; text-align: center; font-size: var(--fs-sec); color: var(--dim); }
+  .corners { display: flex; gap: 14px; align-items: center; }
+  .corners div { width: 56px; height: 36px; background: var(--strong); }
+  .sizes { display: flex; gap: 10px; align-items: flex-end; }
+  .matrix { display: grid; grid-template-columns: 150px repeat(6, minmax(0, 1fr)); gap: 12px 12px; align-items: center; }
+  .matrix .h { font-size: var(--fs-small); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .matrix .name { color: var(--dim); font-size: var(--fs-sec); }
+  .matrix .na { color: var(--faint); font-size: var(--fs-sec); }
+  .matrix .k-field, .matrix .k-picker { width: 120px; }
+  .panelx { width: 380px; height: 200px; }
+  .asisgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .asisgrid figure { margin: 0; background: #0b0c0e; border: 1px solid #2a2d33; border-radius: 6px; padding: 10px; }
+  .asisgrid img { display: block; max-width: 100%; height: auto; }
+  .asisgrid figcaption { font-size: 12px; color: #b9bec7; margin-top: 8px; line-height: 1.4; }
+</style>
+
+
+
+<div class="proposed ref">
+  <div class="card k">
+    <span class="k-sect">Three rules</span>
+    <div class="rules">
+      <div class="rule"><b>Nothing moves under the pointer</b><span class="dim">A region changes size only when you drag a divider or the window, never because its content changed.</span></div>
+      <div class="rule"><b>Every word is easy to read</b><span class="dim">Words that must be read are text or dim, 5.3:1 or better on every surface; nothing under 11 points.</span></div>
+      <div class="rule"><b>One way to draw each thing</b><span class="dim">One kit for show mode, edit mode and the Settings window; a test fails on a color or a font made outside it.</span></div>
+    </div>
+  </div>
+
+  <div class="card k">
+    <span class="k-sect">Surfaces and words</span>
+    <div class="swatches">
+      <div class="sw2"><div class="chip" style="background:var(--gut)"></div><span class="n">Gut</span><span class="v">#060708</span><span class="u">Between panels</span></div>
+      <div class="sw2"><div class="chip" style="background:var(--panel)"></div><span class="n">Panel</span><span class="v">#15171B</span><span class="u">Regions, top bar, sheets</span></div>
+      <div class="sw2"><div class="chip" style="background:var(--raised)"></div><span class="n">Raised</span><span class="v">#1E2127 · hover #252830</span><span class="u">Cells, tiles, buttons</span></div>
+      <div class="sw2"><div class="chip" style="background:var(--strong)"></div><span class="n">Strong</span><span class="v">#282C34 · #2E323B · #343944</span><span class="u">Chosen segment, strong button</span></div>
+      <div class="sw2"><div class="chip" style="background:var(--well)"></div><span class="n">Well</span><span class="v">#08090B</span><span class="u">Inside fields and segments</span></div>
+      <div class="sw2"><div class="chip" style="background:#000"></div><span class="n">Picture</span><span class="v">#000000</span><span class="u">Under a picture</span></div>
+      <div class="sw2"><div class="chip" style="background:var(--panel); box-shadow: inset 0 -1px 0 var(--hairline), inset 0 -12px 0 -11px var(--hairline-strong)"></div><span class="n">Hairlines</span><span class="v">white 7% · 13%</span><span class="u">20% · 28% with Increase Contrast</span></div>
+    </div>
+    <div class="swatches" style="margin-top:12px; grid-template-columns: repeat(3, 1fr);">
+      <div class="sw2"><div class="chip" style="background:var(--panel); display:grid; place-items:center; font-weight:600; color:var(--text)">Every word that must be read</div><span class="n">Text</span><span class="v">#ECEEF2</span></div>
+      <div class="sw2"><div class="chip" style="background:var(--panel); display:grid; place-items:center; color:var(--dim)">Second lines, headings, counts</div><span class="n">Dim</span><span class="v">#9AA0AB</span></div>
+      <div class="sw2"><div class="chip" style="background:var(--panel); display:grid; place-items:center; color:var(--faint)">Disabled, placeholders only</div><span class="n">Faint</span><span class="v">#626975</span></div>
+    </div>
+  </div>
+
+  <div class="card k">
+    <span class="k-sect">The four colors, each for its meaning only</span>
+    <div class="meanings">
+      <div class="meaning"><div class="bar" style="background:var(--red)"></div><b>Red · live, errors</b><span class="dim sec">#F2453D · tint 14% · edge 50% · words #FF8D87</span>
+        <div class="demo"><button class="k-btn danger">Clear All</button><span class="k-tag red">missing</span><span class="k-pill live"><span class="k-dot"></span>On air</span></div></div>
+      <div class="meaning"><div class="bar" style="background:var(--green)"></div><b>Green · outputting</b><span class="dim sec">#30C36B · tint 14% · words #5BD88E</span>
+        <div class="demo"><span class="k-pill ok"><span class="k-dot ok"></span>Engine</span><span class="k-dot ok"></span><span class="dim sec">1 Main · stack 1</span></div></div>
+      <div class="meaning"><div class="bar" style="background:var(--amber)"></div><b>Amber · browsing, warnings</b><span class="dim sec">#F5A623 · tint 18% · words #F3C06B</span>
+        <div class="demo"><button class="k-btn amber">Back to Live</button><span class="k-tag amber">Unsaved (3)</span></div></div>
+      <div class="meaning"><div class="bar" style="background:var(--blue)"></div><b>Blue · selection, focus</b><span class="dim sec">#4C8DFF · tint 16% · wash 6% · edge 2 pt</span>
+        <div class="demo"><div class="k-row sel" style="flex:1; border-radius:4px">Sunday</div><button class="k-btn is-focus">Focused</button></div></div>
+    </div>
+    <p class="dim sec" style="margin:10px 0 0">So Next, Play, the scrubber's played part, the strip's transition bar and the easing curve are neutral, and the stage's playheads aren't red.
+      The chips keep §6's legend; the eight section hues stay as they are:</p>
+    <div class="hues"><span style="background:var(--s-verse)"></span><span style="background:var(--s-chorus)"></span><span style="background:var(--s-bridge)"></span><span style="background:var(--s-pre)"></span><span style="background:var(--s-tag)"></span><span style="background:var(--s-intro)"></span><span style="background:var(--s-outro)"></span><span style="background:var(--s-other)"></span></div>
+  </div>
+
+  <div class="card k">
+    <span class="k-sect">Contrast, proposed</span>
+    <table class="ct proposed"><tr><th>Words, and what they sit on</th><th>Sample</th><th>Contrast</th></tr><tr><td>Section headings: dim on a panel</td><td><span class="sw" style="background:#15171B;color:#9AA0AB">Aa</span></td><td class="tnum">6.8:1</td></tr><tr><td>Dim on a cell or a button</td><td><span class="sw" style="background:#1E2127;color:#9AA0AB">Aa</span></td><td class="tnum">6.1:1</td></tr><tr><td>Dim on the strong fill (the lowest pair)</td><td><span class="sw" style="background:#282C34;color:#9AA0AB">Aa</span></td><td class="tnum">5.3:1</td></tr><tr><td>Text on Next and Play (strong)</td><td><span class="sw" style="background:#282C34;color:#ECEEF2">Aa</span></td><td class="tnum">12.1:1</td></tr><tr><td>Clear All: red words on the red tint</td><td><span class="sw" style="background:#341D20;color:#FF8D87">Aa</span></td><td class="tnum">7.0:1</td></tr><tr><td>A red tag: red words on its tint, over a cell</td><td><span class="sw" style="background:#3C262A;color:#FF8D87">Aa</span></td><td class="tnum">6.3:1</td></tr><tr><td>Amber words on the amber tint (Back to Live, Hold)</td><td><span class="sw" style="background:#3D311C;color:#F3C06B">Aa</span></td><td class="tnum">7.6:1</td></tr><tr><td>Gut digits on a new value&#x27;s blue chip</td><td><span class="sw" style="background:#4C8DFF;color:#060708">Aa</span></td><td class="tnum">6.3:1</td></tr><tr><td>Gut words on a lit Clears tile (red)</td><td><span class="sw" style="background:#F2453D;color:#060708">Aa</span></td><td class="tnum">5.5:1</td></tr><tr><td>Faint, for disabled words and placeholders only</td><td><span class="sw" style="background:#15171B;color:#626975">Aa</span></td><td class="tnum">3.2:1</td></tr><tr><td>Text on a panel</td><td><span class="sw" style="background:#15171B;color:#ECEEF2">Aa</span></td><td class="tnum">15.4:1</td></tr></table>
+  </div>
+
+  <div class="card k">
+    <span class="k-sect">Type: the system font, four sizes, three weights</span>
+    <div class="types">
+      <span class="r">Title</span><span class="px tsize" data-a="16" data-b="15"></span><span style="font-size:var(--fs-title); font-weight:600">A sheet's heading · Next · Play</span>
+      <span class="r">Body</span><span class="px tsize" data-a="13" data-b="12"></span><span style="font-size:var(--fs-body)">Labels, buttons, fields, rows, menus · <b style="font-weight:600">Panel titles</b></span>
+      <span class="r">Secondary</span><span class="px tsize" data-a="12" data-b="11"></span><span style="font-size:var(--fs-sec)" class="dim">A cell's trigger and note, a tile's kind, a row's second line</span>
+      <span class="r">Small</span><span class="px tsize" data-a="11" data-b="11"></span><span style="font-size:var(--fs-small)"><span class="k-sect">Section heading</span> &nbsp; <span class="k-tag">local</span> <span class="k-pill">Saved</span> <span class="k-chip new">2</span></span>
+    </div>
+    <div class="digits">
+      <div><span class="dim sec">Tabular digits, where a number changes in place</span><br><span class="tnum" style="font-size:var(--fs-title); font-weight:600">0:08 · 1:11 · 10:42:07</span></div>
+      <div><span class="dim sec">Proportional, for comparison</span><br><span style="font-size:var(--fs-title); font-weight:600">0:08 · 1:11 · 10:42:07</span></div>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="card k">
+      <span class="k-sect">Spacing, on a 4-point grid</span>
+      <div class="space">
+        <figure><div style="width:2px;height:2px"></div>2</figure><figure><div style="width:4px;height:4px"></div>4</figure><figure><div style="width:8px;height:8px"></div>8</figure>
+        <figure><div style="width:12px;height:12px"></div>12</figure><figure><div style="width:16px;height:16px"></div>16</figure><figure><div style="width:24px;height:24px"></div>24</figure>
+      </div>
+      <p class="dim sec" style="margin:10px 0 0">2 inside a well; panels 4 apart; content 12 from a panel's edge.</p>
+    </div>
+    <div class="card k">
+      <span class="k-sect">Corners</span>
+      <div class="corners"><div style="border-radius:4px"></div><div style="border-radius:6px"></div><div style="border-radius:999px;height:20px"></div><div style="border-radius:50%;width:16px;height:16px"></div></div>
+      <p class="dim sec" style="margin:10px 0 0">4: tags, chips, segments, a thumbnail in a cell · 6: controls, panels, cells, tiles · capsules: pills · circles: dots, the seek head.</p>
+    </div>
+    <div class="card k">
+      <span class="k-sect">Control sizes, one per role</span>
+      <div class="sizes"><button class="k-btn lg strong">40</button><button class="k-btn">28</button><button class="k-btn sm">24</button><span class="k-pill set">20 pill</span><span class="k-tag">16 tag</span></div>
+      <p class="dim sec" style="margin:10px 0 0">40: Next, Last, Hold, Play · 28: buttons, fields, pickers, segmented controls · 24: a header's controls, a strip cell's buttons · hit areas at least 20.</p>
+    </div>
+  </div>
+
+  <div class="card k">
+    <span class="k-sect">Every piece in its six states</span>
+    <div class="matrix">
+      <span></span><span class="h">Rest</span><span class="h">Hover</span><span class="h">Pressed</span><span class="h">Disabled</span><span class="h">Selected</span><span class="h">Focus</span>
+
+      <span class="name">Button</span><span><button class="k-btn">Import…</button></span><span><button class="k-btn is-hover">Import…</button></span><span><button class="k-btn is-pressed">Import…</button></span><span><button class="k-btn is-disabled">Import…</button></span><span class="na">—</span><span><button class="k-btn is-focus">Import…</button></span>
+      <span class="name">Strong (Next, Play)</span><span><button class="k-btn strong">Next</button></span><span><button class="k-btn strong is-hover">Next</button></span><span><button class="k-btn strong is-pressed">Next</button></span><span><button class="k-btn strong is-disabled">Next</button></span><span class="na">—</span><span><button class="k-btn strong is-focus">Next</button></span>
+      <span class="name">Danger (Clear All)</span><span><button class="k-btn danger">Clear All</button></span><span><button class="k-btn danger is-hover">Clear All</button></span><span><button class="k-btn danger is-pressed">Clear All</button></span><span><button class="k-btn danger is-disabled">Clear All</button></span><span class="na">—</span><span><button class="k-btn danger is-focus">Clear All</button></span>
+      <span class="name">Amber (Back to Live)</span><span><button class="k-btn amber">Back to Live</button></span><span><button class="k-btn amber is-hover">Back to Live</button></span><span><button class="k-btn amber is-pressed">Back to Live</button></span><span><button class="k-btn amber is-disabled">Back to Live</button></span><span class="na">—</span><span><button class="k-btn amber is-focus">Back to Live</button></span>
+      <span class="name">Bare</span><span><button class="k-btn bare">Multiviewer</button></span><span><button class="k-btn bare is-hover">Multiviewer</button></span><span><button class="k-btn bare is-pressed">Multiviewer</button></span><span><button class="k-btn bare is-disabled">Multiviewer</button></span><span class="na">—</span><span><button class="k-btn bare is-focus">Multiviewer</button></span>
+      <span class="name">Icon</span><span><button class="k-btn icon">+</button></span><span><button class="k-btn icon is-hover">+</button></span><span><button class="k-btn icon is-pressed">+</button></span><span><button class="k-btn icon is-disabled">+</button></span><span class="na">—</span><span><button class="k-btn icon is-focus">+</button></span>
+      <span class="name">Clears tile</span><span><button class="k-btn">Blackout All</button></span><span><button class="k-btn is-hover">Blackout All</button></span><span><button class="k-btn is-pressed">Blackout All</button></span><span><button class="k-btn is-disabled">Blackout All</button></span><span><button class="k-btn lit">Blackout All</button> <span class="dim sec">lit</span></span><span><button class="k-btn some is-focus">Blackout All</button></span>
+      <span class="name">Segmented</span><span class="k-seg sm"><span class="on">Loop</span><span>Hold</span><span>Clear</span></span><span class="k-seg sm"><span class="on">Loop</span><span class="is-hover">Hold</span><span>Clear</span></span><span class="k-seg sm"><span class="on">Loop</span><span style="background:var(--strong-hover);color:var(--text)">Hold</span><span>Clear</span></span><span class="k-seg sm"><span class="on">Loop</span><span class="is-disabled">Hold</span><span class="is-disabled">Clear</span></span><span class="k-seg sm"><span>Loop</span><span class="on">Hold</span><span>Clear</span></span><span class="k-seg sm"><span class="on is-focus">Loop</span><span>Hold</span><span>Clear</span></span>
+      <span class="name">Field</span><span class="k-field"><span class="ph">Find in list</span></span><span class="k-field is-hover"><span class="ph">Find in list</span></span><span class="na">—</span><span class="k-field is-disabled"><span>Locked</span></span><span class="na">—</span><span class="k-field is-focus">grace</span>
+      <span class="name">Number field</span><span class="k-field num">1000</span><span class="k-field num is-hover">1000</span><span class="na">—</span><span class="k-field num is-disabled">1000</span><span class="na">—</span><span class="k-field num is-focus">1000</span>
+      <span class="name">Picker button</span><span class="k-picker">Ease in and out<svg width="9" height="6"><path d="M1 1l3.5 3.5L8 1" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span><span class="k-picker is-hover">Ease in and out<svg width="9" height="6"><path d="M1 1l3.5 3.5L8 1" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span><span class="k-picker is-pressed">Ease in and out<svg width="9" height="6"><path d="M1 1l3.5 3.5L8 1" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span><span class="k-picker is-disabled">Ease in and out<svg width="9" height="6"><path d="M1 1l3.5 3.5L8 1" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span><span class="na">—</span><span class="k-picker is-focus">Ease in and out<svg width="9" height="6"><path d="M1 1l3.5 3.5L8 1" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></span>
+      <span class="name">Checkbox</span><span class="k-check"><i></i>Loop</span><span class="k-check is-hover"><i></i>Loop</span><span class="k-check on"><i></i>Loop</span><span class="k-check is-disabled"><i></i>Loop</span><span class="k-check on"><i></i>Loop</span><span class="k-check on is-focus"><i></i>Loop</span>
+      <span class="name">Slider, scrubber</span><div class="k-scrub"><div class="track"></div><div class="played" style="width:40%"></div><div class="head" style="left:40%"></div></div><div class="k-scrub is-hover"><div class="track"></div><div class="played" style="width:40%"></div><div class="head" style="left:40%"></div></div><div class="k-scrub held"><div class="track"></div><div class="played" style="width:40%"></div><div class="head" style="left:40%"></div></div><div class="k-scrub is-disabled"><div class="track"></div><div class="played" style="width:40%"></div><div class="head" style="left:40%"></div></div><span class="na">—</span><div class="k-scrub is-focus"><div class="track"></div><div class="played" style="width:40%"></div><div class="head" style="left:40%"></div></div>
+      <span class="name">List row</span><div class="k-row">Hymns</div><div class="k-row is-hover">Hymns</div><div class="k-row" style="background:var(--raised-hover)">Hymns</div><div class="k-row is-disabled">Hymns</div><div class="k-row sel">Hymns</div><div class="k-row is-focus" style="outline-offset:-2px">Hymns</div>
+      <span class="name">Tag (a button)</span><span><span class="k-tag red">Audio lost</span></span><span><span class="k-tag red is-hover">Audio lost</span></span><span><span class="k-tag red" style="filter:brightness(1.45)">Audio lost</span></span><span class="na">—</span><span class="na">—</span><span><span class="k-tag red is-focus">Audio lost</span></span>
+    </div>
+    <p class="dim sec" style="margin:12px 0 0">Hover is one step lighter, pressed two; disabled is faint words with no outline; selected is the strong fill in a set, or blue on a cell or row;
+      focus is a 2-point blue ring 2 points outside the shape, never on a blue fill. The live cue's red outline is 3 points, heavier than any focus ring.</p>
+  </div>
+
+  <div class="grid3">
+    <div class="card k">
+      <span class="k-sect">Chips (§6's legend)</span>
+      <div style="display:flex; gap:8px; align-items:center"><span class="k-chip new">1</span><span class="k-chip held">2</span><span class="k-chip redundant">3</span><span class="k-chip clear">4</span><span class="k-chip new">5<i class="attr"></i></span></div>
+      <p class="dim sec" style="margin:10px 0 0">New, held, redundant, clear; the dot marks attribute writes. A new value's digits are the gut color on the blue (6.3:1).</p>
+    </div>
+    <div class="card k">
+      <span class="k-sect">Pills, tags and dots</span>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap"><span class="k-pill">Saved</span><span class="k-pill set">Hiding 2 channels</span><span class="k-pill live"><span class="k-dot"></span>On air · Out 1, 2</span>
+        <span class="k-tag">Popup 1</span><span class="k-tag red">Errors (3)</span><span class="k-tag amber">Unsaved (3)</span><span class="k-tag dashed">missing</span>
+        <span class="k-dot ok"></span><span class="k-dot hollow"></span><span class="k-dot hollow amber"></span><span class="k-dot hollow gray"></span></div>
+    </div>
+    <div class="card k">
+      <span class="k-sect">Meter and transition bar</span>
+      <div style="display:flex; gap:12px; align-items:flex-end">
+        <span class="k-meter"><i style="height:55%"></i></span><span class="k-meter"><i style="height:85%"></i></span><span class="k-meter"><i style="height:97%"></i></span>
+        <div style="position:relative; flex:1; height:36px; background:var(--raised); border-radius:var(--r); overflow:hidden"><span class="k-tbar" style="width:45%"></span></div>
+      </div>
+      <p class="dim sec" style="margin:10px 0 0">Meters: §7's zones. The transition bar runs in the text color at 60%, not blue; stepped on, it flashes red.</p>
+    </div>
+  </div>
+
+  <div class="card k">
+    <span class="k-sect">A panel and its header</span>
+    <div style="display:flex; gap:16px">
+      <section class="k-panel panelx">
+        <div class="k-phead"><span class="k-ptitle">Program</span><span class="spacer"></span><span class="k-pill live"><span class="k-dot"></span>On air · Out 1, 2</span></div>
+        <div style="padding:12px; display:flex; flex-direction:column; gap:8px"><span class="k-sect">Under the picture</span><span class="dim">Sunday · Amazing Grace · 3 Verse 2</span>
+          <div style="display:flex; gap:8px"><div class="k-field" style="flex:1"><span class="ph">Go to cue…</span></div><button class="k-btn strong">Next</button><button class="k-btn danger">Clear All</button></div></div>
+      </section>
+      <p class="dim sec" style="max-width:420px; margin:0">Every region is a panel: the panel fill, a hairline edge, 6-point corners, 4 points from the next across the gut. Its header is 36 points:
+        the title at body size, semibold; its controls at the small size on the right; a hairline under it. Section headings are small, semibold, small capitals, dim.</p>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  function sizes() { const b = document.body.classList.contains('scale-b'); document.querySelectorAll('.tsize').forEach(e => e.textContent = (b ? e.dataset.b : e.dataset.a) + ' pt'); }
+  document.querySelectorAll('[data-switch="scale"] > span').forEach(s => s.addEventListener('click', () => setTimeout(sizes, 0)));
+  sizes();
+})();
+</script>
+
+<script>
+// Area 22 mockups — the switches: As it is / Proposed, and the two type scales; and fitting a 1440-point window to the view.
+(function () {
+  const body = document.body;
+  function set(name, value) {
+    document.querySelectorAll('[data-switch="' + name + '"] > span').forEach(s => s.classList.toggle('on', s.dataset.v === value));
+    if (name === 'mode') { body.classList.toggle('mode-asis', value === 'asis'); body.classList.toggle('mode-proposed', value === 'proposed'); }
+    if (name === 'scale') { body.classList.toggle('scale-b', value === 'b'); }
+    if (name === 'contrast') { body.classList.toggle('more-contrast', value === 'on'); }
+    fit();
+  }
+  document.querySelectorAll('[data-switch] > span').forEach(s => s.addEventListener('click', () => set(s.parentElement.dataset.switch, s.dataset.v)));
+  // A fixed-size drawing (data-w by data-h points) scaled to the width it has, never above 1.
+  function fit() {
+    document.querySelectorAll('.fit').forEach(box => {
+      const inner = box.firstElementChild;
+      if (!inner) return;
+      const w = Number(box.dataset.w), h = Number(box.dataset.h);
+      const scale = Math.min(1, box.clientWidth / w);
+      inner.style.width = w + 'px';
+      inner.style.height = h + 'px';
+      inner.style.transform = 'scale(' + scale + ')';
+      box.style.height = (h * scale) + 'px';
+    });
+  }
+  window.addEventListener('resize', fit);
+  window.lookFit = fit;
+  set('mode', 'proposed');
+  set('scale', 'a');
+})();
+
+</script>
+</body>
+</html>

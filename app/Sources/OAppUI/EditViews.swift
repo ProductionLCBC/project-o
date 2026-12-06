@@ -56,7 +56,7 @@ final class NoticeLabel: NSTextField {
         isSelectable = false
         isBordered = false
         drawsBackground = false
-        font = .systemFont(ofSize: 11.5, weight: .medium)
+        font = AppFonts.font(.secondary, .medium)
         textColor = Palette.browsing
         maximumNumberOfLines = 2
         lineBreakMode = .byWordWrapping
@@ -91,7 +91,7 @@ final class NoticeLabel: NSTextField {
 @MainActor
 final class InlineEditor: Surface, NSTextFieldDelegate {
     let field: ShowField
-    private let problem = Kit.label(size: 11.5, weight: .medium)
+    private let problem = Kit.label("", .secondary, weight: .medium)
     private let copy = FlatButton(Strings.text(.fieldCopy), style: .plain)
     /// Sends what was typed; answers why it couldn't, or nil when the field may close.
     private let commit: (String) -> CannotEdit?
@@ -106,13 +106,13 @@ final class InlineEditor: Surface, NSTextFieldDelegate {
         isMultiline = kind == .inPlaceText
         self.commit = commit
         super.init(frame: .zero)
-        fill = Palette.raisedHigh
+        fill = Palette.strong
         radius = 6
         outline = Palette.selection
         outlineWidth = 1.5
         field.stringValue = text
         field.placeholderString = placeholder
-        field.font = .systemFont(ofSize: isMultiline ? 13 : 12.5)
+        field.font = AppFonts.font(.body)
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
@@ -230,11 +230,12 @@ final class InlineEditor: Surface, NSTextFieldDelegate {
 /// saves; Escape closes it and saves nothing.
 @MainActor
 final class PromptView: Surface {
-    let heading = Kit.content(Kit.label(size: 12.5, weight: .semibold))
+    /// Spec 10 §4 — "Title | 16 | A sheet's or a popover's heading".
+    let heading = Kit.content(Kit.label("", .title, weight: .semibold))
     private var rows: [(label: NSTextField, control: NSView, none: NSButton?)] = []
-    let save = FlatButton(Strings.text(.promptSave), style: .primary)
+    let save = FlatButton(Strings.text(.promptSave), style: .strong)
     let cancel = FlatButton(Strings.text(.cancel), style: .plain)
-    let problem = Kit.label(size: 11.5, weight: .medium)
+    let problem = Kit.label("", .secondary, weight: .medium)
     /// Saves; answers why it couldn't, or nil when the panel may close.
     var onSave: (() -> PromptProblem?)?
     var onClose: (() -> Void)?
@@ -275,8 +276,8 @@ final class PromptView: Surface {
     /// Each row's height: one line of controls, or more for a row that holds a text's body or a list to pick from (Spec 11 §4).
     private var heights: [CGFloat] = []
 
-    func addRow(_ label: String, _ control: NSView, none: NSButton? = nil, height: CGFloat = 24) {
-        let name = Kit.label(label, size: 11.5, color: Palette.dimText)
+    func addRow(_ label: String, _ control: NSView, none: NSButton? = nil, height: CGFloat = Kit.Height.regular) {
+        let name = Kit.label(label, .secondary, color: Palette.dimText)
         rows.append((name, control, none))
         heights.append(height)
         addSubview(name)
@@ -291,8 +292,7 @@ final class PromptView: Surface {
         let field = ShowField(kind: .edit)
         field.stringValue = value
         field.placeholderString = placeholder
-        field.font = .systemFont(ofSize: 12.5)
-        field.bezelStyle = .roundedBezel
+        Kit.dressField(field)
         let returned = ClosureTarget { [weak self] in self?.commit() }
         field.target = returned
         field.action = #selector(ClosureTarget.fire)
@@ -305,9 +305,8 @@ final class PromptView: Surface {
     /// A "None" checkbox for the row just added: ticked, the row's control is set aside.
     @discardableResult
     func none(_ isNone: Bool) -> NSButton {
-        let box = NSButton(checkboxWithTitle: Strings.text(.promptNone), target: nil, action: nil)
+        let box = KitToggle(Strings.text(.promptNone))
         box.state = isNone ? .on : .off
-        box.font = .systemFont(ofSize: 11.5)
         guard var last = rows.popLast() else { return box }
         let control = last.control
         let toggled = ClosureTarget { [weak box, weak control] in (control as? NSControl)?.isEnabled = box?.state != .on }
@@ -330,7 +329,17 @@ final class PromptView: Surface {
         picker.dateValue = value
         picker.calendar = Calendar(identifier: .gregorian)
         picker.timeZone = TimeZone(identifier: "UTC")
-        picker.font = .systemFont(ofSize: 12.5)
+        // Spec 10 §4's field: the well, a strong hairline edge, 6-point corners, body size.
+        picker.font = AppFonts.font(.body, digits: .tabular)
+        picker.isBezeled = false
+        picker.isBordered = false
+        picker.drawsBackground = true
+        picker.backgroundColor = Palette.well
+        picker.textColor = Palette.text
+        picker.wantsLayer = true
+        picker.layer?.cornerRadius = Kit.Corner.regular
+        picker.layer?.borderWidth = 1
+        picker.layer?.borderColor = Palette.hairlineStrong.cgColor
         addRow(label, picker)
         return picker
     }
@@ -344,7 +353,7 @@ final class PromptView: Surface {
         y += headingHeight + 10
         let labelWidth = min(inner * 0.4, (rows.map { Kit.width(of: $0.label) }.max() ?? 0) + 6)
         for (index, row) in rows.enumerated() {
-            let height = index < heights.count ? heights[index] : 24
+            let height = index < heights.count ? heights[index] : Kit.Height.regular
             // A row with no label gives its control the panel's whole width.
             if row.label.stringValue.isEmpty {
                 row.label.frame = .zero
@@ -352,11 +361,11 @@ final class PromptView: Surface {
                 y += height + 8
                 continue
             }
-            row.label.frame = NSRect(x: 14, y: y + 4, width: labelWidth, height: 16)
+            row.label.frame = NSRect(x: 14, y: y + (height - 16) / 2, width: labelWidth, height: 16)
             var controlWidth = inner - labelWidth - 6
             if let none = row.none {
-                none.sizeToFit()
-                none.frame.origin = NSPoint(x: 14 + inner - none.frame.width, y: y + 3)
+                none.frame.size = none.fittingSize
+                none.frame.origin = NSPoint(x: 14 + inner - none.frame.width, y: y + (height - none.frame.height) / 2)
                 controlWidth -= none.frame.width + 8
             }
             row.control.frame = NSRect(x: 14 + labelWidth + 6, y: y, width: controlWidth, height: height)
@@ -369,9 +378,9 @@ final class PromptView: Surface {
         }
         let saveWidth = max(64, save.fitting.width)
         let cancelWidth = max(64, cancel.fitting.width)
-        save.frame = NSRect(x: width - 14 - saveWidth, y: y + 2, width: saveWidth, height: 26)
-        cancel.frame = NSRect(x: save.frame.minX - 8 - cancelWidth, y: y + 2, width: cancelWidth, height: 26)
-        y += 26 + 14
+        save.frame = NSRect(x: width - 14 - saveWidth, y: y + 2, width: saveWidth, height: Kit.Height.regular)
+        cancel.frame = NSRect(x: save.frame.minX - 8 - cancelWidth, y: y + 2, width: cancelWidth, height: Kit.Height.regular)
+        y += Kit.Height.regular + 14
         frame.size = NSSize(width: width, height: y)
     }
 

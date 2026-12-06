@@ -126,7 +126,9 @@ final class ShowWindowTests: XCTestCase {
             XCTAssertNotNil(panel.outline, "a hairline outline")
         }
         XCTAssertEqual(view.grid.outline, Palette.hairline, "the grid's outline turns amber only while it browses")
-        XCTAssertGreaterThanOrEqual(view.preview.frame.minX, view.grid.frame.maxX + 4 + 8, "the right column's parts sit inside its panel")
+        // Spec 10 §4 as rewritten 2026-12-05 — "The right column is four panels ..., each with its own edge, 4 points apart."
+        XCTAssertEqual(view.preview.frame.minX, view.grid.frame.maxX + 4, "the right column's panels stand 4 points from the grid's")
+        XCTAssertEqual(view.strip.frame.maxY, view.bounds.height - 4)
         XCTAssertLessThan(view.preview.frame.maxY, view.nextRow.frame.minY + 1, "Preview, next row, tabbed panel, channel strip")
         XCTAssertLessThan(view.nextRow.frame.maxY, view.tabs.frame.minY + 1)
         XCTAssertLessThan(view.tabs.frame.maxY, view.strip.frame.minY + 1)
@@ -136,7 +138,7 @@ final class ShowWindowTests: XCTestCase {
     func test_underAThousandPointsTheTabbedPanelIsItsBarAndTheStripTakesTheSpace() throws {
         let rig = try Rig()
         XCTAssertTrue(rig.view.tabs.isCollapsed, "900 points: collapsed whatever the setting says")
-        XCTAssertEqual(rig.view.tabs.frame.height, TabsView.barHeight)
+        XCTAssertEqual(rig.view.tabs.frame.height, TabsView.collapsedHeight)
         let shortStrip = rig.view.strip.frame.height
         rig.resize(NSSize(width: 1440, height: 1100))
         XCTAssertFalse(rig.view.tabs.isCollapsed, "above that, the setting applies")
@@ -273,7 +275,8 @@ final class ShowWindowTests: XCTestCase {
         let rig = try Rig(size: NSSize(width: 1440, height: 1100))
         let tabs = rig.view.tabs
         tabs.show(.transport)
-        XCTAssertEqual(tabs.labels.map(\.stringValue), ["No transport"])
+        // Spec 10 §7 as corrected 2026-12-06 — with nothing to play, the tab's rows show disabled under "No transport".
+        XCTAssertEqual(tabs.labels.map(\.stringValue), ["No transport", "–:––", "–:––", "At the end"])
         rig.model.selectOnly(1)
         // Spec 10 §7 as corrected 2026-11-30 — "Start ..., Back 10 ..., Play or Pause ..., Ahead 10 ... and Stop; then
         // its end behavior as Loop, Hold and Clear".

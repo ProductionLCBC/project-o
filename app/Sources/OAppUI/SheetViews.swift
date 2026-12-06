@@ -18,11 +18,11 @@ final class PickerSheetView: Surface {
     }
 
     static let width: CGFloat = 520
-    let heading = Kit.content(Kit.label(size: 14, weight: .semibold))
-    let note = Kit.label(size: 12)
-    let empty = Kit.label(size: 12.5)
+    let heading = Kit.content(Kit.label("", .body, weight: .semibold))
+    let note = Kit.label("", .secondary)
+    let empty = Kit.label("", .secondary)
     /// What the sheet says while a restore runs, or when one was refused.
-    let status = Kit.label(size: 12, weight: .medium)
+    let status = Kit.label("", .secondary, weight: .medium)
     let close = FlatButton(Strings.text(.sheetClose), style: .plain)
     private let scroll = NSScrollView()
     private let document = Surface()
@@ -57,8 +57,8 @@ final class PickerSheetView: Surface {
         scroll.documentView = document
         for view in [heading, note, empty, scroll, status, close] as [NSView] { addSubview(view) }
         for row in rows {
-            let title = Kit.content(Kit.label(row.title, size: 12.5, weight: .medium))
-            let detail = Kit.content(Kit.label(row.detail, size: 11.5, color: Palette.dimText))
+            let title = Kit.content(Kit.label(row.title, .secondary, weight: .medium))
+            let detail = Kit.content(Kit.label(row.detail, .secondary, color: Palette.dimText))
             let act = FlatButton(button, style: .plain)
             act.isEnabled = row.isEnabled
             act.reason = row.reason

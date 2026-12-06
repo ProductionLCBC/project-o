@@ -59,6 +59,8 @@ final class Bench {
     init(counts: [Int]? = nil) throws {
         // Each line reaches the log as it is printed, so a run that is stopped keeps what it measured.
         setvbuf(stdout, nil, _IOLBF, 0)
+        // The running app draws its plain panels through their layers (Area 22), so the benchmark does too.
+        Surface.layersDraw = true
         model = ShowModel(store: store, clock: clock)
         mach = MachLink(source: machSource, clock: clock, offMain: { work, done in MainActor.assumeIsolated { done(work()) } })
         window = MainWindowController(model: model, mach: mach, clock: clock)
@@ -82,6 +84,7 @@ final class Bench {
     func stop() {
         window.window.orderOut(nil)
         engine.stop()
+        Surface.layersDraw = false
     }
 
     // MARK: - Setting a moment up (untimed)
@@ -134,6 +137,8 @@ final class Bench {
         var kindMs: [String: Double] = [:]
         /// The views marked as needing display before each display pass, by their class.
         var drawn: [String: Int] = [:]
+        /// Each step of a drag on its own: its action, layout and display together (Area 22).
+        var steps: [Double] = []
         var total: Double { apply + layout + draw }
     }
 
@@ -222,6 +227,17 @@ final class Bench {
             run.longest = max(run.longest, round + laid + drawn)
             round = 0
         }
+
+        /// One step of a drag: its action, then the run loop's turn, timed as `act` and `frame` time them, so the
+        /// moment's totals are what they were; the three together are also kept as the step's own time. Area 22:
+        /// Area 20's 16 ms target for "one drag/zoom/divider step" is read on each step, not on a moment's total
+        /// divided by its steps, which counts the end of the drag too.
+        func step(_ work: () -> Void) {
+            let before = run.total
+            act(work)
+            frame()
+            run.steps.append(run.total - before)
+        }
     }
 
     /// Measures a moment: `setUp` (untimed) then `body`, warm-up runs then measured runs.
@@ -248,6 +264,13 @@ final class Bench {
         result.footprintMB = Self.footprintMB()
         results.append(result)
         print("bench: " + result.line + String(format: "\tfootprint %.0f MB", result.footprintMB))
+        if let steps = result.stepsLine { print("bench:   steps: " + steps) }
+        // O_BENCH_STEPS=1 prints each run's steps in order, so a slow step can be found by its place in the drag.
+        if ProcessInfo.processInfo.environment["O_BENCH_STEPS"] != nil {
+            for run in measured where !run.steps.isEmpty {
+                print("bench:   each step: " + run.steps.map { String(format: "%.1f", $0) }.joined(separator: " "))
+            }
+        }
         if !result.kinds.isEmpty { print("bench:   by message: " + result.kindsLine) }
         if !result.drawn.isEmpty { print("bench:   marked for redraw: " + result.drawnLine) }
     }
@@ -406,6 +429,19 @@ final class Bench {
                     String(passes), String(made), String(removed)].joined(separator: "\t")
         }
 
+        /// Every step of every measured run, pooled: how many a run takes, the median step, the 90th percentile and
+        /// the worst; nil for a moment that isn't a drag.
+        var steps: (count: Int, median: Double, p90: Double, max: Double)? {
+            let all = runs.flatMap(\.steps)
+            guard !all.isEmpty else { return nil }
+            let stats = Self.stats(all)
+            return (all.count / max(1, runs.count), stats.median, stats.p90, stats.max)
+        }
+
+        var stepsLine: String? {
+            steps.map { String(format: "%d a run, median %.2f ms, p90 %.2f ms, worst %.2f ms", $0.count, $0.median, $0.p90, $0.max) }
+        }
+
         var kindsLine: String {
             kinds.map { String(format: "%@ %d× %.2f ms", $0.kind, $0.count, $0.ms) }.joined(separator: "; ")
         }
@@ -432,12 +468,17 @@ final class Bench {
             func phase(_ s: (median: Double, p90: Double, max: Double)) -> JSONValue {
                 .object(["median": .number(s.median), "p90": .number(s.p90), "max": .number(s.max)])
             }
-            return .object(["name": .string(name), "group": .string(group), "runs": .number(Double(runs.count)), "total": phase(total),
+            var fields: [String: JSONValue] = ["name": .string(name), "group": .string(group), "runs": .number(Double(runs.count)), "total": phase(total),
                             "apply": phase(apply), "layout": phase(layout), "draw": phase(draw), "longest": phase(longest),
                             "passes": .number(Double(passes)), "made": .number(Double(made)), "removed": .number(Double(removed)),
                             "kinds": .array(kinds.map { .object(["kind": .string($0.kind), "count": .number(Double($0.count)), "ms": .number($0.ms)]) }),
                             "marked": .number(Double(markedTotal)), "footprintMB": .number(footprintMB.rounded()),
-                            "markedByView": .array(drawn.map { .object(["view": .string($0.kind), "count": .number(Double($0.count))]) })])
+                            "markedByView": .array(drawn.map { .object(["view": .string($0.kind), "count": .number(Double($0.count))]) })]
+            if let steps {
+                fields["steps"] = .object(["count": .number(Double(steps.count)), "median": .number(steps.median), "p90": .number(steps.p90),
+                                           "max": .number(steps.max)])
+            }
+            return .object(fields)
         }
     }
 
@@ -449,6 +490,7 @@ final class Bench {
         print("bench: " + Self.header)
         for result in results {
             print("bench: " + result.line)
+            if let steps = result.stepsLine { print("bench:   steps: " + steps) }
             if !result.kinds.isEmpty { print("bench:   by message: " + result.kindsLine) }
             if !result.drawn.isEmpty { print("bench:   marked for redraw: " + result.drawnLine) }
         }

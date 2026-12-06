@@ -13,8 +13,8 @@ final class MediaRowView: Surface, NSDraggingSource {
 
     let tile: PoolTile
     private let picture = NSImageView()
-    let name = Kit.content(Kit.label(size: 12))
-    let detail = Kit.label(size: 11)
+    let name = Kit.content(Kit.label("", .secondary))
+    let detail = Kit.label("", .small)
     var makeMenu: (() -> NSMenu?)?
     private var pressedAt: NSPoint?
     private var overlay: TagView?
@@ -107,7 +107,7 @@ final class BrowserView: PanelView {
     // The Media tab.
     let search = Kit.search(placeholder: Strings.text(.poolSearch))
     let filter = FlatButton("", style: .bare)
-    let count = Kit.label(size: 11)
+    let count = Kit.label("", .small)
     let views = SegmentedView(MediaListView.allCases.map { EditModeWording.mediaView($0) }, small: true)
     private let scroll = NSScrollView()
     private let document = FlippedDocument()
@@ -140,7 +140,7 @@ final class BrowserView: PanelView {
         tabs.onSelect = { [weak model] index in model?.editing.show(tab: BrowserTab.allCases[index]) }
         search.target = self
         search.action = #selector(searched)
-        filter.fontSize = 11
+        filter.textSize = .small
         filter.setAccessibilityLabel(Strings.text(.poolKindAll))
         count.textColor = Palette.faintText
         views.onSelect = { [weak model] index in model?.editing.show(mediaView: MediaListView.allCases[index]) }

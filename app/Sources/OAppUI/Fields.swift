@@ -46,6 +46,12 @@ class ShowField: NSTextField, KeyField {
     let fieldKind: FieldKind
     var onEscape: (() -> Void)?
 
+    /// Spec 10 §4, "Field" — its line in the middle of its height, as every field of the app sets it.
+    override class var cellClass: AnyClass? {
+        get { CenteredFieldCell.self }
+        set {}
+    }
+
     init(kind: FieldKind) {
         fieldKind = kind
         super.init(frame: .zero)
@@ -62,7 +68,7 @@ class ShowField: NSTextField, KeyField {
 /// A search field: "Search fields and the command bar keep the focus until
 /// Escape or a click elsewhere", and Escape "leaves the field and keeps the text".
 @MainActor
-final class ShowSearchField: NSSearchField, KeyField {
+final class ShowSearchField: KitSearchField, KeyField {
     let fieldKind = FieldKind.search
     var onEscape: (() -> Void)?
 

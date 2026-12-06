@@ -1957,6 +1957,18 @@
         }
       }
     },
+    "divider.tabs" : {
+      "comment" : "VoiceOver: the divider between the tabbed panel and the channel strip (Spec 10 §7, Area 22).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Height of the tabbed panel"
+          }
+        }
+      }
+    },
     "drop.cancel" : {
       "comment" : "VoiceOver: the Cancel button on a cue or a channel's cell while a dropped file is imported. %@ is the file's name.",
       "extractionState" : "manual",
@@ -17569,6 +17581,18 @@
         }
       }
     },
+    "tabs.label" : {
+      "comment" : "VoiceOver: the tabbed panel's tab bar, a segmented control (Spec 10 §7, Area 22).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs"
+          }
+        }
+      }
+    },
     "tag.archived" : {
       "comment" : "A small tag on an archived playlist.",
       "extractionState" : "manual",
@@ -18409,6 +18433,18 @@
         }
       }
     },
+    "timer.direction" : {
+      "comment" : "VoiceOver: a timer row's Down and Up control (Area 22).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer %lld counts"
+          }
+        }
+      }
+    },
     "timer.down" : {
       "comment" : "A timer that counts down.",
       "extractionState" : "manual",
@@ -18501,6 +18537,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up"
+          }
+        }
+      }
+    },
+    "timers.heading" : {
+      "comment" : "The heading over the Popups tab's timer rows (Area 22).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timers"
           }
         }
       }
