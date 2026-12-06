@@ -1,6 +1,6 @@
 # Spec 1: Objects and format
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§6 command names); corrected 2026-10-28 from the Area 2 review (§2 macro scope, §3 scheduler entries, §5 JSON rules, §7 index documents, §8 degrades and hard failures); corrected 2026-11-28 on Adam's answers to the Area 17 plan (§3, what `decoderCapDefault` means, `timeFormat`'s set, and other devices' key bindings as v1.5 data), and 2026-11-29 on his answer at Area 17's review (§3, labeled timer and popup slots) · Source: the UX and system design spec, the Decisions tab and the Spec review tab of the planning doc
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§6 command names); corrected 2026-10-28 from the Area 2 review (§2 macro scope, §3 scheduler entries, §5 JSON rules, §7 index documents, §8 degrades and hard failures); corrected 2026-11-28 on Adam's answers to the Area 17 plan (§3, what `decoderCapDefault` means, `timeFormat`'s set, and other devices' key bindings as v1.5 data), and 2026-11-29 on his answer at Area 17's review (§3, labeled timer and popup slots), and 2026-12-06 on Adam's answers for Area 24 (§5, the changes-only thumbnails' folder) · Source: the UX and system design spec, the Decisions tab and the Spec review tab of the planning doc
 
 ## 1. Purpose and scope
 
@@ -148,7 +148,7 @@ machine/
   logs/                     the command log and the engine log, a file a day each (Spec 9 §2), and the engine's console output (Spec 10 §2)
   blackbox/                 the black box, a file an hour (Spec 9 §2)
   snapshots/                zips of both roots' documents (Spec 9 §3); all three are written by the engine and read by nothing it depends on
-  thumbnails/               the engine's cue thumbnails: <stack>/<cue uuid>-<library version>.png (Spec 4 §10); pool tiles in pool/ (Spec 8 §5); edit mode's pictures in render/ (Spec 11 §3)
+  thumbnails/               the engine's cue thumbnails: <stack>/<cue uuid>-<library version>.png, and the changes-only ones in <stack>-changes/ (Spec 4 §10); pool tiles in pool/ (Spec 8 §5); edit mode's pictures in render/ (Spec 11 §3)
   conflicts/                files that arrived on disk while the engine held unwritten edits to them (Spec 5 §10); never synced, ignored by the loader
   view.json                 the app's view settings, written by the app, ignored by the loader (Spec 10 §4)
   engine.sock  .engine.lock the engine's local socket and the lock that keeps one engine per machine root, while it runs (Spec 10 §2)
