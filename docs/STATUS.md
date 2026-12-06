@@ -38,7 +38,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | brief waiting for approval | Revised brief of 2026-12-06 (the final message of its session), after his "pretty good overall, a few changes": the toggle's menu of single attributes, a view per list and the pinned block (G-62 to G-66), Spec 11 corrected on `area/lanes` first (02aa1dd), the code in 35f4fc7, `swift test` and CI green on it; round one's G-55 to G-61 in 35aa591, 1f16651 and 933b28e; his Release try-out app rebuilt from the branch in its worktree's `.build/xcode` (the Desktop shortcut opens Area 24's since 2026-12-06). |
+| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | brief waiting for approval | Brief of 2026-12-06 (the final message of its session); `area/cue-tiles` at 8e2d036, `swift test` and CI green: the specs corrected first on his plan answers and his look at the mockup (5c46eee), the least size 180 on his answer during the app's stage (1aecad5); the engine's changes-only thumbnails and `hide` muting a hidden slot (37b1602); the app's chips, cell size and Changes Only (e05a8de, 5a84705); a Release try-out app of the branch in the worktree's `.build/xcode`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Can start since Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Can start since Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
@@ -67,48 +67,26 @@ Desktop shortcut opens it, on his word. Nothing of the area is on `main` until h
 `approved`. The session's renders, benchmark logs and thumbnails sheet are in the
 worktree's `.build/area-cue-tiles-scratch/`.
 
-**Area 23, tracking lanes per channel, brief waiting for approval** (2026-12-06) on
-`area/lanes` (head 933b28e, pushed), in its worktree `.claude/worktrees/area-lanes`. Adam
-approved the mockup as drawn with every recommended answer: the channel column at 204
-points, a lane's popover opening as that cue's own chip does, the mockup committed with
-the correction (`docs/mockups/area-23-lanes.mockup.html`). On the branch: the Spec 11
-corrections first (35aa591), then each channel row's Attributes toggle beside its eye,
-opening every tracked attribute's lane under an open row with the channel's default as a
-quiet tag in the lane's header, the workspace header's Tracking checkbox gone, the toggles
-kept by channel number in `view.json` (1f16651); then a click on a lane's cell opening that
-attribute's chip popover from the cell and sending the chip's `edit.cueChannel` (933b28e).
-He tried it and found it "pretty good overall", asking for three changes, answered in a
-form with every recommendation and built as the revised brief's round two: a right-click
-on the toggle opening a checked item per attribute, each channel's own (G-62, G-63); a View
-menu in the workspace header, Shared View or This List's View, a list's own view keeping
-its folds, hidden rows, toggles and their choices (G-64); and the block of a value still
-tracking pinned at the lanes' left edge as the grid scrolls right, lanes only (G-65,
-G-66). Spec 11 was corrected first (02aa1dd), then the code (35f4fc7, head, pushed);
-`swift test` and CI are green on it. His Release try-out app is rebuilt from it in the
-worktree's `.build/xcode`; the Desktop shortcut opened it until he had it moved to Area
-24's build.
-Nothing of the area is on `main` until his `approved`. The session's renders are in the
-worktree's `.build/area-lanes-scratch/renders/`.
+**Area 23, tracking lanes per channel, merged** (cdbb662, 2026-12-06) on Adam's
+`approved`, given with one last change built first: the default's words alone in a lane,
+with no line, so a line always means a written value (G-72). `main` now has each channel
+row's Attributes toggle beside its eye, opening that channel's tracked attributes as lanes
+under its cells, its right-click menu choosing which; the channel's default shown in the
+lane where nothing written holds; a click on a lane's cell opening that attribute's chip
+popover; the value or default still tracking pinned at the lanes' left edge as the grid
+scrolls; and an Independent View toggle giving a list its own view of the rows. `main`'s
+Release build is rebuilt with the merge; the Desktop shortcut stays on Area 24's build, on
+his word. The area's renders and logs are kept, uncommitted, in the main checkout's
+`.build/area-lanes-scratch/`.
 
-Area 22, look and consistency, merged (4ee68d5, 2026-12-06) on Adam's `approved`; his
-try-out app is `main`'s Release build, rebuilt with that merge. The area's renders, mockups
-and benchmark tables are kept, uncommitted, in the main checkout's
+Area 22, look and consistency, merged (4ee68d5, 2026-12-06) on Adam's `approved`. Its
+renders, mockups and benchmark tables are kept, uncommitted, in the main checkout's
 `.build/area-look-scratch/` and `nimbalyst-local/mockups/`.
 
 ## Needs Adam
 
 ### Briefs waiting for approval
 
-- **Area 23, tracking lanes per channel** (the revised brief, the final message of its
-  session, 2026-12-06; branch `area/lanes` at 35f4fc7). It asks him to try round two in the
-  rebuilt Release try-out app in `area/lanes`' `.build/xcode` (the toggle's right-click menu, the
-  View menu, the pinned block), then to answer the session's readings (the table below, the
-  first rows): round two's (the menu's items as the chips name them, with no All or None;
-  unchecking while off leaving the toggle off; the View menu left of the zoom with its two
-  names; a list's own view kept by uuid for read-only lists and local copies too, and kept
-  after the list is deleted; the pinned block over the lane's well, whole at the edge, one
-  for each lane, dimmed with a hidden row) and round one's. Recommended: each as built, and
-  `approved` once his try finds nothing to change.
 - **Area 24, cue tiles** (the brief, the final message of its session, 2026-12-06; branch
   `area/cue-tiles` at 8e2d036). It asks him to try the branch's Release build (its path in
   Now), then to decide: the size slider's step, 19.6 ms in Release against Area 20's 16 ms
@@ -119,7 +97,9 @@ and benchmark tables are kept, uncommitted, in the main checkout's
   and the session's readings (the table below, the first rows). Recommended: each as
   built, and `approved` once his try finds nothing to change.
 
-Area 22's brief (the final message of its session, 2026-12-06) was answered with
+Area 23's revised brief (the final message of its session, 2026-12-06) was answered after
+his tries of round two and round three, and approved with one last change, built before
+the merge (G-72); Area 23 merged (cdbb662). Area 22's brief (2026-12-06) was answered with
 "Rec all, approved" after the spacing round, and Area 22 merged (4ee68d5) with the two §4
 corrections it recommended (fec848a). Area 20's was answered on 2026-12-05 (622e5a0), Area
 7's on 2026-12-01 (f799f96); the A/V clock fix's, the transport rework's and the decoder
@@ -294,16 +274,16 @@ fix's on 2026-11-30.
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (Area 22's on 2026-12-06); its engine reads and writes the real
+  rebuilt after each merge (Area 23's on 2026-12-06); its engine reads and writes the real
   login keychain. The app carries the release engine either way, and no performance
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
   He opens it from the Desktop shortcut "Project O (test build)", a Finder alias that
   `.build/desktop-icon/make <app>` in the main checkout repoints. Since 2026-12-06 it opens,
   on his word, Area 24's Release build, in `.claude/worktrees/area-cue-tiles/.build/xcode`,
-  for his try before that brief's answer (it had opened Area 23's, in
-  `.claude/worktrees/area-lanes/.build/xcode`); it goes back to `main`'s build (rebuilt
-  with Area 22's merge) when Area 24 merges or its worktree goes.
+  for his try before that brief's answer (it had opened Area 23's, merged since); it goes
+  back to `main`'s build (rebuilt with Area 23's merge) when Area 24 merges or its worktree
+  goes.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -359,7 +339,7 @@ fix's on 2026-11-30.
   whose area has a block holds the common preamble and that block verbatim, with its
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
   2026-11-28, Areas 17 and 18 since 2026-11-29, Area 7 since 2026-12-01, Area 20 since
-  2026-12-05 and Area 22 since 2026-12-06, each with its merge commit linked. The decoder fix, the transport rework and the A/V clock fix
+  2026-12-05 and Areas 22 and 23 since 2026-12-06, each with its merge commit linked. The decoder fix, the transport rework and the A/V clock fix
   are not areas and have no task. Areas 20 to 27 have tasks since 2026-12-02 (`not
   started`, release v1), their prompts proved verbatim by the read-only script in the main
   checkout's `.build/tracker-check/` (`python3 -I check.py <build-order.md> <the Nimbalyst
@@ -411,10 +391,10 @@ fix's on 2026-11-30.
 Area 24's wait on his answer to its brief (2026-12-06); they are the first rows below. His
 answers to its plan and at its look stop are in Spec 10, Spec 4, Spec 11 and Spec 1 as
 corrected on its branch (5c46eee), and his answer on the least size in Spec 10 §6 and §18
-(1aecad5). Area 23's wait on his answer to its revised brief (2026-12-06); they follow,
-round two's first. His answers to its plan and its mockup are in Spec 11 §14 as
-corrected on its branch (G-55 to G-61, 35aa591), and his answers at its review (G-62 to
-G-66, 02aa1dd). Area 22's were answered with its `approved` on 2026-12-06 ("Rec
+(1aecad5). Area 23's were answered with its `approved` on 2026-12-06 ("consider this
+overall approved"); they follow, the last rounds' first. His answers to its plan, its
+mockup, its review, his try of round two and his approval are in Spec 11 §14 as corrected
+on its branch (G-55 to G-72: 35aa591, 02aa1dd, 688b5ea, 1f3b5a3). Area 22's were answered with its `approved` on 2026-12-06 ("Rec
 all, approved"); they follow. Its stops' answers and the spacing round are in Spec 10 §4 and §7 and
 Spec 11 §9 as corrected on its branch (b1a0709, 73d8ecf, fec848a). Area 20's were answered
 with its `approved` on 2026-12-05; they follow. Its stops' answers (the order of fixes, the targets, the
@@ -443,19 +423,23 @@ on 2026-11-03, and Area 4's in 7032182.
 | Spec 10 §4 as corrected 2026-12-06, the View menu | Where the new items stand | The four items of the cells together between separators: Compact Grid, Changes-Only Thumbnails, Larger Cues, Smaller Cues; on the grid's View button, Compact and Changes Only after a separator (Area 24) | One list without separators |
 | Spec 10 §6 and §9 as corrected 2026-12-06, Larger and Smaller Cues | When they work | Disabled at the range's ends; in either mode, edit mode's hidden show grid taking the size when it shows again (Area 24) | Disabled in edit mode, or stepping edit mode's zoom there |
 | Spec 10 §6 as corrected 2026-12-06, the size slider | What its tooltip and VoiceOver say | "Cue size", its value "212 points wide" (Area 24) | "Zoom", as edit mode's slider says |
-| Spec 11 §4 as corrected 2026-12-06, the toggle's menu | Its items | One per attribute, named as the chips name them, checked or not; no All or None (Area 23, round two) | All and None items above the four |
-| Spec 11 §4, the same menu while the toggle is off | Unchecking an item then | Leaves the toggle off, the choice changed for its next opening; only checking turns it on (Area 23, round two) | Any change of the menu turning the toggle on |
-| Spec 11 §4, "View" (G-64) | Where the View menu sits and what its items say | A pop-up left of the zoom slider, "Shared View" and "This List's View", VoiceOver's "View", a tooltip saying whose view shows (Area 23, round two) | A segmented control; the menu right of the zoom |
-| Spec 11 §4, "View", whose lists may have their own | A read-only list, a local copy, a list deleted elsewhere | Any list, by its own uuid: a read-only list too (the view is the app's, not the library's), a local copy apart from its master; a deleted list's view stays in `view.json`, unused (Area 23, round two) | Read-only lists left on the shared view; a deleted list's view removed with it |
-| Spec 11 §4, the pinned block (G-65) | How it draws | The setting block's own look, whole at the lanes' left edge once its column's left edge passes under the channel column, over the lane's well so the line under it doesn't show; one a lane; dimmed with a hidden row; the selected column's wash not drawn under it (Area 23, round two) | Clipped by the channel column as it scrolls; a "from cue 3" tag (G-65's alternative) |
-| Spec 11 §4 as corrected 2026-12-06, the Attributes toggle | Its size and place in the channel column | Spec 10 §4's 24-point small icon button, centered in a 28-point slot just left of the eye, so it stands 8 points from the eye's symbol (the mockup drew 22 in 26) (Area 23) | The mockup's 22 points |
-| Spec 11 §4, a lane's header | Where its name and the default's tag sit | The name at the label's edge, dim; the tag ending under the eye's symbol, at least 8 from the name; a tag too long for its room ends in "…", its tooltip giving it whole (Area 23) | The tags in one aligned column; the names under the channel number |
-| Spec 11 §4, the channel column beside a row's lanes | What a click there does | Selects the row; the fold, the toggle and the eye take clicks only beside the row's cells (Area 23) | The fold and the eye answering over the whole row's height, lanes included |
-| Spec 11 §10 as corrected 2026-12-06, the lane cells | Which of them VoiceOver reads | Every one: a block's value, a line's "from cue 3", an empty one "the channel's default"; a press on any opens its popover, as a click does (Area 23) | Only the cells that show a block or a line, as before |
-| Spec 11 §4, the lane cell a popover hangs from | Whether it is marked while the popover is open | Tinted blue, as the mockup draws it, until the popover closes (Area 23) | No mark, as for the content popover's cell |
-| Spec 11 §4 and §2's Live, a click on a lane's cell | What it does with Live on | Fires its cue, as a click on the cell does (G-24), and opens the popover (Area 23) | Only selects |
-| Spec 11 §4, the content popover with a row's lanes open | Where it hangs | From the selected cell itself, above its lanes (Area 23; it hung from under the lanes, the cell's rectangle having grown with them) | Under the row's lanes |
-| Spec 11 §2 as corrected 2026-12-06, `view.json` | The Tracking switch's old setting | Ignored, as unknown keys are: every toggle starts off (Area 23) | Migrated: every channel's toggle on where the switch was on |
+| Spec 11 §4 as corrected 2026-12-06, "Independent View" (G-67) | Where the toggle sits and what it says | A checkbox left of the zoom slider, as the Text page's Sheet is, its tooltip "This list keeps its own folds, hidden rows and attribute lanes" (Area 23, round three, approved 2026-12-06) | A switch |
+| Spec 11 §4, the default in the lane (G-69, G-70, G-72) | Where its words sit, at a narrow zoom and when pinned | At a written block's words' edge; below 96 points, where blocks drop their words, nothing; pinned, the lane cleared under its words only while its own words still show beside the channel column (Area 23, round three and the last change, approved 2026-12-06) | The words clipped at the channel column; a short tick below 96 points |
+| Spec 11 §10, VoiceOver once the default is in the lane | What the lane headers and empty cells say | As before: a header "Grade, default None", an empty cell "the channel's default" (Area 23, round three, approved 2026-12-06) | The default's value read in each empty cell |
+| Spec 11 §14, the committed mockup | Whether `docs/mockups/area-23-lanes.mockup.html` follows rounds two and three | Left as the record of what he approved at the look stop (the defaults as tags, the 204-point column) (Area 23, approved 2026-12-06) | Redrawn to the shipped look |
+| Spec 11 §4 as corrected 2026-12-06, the toggle's menu | Its items | One per attribute, named as the chips name them, checked or not; no All or None (Area 23, round two, approved 2026-12-06) | All and None items above the four |
+| Spec 11 §4, the same menu while the toggle is off | Unchecking an item then | Leaves the toggle off, the choice changed for its next opening; only checking turns it on (Area 23, round two, approved 2026-12-06) | Any change of the menu turning the toggle on |
+| Spec 11 §4, "View" (G-64) | Where the View menu sits and what its items say | A pop-up left of the zoom slider, "Shared View" and "This List's View", VoiceOver's "View", a tooltip saying whose view shows (Area 23, round two; superseded by round three's Independent View toggle, G-67) | A segmented control; the menu right of the zoom |
+| Spec 11 §4, "View", whose lists may have their own | A read-only list, a local copy, a list deleted elsewhere | Any list, by its own uuid: a read-only list too (the view is the app's, not the library's), a local copy apart from its master; a deleted list's view stays in `view.json`, unused (Area 23, round two, approved 2026-12-06) | Read-only lists left on the shared view; a deleted list's view removed with it |
+| Spec 11 §4, the pinned block (G-65) | How it draws | The setting block's own look, whole at the lanes' left edge once its column's left edge passes under the channel column, over the lane's well so the line under it doesn't show; one a lane; dimmed with a hidden row; the selected column's wash not drawn under it (Area 23, round two, approved 2026-12-06) | Clipped by the channel column as it scrolls; a "from cue 3" tag (G-65's alternative) |
+| Spec 11 §4 as corrected 2026-12-06, the Attributes toggle | Its size and place in the channel column | Spec 10 §4's 24-point small icon button, centered in a 28-point slot just left of the eye, so it stands 8 points from the eye's symbol (the mockup drew 22 in 26) (Area 23, approved 2026-12-06) | The mockup's 22 points |
+| Spec 11 §4, a lane's header | Where its name and the default's tag sit | The name at the label's edge, dim; the tag ending under the eye's symbol, at least 8 from the name; a tag too long for its room ends in "…", its tooltip giving it whole (Area 23; superseded when the defaults moved into the lanes, G-69, G-71) | The tags in one aligned column; the names under the channel number |
+| Spec 11 §4, the channel column beside a row's lanes | What a click there does | Selects the row; the fold, the toggle and the eye take clicks only beside the row's cells (Area 23, approved 2026-12-06) | The fold and the eye answering over the whole row's height, lanes included |
+| Spec 11 §10 as corrected 2026-12-06, the lane cells | Which of them VoiceOver reads | Every one: a block's value, a line's "from cue 3", an empty one "the channel's default"; a press on any opens its popover, as a click does (Area 23, approved 2026-12-06) | Only the cells that show a block or a line, as before |
+| Spec 11 §4, the lane cell a popover hangs from | Whether it is marked while the popover is open | Tinted blue, as the mockup draws it, until the popover closes (Area 23, approved 2026-12-06) | No mark, as for the content popover's cell |
+| Spec 11 §4 and §2's Live, a click on a lane's cell | What it does with Live on | Fires its cue, as a click on the cell does (G-24), and opens the popover (Area 23, approved 2026-12-06) | Only selects |
+| Spec 11 §4, the content popover with a row's lanes open | Where it hangs | From the selected cell itself, above its lanes (Area 23, approved 2026-12-06; it hung from under the lanes, the cell's rectangle having grown with them) | Under the row's lanes |
+| Spec 11 §2 as corrected 2026-12-06, `view.json` | The Tracking switch's old setting | Ignored, as unknown keys are: every toggle starts off (Area 23, approved 2026-12-06) | Migrated: every channel's toggle on where the switch was on |
 | Spec 10 §7 as corrected 2026-12-06, the next row | Where the go-to field goes once Next fills the row | Under Last, one width with it, with the line that says why beside it under Next: two rows, 12 from every edge (Area 22, approved 2026-12-06) | The go-to field kept at the row's end, Next between it and Last, the line under them as before |
 | Spec 10 §7 as corrected 2026-12-06, Hold | How Hold splits Next's room | Into equal halves, Next on the left, Hold on the right (Area 22, approved 2026-12-06) | Next keeping the larger share |
 | Spec 10 §7 as corrected 2026-12-06, the Transport tab with several channels or none | What its disabled rows show | The scrubber's track with no head, its times as "–:––" in the faint color, the end behavior with none chosen; with nothing to play, one channel's five buttons, disabled, under "No transport" (Area 22, approved 2026-12-06) | Several channels' four buttons with nothing to play |
@@ -579,8 +563,11 @@ beside them. §10's VoiceOver examples were then made to quote what the code say
 On his answers at its review, the same day, before round two's code (02aa1dd): §4's toggle
 menu of single attributes, each channel's own, the View menu with a list's own view, the
 pinned block, and a cell's menu gaining Attributes ▸; §2's `view.json` sentence; §10's
-menu action and keyboard path; §13's Area 23 bullet extended; §14's G-62 to G-66. They
-wait on the branch for his `approved`.
+menu action and keyboard path; §13's Area 23 bullet extended; §14's G-62 to G-66. After his
+try of round two (688b5ea): the Independent View toggle in place of the View menu, the
+defaults in the lanes and out of the headers, the column at 188 points (G-67 to G-71); and at
+his approval, the default without a line (1f3b5a3, G-72). They are on `main` with its merge
+(cdbb662).
 
 Area 24's corrections were made on its branch before its code, on Adam's answers to its
 plan and at its look stop (5c46eee): Spec 10 §3 (`changes` in the `thumbnails` query and
@@ -661,8 +648,8 @@ fold) and the engine's edit path, tests first; stop for review; then the app. No
 core/ or engine/ runs unattended.
 ```
 
-**Beside it:** Areas 23 and 24 wait on Adam's answers to their briefs, after his tries of
-their builds. Area 21, output performance and quality
+**Beside it:** Area 24 waits on Adam's answer to its brief, after his try of its build;
+Area 23 has merged. Area 21, output performance and quality
 (`area/output-performance`, engine only), whenever Adam sets the bench Mac aside; its first
 measuring run is the soak Area 17 owes, and nothing in it runs unattended. Area 26 can start
 after Area 25's session, in its own; Area 27 waits for Area 26's merge. Besides the areas,
