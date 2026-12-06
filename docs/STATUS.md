@@ -38,7 +38,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 20 | UI performance (`app/`): measured first, then the grid, the strip, the tabs and edit mode updated in place | `specs/10-show-mode-ui.md`, `specs/11-edit-mode.md` | merged | Adam's `approved` on 2026-12-05 with the brief's recommended answers (the two missed targets accepted, the divider's left to Area 22, whose block now says so), after his try of the Release build; the fix from that try first (f8588d7: the strip moves at once when a taller tab comes in); Spec 10 §6, §18 and Spec 11 §13 corrected on the branch before the code (8845a02); `area/ui-performance` merged into `main` with `--no-ff` (622e5a0), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 21 | Output performance and quality (`engine/`): what Adam sees on the outputs, measured, then fixed | `specs/4-render-pipeline.md` | not started | Added 2026-12-02. Can start whenever Adam sets the bench Mac aside, beside the app areas; its first measuring run is the soak Area 17 owes. |
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | brief waiting for approval | Revised brief of 2026-12-06 (the final message of its session), after his "pretty good overall, a few changes": the toggle's menu of single attributes, a view per list and the pinned block (G-62 to G-66), Spec 11 corrected on `area/lanes` first (02aa1dd), the code in 35f4fc7, `swift test` and CI green on it; round one's G-55 to G-61 in 35aa591, 1f16651 and 933b28e; his Release try-out app rebuilt from the branch, the Desktop shortcut opening it. |
+| 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | brief waiting for approval | Revised brief of 2026-12-06 (the final message of its session), after his "pretty good overall, a few changes": the toggle's menu of single attributes, a view per list and the pinned block (G-62 to G-66), Spec 11 corrected on `area/lanes` first (02aa1dd), the code in 35f4fc7, `swift test` and CI green on it; round one's G-55 to G-61 in 35aa591, 1f16651 and 933b28e; his Release try-out app rebuilt from the branch in its worktree's `.build/xcode` (the Desktop shortcut opens Area 24's since 2026-12-06). |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | brief waiting for approval | Brief of 2026-12-06 (the final message of its session); `area/cue-tiles` at 8e2d036, `swift test` and CI green: the specs corrected first on his plan answers and his look at the mockup (5c46eee), the least size 180 on his answer during the app's stage (1aecad5); the engine's changes-only thumbnails and `hide` muting a hidden slot (37b1602); the app's chips, cell size and Changes Only (e05a8de, 5a84705); a Release try-out app of the branch in the worktree's `.build/xcode`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Can start since Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Can start since Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
@@ -62,8 +62,8 @@ Changes Only in both View menus with the header's tag. The least size is 180, no
 he approved: the clipping test measured the long trigger at 161 points where the look
 stop's figure was 126, and he chose 180 in the session (Spec 10 §6 and §18 corrected
 first, 1aecad5). `swift test` and CI are green. His try-out is a Release build of the
-branch in the worktree's `.build/xcode` (`Build/Products/Release/Project O.app`); the
-Desktop shortcut still opens Area 23's. Nothing of the area is on `main` until his
+branch in the worktree's `.build/xcode` (`Build/Products/Release/Project O.app`), and the
+Desktop shortcut opens it, on his word. Nothing of the area is on `main` until his
 `approved`. The session's renders, benchmark logs and thumbnails sheet are in the
 worktree's `.build/area-cue-tiles-scratch/`.
 
@@ -85,7 +85,8 @@ its folds, hidden rows, toggles and their choices (G-64); and the block of a val
 tracking pinned at the lanes' left edge as the grid scrolls right, lanes only (G-65,
 G-66). Spec 11 was corrected first (02aa1dd), then the code (35f4fc7, head, pushed);
 `swift test` and CI are green on it. His Release try-out app is rebuilt from it in the
-worktree's `.build/xcode`, and the Desktop shortcut "Project O (test build)" opens it.
+worktree's `.build/xcode`; the Desktop shortcut opened it until he had it moved to Area
+24's build.
 Nothing of the area is on `main` until his `approved`. The session's renders are in the
 worktree's `.build/area-lanes-scratch/renders/`.
 
@@ -100,7 +101,7 @@ and benchmark tables are kept, uncommitted, in the main checkout's
 
 - **Area 23, tracking lanes per channel** (the revised brief, the final message of its
   session, 2026-12-06; branch `area/lanes` at 35f4fc7). It asks him to try round two in the
-  rebuilt Release try-out app the Desktop shortcut opens (the toggle's right-click menu, the
+  rebuilt Release try-out app in `area/lanes`' `.build/xcode` (the toggle's right-click menu, the
   View menu, the pinned block), then to answer the session's readings (the table below, the
   first rows): round two's (the menu's items as the chips name them, with no All or None;
   unchecking while off leaving the toggle off; the View menu left of the zoom with its two
@@ -298,10 +299,11 @@ fix's on 2026-11-30.
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
   He opens it from the Desktop shortcut "Project O (test build)", a Finder alias that
-  `.build/desktop-icon/make <app>` in the main checkout repoints. Since 2026-12-06 it opens
-  Area 23's Release build, in `.claude/worktrees/area-lanes/.build/xcode`, for his try
-  before that brief's answer; it goes back to `main`'s build (rebuilt with Area 22's
-  merge) when Area 23 merges or its worktree goes.
+  `.build/desktop-icon/make <app>` in the main checkout repoints. Since 2026-12-06 it opens,
+  on his word, Area 24's Release build, in `.claude/worktrees/area-cue-tiles/.build/xcode`,
+  for his try before that brief's answer (it had opened Area 23's, in
+  `.claude/worktrees/area-lanes/.build/xcode`); it goes back to `main`'s build (rebuilt
+  with Area 22's merge) when Area 24 merges or its worktree goes.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
