@@ -26,6 +26,9 @@ public final class ShowModel {
         /// Only the cue grid's zoom (Spec 11 §4): edit mode's grid and its slider (Area 20: "zoom and dividers redraw
         /// only what they move").
         case gridZoom
+        /// Only the show grid's cells' size (Spec 10 §6 as corrected 2026-12-06, Area 24): the grid places its cells
+        /// again and its slider follows; nothing is built again.
+        case cueSize
     }
 
     /// Spec 10 §4, the Mode menu — "Show ⌘1; Edit ⌘2". Edit mode's own model
@@ -50,6 +53,9 @@ public final class ShowModel {
     public internal(set) var editsAwaitingResult = 0
     /// Which lists the session should hold whole (Spec 10 §3).
     public var hold: ((Set<String>) -> Void)?
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — whether the grid shows changes-only pictures, which the session
+    /// then asks for "beside the full one": told at once when it changes.
+    public var showsChangesOnly: ((Bool) -> Void)?
     /// The system's double-click interval (Spec 10 §6).
     public var doubleClickInterval: () -> TimeInterval = { 0.5 }
     /// Called after a change, with the regions it touches.
@@ -82,7 +88,10 @@ public final class ShowModel {
     public private(set) var browse = BrowseState()
     public private(set) var selection = StripSelection()
     public internal(set) var settings = ViewSettings() {
-        didSet { if settings != oldValue, !isLoadingSettings { onSettings?(settings) } }
+        didSet {
+            if settings != oldValue, !isLoadingSettings { onSettings?(settings) }
+            if settings.showsChangesOnly != oldValue.showsChangesOnly { showsChangesOnly?(settings.showsChangesOnly) }
+        }
     }
     private var isLoadingSettings = false
     public private(set) var expandedPlaylists: Set<String> = []
@@ -297,12 +306,13 @@ public final class ShowModel {
             announcer.live(status).forEach { onAnnounce?($0) }
             // Spec 10 §6 — "until the list is next fired", by any fire of the burst.
             if let list = status.listUuid, status.cue != nil { updated.remove(list) }
-        case .thumbnail(let list, let cue, let file):
-            // The store's `thumbnails` change follows at once: the one cell, in every section showing that list.
+        case .thumbnail(let list, let cue, let file, let changes):
+            // The store's `thumbnails` change follows at once: the one cell, in every section showing that list; a
+            // changes-only file goes in its own place (Area 24).
             var shown = false
             for s in grid.sections.indices where grid.sections[s].listUuid == list {
                 for c in grid.sections[s].cells.indices where grid.sections[s].cells[c].uuid == cue {
-                    grid.sections[s].cells[c].thumbnail = file
+                    if changes { grid.sections[s].cells[c].changesThumbnail = file } else { grid.sections[s].cells[c].thumbnail = file }
                     shown = true
                 }
             }
@@ -374,6 +384,7 @@ public final class ShowModel {
         var inputs = GridInputs(context: browse.shown, catalog: store.catalog)
         inputs.lists = store.lists
         inputs.thumbnails = store.thumbnails
+        inputs.changesThumbnails = store.changesThumbnails
         inputs.media = store.media
         inputs.live = store.live
         inputs.search = gridSearch
@@ -762,6 +773,24 @@ public final class ShowModel {
         if mode == .edit { self.editing.settingsChanged() }
         changed([.grid, .left, .right, .strip, .top, .pool, .edit])
     }
+
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the size slider in the grid's header sets it, from 160 to 480
+    /// points": the cells are placed again at the new width, and nothing is built again.
+    public func setCueWidth(_ width: Double) {
+        let width = CueTileSize.clamped(width)
+        guard width != settings.cueWidth else { return }
+        settings.cueWidth = width
+        changed([.cueSize])
+    }
+
+    /// "and so do a pinch on the grid".
+    public func pinchCues(by magnification: Double) {
+        setCueWidth(CueTileSize.pinched(settings.cueWidth, by: magnification))
+    }
+
+    /// "View ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller, as far as the range allows".
+    public func largerCues() { setCueWidth(CueTileSize.larger(settings.cueWidth)) }
+    public func smallerCues() { setCueWidth(CueTileSize.smaller(settings.cueWidth)) }
 
     /// A divider moved: the settings change and the regions are placed again, with nothing redrawn.
     public func resize(_ edit: (inout ViewSettings) -> Void) {

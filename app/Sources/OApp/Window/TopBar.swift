@@ -200,6 +200,12 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     public var showsChips = true
     public var showsTriggers = true
     public var showsNotes = false
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "Every cue cell has one width, the same for every list ...
+    /// from 160 to 480 points, 212 at first ...; `view.json` keeps it".
+    public var cueWidth = CueTileSize.standard
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "With Changes Only on ..., a cell shows the engine's
+    /// changes-only picture of the cue instead"; off at first.
+    public var changesOnly = false
     public var poolFolder: String?
     public var poolSort = PoolSort.name
     public var poolKind = PoolKind.all
@@ -297,6 +303,9 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.showsChips, into: &showsChips)
         read(.showsTriggers, into: &showsTriggers)
         read(.showsNotes, into: &showsNotes)
+        read(.cueWidth, into: &cueWidth)
+        cueWidth = CueTileSize.clamped(cueWidth)
+        read(.changesOnly, into: &changesOnly)
         read(.poolFolder, into: &poolFolder)
         read(.poolSort, into: &poolSort)
         read(.poolKind, into: &poolKind)
@@ -373,6 +382,10 @@ public struct ViewSettings: Codable, Equatable, Sendable {
 
     /// "Compact, which drops the thumbnails" (Spec 10 §6).
     public var isCompact: Bool { !showsThumbnails }
+
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells show changes-only pictures: Changes Only is on and
+    /// Compact, which drops the pictures and disables Changes Only, is off.
+    public var showsChangesOnly: Bool { changesOnly && showsThumbnails }
 
     /// A column's width, held inside the spec's limits.
     public static func clampedLeft(_ width: Double) -> Double { min(max(width, leftWidth.min), leftWidth.max) }

@@ -49,6 +49,10 @@ public final class SessionWiring {
             guard let session else { return answer(nil) }
             session.send(request, completion: answer)
         }
+        // Spec 10 §6 as corrected 2026-12-06 (Area 24) — the changes-only pictures asked for while the grid shows them;
+        // set before any list is held, so the first lists are asked for in both kinds.
+        session.changesOnly = model.settings.showsChangesOnly
+        model.showsChangesOnly = { [weak session] on in session?.changesOnly = on }
         model.hold = { [weak session] lists in session?.hold(lists: lists) }
         // Spec 10 §3, "Notes" — the UI-only moments the app notes in the command log.
         model.note = { [weak session] fields, text in session?.send(.note(fields, text: text)) }

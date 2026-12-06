@@ -114,7 +114,7 @@ final class WindowInPlaceTests: XCTestCase {
         let modes = view.placements
         let document = view.grid.document
         let cells = document.placements
-        let columns = GridDocument.columns(width: document.frame.width)
+        let columns = GridDocument.columns(width: document.frame.width, cellWidth: CueCellView.width(settings: bench.model.settings))
         let divider = view.rightDivider
         divider.onBegin?()
         for step in 1...3 {
@@ -122,7 +122,7 @@ final class WindowInPlaceTests: XCTestCase {
             view.layoutSubtreeIfNeeded()
             let marked = bench.marked()
             XCTAssertEqual(view.placements, modes, "step \(step): no region shown or hidden again")
-            if GridDocument.columns(width: document.frame.width) == columns {
+            if GridDocument.columns(width: document.frame.width, cellWidth: CueCellView.width(settings: bench.model.settings)) == columns {
                 XCTAssertEqual(document.placements, cells, "step \(step): no cue cell placed again while the columns stay")
             }
             XCTAssertFalse(marked.contains("ShowWindowView"), "step \(step): the whole window isn't drawn again: \(marked)")
@@ -137,7 +137,7 @@ final class WindowInPlaceTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
         bench.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.min }
         view.layoutSubtreeIfNeeded()
-        if GridDocument.columns(width: document.frame.width) != columns {
+        if GridDocument.columns(width: document.frame.width, cellWidth: CueCellView.width(settings: bench.model.settings)) != columns {
             XCTAssertGreaterThan(document.placements, cells, "a new column count places them")
         }
     }

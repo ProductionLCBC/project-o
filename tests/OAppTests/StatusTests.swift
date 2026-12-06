@@ -232,7 +232,10 @@ final class StatusTests: XCTestCase {
 
     func test_aThumbnailsEventIsACuesOrAPoolTiles() throws {
         let cue = try event(#"{ "type": "event", "topic": "thumbnails", "stack": 1, "list": 42, "listUuid": "a9f0", "cue": "11aa", "file": "thumbnails/1/a9f0/11aa.png" }"#)
-        XCTAssertEqual(ThumbnailEvent(event: cue), .cue(stack: 1, listUuid: "a9f0", cue: "11aa", file: "thumbnails/1/a9f0/11aa.png"))
+        XCTAssertEqual(ThumbnailEvent(event: cue), .cue(stack: 1, listUuid: "a9f0", cue: "11aa", file: "thumbnails/1/a9f0/11aa.png", changes: false))
+        // Spec 10 §3 as corrected 2026-12-06 (Area 24) — "and `changes: true` for a changes-only one".
+        let changes = try event(#"{ "type": "event", "topic": "thumbnails", "stack": 1, "list": 42, "listUuid": "a9f0", "cue": "11aa", "file": "thumbnails/1-changes/11aa-v.png", "changes": true }"#)
+        XCTAssertEqual(ThumbnailEvent(event: changes), .cue(stack: 1, listUuid: "a9f0", cue: "11aa", file: "thumbnails/1-changes/11aa-v.png", changes: true))
         let tile = try event(#"{ "type": "event", "topic": "thumbnails", "id": "sha256:55c8", "file": "thumbnails/pool/55c8-0.png" }"#)
         XCTAssertEqual(ThumbnailEvent(event: tile), .tile(id: "sha256:55c8", file: "thumbnails/pool/55c8-0.png"))
         XCTAssertNil(ThumbnailEvent(event: try event(#"{ "type": "event", "topic": "thumbnails", "file": "x.png" }"#)))

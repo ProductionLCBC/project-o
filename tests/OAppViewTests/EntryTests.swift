@@ -130,8 +130,13 @@ final class EntryTests: XCTestCase {
         XCTAssertEqual(bar.entries(of: "Edit").first { $0.title == "Move Line to Next Cue" }?.keyEquivalentModifierMask, [.option, .command])
         XCTAssertEqual(bar.entries(of: "Edit").first { $0.title == "Paste as Two-Line Cues" }?.keyEquivalentModifierMask, [.option, .command])
         // "in edit mode, its six pages, ⌥⌘1 to ⌥⌘6 (Spec 11 §2)".
-        XCTAssertEqual(entries("View"), ["Multiviewer m", "Show Archived Playlists", "Compact Grid", "Collapse Panel", "Reset Layout", "Enter Full Screen",
+        // Spec 10 §4 as corrected 2026-12-06 (Area 24) — "Changes-Only Thumbnails, disabled while Compact Grid is on;
+        // Larger Cues ⌘+; Smaller Cues ⌘− (§6)".
+        XCTAssertEqual(entries("View"), ["Multiviewer m", "Show Archived Playlists", "Compact Grid", "Changes-Only Thumbnails", "Larger Cues +",
+                                         "Smaller Cues -", "Collapse Panel", "Reset Layout", "Enter Full Screen",
                                          "Cues 1", "Text 2", "Stacks 3", "Channels 4", "Presets 5", "Objects 6"])
+        XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Larger Cues" }?.keyEquivalentModifierMask, [.command])
+        XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Smaller Cues" }?.keyEquivalentModifierMask, [.command])
         XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Text" }?.isEnabled, true, "the text editor, since Area 10")
         XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Cues" }?.keyEquivalentModifierMask, [.option, .command])
         XCTAssertEqual(entries("Go"), ["Back to Live l", "Go to Cue… j", "Hold Auto-Advance", "Command Bar k"])

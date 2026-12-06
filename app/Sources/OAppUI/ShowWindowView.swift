@@ -743,6 +743,13 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             if editing { workspace.zoomChanged() }
             return
         }
+        // The show grid's cells' size (Area 24): its cells placed again and its slider, with the regions placed again in
+        // case the grid's least height moved the pool's divider; nothing is built or made again.
+        if changes.contains(.cueSize) {
+            if editing { gridIsStale = true } else { grid.cueSizeChanged() }
+            needsLayout = true
+            if changes == [.cueSize] { return }
+        }
         if changes.contains(.layout) || changes.contains(.edit) { placeModes() }
         // A region placeModes showed again, when no change redraws edit mode's regions anyway.
         if changes.contains(.layout), !changes.contains(.edit) { refreshShownStale() }
@@ -1202,9 +1209,23 @@ final class MenuBar: NSObject, NSMenuDelegate {
             item(.menuShowArchived, state: { [weak self] in self?.model?.settings.showsArchivedPlaylists ?? false }) { [weak self] in
                 self?.model?.change { $0.showsArchivedPlaylists.toggle() }
             },
+            .separator(),
             item(.menuCompactGrid, state: { [weak self] in self?.model?.settings.isCompact ?? false }) { [weak self] in
                 self?.model?.change { $0.showsThumbnails.toggle() }
             },
+            // Spec 10 §4 as corrected 2026-12-06 (Area 24) — "Changes-Only Thumbnails, disabled while Compact Grid is on;
+            // Larger Cues ⌘+; Smaller Cues ⌘− (§6)".
+            item(.menuChangesOnly, state: { [weak self] in self?.model?.settings.changesOnly ?? false },
+                 enabled: { [weak self] in !(self?.model?.settings.isCompact ?? true) }) { [weak self] in
+                self?.model?.change { $0.changesOnly.toggle() }
+            },
+            item(.menuLargerCues, key: "+", enabled: { [weak self] in (self?.model?.settings.cueWidth ?? .infinity) < CueTileSize.range.upperBound }) { [weak self] in
+                self?.model?.largerCues()
+            },
+            item(.menuSmallerCues, key: "-", enabled: { [weak self] in (self?.model?.settings.cueWidth ?? 0) > CueTileSize.range.lowerBound }) { [weak self] in
+                self?.model?.smallerCues()
+            },
+            .separator(),
             item(.menuCollapsePanel, state: { [weak self] in self?.model?.settings.tabbedPanelCollapsed ?? false }) { [weak self] in
                 self?.model?.change { $0.tabbedPanelCollapsed.toggle() }
             },

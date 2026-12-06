@@ -34,6 +34,16 @@ public final class EngineSession {
     private var held: Set<String> = []
     private var momentToken: Int?
 
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — while the grid shows changes-only pictures, "The grid asks
+    /// `thumbnails` for it with `changes` (§3) beside the full one, for the same lists and after the same `library`
+    /// events, and keeps asking for the full one as before". Turned on, every held list's are asked for.
+    public var changesOnly = false {
+        didSet {
+            guard changesOnly, !oldValue, open else { return }
+            for uuid in held.sorted() { askThumbnails(uuid, changes: true) }
+        }
+    }
+
     /// Called once, when the connection has gone.
     public var onClosed: (() -> Void)?
     /// Called with each line that couldn't be read, for the log.
@@ -117,8 +127,8 @@ public final class EngineSession {
     /// `catalog`, `media`, or `list` and `thumbnails` for a list by its
     /// uuid. While the same question is in flight, a second asking waits and
     /// is asked once when the first answers.
-    private func ask(_ what: String, list uuid: String? = nil, local: Bool = false) {
-        let key = uuid.map { "\(what) \($0)" } ?? what
+    private func ask(_ what: String, list uuid: String? = nil, local: Bool = false, changes: Bool = false) {
+        let key = (uuid.map { "\(what) \($0)" } ?? what) + (changes ? " changes" : "")
         guard !asking.contains(key) else {
             askAgain.insert(key)
             return
@@ -126,6 +136,7 @@ public final class EngineSession {
         asking.insert(key)
         var fields: [String: JSONValue] = [:]
         if let uuid { fields[local ? "local" : "listUuid"] = .string(uuid) }
+        if changes { fields["changes"] = .bool(true) }
         send(.query(what, fields)) { [weak self] reply in
             guard let self else { return }
             self.asking.remove(key)
@@ -142,8 +153,19 @@ public final class EngineSession {
                 // The list has gone from the library: the app holds it no longer.
                 self.store.drop(list: uuid)
             }
-            if self.askAgain.remove(key) != nil, self.open { self.ask(what, list: uuid, local: local) }
+            if self.askAgain.remove(key) != nil, self.open { self.ask(what, list: uuid, local: local, changes: changes) }
         }
+    }
+
+    /// A list's thumbnails of one kind (Spec 10 §6): the full ones, or the changes-only ones while the grid shows them.
+    private func askThumbnails(_ uuid: String, changes: Bool = false) {
+        ask("thumbnails", list: uuid, local: store.catalog?.list(uuid: uuid)?.local ?? false, changes: changes)
+    }
+
+    /// A list's thumbnails of each kind the grid wants: the full ones always, and the changes-only ones while they show.
+    private func askEveryThumbnail(_ uuid: String) {
+        askThumbnails(uuid)
+        if changesOnly { askThumbnails(uuid, changes: true) }
     }
 
     /// Spec 10 §3 (Area 13 reading) — the lists the app holds whole are
@@ -161,7 +183,7 @@ public final class EngineSession {
     private func askList(_ uuid: String) {
         let local = store.catalog?.list(uuid: uuid)?.local ?? false
         ask("list", list: uuid, local: local)
-        ask("thumbnails", list: uuid, local: local)
+        askEveryThumbnail(uuid)
     }
 
     /// Spec 10 §3 — "After each `library` event (Spec 5 §2), the app asks
@@ -205,6 +227,7 @@ public final class EngineSession {
         }
         for uuid in lists.sorted() { ask("list", list: uuid, local: store.catalog?.list(uuid: uuid)?.local ?? false) }
         if media { ask("media") }
-        for uuid in (everyList ? held : drawn).sorted() { ask("thumbnails", list: uuid, local: store.catalog?.list(uuid: uuid)?.local ?? false) }
+        // As corrected 2026-12-06 (Area 24) — the changes-only ones too, while the grid shows them.
+        for uuid in (everyList ? held : drawn).sorted() { askEveryThumbnail(uuid) }
     }
 }

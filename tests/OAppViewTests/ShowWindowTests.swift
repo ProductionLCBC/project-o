@@ -200,7 +200,7 @@ final class ShowWindowTests: XCTestCase {
         XCTAssertEqual(grid.document.cells.count, 9, "four, two and three cues")
         let live = grid.document.cells.filter { $0.outline != nil }
         XCTAssertEqual(live.map(\.cell.label), ["Verse 1"], "a red outline on the live cue")
-        XCTAssertEqual(live.first?.outlineWidth, 2.5, "heavier than any other outline in the grid")
+        XCTAssertEqual(live.first?.outlineWidth, 3, "heavier than any other outline in the grid: Spec 10 §4's 3 points (Area 24)")
         XCTAssertEqual(live.first?.shownTags, [], "and no \"Live\" tag (Adam, 2026-11-17)")
         XCTAssertEqual(live.first?.accessibilityLabel()?.contains("live"), true, "the word is there for VoiceOver: color is never the only signal")
         XCTAssertEqual(grid.document.cells[2].triggerWords, "+8 s · adv 12 s")
@@ -209,7 +209,7 @@ final class ShowWindowTests: XCTestCase {
         XCTAssertEqual(Audit.all(ListHeaderView.self, in: grid)[1].shownTags, ["local"])
         XCTAssertEqual(grid.document.cells[6].shownTags, ["missing"], "mountains.mp4 is missing")
         grid.document.cells[0].layoutSubtreeIfNeeded()
-        XCTAssertEqual(grid.document.cells[0].chipPlaces.count, 3, "one chip a channel, drawn by the cell (Area 20)")
+        XCTAssertEqual(grid.document.cells[0].chipPlaces.count, 2, "a chip for each channel the cue changes, drawn by the cell (Areas 20 and 24)")
     }
 
     func test_aPressOnACueFiresItAndASecondPressDoesNot() throws {
@@ -600,6 +600,14 @@ final class ShowWindowTests: XCTestCase {
             rig.model.change { $0.multiviewer = true; $0.showsNotes = true }
             rig.model.browse(.list(Self.list7))
             check("browsing a library list, with the multiviewer")
+            // Spec 10 §18 as corrected 2026-12-06 (Area 24) — "At the smallest size, under both pseudolanguages, nothing
+            // is clipped": the cells at 160 points, with Changes Only's tag in the header, and Compact.
+            rig.model.browse(.playlist(Self.sunday))
+            rig.model.change { $0.showsNotes = false; $0.changesOnly = true }
+            rig.model.setCueWidth(CueTileSize.range.lowerBound)
+            check("the cells at their smallest, Changes Only")
+            rig.model.change { $0.showsThumbnails = false }
+            check("the cells at their smallest, Compact")
         }
         try ViewStrings.install()
     }
