@@ -582,6 +582,56 @@ final class EditModelTests: XCTestCase {
         XCTAssertNil(rig.sent.last { $0.fields["what"] == .string("render") }?.fields["subject"]?.objectValue?["hide"])
     }
 
+    // MARK: - The Attributes toggle (Spec 11 §4, corrected 2026-12-06)
+
+    /// "Each channel row's header holds, beside its eye, an Attributes toggle that opens that channel's lanes"; "The
+    /// toggles are off at first, and `view.json` keeps them by channel number for every list" (G-57).
+    func test_aRowsAttributesToggleIsKeptByChannelNumberForEveryList() throws {
+        let rig = try Rig()
+        rig.model.editing.open()
+        let editing = rig.model.editing
+        XCTAssertEqual(editing.grid.rows.filter(\.showsLanes), [], "off at first")
+        let row = try XCTUnwrap(editing.grid.rows.firstIndex { $0.channel == 2 })
+        editing.toggleLanes(row: row)
+        XCTAssertEqual(rig.model.settings.laneRows, [2])
+        XCTAssertTrue(editing.grid.rows[row].showsLanes)
+        XCTAssertEqual(editing.grid.rows.filter(\.showsLanes).map(\.channel), [2], "that row alone")
+        // Another list: channel 2's row shows its lanes there too.
+        editing.choose(list: Recorded.list7, from: .list(Recorded.list7), item: nil)
+        XCTAssertEqual(editing.grid.rows.filter(\.showsLanes).map(\.channel), [2])
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }, [], "nothing goes to air")
+        let again = try XCTUnwrap(editing.grid.rows.firstIndex { $0.channel == 2 })
+        editing.toggleLanes(row: again)
+        XCTAssertEqual(rig.model.settings.laneRows, [])
+        XCTAssertEqual(editing.grid.rows.filter(\.showsLanes), [])
+    }
+
+    /// "A click on a lane's cell selects its cue and channel, as a click on the cell does, and opens the same popover as
+    /// that attribute's chip"; "So a click on a line that carries an earlier cue's value sets a value at the clicked cue"
+    /// (G-59); "⇧ and ⌘ only select"; "On a read-only list it selects and opens nothing".
+    func test_aClickOnALaneSelectsItsCueAndChannelAndAsksForThatAttributesChip() throws {
+        let rig = try Rig()
+        rig.model.editing.open()
+        let editing = rig.model.editing
+        let headers = editing.grid.headers
+        // List 42, channel 1's transition lane: cue 3 carries cue 1's once value; the click is cue 3's own.
+        XCTAssertEqual(editing.clickLane(cue: 2, row: 0, lane: 0), .transition)
+        XCTAssertEqual(editing.selection.cues, [headers[2].uuid])
+        XCTAssertEqual(editing.selection.row, .channel(1))
+        XCTAssertEqual(editing.clickLane(cue: 3, row: 0, lane: 3), .gain)
+        XCTAssertEqual(editing.selection.cues, [headers[3].uuid])
+        XCTAssertNil(editing.clickLane(cue: 1, row: 0, lane: 2, shift: true), "⇧ only selects")
+        XCTAssertEqual(editing.selection.cues, Set(headers[1...3].map(\.uuid)))
+        XCTAssertNil(editing.clickLane(cue: 0, row: 1, lane: 2, command: true), "⌘ only selects")
+        XCTAssertEqual(editing.selection.row, .channel(2))
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }, [], "nothing goes to air")
+        // A local copy: the click selects, and asks for no popover.
+        editing.choose(list: Recorded.localCopy, from: .list(Recorded.localCopy), item: nil)
+        XCTAssertNotNil(editing.cannotEdit)
+        XCTAssertNil(editing.clickLane(cue: 1, row: 0, lane: 0))
+        XCTAssertEqual(editing.selection.cues, [editing.grid.headers[1].uuid])
+    }
+
     // MARK: - The Live toggle (Spec 11 §2, corrected 2026-11-24)
 
     /// "Off, which edit mode always opens with, the arrows only select: nothing goes to air. On, they also fire each cue

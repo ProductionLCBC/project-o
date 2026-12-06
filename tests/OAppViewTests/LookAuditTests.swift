@@ -162,9 +162,10 @@ final class LookAuditTests: XCTestCase {
         audit("the Cues page, a cell selected")
         rig.model.editing.click(cue: 2, row: .header)
         audit("the Cues page, a cue selected")
-        rig.model.editing.setTracking(true)
-        audit("the cue grid's tracking lanes")
-        rig.model.editing.setTracking(false)
+        // Spec 11 §4, "Attributes": two open rows' lanes, and the folded clock's toggle on.
+        for row in [0, 1, 2] { rig.model.editing.toggleLanes(row: row) }
+        audit("the cue grid's attribute lanes")
+        for row in [0, 1, 2] { rig.model.editing.toggleLanes(row: row) }
         for tab in [BrowserTab.media, .library, .playlists] {
             rig.model.editing.show(tab: tab)
             audit("the Browser's \(tab) tab")

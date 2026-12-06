@@ -372,10 +372,15 @@ final class LookRenderTests: XCTestCase {
         try region(view, view.previewPanel, "edit-preview")
         try region(view, view.programPanel, "edit-program")
         try region(view, view.inspector, "edit-inspector")
-        rig.model.editing.setTracking(true)
+        // Spec 11 §4, "Attributes" (Area 23): channel 1's lanes open, channel 2's open and hidden from the Preview,
+        // and the folded clock's toggle on, its lanes waiting for the row to open.
+        for row in [0, 1, 2] { rig.model.editing.toggleLanes(row: row) }
+        rig.model.editing.toggleHidden(row: 1)
         refreshed(rig)
-        try region(view, view.workspace, "edit-cue-grid-tracking")
-        rig.model.editing.setTracking(false)
+        try region(view, view.workspace, "edit-cue-grid-lanes")
+        try shoot(view, "edit-cues-lanes")
+        for row in [0, 1, 2] { rig.model.editing.toggleLanes(row: row) }
+        rig.model.editing.toggleHidden(row: 1)
         rig.model.editing.show(tab: .media)
         refreshed(rig)
         try region(view, view.browser, "edit-browser-media")

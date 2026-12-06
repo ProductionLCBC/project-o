@@ -254,8 +254,10 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     public var gridZoom = CueGridZoom.standard
     /// Spec 11 §4 — "a row the operator folds or opens stays so for every list, by channel number".
     public var foldedRows: [Int: Bool] = [:]
-    /// Spec 11 §4, "Tracking" (G-45) — "The switch is off at first, and `view.json` keeps it, one setting for every list."
-    public var gridTracking = false
+    /// Spec 11 §4, "Attributes" (corrected 2026-12-06) — the channels whose rows show their lanes: "The toggles are off
+    /// at first, and `view.json` keeps them by channel number for every list, as folded and hidden rows are" (G-57);
+    /// in number order. The Tracking switch's old `gridTracking` key is ignored, as unknown keys are.
+    public var laneRows: [Int] = []
     /// Spec 11 §4 — "Hidden rows are kept by channel number for every list, in `view.json`, as folded ones are"
     /// (corrected 2026-11-24); in number order.
     public var hiddenRows: [Int] = []
@@ -330,7 +332,8 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.mediaView, into: &mediaView)
         read(.gridZoom, into: &gridZoom)
         read(.foldedRows, into: &foldedRows)
-        read(.gridTracking, into: &gridTracking)
+        read(.laneRows, into: &laneRows)
+        laneRows = Array(Set(laneRows)).sorted()
         read(.hiddenRows, into: &hiddenRows)
         hiddenRows = Array(Set(hiddenRows)).sorted()
         read(.editBrowserWidth, into: &editBrowserWidth)

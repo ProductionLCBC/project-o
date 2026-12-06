@@ -241,15 +241,18 @@ final class EditModeViewTests: XCTestCase {
         let spoken = grid.spoken
         XCTAssertEqual(spoken[0], "Cue 1, Verse 1, Go, live")
         XCTAssertEqual(spoken[2], "Cue 3, Verse 1, +8 s · adv 12 s")
-        // Each row's name, then its eye (Spec 11 §4, corrected 2026-11-24), then its cells.
+        // Each row's name, then its Attributes toggle (Spec 11 §10, corrected 2026-12-06), then its eye (Spec 11 §4,
+        // corrected 2026-11-24), then its cells.
         XCTAssertEqual(spoken[4], "1 Background")
-        XCTAssertEqual(spoken[5], "Hide 1 Background from the Preview")
-        XCTAssertEqual(spoken[6], "Cue 1, channel 1 Background: writes dawn.mp4, Dissolve 1 second")
-        XCTAssertEqual(spoken[7], "Cue 2, channel 1 Background: holds dawn.mp4 from cue 1")
-        XCTAssertEqual(spoken[9], "Cue 4, channel 1 Background: holds dawn.mp4 from cue 1, -6 dB")
-        XCTAssertEqual(spoken[10], "2 Foreground")
-        XCTAssertEqual(spoken[16], "3 Clock, folded")
-        XCTAssertEqual(spoken[18], "Cue 1, channel 3 Clock: holds nothing")
+        XCTAssertEqual(spoken[5], "Attributes, 1 Background, off")
+        XCTAssertEqual(spoken[6], "Hide 1 Background from the Preview")
+        XCTAssertEqual(spoken[7], "Cue 1, channel 1 Background: writes dawn.mp4, Dissolve 1 second")
+        XCTAssertEqual(spoken[8], "Cue 2, channel 1 Background: holds dawn.mp4 from cue 1")
+        XCTAssertEqual(spoken[10], "Cue 4, channel 1 Background: holds dawn.mp4 from cue 1, -6 dB")
+        XCTAssertEqual(spoken[11], "2 Foreground")
+        XCTAssertEqual(spoken[18], "3 Clock, folded")
+        XCTAssertEqual(spoken[19], "Attributes, 3 Clock, off")
+        XCTAssertEqual(spoken[21], "Cue 1, channel 3 Clock: holds nothing")
         // Opened on the live cue, on the text channel's row.
         XCTAssertEqual(rig.view.inspector.title.stringValue, "Cue 1 of 4")
         // A click on a cell selects its cue and channel; on a header, its cue and the header row.
@@ -521,36 +524,58 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertTrue(grid.spoken.contains("Hide 2 Foreground from the Preview"))
     }
 
-    /// Spec 11 §4, "Tracking" (G-45) — "A Tracking switch beside the zoom"; "each open row gets a thin lane under its
-    /// cells ..., named in the channel column"; "A click on a block or a line selects the cue that set it".
-    func test_theTrackingSwitchShowsEachRowsLanesAndAClickSelectsTheSettingCue() throws {
+    /// Spec 11 §4, "Attributes" (corrected 2026-12-06, G-55 to G-58) — "Each channel row's header holds, beside its eye,
+    /// an Attributes toggle that opens that channel's lanes under its cells"; "There is no grid-wide switch"; "a folded
+    /// row shows none, and its toggle keeps its state for when the row is opened"; "`view.json` keeps them by channel
+    /// number for every list"; Spec 11 §10's words for the toggle, the lane headers and the lane cells.
+    func test_eachRowsAttributesToggleOpensItsOwnLanes() throws {
         let rig = try editing()
         let grid = rig.view.workspace.grid
-        let switchBox = rig.view.workspace.tracking
-        XCTAssertFalse(switchBox.isHidden)
-        XCTAssertEqual(switchBox.title, "Tracking")
-        XCTAssertEqual(switchBox.state, .off, "off at first")
-        XCTAssertEqual(grid.geometry.laneCount(0), 0)
+        // No switch in the workspace's header.
+        func titles(_ view: NSView) -> [String] {
+            view.subviews.flatMap { titles($0) } + [(view as? NSButton)?.title, (view as? FlatButton)?.title].compactMap { $0 }
+        }
+        XCTAssertFalse(titles(rig.view.workspace).contains("Tracking"), "\(titles(rig.view.workspace))")
+        func toggle(_ row: Int) throws {
+            let g = grid.geometry
+            try click(grid, x: CueGridGeometry.channelColumn - CueGridGeometry.eyeWidth - CueGridGeometry.attributesWidth / 2,
+                      y: g.y(row: row) + g.cellHeight(row) / 2)
+        }
+        XCTAssertEqual(grid.geometry.laneCount(0), 0, "off at first")
         let plain = grid.geometry.rowHeight(0)
-        switchBox.toggle()
-        XCTAssertTrue(rig.model.settings.gridTracking, "view.json keeps it")
+        XCTAssertTrue(grid.spoken.contains("Attributes, 1 Background, off"), "\(grid.spoken)")
+        try toggle(0)
+        XCTAssertEqual(rig.model.settings.laneRows, [1], "view.json keeps it")
         rig.view.layoutSubtreeIfNeeded()
-        // List 42's channel 1: cue 1's once transition and cue 4's gain; channel 3, never written, folded and lane-less.
-        let g = grid.geometry
-        XCTAssertEqual(g.laneCount(0), 2)
-        XCTAssertEqual(g.rowHeight(0), plain + 2 * CueGridGeometry.laneHeight)
-        XCTAssertEqual(g.laneCount(2), 0)
-        // A click on cue 3's transition line selects cue 1, on channel 1's row.
-        let lineY = g.y(row: 0) + g.cellHeight(0) + CueGridGeometry.laneHeight / 2
-        try click(grid, x: g.x(cue: 2) + g.column / 2, y: lineY)
-        let headers = rig.model.editing.grid.headers
-        XCTAssertEqual(rig.model.editing.selection.cues, [headers[0].uuid])
-        XCTAssertEqual(rig.model.editing.selection.row, .channel(1))
+        XCTAssertEqual(grid.geometry.laneCount(0), 4)
+        XCTAssertEqual(grid.geometry.rowHeight(0), plain + 4 * CueGridGeometry.laneHeight)
+        XCTAssertEqual(grid.geometry.laneCount(1), 0, "on that row alone")
+        // The folded clock: its toggle takes the click and keeps its state; its lanes show once the row is opened.
+        XCTAssertTrue(rig.model.editing.grid.rows[2].isFolded)
+        try toggle(2)
+        XCTAssertEqual(rig.model.settings.laneRows, [1, 3])
+        XCTAssertEqual(grid.geometry.laneCount(2), 0, "none until it is opened")
+        XCTAssertTrue(grid.spoken.contains("Attributes, 3 Clock, on"), "\(grid.spoken)")
+        rig.model.editing.toggleFold(row: 2)
+        XCTAssertEqual(grid.geometry.laneCount(2), 4)
         XCTAssertEqual(count(rig), 0, "nothing goes to air")
-        // VoiceOver hears each block and each line.
+        // VoiceOver: the toggle says its state, each lane's header its default, and each lane's cell what it shows.
+        XCTAssertTrue(grid.spoken.contains("Attributes, 1 Background, on"), "\(grid.spoken)")
+        XCTAssertTrue(grid.spoken.contains("Transition, default Cut"), "\(grid.spoken)")
+        XCTAssertTrue(grid.spoken.contains("Audio transition, default Cut"))
+        XCTAssertTrue(grid.spoken.contains("Grade, default None"))
+        XCTAssertTrue(grid.spoken.contains("Gain, default 0 dB"))
         XCTAssertTrue(grid.spoken.contains { $0.hasPrefix("Cue 1, ") && $0.contains("this cue only") }, "\(grid.spoken)")
         XCTAssertTrue(grid.spoken.contains { $0.hasPrefix("Cue 3, ") && $0.hasSuffix("from cue 1") }, "\(grid.spoken)")
-        switchBox.toggle()
+        XCTAssertTrue(grid.spoken.contains("Cue 2, Background, Grade: the channel’s default"), "\(grid.spoken)")
+        // Kept by channel number in another list.
+        rig.model.editing.choose(list: list7, from: .list(list7), item: nil)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rig.model.editing.grid.rows.filter(\.showsLanes).map(\.channel), [1, 3])
+        XCTAssertEqual(grid.geometry.laneCount(0), 4)
+        // Off again.
+        try toggle(0)
+        XCTAssertEqual(rig.model.settings.laneRows, [3])
         XCTAssertEqual(grid.geometry.laneCount(0), 0)
     }
 
@@ -1431,13 +1456,13 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertGreaterThan(data.count, 20_000, "something was drawn")
         guard let folder = ProcessInfo.processInfo.environment["O_RENDER_DIR"] else { return }
         try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent("edit-window.png"))
-        // The same grid with Tracking on (G-45).
-        rig.model.editing.setTracking(true)
+        // The same grid with the open rows' Attributes on (Spec 11 §4, G-55).
+        for row in [0, 1] { rig.model.editing.toggleLanes(row: row) }
         rig.view.layoutSubtreeIfNeeded()
         let tracked = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: tracked)
-        try XCTUnwrap(tracked.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: folder).appendingPathComponent("edit-window-tracking.png"))
-        rig.model.editing.setTracking(false)
+        try XCTUnwrap(tracked.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: folder).appendingPathComponent("edit-window-lanes.png"))
+        for row in [0, 1] { rig.model.editing.toggleLanes(row: row) }
         // The Media tab, the chorus's held channel selected, and the grid zoomed out.
         rig.model.editing.show(tab: .media)
         rig.model.editing.click(cue: 3, row: .channel(1))

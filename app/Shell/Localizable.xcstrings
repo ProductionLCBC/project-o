@@ -4417,6 +4417,42 @@
         }
       }
     },
+    "edit.cues.attributes" : {
+      "comment" : "Tooltip of the toggle on each channel row of the cue grid that opens the row's lanes: how its transition, audio transition, grade and gain carry through the cues, with the channel's defaults.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attributes"
+          }
+        }
+      }
+    },
+    "edit.cues.attributesOff" : {
+      "comment" : "VoiceOver for a channel row's Attributes toggle while the row's lanes are closed. %@ is the channel's number and name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attributes, %@, off"
+          }
+        }
+      }
+    },
+    "edit.cues.attributesOn" : {
+      "comment" : "VoiceOver for a channel row's Attributes toggle while the row's lanes show. %@ is the channel's number and name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attributes, %@, on"
+          }
+        }
+      }
+    },
     "edit.cues.channelHeading" : {
       "comment" : "The heading over the cue grid's column of channel names.",
       "extractionState" : "manual",
@@ -4653,18 +4689,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show %@ in the Preview"
-          }
-        }
-      }
-    },
-    "edit.cues.tracking" : {
-      "comment" : "The switch beside the cue grid's zoom that shows how each channel's transition, audio transition, grade and gain carry through the cues.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tracking"
           }
         }
       }
@@ -5361,6 +5385,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld cues of %2$lld"
+          }
+        }
+      }
+    },
+    "edit.lane.default" : {
+      "comment" : "VoiceOver for a lane's header in the cue grid's channel column: the attribute's name, then the channel's default value of it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, default %2$@"
           }
         }
       }
@@ -8877,6 +8913,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cue %1$lld, %2$@, %3$@ from cue %4$lld"
+          }
+        }
+      }
+    },
+    "edit.tracking.default" : {
+      "comment" : "VoiceOver for a lane's cell where no cue's value holds: the cue, the channel and the attribute.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue %1$lld, %2$@, %3$@: the channel’s default"
           }
         }
       }

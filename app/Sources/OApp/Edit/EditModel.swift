@@ -395,7 +395,12 @@ public final class EditModel {
         grid = CueGridModel.make(document: listUuid.flatMap { store.lists[$0] }, section: section, catalog: catalog, media: store.media,
                                  folds: model.settings.foldedRows, cache: model.folds)
         let hidden = Set(model.settings.hiddenRows)
-        for index in grid.rows.indices { grid.rows[index].isHidden = hidden.contains(grid.rows[index].channel) }
+        let lanes = Set(model.settings.laneRows)
+        for index in grid.rows.indices {
+            grid.rows[index].isHidden = hidden.contains(grid.rows[index].channel)
+            // Spec 11 §4, "Attributes" — "A "No channel" row has no toggle".
+            grid.rows[index].showsLanes = grid.rows[index].exists && lanes.contains(grid.rows[index].channel)
+        }
         let order = grid.headers.map(\.uuid)
         let channels = grid.rows.map(\.channel)
         if let pending = pendingSelect, order.contains(pending) {
@@ -580,23 +585,29 @@ public final class EditModel {
         model.changed([.edit])
     }
 
-    /// Spec 11 §4, "Tracking" (G-45) — the switch beside the zoom.
-    public var isTracking: Bool { model.settings.gridTracking }
-
-    public func setTracking(_ on: Bool) {
-        guard on != model.settings.gridTracking else { return }
-        model.settings.gridTracking = on
+    /// Spec 11 §4, "Attributes" (corrected 2026-12-06) — a row's Attributes toggle "opens that channel's lanes under
+    /// its cells"; "`view.json` keeps them by channel number for every list, as folded and hidden rows are". A folded
+    /// row's toggle keeps its state for when the row is opened; a "No channel" row has none.
+    public func toggleLanes(row: Int) {
+        guard grid.rows.indices.contains(row), grid.rows[row].exists else { return }
+        let channel = grid.rows[row].channel
+        var lanes = Set(model.settings.laneRows)
+        if lanes.contains(channel) { lanes.remove(channel) } else { lanes.insert(channel) }
+        model.settings.laneRows = lanes.sorted()
+        rebuild()
         model.changed([.edit])
     }
 
-    /// "A click on a block or a line selects the cue that set it, on that channel's row"; elsewhere in a lane, the
-    /// cue's cell.
-    public func clickLane(cue: Int, row: Int, lane: Int) {
-        guard grid.rows.indices.contains(row) else { return }
-        let channel = grid.rows[row].channel
+    /// Spec 11 §4, "Attributes" — "A click on a lane's cell selects its cue and channel, as a click on the cell does,
+    /// and opens the same popover as that attribute's chip ... ⇧ and ⌘ only select ... On a read-only list it selects
+    /// and opens nothing." Answers the kind whose chip popover opens, or nil when the click only selects.
+    @discardableResult
+    public func clickLane(cue: Int, row: Int, lane: Int, shift: Bool = false, command: Bool = false) -> CueAttribute.Kind? {
+        guard grid.rows.indices.contains(row) else { return nil }
         let lanes = grid.rows[row].lanes
-        let mark = lanes.indices.contains(lane) && lanes[lane].marks.indices.contains(cue) ? lanes[lane].marks[cue] : .none
-        click(cue: mark.settingCue(at: cue) ?? cue, row: .channel(channel))
+        click(cue: cue, row: .channel(grid.rows[row].channel), shift: shift, command: command)
+        guard !shift, !command, lanes.indices.contains(lane), grid.rows[row].exists, cannotEdit == nil else { return nil }
+        return lanes[lane].kind
     }
 
     /// The header's slider.

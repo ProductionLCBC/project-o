@@ -189,7 +189,8 @@ public enum EditModeWording {
         let name = self.name(kind)
         switch mark {
         case .none:
-            return ""
+            // Spec 11 §10 as corrected 2026-12-06 — each lane's cell says "what it shows at that cue ..., or the default".
+            return Strings.text(.editTrackingDefault, cue, self.row(row), name)
         case .set(let attribute, let isRedundant):
             let words = Strings.text(.editChipScoped, value(attribute, catalog: catalog, spoken: true, locale: locale), scope(attribute.scope))
             let said = Strings.text(.editTrackingSet, cue, self.row(row), name, words)
@@ -238,6 +239,27 @@ public enum EditModeWording {
         if row.isFolded { spoken += ", " + Strings.text(.editCuesFolded) }
         if row.isHidden, row.exists { spoken += ", " + Strings.text(.editCuesHidden) }
         return spoken
+    }
+
+    /// Spec 11 §10 as corrected 2026-12-06 — "A row's Attributes toggle is a button that says its state ("Attributes,
+    /// 1 Background, on")".
+    public static func attributesToggle(_ row: CueGridRow) -> String {
+        Strings.text(row.showsLanes ? .editCuesAttributesOn : .editCuesAttributesOff, "\(row.channel) " + self.row(row))
+    }
+
+    /// Spec 11 §4, "Attributes" — a lane header's default, "worded as a chip words a value but without a duration
+    /// ("Cut", "Crossfade", "None", "0 dB")": the transition's or audio transition's label, the gain in decibels, and
+    /// None for grade.
+    public static func laneDefault(_ lane: TrackingLane, catalog: Catalog?, locale: Locale = .current) -> String {
+        guard var value = lane.channelDefault else { return Strings.text(.editChipFormNone) }
+        value.ms = nil
+        return self.value(value, catalog: catalog, locale: locale)
+    }
+
+    /// Spec 11 §10 as corrected 2026-12-06 — "each lane's header is an element that says its attribute and the
+    /// channel's default ("Grade, default None")".
+    public static func laneHeader(_ lane: TrackingLane, catalog: Catalog?, locale: Locale = .current) -> String {
+        Strings.text(.editLaneDefault, name(lane.kind), laneDefault(lane, catalog: catalog, locale: locale))
     }
 
     /// Spec 11 §4 — a row's eye, by what pressing it does: "Hide 2 Foreground from the Preview" or "Show … in the Preview".
