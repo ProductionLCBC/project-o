@@ -132,6 +132,12 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         presetInspector.host = self
         pageList.host = self
         workspace.grid.onEditContent = { [weak self] in self?.inspector.editContent() }
+        // Spec 11 §4, "Attributes" — a lane's cell "opens the same popover as that attribute's chip in the inspector,
+        // hanging from the lane's cell".
+        workspace.grid.onEditAttribute = { [weak self] kind, rect in
+            guard let self else { return }
+            self.inspector.showChip(kind, at: self.workspace.grid, rect: rect)
+        }
         // Spec 11 §2 — Show and Edit in the top bar, and its page picker.
         topBar.onShow = { [weak self] in self?.leaveEdit() }
         topBar.onEdit = { [weak self] in self?.enterEdit() }
@@ -378,6 +384,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         prompt = nil
         picker = nil
         defaultsPanel = nil
+        workspace.grid.promptClosed()
         open?.close()
     }
 
@@ -394,6 +401,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         prompt = nil
         picker = nil
         defaultsPanel = nil
+        workspace.grid.promptClosed()
     }
 
     // MARK: - Drops on a cue, and the pool's dialogs (Spec 10 §6, §10)

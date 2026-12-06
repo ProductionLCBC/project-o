@@ -19,6 +19,8 @@ final class EditModeViewTests: XCTestCase {
     private let c = ["11aa0000-0000-4000-8000-000000000001", "22bb0000-0000-4000-8000-000000000002",
                      "33cc0000-0000-4000-8000-000000000003", "44dd0000-0000-4000-8000-000000000004"]
     private let list7 = "a9f00000-0000-4000-8000-000000000007"
+    /// The fixture's local copy of list 42, which edit mode opens read-only.
+    private let localCopy = "10ca1000-0000-4000-8000-00000000002a"
 
     /// A rig with edit mode open on the live list, list 42 in the playlist Sunday.
     private func editing() throws -> Rig {
@@ -577,6 +579,69 @@ final class EditModeViewTests: XCTestCase {
         try toggle(0)
         XCTAssertEqual(rig.model.settings.laneRows, [3])
         XCTAssertEqual(grid.geometry.laneCount(0), 0)
+    }
+
+    /// Spec 11 §4, "Attributes" (corrected 2026-12-06, G-59, G-61) — "A click on a lane's cell selects its cue and
+    /// channel, as a click on the cell does, and opens the same popover as that attribute's chip in the inspector,
+    /// hanging from the lane's cell, on that cue's own value as its chip shows it ...; it sends the chip's
+    /// `edit.cueChannel`. So a click on a line that carries an earlier cue's value sets a value at the clicked cue";
+    /// "⇧ and ⌘ only select"; "On a read-only list it selects and opens nothing".
+    func test_aClickOnALaneCellOpensThatAttributesChipAndSendsWhatTheChipSends() throws {
+        let rig = try editing()
+        let grid = rig.view.workspace.grid
+        let inspector = rig.view.inspector
+        rig.model.editing.toggleLanes(row: 0)
+        rig.view.layoutSubtreeIfNeeded()
+        let c = rig.model.editing.grid.headers.map(\.uuid)
+        func clickLane(cue: Int, row: Int, lane: Int, flags: NSEvent.ModifierFlags = []) throws {
+            let g = grid.geometry
+            try click(grid, x: g.x(cue: cue) + g.column / 2, y: g.y(row: row) + g.cellHeight(row) + (Double(lane) + 0.5) * CueGridGeometry.laneHeight, flags: flags)
+        }
+        // Cue 3's grade lane on channel 1, where the default holds.
+        try clickLane(cue: 2, row: 0, lane: 2)
+        XCTAssertEqual(rig.model.editing.selection.cues, [c[2]])
+        XCTAssertEqual(rig.model.editing.selection.row, .channel(1))
+        let fromLane = try XCTUnwrap(rig.view.prompt, "the grade chip's popover")
+        XCTAssertEqual(fromLane.heading.stringValue, "Grade")
+        XCTAssertTrue(rig.view.promptAnchor === grid, "it hangs from the lane's cell, not from the inspector")
+        XCTAssertEqual(count(rig), 0, "the click sends nothing")
+        fromLane.commit()
+        let sentFromLane = try XCTUnwrap(last(rig))
+        XCTAssertEqual(sentFromLane, ["edit list 42 cue \(c[2]) channel 1 grade 0 hold"])
+        // The inspector's own chip on the same cell sends the very same edit.
+        inspector.chipButtons[2].press()
+        try XCTUnwrap(rig.view.prompt).commit()
+        XCTAssertEqual(last(rig), sentFromLane)
+        // Cue 3's transition lane carries cue 1's once dissolve: the click sets a value at cue 3, its own chip's.
+        try clickLane(cue: 2, row: 0, lane: 0)
+        XCTAssertEqual(rig.model.editing.selection.cues, [c[2]], "the clicked cue, not the setting cue")
+        let transition = try XCTUnwrap(rig.view.prompt)
+        XCTAssertEqual(transition.heading.stringValue, "Transition")
+        transition.commit()
+        XCTAssertEqual(last(rig), ["edit list 42 cue \(c[2]) channel 1 transition 1 hold"], "the first transition, at the clicked cue")
+        // ⇧ and ⌘ only select.
+        rig.view.closePrompt()
+        try clickLane(cue: 3, row: 0, lane: 3, flags: .shift)
+        XCTAssertNil(rig.view.prompt)
+        XCTAssertEqual(rig.model.editing.selection.cues, [c[2], c[3]])
+        try clickLane(cue: 0, row: 0, lane: 3, flags: .command)
+        XCTAssertNil(rig.view.prompt)
+        // VoiceOver's press on a lane's cell opens its popover too.
+        let element = try XCTUnwrap(grid.accessibilityChildren()?.compactMap { $0 as? NSAccessibilityElement }
+            .first { $0.accessibilityLabel()?.hasPrefix("Cue 4, Background, Gain: ") == true }, "cue 4's gain block")
+        XCTAssertTrue(element.accessibilityPerformPress())
+        XCTAssertEqual(try XCTUnwrap(rig.view.prompt).heading.stringValue, "Gain")
+        XCTAssertEqual(rig.model.editing.selection.cues, [c[3]])
+        rig.view.closePrompt()
+        // A read-only list: the click selects and opens nothing.
+        let sent = count(rig)
+        rig.model.editing.choose(list: localCopy, from: .list(localCopy), item: nil)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(rig.model.editing.cannotEdit)
+        try clickLane(cue: 1, row: 0, lane: 0)
+        XCTAssertNil(rig.view.prompt)
+        XCTAssertEqual(rig.model.editing.selection.row, .channel(1))
+        XCTAssertEqual(count(rig), sent, "nothing is sent, and nothing goes to air")
     }
 
     /// Spec 11 §2 as corrected 2026-11-24 — "The gaps beside the Browser, the monitors and the inspector drag to resize

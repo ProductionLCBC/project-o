@@ -224,6 +224,19 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         // The grid keeps the new selection in view first, so the popover points where the lane's cell now is.
         refresh()
         onEditAttribute?(kind, laneRect(cue: cue, row: row, lane: lane))
+        // The cell the popover hangs from is tinted while it is open, as the mockup draws it.
+        anchoredLane = (cue, row, lane)
+        needsDisplay = true
+    }
+
+    /// The lane's cell an open chip popover hangs from.
+    private var anchoredLane: (cue: Int, row: Int, lane: Int)?
+
+    /// The window closed its popover: the lane's cell is no longer tinted.
+    func promptClosed() {
+        guard anchoredLane != nil else { return }
+        anchoredLane = nil
+        needsDisplay = true
     }
 
     /// A lane's cell in the view, for its popover.
@@ -793,6 +806,11 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
                 Palette.selectionWash.setFill()
                 for cue in visible where selected.contains(cue) {
                     NSRect(x: x(cue), y: area.minY, width: column, height: area.height).fill()
+                }
+                // The lane's cell a chip popover hangs from, while it is open.
+                if let anchor = anchoredLane, anchor.row == rowIndex, anchor.lane < lanes, host?.prompt != nil {
+                    Palette.selectionTint.setFill()
+                    NSRect(x: x(anchor.cue), y: area.minY + laneHeight * CGFloat(anchor.lane), width: column, height: laneHeight).fill()
                 }
                 for (index, lane) in row.lanes.prefix(lanes).enumerated() {
                     let laneY = y + height + laneHeight * CGFloat(index)
