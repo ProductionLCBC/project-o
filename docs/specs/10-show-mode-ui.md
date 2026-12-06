@@ -194,6 +194,10 @@ The window is at least 1440 by 900 points, or the screen's visible area where th
 | Text | #ECEEF2 | Every word that must be read |
 | Dim | #9AA0AB | Quieter words that must still be read: second lines, section headings, counts, kinds |
 | Faint | #626975 | Disabled words and placeholders, nothing else |
+| Hold bar | white at 17% | A held channel's bar through its cells in the cue grid, and a write's tail (Spec 11 §4), as Adam's drawing of the cue grid has it |
+| Mark line | white at 30% | A text tile's edge on its black, and a tracked value's line carried through the cues after it |
+| Dimmed | the panel at 60% | Laid over a hidden row's cells (Spec 11 §4) |
+| Selected words | blue at 45% | Under the selected words of a text editor (Spec 11's Text page) |
 
 Show mode's window color of 2026-11-17, #0E0F12, is gone: the gut lies between panels in both modes, and the top bar is a panel, as edit mode's is.
 
@@ -259,6 +263,8 @@ The live cue's red outline is 3 points, heavier than any focus ring, and nothing
 | Field | Text, search and number fields: the well, a strong hairline edge, 6-point corners, body size; a search field has the magnifier, a number field's digits are tabular and right-aligned; placeholders faint |
 | Picker button | A plain button holding its chosen value, at the left, and a chevron; it opens a menu of its choices, never its own name among them (Spec 11 §1) |
 | Checkbox | 14 points square, 4-point corners, the well with a strong hairline edge; checked, blue with a white check |
+| Radio button | 14 points round, the well with a strong hairline edge; chosen, blue with a 6-point white dot; its words dim until chosen, as a segment's (from Adam's drawing of the inspector) |
+| Switch | A 30 by 18 capsule in the strong fill with a 14-point dim knob at its left; on, blue with a white knob at its right |
 | Slider | The scrubber's track and head, with its typed number field beside it (Spec 11 §8) |
 | List row | 26 points high, body size; under the pointer, raised; selected, the blue tint with a 2-point blue edge at its left and text words |
 | Chip | Tag height, 4-point corners, small size, semibold; its four states as §6 draws them, a new value's digits in the gut color on its blue |

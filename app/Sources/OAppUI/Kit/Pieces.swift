@@ -368,10 +368,10 @@ final class PillButton: NSControl {
 // MARK: - Checkbox, radio button, switch
 
 /// Spec 10 §4 — "Checkbox | 14 points square, 4-point corners, the well with a strong hairline edge; checked, blue with a
-/// white check". The radio button and the switch, which §4's table doesn't name, are drawn alike (Area 22, after Adam's
-/// drawing of edit mode's inspector, whose radio buttons are round and whose switch is a capsule with a knob): the well
-/// with a strong hairline edge, or the strong fill for the switch; chosen or on, blue with white. The system's button
-/// keeps its state, its keys and what VoiceOver hears; only the drawing is the kit's.
+/// white check"; "Radio button | 14 points round, the well with a strong hairline edge; chosen, blue with a 6-point white
+/// dot; its words dim until chosen, as a segment's"; "Switch | A 30 by 18 capsule in the strong fill with a 14-point dim
+/// knob at its left; on, blue with a white knob at its right" (the last two added on Adam's approval of Area 22). The
+/// system's button keeps its state, its keys and what VoiceOver hears; only the drawing is the kit's.
 @MainActor
 class KitToggle: NSButton {
     enum Kind: Sendable {

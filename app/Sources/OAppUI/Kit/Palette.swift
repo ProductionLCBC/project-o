@@ -82,15 +82,15 @@ enum Palette {
     static let overlay = rgb(0x15171B, 0.94)
     /// The ground over the window while the keys overlay shows (Spec 10 §9).
     static let scrim = rgb(0x08090B, 0.78)
-    /// Spec 11 §4 — a held channel's bar through its cells, and a write's tail into the next: white at 17%, as Adam's
-    /// drawing of the cue grid has it (`docs/mockups/edit-mode-cue-grid.mockup.html`).
+    /// Spec 10 §4 — "Hold bar | white at 17% | A held channel's bar through its cells in the cue grid, and a write's tail
+    /// (Spec 11 §4), as Adam's drawing of the cue grid has it".
     static let holdBar = NSColor(white: 1, alpha: 0.17)
-    /// The edge of a text tile on its black, and a tracked value's line carried through the cues after it: white at 30%,
-    /// as the same drawing's text tile.
+    /// Spec 10 §4 — "Mark line | white at 30% | A text tile's edge on its black, and a tracked value's line carried
+    /// through the cues after it".
     static let markLine = NSColor(white: 1, alpha: 0.30)
-    /// Spec 11 §4 — a hidden row's "cells dim": the panel laid over them at 60%.
+    /// Spec 10 §4 — "Dimmed | the panel at 60% | Laid over a hidden row's cells (Spec 11 §4)".
     static let dimmed = rgb(0x15171B, 0.6)
-    /// Selected words in a text editor (the Text page's sheet and chunks): the selection's blue at 45%, under the text color.
+    /// Spec 10 §4 — "Selected words | blue at 45% | Under the selected words of a text editor (Spec 11's Text page)".
     static let selectedText = rgb(0x4C8DFF, 0.45)
     /// A cue whose label or text matches the grid's search (Spec 10 §6): the selection's blue at 10% over a cell.
     static let searchMatch = rgb(0x232C3D)
