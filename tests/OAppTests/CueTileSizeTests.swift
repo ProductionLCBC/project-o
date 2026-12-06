@@ -8,27 +8,57 @@ import XCTest
 /// ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller,
 /// as far as the range allows". As edit mode's zoom is tested (`CueGridZoom`).
 final class CueTileSizeTests: XCTestCase {
-    func test_theSizeRunsFrom180To480And212AtFirstInWholePoints() {
-        XCTAssertEqual(CueTileSize.range, 180...480, "180 since Adam's answer of 2026-12-06, in place of 160")
+    /// As corrected 2026-12-06 on Adam's word after his try: "the slider should max out at the width of 2 cues" — the
+    /// top is the width at which two cells fill a row of the grid (12 from its sides, 12 between the two).
+    func test_theSizeRunsFrom180ToTwoCellsARowOfTheGrid() {
+        XCTAssertEqual(CueTileSize.least, 180, "180 since Adam's answer of 2026-12-06, in place of 160")
         XCTAssertEqual(CueTileSize.standard, 212)
+        XCTAssertEqual(CueTileSize.largest(gridWidth: 796), 380, "the grid at 1440 by 900")
+        XCTAssertEqual(CueTileSize.largest(gridWidth: 1596), 780, "the grid with the window full screen on the iMac")
+        XCTAssertEqual(CueTileSize.largest(gridWidth: 797), 380, "whole points, rounded down so two still fit")
+        XCTAssertEqual(CueTileSize.largest(gridWidth: 300), 180, "never under 180: a grid too narrow for two shows one")
+        XCTAssertEqual(CueTileSize.largest(gridWidth: .nan), 180)
+        // Two cells of the largest size fit a row, and two a point wider don't (GridDocument's own count).
+        for width in [796.0, 1000, 1596, 2350] {
+            let largest = CueTileSize.largest(gridWidth: width)
+            XCTAssertEqual(Int((width - 24 + 12) / (largest + 12)), 2, "at \(width)")
+            XCTAssertEqual(Int((width - 24 + 12) / (largest + 1 + 12)), 1, "at \(width)")
+        }
+    }
+
+    /// "`view.json` keeps the size chosen": whole points from 180 to a ceiling no screen's grid reaches; one that isn't a
+    /// number is the first size.
+    func test_theSizeChosenIsWholePointsFrom180ToTheCeiling() {
         XCTAssertEqual(CueTileSize.clamped(100), 180)
-        XCTAssertEqual(CueTileSize.clamped(900), 480)
+        XCTAssertEqual(CueTileSize.clamped(900), 900, "a size a wide screen allows is kept")
+        XCTAssertEqual(CueTileSize.clamped(90_000), CueTileSize.ceiling)
         XCTAssertEqual(CueTileSize.clamped(300.4), 300)
         XCTAssertEqual(CueTileSize.clamped(.nan), 212, "a width that isn't a number is the first size")
         XCTAssertEqual(CueTileSize.clamped(.infinity), 212)
+        XCTAssertEqual(CueTileSize.clamped(600, largest: 380), 380, "the slider, a pinch or a menu hold it to the grid's top")
+        XCTAssertEqual(CueTileSize.clamped(100, largest: 380), 180)
+    }
+
+    /// "the cells shrink to fit two a row, and the size chosen comes back as the grid widens again".
+    func test_theCellsShowTheSizeChosenOrTwoARowWhicheverIsSmaller() {
+        XCTAssertEqual(CueTileSize.shown(600, gridWidth: 1596), 600)
+        XCTAssertEqual(CueTileSize.shown(600, gridWidth: 796), 380, "a narrower grid: two a row")
+        XCTAssertEqual(CueTileSize.shown(212, gridWidth: 796), 212)
+        XCTAssertEqual(CueTileSize.shown(212, gridWidth: 300), 180, "too narrow for two: one, at the least size")
     }
 
     func test_aPinchAndTheMenusStepIt() {
-        XCTAssertEqual(CueTileSize.pinched(212, by: 0.1), 233, "a tenth wider")
-        XCTAssertEqual(CueTileSize.pinched(212, by: -0.5), 180, "never under 180")
-        XCTAssertEqual(CueTileSize.pinched(450, by: 0.5), 480, "never over 480")
-        XCTAssertEqual(CueTileSize.larger(212), 265, "a quarter larger")
-        XCTAssertEqual(CueTileSize.smaller(240), 192, "a quarter smaller")
-        XCTAssertEqual(CueTileSize.smaller(212), 180, "as far as the range allows")
-        XCTAssertEqual(CueTileSize.larger(450), 480)
-        XCTAssertEqual(CueTileSize.smaller(200), 180)
-        XCTAssertEqual(CueTileSize.larger(480), 480)
-        XCTAssertEqual(CueTileSize.smaller(180), 180)
+        let top = 380.0
+        XCTAssertEqual(CueTileSize.pinched(212, by: 0.1, largest: top), 233, "a tenth wider")
+        XCTAssertEqual(CueTileSize.pinched(212, by: -0.5, largest: top), 180, "never under 180")
+        XCTAssertEqual(CueTileSize.pinched(350, by: 0.5, largest: top), 380, "never over two a row")
+        XCTAssertEqual(CueTileSize.larger(212, largest: top), 265, "a quarter larger")
+        XCTAssertEqual(CueTileSize.smaller(240, largest: top), 192, "a quarter smaller")
+        XCTAssertEqual(CueTileSize.smaller(212, largest: top), 180, "as far as the range allows")
+        XCTAssertEqual(CueTileSize.larger(350, largest: top), 380)
+        XCTAssertEqual(CueTileSize.larger(380, largest: top), 380)
+        XCTAssertEqual(CueTileSize.larger(380, largest: 780), 475, "a wider grid lets it grow")
+        XCTAssertEqual(CueTileSize.smaller(180, largest: top), 180)
     }
 
     /// "The picture keeps the thumbnail's 16:9 shape ... Its parts stand 8 points from its edges and from each other,

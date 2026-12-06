@@ -229,10 +229,10 @@ final class LookRenderTests: XCTestCase {
         rig.model.search(library: "")
 
         // Area 24 — the cells at their sizes, Changes Only's tag, Compact at the smallest, and a line that ends in "+N".
-        for width in [180.0, 320, 480] {
+        for (width, name) in [(180.0, "180"), (320, "320"), (CueTileSize.ceiling, "largest")] {
             rig.model.setCueWidth(width)
             refreshed(rig)
-            try region(view, view.grid, "grid-size-\(Int(width))")
+            try region(view, view.grid, "grid-size-\(name)")
         }
         rig.model.setCueWidth(CueTileSize.standard)
         rig.model.change { $0.changesOnly = true }
@@ -250,7 +250,7 @@ final class LookRenderTests: XCTestCase {
         twelve.chips = (1...12).map { CueChip(channel: $0, state: $0 == 7 ? .clear : $0 == 5 ? .redundant : .new) }
         for width in [180.0, 212, 320] {
             let cell = CueCellView(cell: twelve, section: base.section, model: rig.model, machineRoot: nil)
-            cell.frame = NSRect(x: 0, y: 0, width: width, height: Double(CueCellView.height(settings: rig.model.settings)))
+            cell.frame = NSRect(x: 0, y: 0, width: width, height: Double(CueCellView.height(cellWidth: width, settings: rig.model.settings)))
             try alone(cell, "cell-twelve-\(Int(width))")
         }
 

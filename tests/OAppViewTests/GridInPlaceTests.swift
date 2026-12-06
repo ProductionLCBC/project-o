@@ -308,9 +308,10 @@ final class GridInPlaceTests: XCTestCase {
         assertSameAsFresh(bench, "Compact at 180 points")
         bench.model.change { $0.showsThumbnails = true }
         bench.model.change { $0.changesOnly = false }
-        bench.model.setCueWidth(480)
+        bench.model.setCueWidth(CueTileSize.ceiling)
         bench.settle()
-        assertSameAsFresh(bench, "back to full pictures at 480 points")
+        assertSameAsFresh(bench, "back to full pictures at the largest size, two a row")
+        XCTAssertEqual(bench.model.settings.cueWidth, bench.model.largestCueWidth)
     }
 
     /// A changes-only thumbnail's event updates its one cell's changes-only file, and leaves the full one as it was.

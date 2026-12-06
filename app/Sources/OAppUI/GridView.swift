@@ -227,11 +227,9 @@ enum TagDrawing {
 /// one. What it shows, says and offers on hover is as before.
 @MainActor
 final class CueCellView: Surface, NSViewToolTipOwner {
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells' width, "the same for every list", and a cell's height
-    /// for it and the parts it shows.
-    static func width(settings: ViewSettings) -> CGFloat { CGFloat(settings.cueWidth) }
-    static func height(settings: ViewSettings) -> CGFloat {
-        CGFloat(CueTileSize.height(cellWidth: settings.cueWidth, parts: CueTileSize.Parts(settings)))
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — a cell's height at a width, for the parts it shows.
+    static func height(cellWidth: Double, settings: ViewSettings) -> CGFloat {
+        CGFloat(CueTileSize.height(cellWidth: cellWidth, parts: CueTileSize.Parts(settings)))
     }
     /// Spec 10 §4 — "Corners. 4 points for small things: ... a thumbnail inside a cell".
     static let pictureCorner = Kit.Corner.small
@@ -1100,8 +1098,10 @@ final class GridDocument: Surface {
         let margin = Self.margin
         let gap = Self.gap
         let settings = current
-        let cellWidth = CueCellView.width(settings: settings)
-        let cellHeight = CueCellView.height(settings: settings)
+        // "the cells shrink to fit two a row, and the size chosen comes back as the grid widens again".
+        let shown = CueTileSize.shown(settings.cueWidth, gridWidth: Double(width))
+        let cellWidth = CGFloat(shown)
+        let cellHeight = CueCellView.height(cellWidth: shown, settings: settings)
         let columns = Self.columns(width: width, cellWidth: cellWidth)
         if !contentChanged, let placedFor, placedFor.columns == columns, placedFor.cellWidth == cellWidth, placedFor.cellHeight == cellHeight {
             // The whole frame, so a header first laid out at no width (its origin moved by AppKit) comes back to the margin.
@@ -1197,7 +1197,7 @@ final class GridView: Surface {
     let search = Kit.search(placeholder: Strings.text(.gridSearch))
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the size slider in the grid's header sets it, from 160 to 480
     /// points"; like edit mode's zoom it has no typed field (§4).
-    let size = KitSlider(value: CueTileSize.standard, minValue: CueTileSize.range.lowerBound, maxValue: CueTileSize.range.upperBound,
+    let size = KitSlider(value: CueTileSize.standard, minValue: CueTileSize.least, maxValue: CueTileSize.ceiling,
                          target: nil, action: nil)
     /// "While Changes Only is on and Compact off, a quiet "Changes only" tag follows the count."
     let changesTag = TagView(Strings.text(.gridChangesOnly), style: .quiet)
@@ -1298,9 +1298,7 @@ final class GridView: Surface {
     /// The cells' size changed, from the slider, a pinch or the View menu: the cells are placed again at it and the
     /// slider follows; nothing is built or made again (Spec 10 §18 as corrected 2026-12-06, Area 24).
     func cueSizeChanged() {
-        let width = model.settings.cueWidth
-        if size.doubleValue != width { size.doubleValue = width }
-        size.setAccessibilityValueDescription(Strings.text(.gridSizeValue, Int(width)))
+        showSize()
         document.arrange(width: scroll.contentSize.width)
     }
 
@@ -1346,8 +1344,7 @@ final class GridView: Surface {
         search.isHidden = grid.context == nil
         size.isHidden = grid.context == nil
         changesTag.isHidden = grid.context == nil || !model.settings.showsChangesOnly
-        if size.doubleValue != model.settings.cueWidth { size.doubleValue = model.settings.cueWidth }
-        size.setAccessibilityValueDescription(Strings.text(.gridSizeValue, Int(model.settings.cueWidth)))
+        showSize()
 
         firstLine?.removeFromSuperview()
         firstLine = nil
@@ -1598,8 +1595,21 @@ final class GridView: Surface {
         notice.frame = NSRect(x: pad, y: top + Self.headerHeight + noteHeight + Kit.controlGap, width: w - 2 * pad, height: noticeHeight)
         let headerHeight = Self.headerHeight + noteHeight + (noticeHeight > 0 ? noticeHeight + Kit.controlGap : 0)
         scroll.frame = NSRect(x: 0, y: top + headerHeight, width: w, height: max(0, bounds.height - top - headerHeight))
+        // Spec 10 §6 as corrected 2026-12-06 (Area 24) — the top of the size's range follows the grid's width.
+        model.gridLaidOut(width: Double(scroll.contentSize.width))
+        showSize()
         document.arrange(width: scroll.contentSize.width)
         empty.frame = NSRect(x: pad, y: bounds.height / 2 - 10, width: w - 2 * pad, height: 20)
+    }
+
+    /// The slider shows the width the cells show, its top "the width at which two cells fill a row of the grid as it
+    /// stands" (Spec 10 §6 as corrected 2026-12-06, Area 24).
+    private func showSize() {
+        let largest = model.largestCueWidth
+        if size.maxValue != largest { size.maxValue = largest }
+        let shown = model.shownCueWidth
+        if size.doubleValue != shown { size.doubleValue = shown }
+        size.setAccessibilityValueDescription(Strings.text(.gridSizeValue, Int(shown)))
     }
 }
 

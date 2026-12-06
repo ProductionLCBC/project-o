@@ -4,32 +4,61 @@ import Foundation
 
 /// Spec 10 §6 as corrected 2026-12-06 (Area 24), "The cells' size" — "Every
 /// cue cell has one width, the same for every list: the size slider in the
-/// grid's header sets it, from 180 to 480 points, 212 at first, and so do a
-/// pinch on the grid, the slider's arrow keys while it has the focus, and View
-/// ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller,
-/// as far as the range allows". Set as edit mode's zoom is (`CueGridZoom`).
+/// grid's header sets it, from 180 points to the width at which two cells fill
+/// a row of the grid as it stands, 212 at first, and so do a pinch on the
+/// grid, the slider's arrow keys while it has the focus, and View ▸ Larger
+/// Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller, as far
+/// as the range allows; `view.json` keeps it (§4). When the window or a
+/// column's divider narrows the grid below two cells a row of the size chosen,
+/// the cells shrink to fit two a row, and the size chosen comes back as the
+/// grid widens again". Set as edit mode's zoom is (`CueGridZoom`).
 public enum CueTileSize {
-    public static let range: ClosedRange<Double> = 180...480
+    /// "from 180 points" (180 in place of 160 on Adam's answer of 2026-12-06).
+    public static let least: Double = 180
     public static let standard: Double = 212
+    /// A size kept in `view.json` that no grid could show two a row is held here: no screen gives a grid of 4,000
+    /// points, the width two cells of 2,000 need.
+    public static let ceiling: Double = 2000
     /// "each a quarter larger or smaller".
     public static let step = 1.25
+    /// The grid's margins and the room between two cells (Spec 10 §4: 12 from the panel's sides, cells 12 apart).
+    public static let margin: Double = 12
+    public static let gap: Double = 12
 
-    /// A width within the range, in whole points; one that isn't a number is the first size.
+    /// "the width at which two cells fill a row of the grid as it stands", in whole points, never under 180.
+    public static func largest(gridWidth: Double) -> Double {
+        guard gridWidth.isFinite else { return least }
+        return max(least, ((gridWidth - 2 * margin - gap) / 2).rounded(.down))
+    }
+
+    /// A size chosen, as `view.json` keeps it: whole points from 180 to the ceiling; one that isn't a number is the
+    /// first size.
     public static func clamped(_ width: Double) -> Double {
         guard width.isFinite else { return standard }
-        return min(range.upperBound, max(range.lowerBound, width.rounded()))
+        return min(ceiling, max(least, width.rounded()))
+    }
+
+    /// A width the slider, a pinch or the menus set, held to the range of a grid whose largest is `largest`.
+    public static func clamped(_ width: Double, largest: Double) -> Double {
+        min(max(least, largest), clamped(width))
+    }
+
+    /// "the cells shrink to fit two a row, and the size chosen comes back as the grid widens again": the width the cells
+    /// show in a grid `gridWidth` wide.
+    public static func shown(_ chosen: Double, gridWidth: Double) -> Double {
+        min(clamped(chosen), largest(gridWidth: gridWidth))
     }
 
     /// A pinch's magnification, as AppKit reports it (0.1 for a tenth wider), applied to the width.
-    public static func pinched(_ width: Double, by magnification: Double) -> Double {
-        clamped(width * (1 + magnification))
+    public static func pinched(_ width: Double, by magnification: Double, largest: Double) -> Double {
+        clamped(width * (1 + magnification), largest: largest)
     }
 
     /// View ▸ Larger Cues (⌘+).
-    public static func larger(_ width: Double) -> Double { clamped(width * step) }
+    public static func larger(_ width: Double, largest: Double) -> Double { clamped(width * step, largest: largest) }
 
     /// View ▸ Smaller Cues (⌘−).
-    public static func smaller(_ width: Double) -> Double { clamped(width / step) }
+    public static func smaller(_ width: Double, largest: Double) -> Double { clamped(width / step, largest: largest) }
 
     // MARK: - What a cell of a width holds
 
@@ -74,7 +103,7 @@ public enum CueTileSize {
         return Size(width: width, height: (width * 9 / 16).rounded())
     }
 
-    /// "So at 212 points a cell is 173 high ..., at 180 it is 155 and at 480, 323. Compact drops the pictures at any
+    /// "So at 212 points a cell is 173 high ..., at 180 it is 155 and at 380, 267. Compact drops the pictures at any
     /// size, leaving the chip line and the label line, 56 high."
     public static func height(cellWidth: Double, parts: Parts) -> Double {
         var height = inset

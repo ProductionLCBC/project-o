@@ -132,7 +132,11 @@ final class CueCellDrawingTests: XCTestCase {
     /// whole. Its parts stand 8 points from its edges and from each other, 11 at the left".
     func test_thePictureKeepsTheThumbnailsShapeAtEverySize() throws {
         let rig = try Rig()
-        for width in [180.0, 212, 320, 480] {
+        rig.view.layoutSubtreeIfNeeded()
+        // The top of the range: two a row of the grid at 1440 by 900 (Area 24, on Adam's word after his try).
+        let largest = rig.model.largestCueWidth
+        XCTAssertLessThan(largest, 480)
+        for width in [180.0, 212, 320, largest] {
             rig.model.setCueWidth(width)
             rig.view.layoutSubtreeIfNeeded()
             let cell = try rig.cell("Verse 1")
@@ -161,7 +165,7 @@ final class CueCellDrawingTests: XCTestCase {
         twelve.chips = (1...12).map { CueChip(channel: $0, state: $0 == 7 ? .clear : .new) }
         let cell = CueCellView(cell: twelve, section: base.section, model: rig.model, machineRoot: nil)
         for (width, shown) in [(180.0, 5), (212, 7), (320, 12), (480, 12)] {
-            cell.frame = NSRect(x: 0, y: 0, width: width, height: Double(CueCellView.height(settings: rig.model.settings)))
+            cell.frame = NSRect(x: 0, y: 0, width: width, height: Double(CueCellView.height(cellWidth: width, settings: rig.model.settings)))
             cell.layoutSubtreeIfNeeded()
             cell.layout()
             XCTAssertEqual(cell.chipPlaces.count, shown, "at \(width)")

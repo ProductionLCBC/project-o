@@ -201,7 +201,8 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     public var showsTriggers = true
     public var showsNotes = false
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "Every cue cell has one width, the same for every list ...
-    /// from 160 to 480 points, 212 at first ...; `view.json` keeps it".
+    /// from 180 points to the width at which two cells fill a row of the grid as it stands, 212 at first ...;
+    /// `view.json` keeps the size chosen", which the cells show unless the grid is too narrow for two a row of it.
     public var cueWidth = CueTileSize.standard
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "With Changes Only on ..., a cell shows the engine's
     /// changes-only picture of the cue instead"; off at first.

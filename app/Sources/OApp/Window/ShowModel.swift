@@ -774,23 +774,43 @@ public final class ShowModel {
         changed([.grid, .left, .right, .strip, .top, .pool, .edit])
     }
 
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the size slider in the grid's header sets it, from 160 to 480
-    /// points": the cells are placed again at the new width, and nothing is built again.
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the width at which two cells fill a row of the grid as it
+    /// stands": the grid says it each time it is laid out; until then nothing holds the size chosen back.
+    public private(set) var largestCueWidth = CueTileSize.ceiling
+
+    /// The grid was laid out at a width: the top of the size's range follows it. Not a change of what is shown: the
+    /// grid places its own cells.
+    public func gridLaidOut(width: Double) {
+        largestCueWidth = CueTileSize.largest(gridWidth: width)
+    }
+
+    /// "the cells shrink to fit two a row, and the size chosen comes back as the grid widens again": the width the
+    /// cells show now.
+    public var shownCueWidth: Double { min(settings.cueWidth, largestCueWidth) }
+
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the size slider in the grid's header sets it, from 180 points
+    /// to the width at which two cells fill a row of the grid as it stands": the cells are placed again at the new
+    /// width, and nothing is built again.
     public func setCueWidth(_ width: Double) {
-        let width = CueTileSize.clamped(width)
+        let width = CueTileSize.clamped(width, largest: largestCueWidth)
         guard width != settings.cueWidth else { return }
         settings.cueWidth = width
         changed([.cueSize])
     }
 
-    /// "and so do a pinch on the grid".
+    /// "and so do a pinch on the grid", from the width shown.
     public func pinchCues(by magnification: Double) {
-        setCueWidth(CueTileSize.pinched(settings.cueWidth, by: magnification))
+        setCueWidth(CueTileSize.pinched(shownCueWidth, by: magnification, largest: largestCueWidth))
     }
 
-    /// "View ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller, as far as the range allows".
-    public func largerCues() { setCueWidth(CueTileSize.larger(settings.cueWidth)) }
-    public func smallerCues() { setCueWidth(CueTileSize.smaller(settings.cueWidth)) }
+    /// "View ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller, as far as the range allows",
+    /// from the width shown.
+    public func largerCues() { setCueWidth(CueTileSize.larger(shownCueWidth, largest: largestCueWidth)) }
+    public func smallerCues() { setCueWidth(CueTileSize.smaller(shownCueWidth, largest: largestCueWidth)) }
+
+    /// Whether Larger Cues and Smaller Cues can step the size further.
+    public var canEnlargeCues: Bool { shownCueWidth < largestCueWidth }
+    public var canShrinkCues: Bool { shownCueWidth > CueTileSize.least }
 
     /// A divider moved: the settings change and the regions are placed again, with nothing redrawn.
     public func resize(_ edit: (inout ViewSettings) -> Void) {

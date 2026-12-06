@@ -44,15 +44,20 @@ final class CueTilesViewTests: XCTestCase {
         XCTAssertFalse(rig.model.settings.showsChangesOnly)
     }
 
-    /// "the size slider in the grid's header sets it, from 180 to 480 points, 212 at first, and so do a pinch on the
-    /// grid, the slider's arrow keys while it has the focus, and View ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a
-    /// quarter larger or smaller, as far as the range allows".
+    /// "the size slider in the grid's header sets it, from 180 points to the width at which two cells fill a row of
+    /// the grid as it stands, 212 at first, and so do a pinch on the grid, the slider's arrow keys while it has the
+    /// focus, and View ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller, as far as the range
+    /// allows" (the top corrected 2026-12-06 on Adam's word after his try: "the slider should max out at the width of 2
+    /// cues").
     func test_theSliderAPinchAndTheMenusSetTheSize() throws {
         let rig = try Rig()
         let grid = rig.view.grid
+        rig.view.layoutSubtreeIfNeeded()
+        let top = CueTileSize.largest(gridWidth: Double(grid.scroll.contentSize.width))
+        XCTAssertEqual(rig.model.largestCueWidth, top)
         XCTAssertEqual(grid.size.doubleValue, 212)
         XCTAssertEqual(grid.size.minValue, 180)
-        XCTAssertEqual(grid.size.maxValue, 480)
+        XCTAssertEqual(grid.size.maxValue, top, "the slider's top: two cells a row of the grid")
         XCTAssertEqual(grid.size.accessibilityLabel(), "Cue size")
         XCTAssertEqual(grid.size.accessibilityValueDescription(), "212 points wide")
         grid.size.doubleValue = 300
@@ -64,16 +69,20 @@ final class CueTilesViewTests: XCTestCase {
         rig.model.pinchCues(by: 0.1)
         XCTAssertEqual(rig.model.settings.cueWidth, 330)
         rig.model.largerCues()
-        XCTAssertEqual(rig.model.settings.cueWidth, 413)
-        XCTAssertEqual(grid.size.doubleValue, 413, "the slider follows the menu")
+        XCTAssertEqual(rig.model.settings.cueWidth, min(413, top))
+        XCTAssertEqual(grid.size.doubleValue, min(413, top), "the slider follows the menu")
         rig.model.largerCues()
-        XCTAssertEqual(rig.model.settings.cueWidth, 480, "as far as the range allows")
+        XCTAssertEqual(rig.model.settings.cueWidth, top, "as far as the range allows: two a row")
+        XCTAssertFalse(rig.model.canEnlargeCues, "Larger Cues is disabled there")
+        rig.view.layoutSubtreeIfNeeded()
+        let columns = Set(grid.document.cells.filter { $0.section.listUuid == grid.document.cells.first?.section.listUuid }.map(\.frame.minX))
+        XCTAssertEqual(columns.count, 2, "two cells a row")
         rig.model.smallerCues()
-        XCTAssertEqual(rig.model.settings.cueWidth, 384)
+        XCTAssertEqual(rig.model.settings.cueWidth, (top / 1.25).rounded())
         // The slider's arrow keys step it, as a slider's do; the range holds it.
         grid.size.doubleValue = 1000
         _ = grid.size.sendAction(grid.size.action, to: grid.size.target)
-        XCTAssertEqual(rig.model.settings.cueWidth, 480)
+        XCTAssertEqual(rig.model.settings.cueWidth, top)
         // Reset Layout puts back 212 and full pictures.
         rig.model.change { $0.changesOnly = true }
         rig.model.resetLayout()
@@ -81,6 +90,35 @@ final class CueTilesViewTests: XCTestCase {
         XCTAssertFalse(rig.model.settings.changesOnly)
         rig.view.layoutSubtreeIfNeeded()
         XCTAssertEqual(grid.size.doubleValue, 212)
+    }
+
+    /// "When the window or a column's divider narrows the grid below two cells a row of the size chosen, the cells
+    /// shrink to fit two a row, and the size chosen comes back as the grid widens again; `view.json` keeps the size
+    /// chosen."
+    func test_aNarrowerGridShowsTwoARowAndTheSizeChosenComesBack() throws {
+        let rig = try Rig()
+        let grid = rig.view.grid
+        rig.view.layoutSubtreeIfNeeded()
+        let wide = rig.model.largestCueWidth
+        rig.model.setCueWidth(wide)
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(grid.document.cells.allSatisfy { $0.frame.width == CGFloat(wide) })
+        // The right column widened to its most: the grid narrows by a hundred points.
+        rig.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.max }
+        rig.view.layoutSubtreeIfNeeded()
+        let narrow = rig.model.largestCueWidth
+        XCTAssertLessThan(narrow, wide)
+        XCTAssertEqual(narrow, CueTileSize.largest(gridWidth: Double(grid.scroll.contentSize.width)))
+        XCTAssertTrue(grid.document.cells.allSatisfy { $0.frame.width == CGFloat(narrow) }, "two a row of the narrower grid")
+        XCTAssertEqual(rig.model.settings.cueWidth, wide, "the size chosen is kept")
+        XCTAssertEqual(grid.size.doubleValue, narrow, "the slider shows the width shown, at its top")
+        XCTAssertEqual(grid.size.maxValue, narrow)
+        XCTAssertFalse(rig.model.canEnlargeCues)
+        // Back again: the size chosen comes back.
+        rig.model.resize { $0.rightColumnWidth = ViewSettings.rightWidth.standard }
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertTrue(grid.document.cells.allSatisfy { $0.frame.width == CGFloat(wide) })
+        XCTAssertEqual(grid.size.doubleValue, wide)
     }
 
     /// Spec 10 §4, "Spacing" — the header's row 12 from the panel's top and sides; "the controls of a row 8 apart,

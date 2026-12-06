@@ -136,13 +136,14 @@ final class ViewSettingsFileTests: XCTestCase {
         XCTAssertEqual(read.recentMedia.count, 20)
     }
 
-    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells' size "from 180 to 480 points, 212 at first ...
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells' size "from 180 points to the width at which two cells fill a row, 212 at first ...
     /// `view.json` keeps it", and Changes Only, off at first: a value that doesn't read gives the default, and a width
     /// outside the range is held to it.
     func test_theCellsSizeAndChangesOnlyReadHeldToTheRange() throws {
         XCTAssertEqual(ViewSettings().cueWidth, 212)
         XCTAssertFalse(ViewSettings().changesOnly)
-        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 9000 }"#.utf8)).cueWidth, 480)
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 900 }"#.utf8)).cueWidth, 900, "a size a wide screen allows")
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 90000 }"#.utf8)).cueWidth, CueTileSize.ceiling)
         XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 12 }"#.utf8)).cueWidth, 180)
         XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 250.6 }"#.utf8)).cueWidth, 251, "whole points")
         XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": "wide", "changesOnly": "yes" }"#.utf8)), ViewSettings())

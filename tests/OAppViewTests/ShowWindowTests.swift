@@ -604,7 +604,7 @@ final class ShowWindowTests: XCTestCase {
             // is clipped": the cells at 160 points, with Changes Only's tag in the header, and Compact.
             rig.model.browse(.playlist(Self.sunday))
             rig.model.change { $0.showsNotes = false; $0.changesOnly = true }
-            rig.model.setCueWidth(CueTileSize.range.lowerBound)
+            rig.model.setCueWidth(CueTileSize.least)
             check("the cells at their smallest, Changes Only")
             rig.model.change { $0.showsThumbnails = false }
             check("the cells at their smallest, Compact")

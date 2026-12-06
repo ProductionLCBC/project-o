@@ -922,7 +922,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         let barHeight = commandBar.isHidden ? 0 : CommandBarView.height
         commandBar.frame = NSRect(x: centerX, y: top, width: centerInner, height: barHeight)
         let gridTop = top + (barHeight > 0 ? barHeight + gap : 0)
-        let poolHeight = min(wanted, max(PoolView.headerHeight, top + height - gridTop - gap - GridView.headerHeight - CueCellView.height(settings: model.settings) - 70))
+        let poolHeight = min(wanted, max(PoolView.headerHeight, top + height - gridTop - gap - GridView.headerHeight - CueCellView.height(cellWidth: model.shownCueWidth, settings: model.settings) - 70))
         pool.frame = NSRect(x: centerX, y: top + height - poolHeight, width: centerInner, height: poolHeight)
         grid.frame = NSRect(x: centerX, y: gridTop, width: centerInner, height: max(0, pool.frame.minY - gap - gridTop))
 
@@ -1219,10 +1219,10 @@ final class MenuBar: NSObject, NSMenuDelegate {
                  enabled: { [weak self] in !(self?.model?.settings.isCompact ?? true) }) { [weak self] in
                 self?.model?.change { $0.changesOnly.toggle() }
             },
-            item(.menuLargerCues, key: "+", enabled: { [weak self] in (self?.model?.settings.cueWidth ?? .infinity) < CueTileSize.range.upperBound }) { [weak self] in
+            item(.menuLargerCues, key: "+", enabled: { [weak self] in self?.model?.canEnlargeCues ?? false }) { [weak self] in
                 self?.model?.largerCues()
             },
-            item(.menuSmallerCues, key: "-", enabled: { [weak self] in (self?.model?.settings.cueWidth ?? 0) > CueTileSize.range.lowerBound }) { [weak self] in
+            item(.menuSmallerCues, key: "-", enabled: { [weak self] in self?.model?.canShrinkCues ?? false }) { [weak self] in
                 self?.model?.smallerCues()
             },
             .separator(),
