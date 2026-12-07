@@ -403,8 +403,7 @@ fix's on 2026-11-30.
   it skips (`checkout-hosted`). Measured on c5f084f: a full run about ten minutes, its
   build seconds after a small change; `--hosted` about five minutes cold. It can't show
   what the runner's newer Xcode and narrow screen catch, which is why the full hosted run
-  before a merge stays. The folder `checkout` beside them is this session's first,
-  without the SDK, left because its removal was refused; it can be deleted.
+  before a merge stays. `/wrap-up` runs it too since ff573af.
 
 ### Spec interpretations made so far
 
