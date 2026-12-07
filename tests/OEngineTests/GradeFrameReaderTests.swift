@@ -51,6 +51,41 @@ final class GradeFrameReaderTests: XCTestCase {
         XCTAssertEqual(try index(reader, clip, 3900), 117, "an earlier time, read again")
     }
 
+    /// Spec 4 §6 as corrected 2026-12-07 — "`render`'s frame at a time (Spec 11 §3) is the one showing then, the last
+    /// to start at or before it". Area 26's inspector shows the frame at its head through `render`. On a file whose edit list cuts its first
+    /// frames, as every one of Adam's files has (the decoder fix, 2026-11-30), "its frame at that time" is on the
+    /// file's timeline, as playback's is: the frame a reader started there shows first (Spec 4 §6 as corrected
+    /// 2026-11-30, Seeking, "the one showing at the position, the latest at or before it"). The frames the edit list
+    /// cuts carry 4000 and up (`FixtureMedia.leadInIndex`), so one of them shown reads as such.
+    func test_onAFileWithAnEditListTheFrameAtATimeIsPlaybacksFrameThere() throws {
+        for clip in [ClipFixtures.h264LeadIn, ClipFixtures.h264BFramesLeadIn] {
+            let url = try ClipFixtures.url(for: clip)
+            let frameMs = 1000 / Double(clip.fps)
+            let lastFrame = clip.frameCount - 1
+            let durationMs = clip.durationMs
+            let reader = GradeFrameReader()
+            for ms in [0, 1, 17, 34, 334, 500, 667, durationMs - 1, durationMs + 500] {
+                let expected = min(lastFrame, Int((Double(ms) / frameMs + 1e-9).rounded(.down)))
+                XCTAssertEqual(try index(reader, url, ms), expected, "\(clip.name): render's frame at \(ms) ms")
+                guard ms < durationMs else { continue }
+                XCTAssertEqual(try playbackStartsOn(url, at: ms), expected, "\(clip.name): playback started at \(ms) ms")
+            }
+        }
+    }
+
+    /// The first frame a playback reader started at `ms` shows (`VideoFileSource` with `startMs`).
+    func playbackStartsOn(_ url: URL, at ms: Int) throws -> Int? {
+        let source = VideoFileSource(url: url, inMs: 0, outMs: nil, loop: false, device: nil, log: EngineLog(category: "test-video"),
+                                     startMs: Double(ms))
+        source.start()
+        defer { source.release() }
+        XCTAssertTrue(waitUntil(15) { source.isReady || source.isFailed }, "the first frame arrives")
+        var picked = PickedFrame()
+        _ = source.pick(mediaTimeMs: Double(ms) + 0.001, into: &picked)
+        guard let buffer = source.queue.displayedFrame?.pixelBuffer else { return nil }
+        return FixtureMedia.frameIndex(in: buffer)
+    }
+
     /// "it closes after ten seconds unused".
     func test_itClosesAfterTenSecondsUnused() throws {
         let clip = try ClipFixtures.url(for: ClipFixtures.h264)

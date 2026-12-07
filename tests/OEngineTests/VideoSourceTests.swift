@@ -55,6 +55,28 @@ final class VideoSourceTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(source.queue.displayedFrame?.presentationMs ?? 0, 1500)
     }
 
+    /// Spec 4 §6 as corrected 2026-12-07, Trims — "A write starts on the first frame that starts at or after its
+    /// in-point and shows no frame that starts at or after its out-point, to the millisecond". At 30 fps frame 46 starts at 1533.33 ms and frame 47 at 1566.67 ms: an
+    /// in-point at 1533, frame 46's start rounded down to the millisecond, starts on frame 46 and one at 1534 on 47;
+    /// an out-point at 1566, frame 47's start rounded down, ends on frame 46 and one at 1567 on 47. Area 26's
+    /// inspector stores In and Out so, as frame boundaries rounded down to the millisecond.
+    func test_aTrimStartsOnTheFirstFrameAtOrAfterItsInAndShowsNoneFromItsOut() throws {
+        for (inMs, first) in [(1533.0, 46), (1534.0, 47)] {
+            let source = try open(ClipFixtures.h264LongGOP, inMs: inMs)
+            let shown = indicesPerTick(source, ticks: 4, startMs: inMs)
+            source.release()
+            XCTAssertEqual(shown.compactMap { $0 }.first, first, "in \(Int(inMs)): \(shown)")
+        }
+        for (outMs, last) in [(1566.0, 46), (1567.0, 47)] {
+            let source = try open(ClipFixtures.h264LongGOP, inMs: 1400, outMs: outMs)
+            let shown = indicesPerTick(source, ticks: 20, startMs: 1400)
+            source.release()
+            XCTAssertEqual(shown.compactMap { $0 }.first, 42, "out \(Int(outMs)): in at frame 42's start")
+            XCTAssertEqual(shown.compactMap { $0 }.max(), last, "out \(Int(outMs)): \(shown)")
+            XCTAssertEqual(shown.last, last, "out \(Int(outMs)): the last frame holds")
+        }
+    }
+
     func test_outPointEndsTheStream() throws {
         let source = try open(ClipFixtures.h264, outMs: 500)
         defer { source.release() }
