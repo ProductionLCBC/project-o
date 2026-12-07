@@ -77,6 +77,16 @@ public struct NextRow: Equatable, Sendable {
 // MARK: - The tabbed panel
 
 /// Spec 10 §7, Transport — "for the selected channels".
+/// Spec 10 §7 as corrected 2026-12-07 (G-73, G-74) — "Back and Ahead step by the station's seek step, 5, 10, 15, 30 or
+/// 60 seconds, ten at first"; "`view.json` keeps the step (§4); a value not in the list reads as ten seconds."
+public enum SeekStep {
+    public static let choices = [5_000, 10_000, 15_000, 30_000, 60_000]
+    public static let standard = 10_000
+
+    /// The step a stored value names: itself when it is one of the five, else ten seconds.
+    public static func valid(_ ms: Int) -> Int { choices.contains(ms) ? ms : standard }
+}
+
 public enum TransportPanel: Equatable, Sendable {
     /// "Anything else shows "No transport"."
     case none

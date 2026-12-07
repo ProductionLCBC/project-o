@@ -595,7 +595,7 @@ final class FlatButton: NSControl {
 
     /// A glyph drawn in place of the title, by its SF Symbols name (the Transport tab's buttons, Spec 10 §7). The title
     /// stays the button's name, which VoiceOver reads and its tooltip shows.
-    var symbol: String? { didSet { toolTip = symbol == nil ? nil : title; needsDisplay = true } }
+    var symbol: String? { didSet { if symbol != oldValue { refresh() } } }
     var symbolSize: CGFloat = 13 { didSet { needsDisplay = true } }
 
     private func drawSymbol(_ name: String, color: NSColor) -> Bool {
@@ -639,8 +639,16 @@ final class FlatButton: NSControl {
     }
 
     private func refresh() {
-        // A disabled control shows why; an enabled one keeps whatever tip its owner gave it.
-        if !isEnabled { toolTip = reason } else if toolTip == reason { toolTip = nil }
+        // A disabled control shows why; an enabled one keeps whatever tip its owner gave it. Spec 10 §4 as corrected
+        // 2026-12-07 (Area 26), "Icon": a symbol's button has "its name its tooltip and VoiceOver's label, or while it is
+        // disabled the reason".
+        if !isEnabled {
+            toolTip = reason ?? (symbol == nil ? nil : title)
+        } else if symbol != nil {
+            toolTip = title
+        } else if toolTip == reason {
+            toolTip = nil
+        }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         super.setAccessibilityLabel(spoken ?? title)
@@ -660,7 +668,39 @@ final class FlatButton: NSControl {
     override func mouseEntered(with event: NSEvent) { isHovered = true; needsDisplay = true }
     override func mouseExited(with event: NSEvent) { isHovered = false; needsDisplay = true }
 
+    // MARK: Its menu (Spec 10 §15 as corrected 2026-12-07, Area 26)
+
+    /// "A button with a menu opens it on a secondary click, on ⌃Return while it has the focus and on VoiceOver's menu
+    /// action, without being pressed". Made when it opens, so it shows what stands then (Back and Ahead's step in force
+    /// checked); without one, the button's own `menu` (the Clears and Macros tiles').
+    var menuProvider: (() -> NSMenu?)?
+
+    /// The menu a secondary click, ⌃Return or VoiceOver opens now.
+    var secondaryMenu: NSMenu? { menuProvider?() ?? menu }
+
+    /// How a menu is shown, at a point in the button's own coordinates; a test reads the menu in its place.
+    static var showMenu: (NSMenu, NSView, NSPoint) -> Void = { menu, view, point in
+        menu.popUp(positioning: nil, at: point, in: view)
+    }
+
+    /// Opens its menu, enabled or not (Back and Ahead's step "is the station's"), at `point` or under the button.
+    /// Says whether it had one.
+    @discardableResult
+    func openMenu(at point: NSPoint? = nil) -> Bool {
+        guard let menu = secondaryMenu, !menu.items.isEmpty else { return false }
+        Self.showMenu(menu, self, point ?? NSPoint(x: 0, y: bounds.height + 2))
+        return true
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        if !openMenu(at: convert(event.locationInWindow, from: nil)) { super.rightMouseDown(with: event) }
+    }
+
+    override func accessibilityPerformShowMenu() -> Bool { openMenu() }
+
     override func mouseDown(with event: NSEvent) {
+        // A ⌃-click is a secondary click: it opens the menu and presses nothing.
+        if event.modifierFlags.contains(.control), openMenu(at: convert(event.locationInWindow, from: nil)) { return }
         guard isEnabled else { return }
         isDown = true
         needsDisplay = true
@@ -691,7 +731,11 @@ final class FlatButton: NSControl {
     /// Spec 10 §15 — "⌥Return or ⌥Space presses or activates whatever has
     /// the focus". Space alone presses too, where no binding holds it (§9).
     override func keyDown(with event: NSEvent) {
-        let optionReturn = (event.keyCode == 36 || event.keyCode == 76) && event.modifierFlags.contains(.option)
+        let isReturn = event.keyCode == 36 || event.keyCode == 76
+        let optionReturn = isReturn && event.modifierFlags.contains(.option)
+        // "⌃Return opens the focused item's menu, which holds what a right-click offers" (§15).
+        let controlReturn = isReturn && event.modifierFlags.contains(.control) && !event.modifierFlags.contains(.option)
+        if controlReturn, openMenu() { return }
         if event.charactersIgnoringModifiers == " " || optionReturn { press() } else { super.keyDown(with: event) }
     }
 

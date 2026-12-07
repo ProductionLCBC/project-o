@@ -746,6 +746,11 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             if editing { workspace.objects.stage.refresh() }
             return
         }
+        // Spec 10 §7 as corrected 2026-12-07 (G-74) — the seek step: Back and Ahead take it in place, nothing else.
+        if changes.contains(.seekStep) {
+            tabs.transport.showStep()
+            if changes == [.seekStep] { return }
+        }
         // The cue grid's zoom: the grid and its slider alone (Area 20: "zoom and dividers redraw only what they move").
         if changes == [.gridZoom] {
             if editing { workspace.zoomChanged() }

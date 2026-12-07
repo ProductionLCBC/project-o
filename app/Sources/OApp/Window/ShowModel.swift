@@ -29,6 +29,8 @@ public final class ShowModel {
         /// Only the show grid's cells' size (Spec 10 §6 as corrected 2026-12-06, Area 24): the grid places its cells
         /// again and its slider follows; nothing is built again.
         case cueSize
+        /// Only the Transport tab's seek step (Spec 10 §7 as corrected 2026-12-07, G-74): Back and Ahead take it in place.
+        case seekStep
     }
 
     /// Spec 10 §4, the Mode menu — "Show ⌘1; Edit ⌘2". Edit mode's own model
@@ -791,6 +793,14 @@ public final class ShowModel {
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "the size slider in the grid's header sets it, from 180 points
     /// to the width at which two cells fill a row of the grid as it stands": the cells are placed again at the new
     /// width, and nothing is built again.
+    /// Spec 10 §7 as corrected 2026-12-07 (G-74) — "Choosing one sets the step for both buttons at once, in place";
+    /// `view.json` keeps it. A value not in the list, or the step already in force, changes nothing.
+    public func setSeekStep(_ ms: Int) {
+        guard SeekStep.choices.contains(ms), ms != settings.seekStepMs else { return }
+        settings.seekStepMs = ms
+        changed([.seekStep])
+    }
+
     public func setCueWidth(_ width: Double) {
         let width = CueTileSize.clamped(width, largest: largestCueWidth)
         guard width != settings.cueWidth else { return }
@@ -845,10 +855,14 @@ public final class ShowModel {
     /// The list "Show in Library" last pointed at, marked in the tree.
     public private(set) var revealedList: String?
 
-    /// "View ▸ Reset Layout puts the defaults back; it's a UI action, not a command."
+    /// Spec 10 §4 as corrected 2026-12-07 (G-76) — "View ▸ Reset Layout puts the defaults back for what is layout, and
+    /// leaves what the operator chose that isn't ...: the window's frame, the last thing browsed, recently used media,
+    /// the run whose restore banner was dismissed, the kept outputs (§9) and the seek step. It's a UI action, not a
+    /// command."
     public func resetLayout() {
         // What the operator did, and where the window stands, isn't layout: it stays.
         var fresh = ViewSettings()
+        fresh.seekStepMs = settings.seekStepMs
         fresh.recentMedia = settings.recentMedia
         fresh.windowFrame = settings.windowFrame
         fresh.lastBrowsedPlaylist = settings.lastBrowsedPlaylist

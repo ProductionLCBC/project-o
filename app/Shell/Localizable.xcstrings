@@ -19010,13 +19010,25 @@
       }
     },
     "transport.ahead" : {
-      "comment" : "A button, drawn as a glyph: ten seconds ahead in the media.",
+      "comment" : "A button, drawn as a glyph with the number: ahead in the media by the seek step, 5, 10, 15, 30 or 60 seconds. Its tooltip and VoiceOver's label.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ahead 10 seconds"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ahead %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ahead %lld seconds"
+                }
+              }
+            }
           }
         }
       }
@@ -19034,13 +19046,25 @@
       }
     },
     "transport.back" : {
-      "comment" : "A button, drawn as a glyph: ten seconds back in the media.",
+      "comment" : "A button, drawn as a glyph with the number: back in the media by the seek step, 5, 10, 15, 30 or 60 seconds. Its tooltip and VoiceOver's label.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back 10 seconds"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Back %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Back %lld seconds"
+                }
+              }
+            }
           }
         }
       }
@@ -19185,6 +19209,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start"
+          }
+        }
+      }
+    },
+    "transport.step" : {
+      "comment" : "An item of the menu a right-click on Back or Ahead opens: the seek step both buttons take, 5, 10, 15, 30 or 60 seconds. Title case, as menu items are.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Seconds"
+                }
+              }
+            }
           }
         }
       }

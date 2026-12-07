@@ -317,6 +317,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case transportStart = "transport.start"
     case transportBack = "transport.back"
     case transportAhead = "transport.ahead"
+    case transportStep = "transport.step"
     case transportScrubber = "transport.scrubber"
     case transportRemaining = "transport.remaining"
     case transportAtEnd = "transport.atEnd"

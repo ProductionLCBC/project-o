@@ -55,6 +55,8 @@ final class ViewSettingsFileTests: XCTestCase {
         settings.lastBrowsedList = Recorded.list42
         settings.dismissedRestoreRun = "51e2"
         settings.keptOutputs = ["0d7d0000-0000-4000-8000-000000000002"]
+        // Spec 10 §4 and §7 as corrected 2026-12-07 (Area 26) — the Transport tab's seek step.
+        settings.seekStepMs = 30_000
         // Spec 11 §2 — edit mode's place.
         settings.editPage = .presets
         settings.editPlaylist = Recorded.sunday
@@ -159,6 +161,18 @@ final class ViewSettingsFileTests: XCTestCase {
         compact.showsThumbnails = false
         XCTAssertFalse(compact.showsChangesOnly)
         XCTAssertTrue(compact.changesOnly)
+    }
+
+    /// Spec 10 §7 as corrected 2026-12-07 (G-73, G-74) — "`view.json` keeps the step (§4); a value not in the list
+    /// reads as ten seconds", ten at first.
+    func test_theSeekStepReadsAsOneOfTheFiveOrTenSeconds() throws {
+        XCTAssertEqual(ViewSettings().seekStepMs, 10_000)
+        for step in [5_000, 15_000, 30_000, 60_000] {
+            XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "seekStepMs": \#(step) }"#.utf8)).seekStepMs, step)
+        }
+        for odd in ["7000", "0", "-30000", "30000.5", "\"thirty\"", "null"] {
+            XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "seekStepMs": \#(odd), "showsNotes": true }"#.utf8)).seekStepMs, 10_000, odd)
+        }
     }
 
     /// Spec 11 §4 as corrected 2026-12-06 — "The toggles are off at first, and `view.json` keeps them by channel number
@@ -275,6 +289,8 @@ final class ViewSettingsFileTests: XCTestCase {
         expected.lastBrowsedList = Recorded.list42
         expected.dismissedRestoreRun = "51e2"
         expected.keptOutputs = ["0d7d0000-0000-4000-8000-000000000002"]
+        // Spec 10 §4 as corrected 2026-12-07 (G-76) — nor is the seek step.
+        expected.seekStepMs = 30_000
         XCTAssertEqual(rig.model.settings, expected)
         XCTAssertEqual(rig.model.poolFilter.sort, .name)
         XCTAssertNil(rig.model.poolFilter.folder)

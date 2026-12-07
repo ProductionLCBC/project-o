@@ -193,6 +193,31 @@ final class KeyboardPathTests: XCTestCase {
         XCTAssertTrue(window.autorecalculatesKeyViewLoop, "Tab's order follows the controls as they are drawn again")
     }
 
+    /// Spec 10 §15 as corrected 2026-12-07 (Area 26) — "A button with a menu opens it on a secondary click, on ⌃Return
+    /// while it has the focus and on VoiceOver's menu action, without being pressed: ... the Clears tiles and the Macros
+    /// tiles (corrected 2026-12-07 for Area 26: the tiles' menus had no keyboard path)."
+    func test_theClearsAndMacrosTilesMenusOpenByControlReturnWithoutAPress() throws {
+        // Tall enough that the tabbed panel stands open (Spec 10 §4: it folds below 1000 points).
+        let rig = try ShowWindowTests.Rig(size: NSSize(width: 1440, height: 1100))
+        let window = try XCTUnwrap(rig.window.window)
+        var shown: [NSMenu] = []
+        let real = FlatButton.showMenu
+        FlatButton.showMenu = { menu, _, _ in shown.append(menu) }
+        defer { FlatButton.showMenu = real }
+        for tab in [TabsView.Tab.clears, .macros] {
+            rig.view.tabs.show(tab)
+            rig.view.layoutSubtreeIfNeeded()
+            let tile = try XCTUnwrap(rig.view.tabs.controls.first { $0.menu != nil }, "\(tab)")
+            XCTAssertTrue(window.makeFirstResponder(tile))
+            let sent = rig.commands.count
+            tile.keyDown(with: try press(.return, .control))
+            XCTAssertTrue(shown.last === tile.menu, "\(tab): ⌃Return opens the tile's menu")
+            XCTAssertTrue(tile.accessibilityPerformShowMenu(), "\(tab): and VoiceOver's menu action")
+            XCTAssertEqual(shown.count, tab == .clears ? 2 : 4)
+            XCTAssertEqual(rig.commands.count, sent, "\(tab): nothing pressed")
+        }
+    }
+
     /// §18 — "every action has a keyboard path": every button takes the
     /// focus, and everything with a menu of its own is one of its region's
     /// focus items, so ⌃Return reaches that menu.
