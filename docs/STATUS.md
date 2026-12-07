@@ -48,13 +48,17 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**CI speed, a tooling session, waiting for Adam's approval** on `ci/speed` (c5f084f,
-2026-12-06), nothing of it on `main`: docs-only pushes start no run; the macOS job split
-into three side by side (the app view tests, the other tests, the app's build) with the
-build folder cached across runs, 12.9 minutes before against 5.2 on the branch's full run;
-on a branch the hosted macOS jobs run only when asked, and `scripts/ci-local.sh` checks a
-branch's commits on the dev Mac between (Needs Adam). `main`'s CI is as it was until the
-merge.
+**CI speed, a tooling session, merged** (ecc388d, 2026-12-07) on Adam's approval ("approved
+all with rec"). `main` now has: docs-only pushes starting no run; the macOS CI as three
+jobs side by side (the app view tests, the other tests, the app's build) with the build
+folder cached across runs, 12.9 minutes before against about five on a warm full run; on
+a branch the hosted macOS jobs running only on a run started by hand (`gh workflow run
+ci.yml --ref <branch>`, the full run before a brief) or a `[hosted ci]` commit, the Linux
+job on every push; `scripts/ci-local.sh`, which checks a branch's commits on the dev Mac
+from a clean checkout. CLAUDE.md's loop, Commands, CI paragraph and Definition of done, the
+common preamble in `docs/build-order.md` and the unstarted areas' tracker tasks say so
+since. `EmbeddedAudioFeedTests`' unavailable-sink test, stale since 377c5b1, expects the
+engine's lead (a0f2fcc).
 
 **Area 24, cue tiles, merged** (59c981a, 2026-12-06) on Adam's `approved` ("Looks good,
 approved."), after his try of the branch with `main` (Area 23) merged into it on his word,
@@ -85,27 +89,12 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-- **CI speed** (`ci/speed`, c5f084f; the report is the final message of the tooling
-  session of 2026-12-06). Adam asked for CI to be faster for small changes, then for most
-  branch checks to run locally with a full hosted run before a merge. Decisions:
-  - *Merge `ci/speed`.* Docs-only pushes (`docs/**`, top-level `.md`, `.claude/**`) start
-    no run; three macOS jobs, with `.build` cached per Xcode and Swift and
-    `scripts/ci-mtimes.py` giving unchanged files their timestamps back; a new push to a
-    branch cancels its run in progress. The hosted macOS jobs run on every push to
-    `main`, on a run started by hand (`gh workflow run ci.yml --ref <branch>`), and on a
-    branch push whose last commit message carries `[hosted ci]`; the Linux job on every
-    push. Recommended: merge.
-  - *The rules' words for the new flow*, not changed, since CLAUDE.md and the prompts
-    need his word: CLAUDE.md's loop step 4 and Definition of done ("`swift test` green" →
-    `scripts/ci-local.sh` green, then the branch's full hosted run by hand green before
-    the brief), its Commands and its paragraph on the hosted CI; the common preamble in
-    `docs/build-order.md` and the Build tracker's copies of it ("When swift test is
-    green"). Recommended: those words, applied in the session that merges.
-  - *The stale test it found* (Housekeeping): recommended, a tooling session makes it
-    expect the engine's own three-tick lead, with the engine left as it is.
-
-Area 24's revised brief (the final message of its session, 2026-12-06) was answered
-after his try of round two ("It looks fine, merge into main I'll test it then we can
+None. The CI speed report (the final message of the tooling session of 2026-12-06) was
+answered on 2026-12-07 ("approved all with rec"): `ci/speed` merged (ecc388d), the rules'
+words for the new flow changed in CLAUDE.md, `docs/build-order.md` and the unstarted
+areas' tracker tasks, and the stale test it found made to expect the engine's lead
+(a0f2fcc), the engine left as it is. Area 24's revised brief (the final message of its
+session, 2026-12-06) was answered after his try of round two ("It looks fine, merge into main I'll test it then we can
 approve") and his try of the branch with `main` merged into it ("Looks good, approved."),
 with every recommended answer; Area 24 merged (59c981a). Area 23's revised brief (the final message of its session, 2026-12-06) was answered after
 his tries of round two and round three, and approved with one last change, built before
@@ -382,8 +371,8 @@ fix's on 2026-11-30.
   they were made to wait on what they were waiting for. A self-hosted runner on the bench
   Mac, without the variable, is what should run the goldens, the decode tests and the
   soak; until it exists, `swift test` on the bench by hand is the proof, as CLAUDE.md says
-  (or `scripts/ci-local.sh`, which runs them from a clean checkout, once `ci/speed`
-  merges). A self-hosted runner on this Mac was weighed for CI on 2026-12-06 and not
+  (or `scripts/ci-local.sh`, which runs them from a clean checkout, since ecc388d). A
+  self-hosted runner on this Mac was weighed for CI on 2026-12-06 and not
   recommended: the repository is public, so a fork's pull request could bring its own
   workflow onto it; it would take the GPU unannounced beside soaks, benchmarks and his
   tries; and it would lose the runner's newer Xcode and narrow screen.
@@ -398,14 +387,15 @@ fix's on 2026-11-30.
   a worktree with the SDK linked in; `MediaTrashTests`' real-Trash test skips everywhere
   unless `O_REAL_TRASH=1`, `KeychainTests`' bench test unless `O_REAL_KEYCHAIN=1`, and
   `VideoSourceTests`' real-file check unless `O_PLAYBACK_FILE` names a file.
-- **A test that never ran, and fails when it does** (found 2026-12-06 by the first clean
-  local CI run). `EmbeddedAudioFeedTests`' unavailable-sink test runs only without the
-  DeckLink SDK on a Mac with a GPU: the hosted runner skips it with the Metal tests, and
-  every checkout here has the SDK. Run so, it fails: the sink's audio lead before any
-  measurement reads 49,999,998 ns where the test expects 50,000,000, three frames at
-  60 Hz rounded per tick, since the A/V clock fix made the lead computed (7b31ae2).
-  Harmless on air; the fix waits for Adam (Briefs waiting for approval).
-- **Local CI on the dev Mac** (`scripts/ci-local.sh`, on `ci/speed` until it merges). It
+- **A test that had stopped running** (found 2026-12-06 by the first clean local CI run,
+  fixed 2026-12-07 in a0f2fcc). `EmbeddedAudioFeedTests`' unavailable-sink test runs only
+  without the DeckLink SDK on a Mac with a GPU: the hosted runner skips it with the Metal
+  tests, and every checkout here had the SDK. Run so, it failed: since 377c5b1 the sink's
+  lead before any measurement is three frames on the stream's frame grid, exactly
+  50,000,000 ns at 60 Hz, where the test expected three frames rounded down to the
+  nanosecond, 49,999,998. The test now expects the grid's; the engine is unchanged. A
+  worktree without the SDK linked in runs it.
+- **Local CI on the dev Mac** (`scripts/ci-local.sh`, on `main` since ecc388d). It
   checks a commit out into its own checkout under `~/Library/Caches/ProjectO/ci-local/`,
   outside every worktree, and runs the hosted macOS job there: every test by default,
   the Metal and codec tests too, with the SDK linked in from the main checkout
@@ -646,7 +636,8 @@ progress". Read its spec in full and only the sections of other specs you need.
 Propose a plan before writing code and wait for my OK. Then tests first, then the
 implementation, in small commits that name the spec section. Every public function
 gets a doc comment quoting the spec section it implements. When the spec is silent
-or ambiguous, ask me before guessing. When swift test is green, run /wrap-up, which
+or ambiguous, ask me before guessing. When scripts/ci-local.sh and the branch's full
+hosted run (gh workflow run ci.yml --ref <branch>) are green, run /wrap-up, which
 commits the CHANGELOG.md line, the area's "in review" status and docs/STATUS.md on
 main and leaves the code on the branch, then end with the brief as your final
 message under the four headings in CLAUDE.md. Then stop. Merge only when I write

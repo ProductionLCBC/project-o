@@ -78,7 +78,8 @@ progress". Read its spec in full and only the sections of other specs you need.
 Propose a plan before writing code and wait for my OK. Then tests first, then the
 implementation, in small commits that name the spec section. Every public function
 gets a doc comment quoting the spec section it implements. When the spec is silent
-or ambiguous, ask me before guessing. When swift test is green, run /wrap-up, which
+or ambiguous, ask me before guessing. When scripts/ci-local.sh and the branch's full
+hosted run (gh workflow run ci.yml --ref <branch>) are green, run /wrap-up, which
 commits the CHANGELOG.md line, the area's "in review" status and docs/STATUS.md on
 main and leaves the code on the branch, then end with the brief as your final
 message under the four headings in CLAUDE.md. Then stop. Merge only when I write

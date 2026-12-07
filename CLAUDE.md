@@ -29,7 +29,10 @@ the current area is written here, so this file never disagrees with STATUS.md.
 2. **Tests first.** Turn the spec's "tests this spec implies" and test tables into
    failing tests before implementation.
 3. **Build in small commits**, each one leaving `main`-mergeable code.
-4. **Run the tests.** `swift test` must be green before you report done.
+4. **Run the tests.** `scripts/ci-local.sh` must be green before you report done: every
+   test, from a clean checkout of the commit, with the app's build. Before the brief,
+   start the branch's full hosted run by hand (`gh workflow run ci.yml --ref area/<name>`)
+   and wait for it to be green too: only it has the runner's newer Xcode and narrow screen.
 5. **Run `/wrap-up`, then end with the brief.** `/wrap-up` commits the code on the
    branch and pushes it, then puts the `CHANGELOG.md` line, the area's `in review` status
    and `docs/STATUS.md` on `main`. The brief is the session's final message, under the
@@ -151,19 +154,26 @@ scripts/bootstrap.sh              # first run on a Mac: checks the toolchain, th
 swift build                       # everything
 swift test                        # all tests
 swift test --filter OCoreTests    # the projection and format tests (fast, no hardware)
+scripts/ci-local.sh [<commit>]    # the hosted macOS CI on this Mac, from a clean checkout: every test
+scripts/ci-local.sh --hosted      # the same, built as the runner builds it, skipping what it skips
+gh workflow run ci.yml --ref <branch>   # a branch's full hosted run, before its brief
 scripts/soak.sh <scenario>        # test-bench soak; needs the bench Mac and outputs
 scripts/golden.sh --update        # regenerate golden images after an intended render change
 ```
 
-The hosted CI runs `swift build` and `swift test` on macOS and, for `core/` alone, on
-Linux (`swift:6.1`); the Linux job is the proof that no Apple framework has crept into
-OCore. The self-hosted bench Mac runs golden-image tests and the soak scenario; a
-failure there blocks merging.
+The hosted CI's macOS jobs (the tests in two halves and the app's build) run on every
+push to `main`, on a branch's full run started by hand, and on a branch push whose last
+commit message carries `[hosted ci]`; a branch's other pushes are checked on this Mac with
+`scripts/ci-local.sh`. Its Linux job runs `swift build` and `swift test` for `core/` alone
+(`swift:6.1`) on every push, the proof that no Apple framework has crept into OCore. A push
+that changes only documentation starts no run. The self-hosted bench Mac runs golden-image
+tests and the soak scenario; a failure there blocks merging.
 
 ## Definition of done for an area
 
-Spec page updated if needed → tests written from it → implementation → all tests
-green in CI → soak green if the area touches the frame path → one `CHANGELOG.md` line
+Spec page updated if needed → tests written from it → implementation →
+`scripts/ci-local.sh` green and the branch's full hosted run green → soak green if the
+area touches the frame path → one `CHANGELOG.md` line
 and `docs/STATUS.md` current on `main` (`/wrap-up`) → the brief as the session's final
 message → Adam's `approved` → merged to `main` → the area's status flipped to `shipped`
 in `docs/build-order.md` and the Build tracker, `docs/STATUS.md` rewritten so Now and
