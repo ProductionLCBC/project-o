@@ -2,6 +2,7 @@ import XCTest
 import CoreGraphics
 import ImageIO
 import OCore
+import OFormats
 @testable import OEngine
 
 /// Spec 11 §3 — the `render` query's pictures, on the GPU: "`render` draws a
@@ -375,6 +376,46 @@ final class RenderPictureTests: XCTestCase {
         let stillLater = try Picture(try draw(service, .grade(nil, media: E.cross, atMs: 1500), width: 320).png)
         XCTAssertEqual(stillLater.differs(from: still), 0, "a still ignores it")
         XCTAssertEqual(service.gradeFrames.opened, 3, "a still opens no reader")
+    }
+
+    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — a video's frame at a time names where it and the next frame start;
+    /// a still, a picture without `atMs` and a missing file name none; a video no frame of which can be decoded says
+    /// `poster: true`, the poster standing in.
+    func test_aVideosFrameAtATimeIsNamedAndAPosterStandInSaysSo() throws {
+        try MetalHarness.skipOnHostedRunner("AVFoundation decoding")
+        let service = try service()
+        let rate = Double(try XCTUnwrap(try AssetLoading.loaded(E.mediaRoot.appendingPathComponent("backgrounds/dawn.mp4"))
+            .tracks(withMediaType: .video).first).nominalFrameRate)
+        let frameMs = 1000 / rate
+        for atMs in [0, 450, 900] {
+            let drawn = try draw(service, .grade(nil, media: E.dawn, atMs: atMs), width: 320)
+            let frame = try XCTUnwrap(drawn.frame, "at \(atMs)")
+            XCTAssertLessThanOrEqual(frame.startMs, Double(atMs) + 0.001, "the frame showing then starts at or before it")
+            let next = try XCTUnwrap(frame.nextMs, "at \(atMs)")
+            XCTAssertGreaterThan(next, Double(atMs), "and the next after it")
+            XCTAssertEqual(next - frame.startMs, frameMs, accuracy: 0.5, "a frame apart")
+            XCTAssertFalse(drawn.poster)
+        }
+        for subject in [RenderSubject.grade(nil, media: E.dawn), .grade(nil, media: E.cross, atMs: 500), .grade(nil, media: E.mountains, atMs: 500)] {
+            let drawn = try draw(service, subject, width: 320)
+            XCTAssertNil(drawn.frame, "\(subject)")
+            XCTAssertFalse(drawn.poster, "\(subject)")
+        }
+
+        // The same item, its file replaced by bytes that aren't a video.
+        let media = folder.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: E.mediaRoot, to: media)
+        try Data("not a video".utf8).write(to: media.appendingPathComponent("backgrounds/dawn.mp4"))
+        let folders = MediaFolders(mediaRoot: media, machineMedia: E.machineMediaRoot)
+        let log = EngineLog(category: "test-render")
+        let broken = try ThumbnailService(library: library, machine: machine, media: folders, backend: metal,
+                                          posters: ImagePosterProvider(backend: metal, media: folders, log: log),
+                                          variables: VariableProvider(settings: machine.settings, wallClock: HeadlessEngine.fixedWallClock),
+                                          cacheFolder: folder.appendingPathComponent("cache"), log: log)
+        let stood = try draw(broken, .grade(nil, media: E.dawn, atMs: 450), width: 320)
+        XCTAssertTrue(stood.poster, "no frame could be decoded")
+        XCTAssertNil(stood.frame)
     }
 
     // MARK: - The thumbnail job after an edit

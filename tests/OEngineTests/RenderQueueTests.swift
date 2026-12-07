@@ -139,6 +139,35 @@ final class RenderQueueTests: XCTestCase {
         XCTAssertEqual(answer["overflow"], .array([.object(["box": .number(0), "offset": .number(0), "linesCut": .number(1)])]))
         XCTAssertEqual(answer["fallbackFonts"], .array([]))
         XCTAssertNil(answer["missing"], "said only when a file is missing")
+        for key in ["frameMs", "nextFrameMs", "poster"] { XCTAssertNil(answer[key], "\(key): only for a video's frame at a time") }
+    }
+
+    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — "the answer then also gives that frame's start and the next frame's
+    /// on the item's timeline, `frameMs` and `nextFrameMs` (null past the last frame), in milliseconds with their
+    /// fractions, and `poster: true` when the frame couldn't be decoded and the poster stood in".
+    func test_aVideosFrameIsNamedInTheAnswer() throws {
+        let cases: [(RenderedFrame?, Bool, [String: JSONValue])] = [
+            (RenderedFrame(startMs: 1500, nextMs: 1533.333), false, ["frameMs": .number(1500), "nextFrameMs": .number(1533.333)]),
+            (RenderedFrame(startMs: 3966.667, nextMs: nil), false, ["frameMs": .number(3966.667), "nextFrameMs": .null]),
+            (nil, true, ["poster": .bool(true)]),
+        ]
+        for (index, (frame, poster, expected)) in cases.enumerated() {
+            let scheduled = self.scheduled!
+            let queue = RenderQueue(folder: folder, machineRoot: root, log: EngineLog(category: "test-render"),
+                                    schedule: { scheduled.add($0) },
+                                    draw: { job in
+                                        var drawn = RenderDrawn(png: Data("png".utf8), size: PixelSize(width: job.request.width, height: 90))
+                                        drawn.frame = frame
+                                        drawn.poster = poster
+                                        return .success(drawn)
+                                    })
+            XCTAssertNil(queue.submit(try job(70 + index)))
+            scheduled.runAll()
+            let answer = try XCTUnwrap(answers.messages.last)
+            for key in ["frameMs", "nextFrameMs", "poster"] {
+                XCTAssertEqual(answer[key], expected[key], "case \(index): \(key)")
+            }
+        }
     }
 
     /// "a newer request for the same canvas replaces one still waiting, which is answered `{"superseded": true}`".

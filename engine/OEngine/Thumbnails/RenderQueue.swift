@@ -15,6 +15,18 @@ struct RenderDrawn: Sendable {
     var fallbackFonts: [JSONValue] = []
     /// "a media item whose file is missing draws nothing for the pixel boxes, and the answer says `missing: true`".
     var missing = false
+    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — for a video with `atMs`, "that frame's start and the next frame's
+    /// on the item's timeline, `frameMs` and `nextFrameMs` (null past the last frame)".
+    var frame: RenderedFrame?
+    /// "`poster: true` when the frame couldn't be decoded and the poster stood in".
+    var poster = false
+}
+
+/// Spec 11 §3 as corrected 2026-12-07 (G-92) — where the frame a `render` drew starts, and where the next one starts
+/// (nil past the last frame), in milliseconds on the item's timeline, with their fractions.
+struct RenderedFrame: Sendable, Equatable {
+    var startMs: Double
+    var nextMs: Double?
 }
 
 /// Spec 11 §3 — "When. The engine draws it on the thumbnail job's background
@@ -187,6 +199,13 @@ final class RenderQueue: @unchecked Sendable {
                 "overflow": .array(drawn.overflow), "fallbackFonts": .array(drawn.fallbackFonts),
             ]
             if drawn.missing { fields["missing"] = .bool(true) }
+            // Spec 11 §3 as corrected 2026-12-07 (G-92) — "`frameMs` and `nextFrameMs` (null past the last frame) ...,
+            // and `poster: true` when the frame couldn't be decoded and the poster stood in".
+            if let frame = drawn.frame {
+                fields["frameMs"] = .number(frame.startMs)
+                fields["nextFrameMs"] = frame.nextMs.map { .number($0) } ?? .null
+            }
+            if drawn.poster { fields["poster"] = .bool(true) }
             job.answer(.object(fields))
         }
     }

@@ -21,14 +21,28 @@ final class GradeFrameReader: @unchecked Sendable {
     static let jumpMs = 2000.0
     /// "it closes after ten seconds unused".
     static let idleNs: Int64 = 10_000_000_000
+    /// Spec 11 §3 as corrected 2026-12-07 (G-93) — a reader opened again starts "a quarter of a second before the
+    /// time, or two of the video's frames where they are longer, since the first frame a reader decodes carries the
+    /// time it started at rather than its own".
+    static let prerollMs = 250.0
 
     private struct Frame {
         var buffer: CVPixelBuffer
         var ms: Double
     }
 
+    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — the frame showing at a time, "that frame's start and the next
+    /// frame's on the item's timeline ... (null past the last frame), in milliseconds with their fractions".
+    struct Read {
+        var buffer: CVPixelBuffer
+        var startMs: Double
+        var nextMs: Double?
+    }
+
     /// How many readers have been opened, for the tests.
     private(set) var opened = 0
+    /// Where the last reader opened started, on the item's timeline, for the tests.
+    private(set) var startedAtMs = 0.0
     /// When a frame was last asked for, on the engine's monotonic clock.
     private(set) var lastUsedNs: Int64 = 0
     private var url: URL?
@@ -45,6 +59,12 @@ final class GradeFrameReader: @unchecked Sendable {
     /// The frame of the video at `url` showing at `atMs`, as 32-bit BGRA;
     /// nil when it can't be decoded.
     func frame(of url: URL, atMs: Int, nowNs: Int64 = MonotonicClock.now().nanoseconds) -> CVPixelBuffer? {
+        read(url, atMs: atMs, nowNs: nowNs)?.buffer
+    }
+
+    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — the frame of the video at `url` showing at `atMs`, with where it
+    /// and the next frame start: the next is the frame read past it, none once the reader has reached the end.
+    func read(_ url: URL, atMs: Int, nowNs: Int64 = MonotonicClock.now().nanoseconds) -> Read? {
         lastUsedNs = nowNs
         let time = Double(max(0, atMs))
         if reader == nil || url != self.url || startsAgain(at: time) {
@@ -72,7 +92,8 @@ final class GradeFrameReader: @unchecked Sendable {
                 pending = Frame(buffer: buffer, ms: ms)
             }
         }
-        return held?.buffer
+        guard let held else { return nil }
+        return Read(buffer: held.buffer, startMs: held.ms, nextMs: pending?.ms)
     }
 
     /// "a time before the last one read, more than two seconds after it". A
@@ -103,9 +124,10 @@ final class GradeFrameReader: @unchecked Sendable {
         ended = false
     }
 
-    /// A reader from playback's pre-roll before `time` (`AVAssetReaderDemuxer`),
-    /// so every frame near it keeps its own time; a time past the end reads
-    /// the end.
+    /// A reader from a quarter of a second before `time`, or two of the
+    /// video's frames where they are longer, so the frame showing at `time`
+    /// is never the first decoded, whose stamp is the range's start (Spec 11
+    /// §3 as corrected 2026-12-07, G-93); a time past the end reads the end.
     private func open(_ url: URL, at time: Double) -> Bool {
         close()
         guard let asset = try? AssetLoading.loaded(url),
@@ -117,7 +139,10 @@ final class GradeFrameReader: @unchecked Sendable {
         made.add(output)
         durationMs = asset.duration.isNumeric ? asset.duration.seconds * 1000 : 0
         let within = durationMs > 0 ? min(time, durationMs) : time
-        let start = max(0, within - AVAssetReaderDemuxer.prerollMs)
+        let rate = Double(track.nominalFrameRate)
+        let preroll = max(GradeFrameReader.prerollMs, rate > 0 ? 2000 / rate : 0)
+        let start = max(0, (within - preroll).rounded(.down))
+        startedAtMs = start
         made.timeRange = CMTimeRange(start: CMTime(value: CMTimeValue(start), timescale: 1000), duration: .positiveInfinity)
         guard made.startReading() else { return false }
         reader = made
