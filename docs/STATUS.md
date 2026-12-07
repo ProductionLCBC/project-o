@@ -43,10 +43,26 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started | Added 2026-12-02. Can start since Area 22's merge; changes the format, so it stops for review on the correction alone before any code. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Can start since Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. |
+| 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; the query that fills the log in at connect stops for review before its code. |
+| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; app only, its mockup stops for his look. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
+
+**A docs session, 2026-12-07: Areas 28 and 29 added.** No area is live and no branch is
+open. Adam asked whether every setting is changed through a command, and it is: each
+control of the Settings window sends an `edit …` command, logged with its source and
+inverse and refused under the lock. The exceptions are the ones Spec 10 makes on purpose:
+the passcode, unlock and token requests (§3, §12), the app's own preferences and
+`view.json` (§2, §4), and actions that change no setting. He then asked for two areas,
+answered their scope in one form, and they are in `docs/build-order.md` under "v1, from
+Adam's tries — before the pilot", each with its Build tracker task. Area 28, the command
+log, shows every command the engine runs, from every source, beside the command bar while
+it is on (the engine already streams them on the `commands` topic, which the app takes
+and doesn't show). Area 29 puts every Spec 2 §3 command and every edit in the command
+browser as a form, for macros and key bindings. No spec or code changed; `main` has the
+two blocks and nothing else new.
 
 **CI speed, a tooling session, merged** (ecc388d, 2026-12-07) on Adam's approval ("approved
 all with rec"). `main` now has: docs-only pushes starting no run; the macOS CI as three
@@ -341,7 +357,9 @@ fix's on 2026-11-30.
   started`, release v1), their prompts proved verbatim by the read-only script in the main
   checkout's `.build/tracker-check/` (`python3 -I check.py <build-order.md> <the Nimbalyst
   database> [area …]`); the v1.5 Distribution task carries the widened row, and Export and
-  import has its own (v1.5, `spec needed`). The v1.5 Audio transitions task still has its
+  import has its own (v1.5, `spec needed`). Areas 28 and 29 have tasks since 2026-12-07
+  (`not started`, release v1, each depending on Area 22), proved verbatim by the same
+  script. The v1.5 Audio transitions task still has its
   title of 2026-10-27 (crossfade, fade through silence, J and L offsets, sync offset), where
   the row reads "the sync-offset UI and the strip's split transition bar"; to align in a
   docs session.
@@ -421,7 +439,8 @@ Spec 11 §9 as corrected on its branch (b1a0709, 73d8ecf, fec848a). Area 20's we
 with its `approved` on 2026-12-05; they follow. Its stops' answers (the order of fixes, the targets, the
 narrowed thumbnails re-ask, drawn cue cells) are in Spec 10 §6 and §18 and Spec 11 §13 as
 corrected on its branch (8845a02) and in the brief. The docs session of 2026-12-02 made
-none, nor did the CI tooling session of 2026-12-06. Area 7's were answered with its `approved` on 2026-12-01; they follow.
+none, nor did the CI tooling session of 2026-12-06, nor the docs session of 2026-12-07
+that added Areas 28 and 29 (their open points are plan questions in their blocks). Area 7's were answered with its `approved` on 2026-12-01; they follow.
 Then the A/V clock fix's, the transport rework's and the decoder fix's, answered with their
 `approved` on 2026-11-30, then Area 18's, answered with its `approved` on 2026-11-29. Area
 18's plan's readings
@@ -673,8 +692,11 @@ core/ or engine/ runs unattended.
 **Beside it:** Areas 22, 23 and 24 have merged. Area 21, output performance and quality
 (`area/output-performance`, engine only), whenever Adam sets the bench Mac aside; its first
 measuring run is the soak Area 17 owes, and nothing in it runs unattended. Area 26 can start
-after Area 25's session, in its own; Area 27 waits for Area 26's merge. Besides the areas,
-each on Adam's word:
+after Area 25's session, in its own; Area 27 waits for Area 26's merge. Areas 28 (the
+command log, `area/command-log`) and 29 (every command in the command browser,
+`area/command-browser`), added 2026-12-07, can start now, each in its own session: 28's
+new query stops for review before its code, and 29 is app only. Besides the areas, each on
+Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….

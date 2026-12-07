@@ -32,7 +32,7 @@ Gate between 4 and 5: nothing in `app/` starts until the spike passes every crit
 
 ## v1, from Adam's tries — before the pilot
 
-Adam's tries of 2026-11-30 asked for these. None has a spec of its own: each area corrects the specs it names, proposed in its plan and put on its branch before its code, as Areas 10, 14 and 17 did. The areas that change the format or the engine (24, 25, 27) stop for review on the correction alone, before any code. The areas that change what the app looks like draw it first as a Nimbalyst mockup in `nimbalyst-local/mockups/` (the main checkout's) and stop for Adam's look. Order: 20 first, with 21 alongside it whenever Adam sets the bench Mac aside; 22 after 20, so the look goes onto the views that stay; 23 to 26 after 22; 27 after 26.
+Adam's tries of 2026-11-30 asked for Areas 20 to 27; he asked for 28 and 29 on 2026-12-07 and answered their scope the same day. None has a spec of its own: each area corrects the specs it names, proposed in its plan and put on its branch before its code, as Areas 10, 14 and 17 did. The areas that change the format or the engine (24, 25, 27) stop for review on the correction alone, before any code; a new engine query (26, 28) stops for review before its code. The areas that change what the app looks like draw it first as a Nimbalyst mockup in `nimbalyst-local/mockups/` (the main checkout's) and stop for Adam's look. Order: 20 first, with 21 alongside it whenever Adam sets the bench Mac aside; 22 after 20, so the look goes onto the views that stay; 23 to 26, 28 and 29 after 22; 27 after 26.
 
 | # | Area | Spec | Status |
 | --- | --- | --- | --- |
@@ -44,6 +44,8 @@ Adam's tries of 2026-11-30 asked for these. None has a spec of its own: each are
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | not started |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started |
+| 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | not started |
+| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started |
 
 ## v1.5 — after the pilot
 
@@ -719,6 +721,77 @@ correction goes on the branch before any code. Then core (the format, the comman
 projection) and the engine, tests first, with harness tests that the end starts on the
 frame at the out-point less the offset; stop for review; then the Transport tab and the
 inspector. Nothing in core/ or engine/ runs unattended.
+```
+
+**Area 28 — The command log** (branch `area/command-log`)
+
+```
+Area: 28, the command log. Spec: docs/specs/10-show-mode-ui.md §9 (the command bar), §3
+(topics and queries), §4 (view.json and the design reference) and §15; Spec 2 §5 (the
+sources) and §9 (the commands topic); Spec 9 §2 (the command log's lines). Starts after
+Area 22 is merged. Adam's word of 2026-12-07: "a way to view recently run commands when
+the command bar is enabled, some kind of scrolling log presumably above it", and "a log
+of all commands run not just by direct user input". On main: the command bar, off by
+default (commandBar), is a field across the top of the center; Return sends the command
+with source commandbar and shows the result beside it; up and down arrows recall the
+last fifty commands typed in the run. The engine already streams every command it runs,
+from every source, on the commands topic, each as its log line (time, seq, group,
+source, result, the command and its canonical text); the app subscribes to it and shows
+none of it. His answers of 2026-12-07: while the bar is on, a scrolling log of every
+command the engine runs, whatever its source (a cue, a macro, a key, OSC, the API, the
+command bar, the app, the engine itself); each line its time, its source, the command in
+canonical text and its result (ok, blocked, stepped on, noop, or refused with the
+reason), with a cue's or a macro's commands indented under it; when the app connects,
+the run's recent lines filled in from the engine, so an app restart doesn't empty it; a
+filter by source; a search of the text; a click on a line puts its command in the bar,
+unsent; lines can be copied; the log resizes and collapses, kept in view.json. Propose
+the Spec 10 §9, §3 and §4 corrections in the plan: where the log sits (his "presumably
+above it"), how many lines it keeps, how a line is tied to the cue or macro that ran it
+(its group, the fire record, or a new field), whether notes (Spec 9 §2) show, and the
+query that fills it in (its name, how many lines, whether a LAN client may ask), merged
+with the live events by seq as Spec 10 §3 merges answers. Draw it as a Nimbalyst mockup
+in ~/Developer/project-o/nimbalyst-local/mockups/ on Spec 10 §4's reference and stop for
+Adam's look; on his OK the corrections go on the branch before the code. The new query
+stops for review before its code; nothing in engine/ runs unattended. Tests first: the
+lines made from topic events, the fill-in merged without a line lost or shown twice, the
+indenting, the filter, the search, the click into the bar, and a burst (an OSC fader
+sending gain thirty times a second) measured with Area 20's benchmark
+(tests/OAppViewTests/Bench), the grid and the strip keeping their targets.
+```
+
+**Area 29 — Every command in the command browser** (branch `area/command-browser`)
+
+```
+Area: 29, every command in the command browser. Spec: docs/specs/11-edit-mode.md §4 (the
+palette's command browser) and §9 (the macro editor), docs/specs/10-show-mode-ui.md §11
+(Key bindings: a binding's command is picked in the browser), Spec 2 §3 and §4 (the v1
+vocabulary and its text forms) and Spec 5 §3 and §4 (the edit commands). Starts after
+Area 22 is merged. Adam's word of 2026-12-07: "the full list of commands being in the gui
+selection for features like macros and key bindings". On main: the browser offers
+Playback (next, previous, cue N, a list's or an item's cue, an item's section, playlist
+load, disarm), Channels in a macro and a binding (write media or text, clear, reset,
+play, pause and stop, seek, end behavior, lock, freeze, grade, transition, audio
+transition, gain), Stacks and outputs, Audio, Macros, Timers, Popups and System
+(clearall, preflight, snapshot, undo, redo); anything else only typed in canonical text
+at the browser's foot; no edits (Spec 11 §4). Not offered as a form: a cue's state (cue N
+state, and an item's or a list's), stack all and audio all, a write's in, out and loop
+and its riders (transition, audio transition, grade, gain, once or track), system
+restore list and system restore snapshot, media import, rebuild, replace and delete, and
+every edit. His answer of 2026-12-07: every Spec 2 §3 command and every edit, each with
+a form, in a macro's browser and a key binding's. Propose the Spec 11 §4 and §9 and Spec
+10 §11 corrections in the plan: how the edits are laid out (for example by object, then
+the address from what exists, then the field or verb with a form for its type, as edit
+machine operatorLock.enabled true locks the station); what is left out or marked (the
+inverses media undelete and unreplace; what v1 refuses with notInV1, as history jump;
+freeze, offered today though live sources are v1.5); and whether a cue's palette takes
+the same list (Spec 11 §4: it offers no edits; Spec 5 §2: an edit in a cue is
+permanent): ask Adam. Draw the browser with its new groups as a Nimbalyst mockup in
+~/Developer/project-o/nimbalyst-local/mockups/ on Spec 10 §4's reference and stop for
+Adam's look; on his OK the corrections go on the branch before the code. Tests first,
+with one that fails when a command or an edit in OCore's vocabulary has no form in the
+browser, and every form's command round-tripping through the printer and the parser
+(parse(print(x)) == x). App only: the engine already takes every command and every edit
+from every source (Spec 5 §2).
 ```
 
 **Areas marked `spec needed`**: open Cowork with this repo folder connected and ask for the spec first; it is written in `docs/specs/` and reviewed before its prompt is added here.
