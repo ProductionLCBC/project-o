@@ -170,6 +170,14 @@ final class EditFieldsTests: XCTestCase {
         let machine = try schema("machine.schema.json")
         XCTAssertEqual(describe(EditFields.machine),
                        object(machine, in: machine).replacingOccurrences(of: "([{label: string}] | int[1,16])", with: "[{label: string}]"), "machine")
+
+        // Spec 5 §3 as corrected 2026-12-07 (Area 25) — `library.json`, "whose one editable part is a section name's
+        // hue by its key". An edit sets one of the eight; a file keeps an unknown one as written (Spec 7 §2), so the
+        // schema says a string.
+        let library = try schema("library.schema.json")
+        XCTAssertEqual(describe(EditFields.library).replacingOccurrences(of: "{*: enum(teal,violet,magenta,indigo,lime,sky,slate,lilac)}",
+                                                                         with: "{*: string}"),
+                       object(library, in: library), "library")
     }
 
     // MARK: - Paths

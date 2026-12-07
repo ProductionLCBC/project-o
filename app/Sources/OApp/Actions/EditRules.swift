@@ -59,7 +59,8 @@ public enum HistoryKind: Equatable, Sendable, CaseIterable {
             case .cueChannel(let channel):
                 if case .write(.text, _) = channel.state { return .typing }
                 return .change
-            case .unset, .renumber, .swap: return .change
+            // Spec 5 §4 as corrected 2026-12-07 — a section's start, join and hue change its cues' fields.
+            case .unset, .renumber, .swap, .section(.start), .section(.join), .section(.hue): return .change
             }
         case .media(.delete): return .deleteMedia
         case .systemRestoreList, .systemRestoreSnapshot: return .restore

@@ -199,7 +199,8 @@ extension Runner {
 
         executed.append(ExecutedCommand(group: group, source: source, command: command, result: .ok, effects: [], fire: fire))
         var structure: [StructureChange] = []
-        var again = UndoStep(group: ran, source: step.source)
+        // Spec 9 §5 as corrected 2026-12-07 — a step keeps the name its section verb gave it.
+        var again = UndoStep(group: ran, source: step.source, name: step.name)
         for var line in lines {
             if redo { line.redoes = step.group } else { line.undoes = step.group }
             executed.append(line)

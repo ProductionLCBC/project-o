@@ -60,6 +60,9 @@ extension CommandParser {
             return .keys
         case "machine":
             return .machine
+        // Spec 5 §3 as corrected 2026-12-07 — "`library` for `library.json`".
+        case "library":
+            return .library
         case "media":
             guard let t = next() else { throw reject(.missingArgument, "media needs an id (sha256:...)") }
             guard case .word(let w) = t else { throw reject(.badArgument, "media needs an id (sha256:...), not \(t.described)") }
@@ -204,13 +207,24 @@ extension CommandParser {
                 title = s
             }
             return .archive(title: title, picks: try parsePicks())
-        case "section" where address.object == "cue" && ["duplicate", "move", "remove"].contains(lowerWord(at: 1) ?? ""):
+        case "section" where address.object == "cue"
+            && ["duplicate", "move", "remove", "start", "join", "hue"].contains(lowerWord(at: 1) ?? ""):
             advance()
             let action = lowerWord(at: 0) ?? ""
             advance()
             switch action {
             case "duplicate": return .section(.duplicate)
             case "move": return .section(.move(at: try intToken(what: "section move needs a position, counted from 0")))
+            case "start": return .section(.start)
+            case "join": return .section(.join)
+            case "hue":
+                // Spec 5 §4 as corrected 2026-12-07 — "`… section hue sky`", "or with `null` removes it".
+                switch next() {
+                case .word(let w)?: return .section(.hue(w == "null" ? nil : w))
+                case .string(let s)?: return .section(.hue(s))
+                case let other?: throw reject(.badArgument, "section hue needs a hue's name, or null, not \(other.described)")
+                case nil: throw reject(.missingArgument, "section hue needs a hue's name, or null")
+                }
             default: return .section(.remove)
             }
         case "folder" where address.object == "list":
@@ -428,6 +442,8 @@ extension CommandPrinter {
         case .section(let action):
             words += ["section", action.name]
             if case .move(let at) = action { words.append(String(at)) }
+            // Spec 5 §4 as corrected 2026-12-07 — "`… section hue sky`", "or with `null`".
+            if case .hue(let hue) = action { words.append(hue.map { isBareWord($0) && $0 != "null" ? $0 : quoted($0) } ?? "null") }
         case .folder(let path):
             words += ["folder", quoted(path)]
         case .rename(let to):
@@ -461,6 +477,7 @@ extension CommandPrinter {
         case .key(let device, let key): return ["keys", isBareWord(device) ? device : quoted(device), quoted(key)]
         case .keys: return ["keys"]
         case .machine: return ["machine"]
+        case .library: return ["library"]
         case .media(let id): return ["media", id]
         }
     }
