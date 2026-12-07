@@ -75,8 +75,8 @@ inspector and the Text page's fields column, and the text editor's section lines
 repeats making sections of their own (98f91bb, 29d5065, 5a9c742). Every measure of the
 start mark is in one place, `SectionMark`, for the restyle Adam expects once he has tried
 it ("Be prepared to change the visual style"). The Release build of the branch, for that
-try, is in the worktree's `.build/xcode`; the Desktop shortcut still opens `main`'s, and
-points at the branch's only on his word. Nothing of the area is on `main` but its status
+try, is in the worktree's `.build/xcode`, and the Desktop shortcut opens it since his word
+of 2026-12-07 (back to `main`'s at the merge). Nothing of the area is on `main` but its status
 documents.
 
 **Area 26, seek step and the in/out inspector, in progress** (2026-12-07) on
@@ -364,9 +364,10 @@ fix's on 2026-11-30.
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
   He opens it from the Desktop shortcut "Project O (test build)", a Finder alias that
-  `.build/desktop-icon/make <app>` in the main checkout repoints. It opens `main`'s build
-  again since Area 24's merge (2026-12-06); for a branch's try before its merge it can open
-  that branch's build, on his word, as it did for Areas 23 and 24.
+  `.build/desktop-icon/make <app>` in the main checkout repoints. For a branch's try
+  before its merge it opens that branch's build, on his word, as it did for Areas 23 and
+  24; since 2026-12-07 it opens Area 25's Release build, in
+  `.claude/worktrees/area-sections/.build/xcode`, and goes back to `main`'s at that merge.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
