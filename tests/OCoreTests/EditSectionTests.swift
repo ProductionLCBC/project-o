@@ -73,6 +73,29 @@ final class EditSectionTests: XCTestCase {
         XCTAssertEqual(shape(edits), ["Verse 1 1-3", "Verse 1 4-4", "Chorus 5-5", "Verse 1 6-6"])
     }
 
+    /// Spec 7 §2 — "A section moved whole stays whole, and apart from a section
+    /// of its name beside it until `section join` merges them." A section with
+    /// no identity would run on from one of its name before it, so the move
+    /// gives it one; and a remove keeps the sections either side of it apart
+    /// (Area 25 reading).
+    func test_aMovedOrRemovedSectionLeavesNoTwoSectionsRunningTogether() throws {
+        var edits = Edits()
+        // Verse 1, Chorus, Verse 1, none with an identity, as a list from before.
+        edits.apply("edit list 42 insert cues 4 { \"label\": \"Again\", \"section\": \"Verse 1\", \"uuid\": \"\(Self.u(F.uuid("c0c0", 1)))\" }")
+        XCTAssertEqual(shape(edits), ["Verse 1 1-3", "Chorus 4-4", "Verse 1 5-5"])
+        var moving = edits
+        let moved = moving.apply("edit list 42 cue \(Self.u(F.uuid("c0c0", 1))) section move 3")
+        XCTAssertEqual(shape(moving), ["Verse 1 1-3", "Verse 1 4-4", "Chorus 5-5"], "still two sections of Verse 1")
+        XCTAssertEqual(moved.map(\.logged.cmd), ["edit.move", "edit.set"])
+        XCTAssertEqual(moving.list(42)?.cues[3].sectionUuid, Edits.pick(1))
+        var removing = edits
+        removing.apply("edit list 42 cue \(Self.cue(4)) section remove")
+        XCTAssertEqual(shape(removing), ["Verse 1 1-3", "Verse 1 4-4"], "the Verse 1 either side stay two")
+        XCTAssertEqual(removing.list(42)?.cues.map(\.sectionUuid), [nil, nil, nil, Edits.pick(1)])
+        // Undone, the list is as it was.
+        assertRoundTrip(["edit list 42 insert cues 4 { \"label\": \"Again\", \"section\": \"Verse 1\" }", "edit list 42 cue \(Self.cue(4)) section remove"])
+    }
+
     /// Spec 7 §2 — "A cue whose name is empty or only spaces is in no section":
     /// the engine counted "" as one. A cue in no section is moved, removed and
     /// duplicated alone, as before.

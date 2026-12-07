@@ -195,8 +195,8 @@ struct Checker {
             }
         }
         if let section {
-            let wanted = section.lowercased()
-            guard list.cues.contains(where: { $0.section?.lowercased() == wanted }) else {
+            // Spec 3 §5 as corrected 2026-12-07 — "A name no section has is `rejected`"; a blank one is no section (Spec 7 §2).
+            guard Sections.nearest(named: section, in: list.cues) != nil else {
                 throw reject(.noSuchReference, "no section \"\(section)\" in item \(item) (\(list.title))")
             }
         }

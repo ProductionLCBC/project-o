@@ -214,6 +214,32 @@ final class ThumbnailTests: XCTestCase {
         XCTAssertEqual(service.thumbnailURL(forCue: list.cues[0].uuid, in: last), service.thumbnailURL(forCue: list.cues[0].uuid, in: list))
     }
 
+    /// Spec 4 §10 as corrected 2026-12-07 (Area 25) — "the list's cues, each
+    /// without its section identity and hue, which draw nothing (Spec 7 §2) ...
+    /// So a section's color, a start or a join redraws no thumbnail." A
+    /// section's name is drawn (`[Section]`, Spec 6 §5), so renaming one
+    /// redraws as any cue field does.
+    func test_aSectionsIdentityAndHueRedrawNoThumbnailButItsNameDoes() throws {
+        let library = try EngineFixtures.library()
+        let machine = try EngineFixtures.fixtureMachine()
+        let list = try XCTUnwrap(library.list(number: 42))
+        func versions(_ list: List) -> [String] { LibraryVersion.versions(library: library, machine: machine, list: list, missing: []) }
+        let before = versions(list)
+        var colored = list
+        colored.cues[1].sectionUuid = UUID()
+        colored.cues[1].sectionHue = "sky"
+        colored.cues[2].sectionHue = "lilac"
+        XCTAssertEqual(versions(colored), before, "an identity or a hue draws nothing")
+        var hues = library
+        hues.info.sectionHues = ["verse": "magenta"]
+        XCTAssertEqual(LibraryVersion.versions(library: hues, machine: machine, list: list, missing: []), before, "nor a name's hue")
+        var renamed = list
+        renamed.cues[1].section = "Verse 2"
+        let after = versions(renamed)
+        XCTAssertEqual(after[0], before[0])
+        XCTAssertNotEqual(after[1], before[1], "a section's name is drawn")
+    }
+
     /// Spec 6 §3 — a field box in a projected state reads the list whose cue
     /// wrote the content: in a thumbnail, the list being drawn.
     func test_aFieldBoxInAThumbnailFallsBackToTheListsMetadata() throws {

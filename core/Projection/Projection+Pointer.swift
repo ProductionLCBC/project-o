@@ -146,17 +146,33 @@ extension Fold {
         fire(CuePosition(playlist: playlist, item: item, list: list, cueIndex: number - 1), withState: withState, command: command, nesting: nesting)
     }
 
-    /// Spec 3 §5 — "Section jumps (`item N section "chorus"`) fire the first
-    /// cue whose `section` matches, case-insensitive; no match is `rejected`"
-    /// at validation, and a `noop` here.
+    /// Spec 3 §5 as corrected 2026-12-07 (Area 25) — "**Section jumps**
+    /// (`item N section "chorus"`) fire the first cue of the nearest section of
+    /// that name in item N, the name matched ignoring case (Spec 7 §2). In the
+    /// item the pointer is in, found by the item's uuid so a song linked twice
+    /// uses its own copy, that is the section the pointer's place is in, else
+    /// the first after its place, else the last before it (Spec 7 §4); in any
+    /// other item, the first. A name no section has is `rejected`" at
+    /// validation, and a `noop` here.
     mutating func fireSection(_ item: Int, _ section: String, command: Command, nesting: Nesting) {
-        let wanted = section.lowercased()
-        guard let (playlist, list) = livePlaylistItem(item),
-              let index = list.cues.firstIndex(where: { $0.section?.lowercased() == wanted }) else {
+        guard let (playlist, list) = livePlaylistItem(item) else {
             effects.append(.noop(command))
             return
         }
-        fire(CuePosition(playlist: playlist, item: item, list: list, cueIndex: index), command: command, nesting: nesting)
+        var live: Int?
+        var after: Int?
+        if case .placed(let place) = placer.placement(of: state.pointer), let liveItem = place.itemUuid,
+           playlist.items[item - 1].uuid == liveItem, place.list.uuid == list.uuid {
+            switch place.cue {
+            case .at(let index): live = index
+            case .after(let index): after = index
+            }
+        }
+        guard let run = Sections.nearest(named: section, in: list.cues, at: live, after: after) else {
+            effects.append(.noop(command))
+            return
+        }
+        fire(CuePosition(playlist: playlist, item: item, list: list, cueIndex: run.start), command: command, nesting: nesting)
     }
 
     /// Spec 2 §3 — `list N cue M`: "Fires that cue in a library master; the
