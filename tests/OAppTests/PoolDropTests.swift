@@ -216,6 +216,59 @@ final class PoolDropTests: XCTestCase {
         XCTAssertEqual(rig.sent.last?.type, "command")
     }
 
+    /// Spec 10 §6 as corrected 2026-12-07 (Area 26) — Defaults…'s "Save sends what changed as one group ..., `trimOutMs`
+    /// before `trimInMs` whenever the new in-point is at or past the old out-point, so moving both later is never
+    /// refused for its order". The engine checks each edit of the group in turn (Spec 5 §6), here through OCore's own
+    /// library editor on an entry like dawn's.
+    func test_defaultsMovedBothLaterSendOutFirstAndApplyInTheirOrder() throws {
+        let rig = try Rig()
+        let media = try media()
+        let id = media.dawn.id
+        var entry = media.dawn.entry
+        entry.durationMs = 60_000
+        entry.defaults = MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000)
+        func applied(_ old: MediaDefaults, _ new: MediaDefaults) throws -> [String] {
+            rig.sent = []
+            var now = entry
+            now.defaults = old
+            // The store holds the item with the old defaults, as the engine's `media` answer gives them.
+            var answer = try RecordedAPI.load("media")
+            answer["media"] = .array(try (answer["media"]?.arrayValue ?? []).map { item in
+                guard var object = item.objectValue, object["id"] == .string(id) else { return item }
+                object["defaults"] = try JSONCoding.encode(old)
+                object["durationMs"] = .number(60_000)
+                return .object(object)
+            })
+            rig.store.apply(media: answer)
+            XCTAssertNil(rig.model.setDefaults(new, of: id))
+            let sent = try XCTUnwrap(rig.sent.last)
+            let values = sent.fields["commands"]?.arrayValue ?? sent.fields["command"].map { [$0] } ?? []
+            var library = Library()
+            library.mediaIndex = MediaIndex(entries: [now])
+            var machine = Machine()
+            machine.settings.libraryMode = .writable
+            for value in values {
+                let command = try JSONCoding.decode(Command.self, from: value)
+                guard case .edit(let edit) = command else { XCTFail("an edit"); continue }
+                switch LibraryEditor.apply(edit, library: library, machine: machine, context: EditContext()) {
+                case .success(let outcomes): library = try XCTUnwrap(outcomes.last).library
+                case .failure(let rejection): XCTFail("refused: \(rejection.message)")
+                }
+            }
+            XCTAssertEqual(library.mediaIndex.entries.first?.defaults, new)
+            return rig.commands.last ?? []
+        }
+        // Both later, the new In past the old Out: Out first.
+        XCTAssertEqual(try applied(MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000), MediaDefaults(trimInMs: 20_000, trimOutMs: 30_000)),
+                       ["edit media \(id) defaults.trimOutMs 30000", "edit media \(id) defaults.trimInMs 20000"])
+        // Both earlier: In first, as before.
+        XCTAssertEqual(try applied(MediaDefaults(trimInMs: 20_000, trimOutMs: 30_000), MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000)),
+                       ["edit media \(id) defaults.trimInMs 2000", "edit media \(id) defaults.trimOutMs 10000"])
+        // The new In exactly at the old Out: Out first.
+        XCTAssertEqual(try applied(MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000), MediaDefaults(trimInMs: 10_000, trimOutMs: 12_000)),
+                       ["edit media \(id) defaults.trimOutMs 12000", "edit media \(id) defaults.trimInMs 10000"])
+    }
+
     func test_anItemsEditsFollowTheIndexThatHoldsItAndTheLock() throws {
         let test = try Importing()
         let rig = test.rig

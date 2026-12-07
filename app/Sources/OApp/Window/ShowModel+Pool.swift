@@ -106,15 +106,18 @@ extension ShowModel {
     /// sync offset and default channel, each an `edit media sha256:…
     /// defaults.FIELD` edit, Spec 8 §5)": one edit per field that changed,
     /// together as one group, so one Undo takes the panel's Save back (Area
-    /// 13 reading). Nothing changed sends nothing.
+    /// 13 reading). Nothing changed sends nothing. As corrected 2026-12-07 (Area 26): "`trimOutMs` before `trimInMs`
+    /// whenever the new in-point is at or past the old out-point, so moving both later is never refused for its order".
     public func setDefaults(_ new: MediaDefaults, of id: String) -> CannotEdit? {
         if let cannot = cannotEdit(media: id) { return cannot }
         guard let old = store.media.first(where: { $0.id == id })?.entry.defaults else { return .missing }
         func number(_ value: Int?) -> JSONValue { value.map { .number(Double($0)) } ?? .null }
         var commands: [Command] = []
         func set(_ field: String, _ value: JSONValue) { commands += Edits.mediaDefault(id, field: field, value: value).commands }
+        let outFirst = new.trimInMs.map { newIn in old.trimOutMs.map { newIn >= $0 } ?? false } ?? false
+        if outFirst, new.trimOutMs != old.trimOutMs { set("trimOutMs", number(new.trimOutMs)) }
         if new.trimInMs != old.trimInMs { set("trimInMs", number(new.trimInMs)) }
-        if new.trimOutMs != old.trimOutMs { set("trimOutMs", number(new.trimOutMs)) }
+        if !outFirst, new.trimOutMs != old.trimOutMs { set("trimOutMs", number(new.trimOutMs)) }
         if new.loop != old.loop { set("loop", .bool(new.loop)) }
         if new.gain != old.gain { set("gain", new.gain.map(JSONValue.number) ?? .null) }
         if new.grade != old.grade { set("grade", number(new.grade)) }
