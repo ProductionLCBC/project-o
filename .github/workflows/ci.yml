@@ -70,11 +70,13 @@ jobs:
           key: build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
           restore-keys: build-${{ steps.toolchain.outputs.key }}-
       - run: python3 -I scripts/ci-mtimes.py restore
+      # A new public function changes the module's interface, as a real
+      # change to a type would; a comment alone changes nothing downstream.
       - name: Change the probe file (measuring only)
         if: github.event_name == 'workflow_dispatch' && inputs.probe != ''
         env:
           PROBE: ${{ inputs.probe }}
-        run: printf '\n// CI probe\n' >> "$PROBE"
+        run: printf '\npublic func ciProbe() {}\n' >> "$PROBE"
       - run: swift build --build-tests
       # One half saves the build folder, before its tests, so a failing test
       # still leaves the next run a warm build.
