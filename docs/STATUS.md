@@ -41,7 +41,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | in progress | Started 2026-12-07 on `area/sections`, plan approved with Adam's answers (an identity per section kept on each of its cues; colors by name across the library and per section; the eight hues or Automatic; a jump fires the nearest section of its name; older lists read as they are); stopped for his look at the mockup (`nimbalyst-local/mockups/sections.mockup.html`) and the corrections' text beside it, before any spec correction or code; the branch has no commits of its own yet. |
-| 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | not started | Added 2026-12-02. Can start since Area 22's merge; a new engine query, if it needs one, stops for review before its code. |
+| 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-07 on `area/in-out`, beside Area 25, plan approved with Adam's answers (steps of 5, 10, 15, 30 and 60 seconds, ten at first, each drawn with its number; one step for the station, set by a right-click on Back or Ahead; the inspector's frames from the engine's `render` query, no new query); the engine checks, the mockup and the corrections' text first, then a stop for his look. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; the query that fills the log in at connect stops for review before its code. |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; app only, its mockup stops for his look. |
@@ -70,6 +70,21 @@ Every "NAME" ▸ in a Section ▸ submenu; the inspector's color button. Ten rea
 word, with whether the mockup is committed to `docs/mockups/` and whether the Undo menu's
 name for a section verb ("Undo Add (3 changes)") is fixed here. No spec correction or code
 yet; the branch has no commits of its own.
+
+**Area 26, seek step and the in/out inspector, in progress** (2026-12-07) on
+`area/in-out`, in its worktree `.claude/worktrees/area-in-out`, beside Area 25 in its own
+session. The plan
+(`nimbalyst-local/plans/implement-tracker-item-build-17962336710-goofy-stallman.md`) is
+approved with Adam's answers in his form, every recommendation taken: Back and Ahead step by
+5, 10, 15, 30 or 60 seconds, ten at first, each drawn with its number; one step for the
+station, chosen by a right-click on either button, both showing it, kept in `view.json`;
+one media inspector for a cue's media write and an item's Defaults…, its frames from the
+engine's `render` query (the grade subject with no grade, at a time) on one canvas, no new
+query. First the engine checks (the frame rule a write starts on, and `render`'s frame on
+the edit-listed clips), the timings of a reopen, the mockup and the corrections' exact
+text, then a stop for his look before any spec correction or code. Both areas correct
+Spec 10 §6 and §18 and Spec 11 §4, §10, §13 and §14: whichever merges second renumbers its
+choices and resolves the overlaps at its merge.
 
 **A docs session, 2026-12-07: Areas 28 and 29 added.** Adam asked whether every setting is changed through a command, and it is: each
 control of the Settings window sends an `edit …` command, logged with its source and
