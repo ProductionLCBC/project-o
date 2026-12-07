@@ -491,14 +491,12 @@ final class SheetTextView: NSTextView, TextEditorField {
                     NSBezierPath(ovalIn: NSRect(x: Self.margin - 10 - size.width - 11, y: first.midY - 3.5, width: 7, height: 7)).fill()
                 }
             }
-            // "a section's label in the margin at its first cue".
-            if let section = segment.section {
-                let label = NSAttributedString(string: section, attributes: [.font: AppFonts.font(.secondary, .semibold),
-                                                                              .foregroundColor: Palette.section(segment.hue) ?? Palette.dimText])
-                let size = label.size()
-                let width = min(size.width, Self.sectionWidth - 14)
-                label.draw(with: NSRect(x: Self.sectionWidth - 6 - width, y: first.midY - size.height / 2, width: width, height: size.height),
-                           options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            // Spec 11 §5 as corrected 2026-12-07 (Area 25) — "at a section's first cue its name in a tag of its color,
+            // right-aligned in the margin".
+            if let section = segment.section, let hue = SectionMark.color(segment.hue) {
+                let width = min(SectionMark.width(of: section), Self.sectionWidth - 12)
+                SectionMark.draw(section, hue: hue, in: NSRect(x: Self.sectionWidth - 6 - width, y: first.midY - SectionMark.height / 2,
+                                                               width: width, height: SectionMark.height))
             }
             // "a faint dashed line under each cue, an empty cue's included": the last one's too, where the song ends.
             // Only those between two cues drag (`breakAt`). An empty list's one line is no cue, and has none.

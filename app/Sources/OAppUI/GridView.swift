@@ -273,6 +273,8 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         /// not as the cell is shown (Area 20: most chips are never asked about). How many fit is the layout's.
         var chips: [CueChip] = []
         var help: String?
+        /// Spec 10 §6 as corrected 2026-12-07 (Area 25) — at a section's first cue, its name for the start's tag.
+        var start: String?
     }
 
     /// Spec 10 §6 — what a chip says to its tooltip and VoiceOver.
@@ -297,6 +299,8 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         var chips: [NSRect] = []
         /// "+N", where it ends the chip line, and its words.
         var more: (rect: NSRect, text: String)?
+        /// The section's start's tag (Spec 10 §6 as corrected 2026-12-07).
+        var start: NSRect?
     }
 
     private var words = Words()
@@ -389,6 +393,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         if cell.keptUnknown { words.tags.append((Strings.text(.tagUnknownCommand), .amber, 0)) }
         words.tags = words.tags.map { ($0.text, $0.style, TagDrawing.width($0.text)) }
         words.chips = settings.showsChips ? cell.chips : []
+        words.start = cell.startsSection ? cell.section : nil
         // Spec 10 §6 as corrected 2026-12-06 (Area 24) — "With Changes Only on ..., a cell shows the engine's
         // changes-only picture of the cue instead".
         let changesOnly = model.settings.showsChangesOnly
@@ -402,10 +407,13 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         if let refusal = section.refusal { help.append(ShowWording.refusal(refusal)) }
         if !cell.note.isEmpty { help.append(cell.note) }
         words.help = help.isEmpty ? nil : help.joined(separator: "\n")
-        // Spec 10 §15 — "cells say their number, label, section, trigger, and "live" or "armed"".
+        // Spec 10 §15 — "cells say their number, label, section, "starts a section" at a section's first cue (Area 25),
+        // trigger, and "live" or "armed"".
         let sectionWords = (cell.section ?? "").isEmpty ? "" : Strings.text(.gridCueSection, cell.section ?? "")
+        let startWords = cell.startsSection ? SectionWording.startsSection : ""
         let armed = cell.isArmed ? Strings.text(.gridCueArmed) : ""
-        setAccessibilityLabel(([ShowWording.cue(cell), sectionWords, words.trigger, armed] + words.tags.map(\.text)).filter { !$0.isEmpty }.joined(separator: ", "))
+        setAccessibilityLabel(([ShowWording.cue(cell), sectionWords, startWords, words.trigger, armed] + words.tags.map(\.text))
+            .filter { !$0.isEmpty }.joined(separator: ", "))
         setAccessibilityHelp(help.joined(separator: ". "))
         setAccessibilityEnabled(section.refusal == nil)
         needsLayout = true
@@ -511,7 +519,22 @@ final class CueCellView: Surface, NSViewToolTipOwner {
                 placed.tags.append(NSRect(x: placed.picture.maxX - tag.width - 4, y: placed.picture.minY + 4 + CGFloat(index) * (TagDrawing.height + 4),
                                           width: tag.width, height: TagDrawing.height))
             }
+            // Spec 10 §6 as corrected 2026-12-07 — "the section's name in a tag of its color at the picture's top left, 4
+            // points in", stopping 4 short of the first tag at the top right.
+            if let start = words.start {
+                let tags = words.tags.first.map { $0.width + SectionMark.pictureInset } ?? 0
+                placed.start = SectionMark.rect(for: start, at: NSPoint(x: placed.picture.minX + SectionMark.pictureInset, y: placed.picture.minY + SectionMark.pictureInset),
+                                                maxWidth: placed.picture.width - SectionMark.pictureInset * 2 - tags)
+            }
             y += placed.picture.height + inset
+        }
+        // "or in Compact at the chip line's start, the chips following 8 points after it, or with Chips off at the label
+        // line's, the label following 8 after it, the name cut short with an ellipsis where it doesn't fit" (a chip's
+        // width at least stays for what follows it).
+        var startWidth: CGFloat = 0
+        if !settings.showsThumbnails, let start = words.start {
+            placed.start = SectionMark.rect(for: start, at: NSPoint(x: left, y: y), maxWidth: max(0, right - left - CGFloat(ChipLine.chipWidth) * 2))
+            startWidth = (placed.start?.width ?? 0) + SectionMark.gapAfter
         }
         if settings.showsChips {
             // "in Compact, at the chip line's right end, the chips filling what is left of it 8 points short of them".
@@ -525,9 +548,10 @@ final class CueCellView: Surface, NSViewToolTipOwner {
                 }
             }
             // "The chips fill one line at the cell's width; when the rest don't fit, "+N" ends the line, inside the cell".
-            let room = ChipLine.room(cellWidth: Double(width), tags: tagWidths)
+            let room = ChipLine.room(cellWidth: Double(width), tags: tagWidths) - Double(startWidth)
             let fit = ChipLine.fit(count: words.chips.count, room: room) { Double(Self.measure(Strings.text(.gridMore, $0), font: Self.moreFont)) }
-            var x = left
+            var x = left + startWidth
+            startWidth = 0
             for _ in 0..<fit.shown {
                 placed.chips.append(NSRect(x: x, y: y, width: ChipDrawing.size.width, height: ChipDrawing.size.height))
                 x += CGFloat(ChipLine.chipWidth + ChipLine.gap)
@@ -553,7 +577,12 @@ final class CueCellView: Surface, NSViewToolTipOwner {
             }
             if !words.tags.isEmpty { labelEnd -= 8 - CGFloat(ChipLine.tagGap) }
         }
-        placed.label = NSRect(x: left, y: y, width: max(0, labelEnd - left), height: line)
+        // With Chips off in Compact, the start's tag stands at the label line's start: it needs this line's place.
+        if startWidth > 0, var start = placed.start {
+            start.origin.y = y
+            placed.start = start
+        }
+        placed.label = NSRect(x: left + startWidth, y: y, width: max(0, labelEnd - left - startWidth), height: line)
         placed.note = NSRect(x: left, y: y + line + CGFloat(CueTileSize.noteGap), width: room, height: CGFloat(CueTileSize.noteHeight))
         places = placed
         // The drop's word lies along the foot of the picture, or along the top of a compact cell, over the chips.
@@ -567,10 +596,13 @@ final class CueCellView: Surface, NSViewToolTipOwner {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        // "the section's color as the left edge".
-        if let hue = Palette.section(cell.hue) {
+        // "the section's color as the left edge, 3 points wide and 3 in from the cell's side; at a section's first cue
+        // ..., the edge 5 points wide and 2 in" (Spec 10 §6 as corrected 2026-12-07).
+        let hue = SectionMark.color(cell.hue)
+        if let hue {
             hue.setFill()
-            NSBezierPath(roundedRect: NSRect(x: 3, y: 8, width: 3, height: bounds.height - 16), xRadius: 1.5, yRadius: 1.5).fill()
+            let edge = SectionMark.edge(starts: cell.startsSection, height: bounds.height)
+            NSBezierPath(roundedRect: edge, xRadius: edge.width / 2, yRadius: edge.width / 2).fill()
         }
         if settings.showsThumbnails {
             let well = NSBezierPath(roundedRect: places.picture, xRadius: Self.pictureCorner, yRadius: Self.pictureCorner)
@@ -591,6 +623,7 @@ final class CueCellView: Surface, NSViewToolTipOwner {
             }
         }
         for (index, tag) in words.tags.enumerated() where index < places.tags.count { TagDrawing.draw(tag.text, style: tag.style, in: places.tags[index]) }
+        if let start = words.start, let rect = places.start, let hue { SectionMark.draw(start, hue: hue, in: rect) }
         for (index, chip) in words.chips.enumerated() where index < places.chips.count { ChipDrawing.draw(chip, in: places.chips[index]) }
         if let more = places.more { Self.drawLine(more.text, in: more.rect, font: Self.moreFont, color: Palette.dimText) }
         Self.drawLine(words.label, in: places.label, font: Self.labelFont, color: Palette.text)
@@ -1496,6 +1529,11 @@ final class GridView: Surface {
             host?.present(Prompts.advanceAfter(cell, in: section, model: model).panel, at: view)
         case .duplicateSection:
             say(model.duplicateSection(cell: cell, in: section))
+        // Spec 10 §6 as corrected 2026-12-07 (Area 25) — Color ▸ and Color for Every "NAME" ▸.
+        case .sectionColor(let hue):
+            say(model.sectionColor(hue, cell: cell, in: section))
+        case .nameColor(let hue):
+            say(model.nameColor(hue, cell: cell, in: section))
         case .hold:
             model.send(Actions.hold())
         default:

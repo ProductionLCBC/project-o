@@ -272,6 +272,11 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
             NSMenu.popUpContextMenu(menu, with: event, for: self)
             return
         }
+        // Spec 11 §4 as corrected 2026-12-07 (Area 25) — the band's "menu, on a right-click or ⌃-click".
+        if case .band(let cue) = found {
+            showBandMenu(cue: cue, event: event)
+            return
+        }
         // The menu acts on the selection: a cue outside it is selected first.
         switch found {
         case .cell(let cue, let row):
@@ -286,7 +291,26 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         NSMenu.popUpContextMenu(menuNow, with: event, for: self)
     }
 
-    /// "A header's menu: Fire; New Cue After; Duplicate; Duplicate Section;
+    /// Spec 11 §4 as corrected 2026-12-07 (Area 25) — the band's menu: "Duplicate Section; Join with Section Before
+    /// (`… section join`), enabled when the section just before has the same name; Color ▸ and Color for Every "NAME"
+    /// ▸". Its section's cues are selected first, as a click on the band selects them, so the colors act on it.
+    func bandMenu(cue: Int) -> NSMenu {
+        let lead = grid.headers.indices.contains(cue) ? grid.headers[cue].uuid : nil
+        if let lead, !selection.cues.contains(lead) { model.editing.clickBand(cue: cue) }
+        let editing = model.editing
+        return MenuBuilder.menu(editing.sectionMenu(cue: cue, place: .band)) { [weak editing] entry in editing?.performSection(entry, cue: cue) }
+    }
+
+    private func showBandMenu(cue: Int, event: NSEvent?) {
+        let menu = bandMenu(cue: cue)
+        if let event {
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+        } else {
+            menu.popUp(positioning: nil, at: NSPoint(x: CueGridGeometry.channelColumn, y: CueGridGeometry.band), in: self)
+        }
+    }
+
+    /// "A header's menu: Fire; New Cue After; Duplicate; Section ▸ ...;
     /// Move Earlier; Move Later; Delete; Open in Text Editor ... A cell's
     /// menu starts with Write…, or Edit Content… on a write, then Clear and
     /// Hold (below), then the header's items." For the selection as it stands.
@@ -323,7 +347,20 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         menu.addItem(.separator())
         add(.editMenuNewCueAfter, enabled: canEdit) { [weak editing] in editing?.newCue(atEnd: false) }
         add(.editMenuDuplicate, enabled: canEdit) { [weak editing] in editing?.duplicate() }
-        add(.menuDuplicateSection, enabled: canEdit && !selection.isMulti) { [weak editing] in editing?.duplicateSection() }
+        // Spec 11 §4 as corrected 2026-12-07 (Area 25) — "Section ▸ Duplicate Section ..., Start Section Here ..., Join
+        // with Section Before ..., Color ▸ and Color for Every "NAME" ▸", on the lead cue; with several cues selected,
+        // the colors go to each section they are in, and the rest wait for one cue.
+        if let lead = editing.selectedCues.first.flatMap({ grid.cue(of: $0.uuid.uuidString.lowercased()) }) {
+            var entries = editing.sectionMenu(cue: lead, place: .header)
+            if selection.isMulti {
+                for index in entries.indices where [.duplicateSection, .startSection, .joinSection].contains(entries[index].kind) {
+                    entries[index].isEnabled = false
+                }
+            }
+            let item = NSMenuItem(title: Strings.text(.menuSection), action: nil, keyEquivalent: "")
+            item.submenu = MenuBuilder.menu(entries) { [weak editing] entry in editing?.performSection(entry, cue: lead) }
+            menu.addItem(item)
+        }
         add(.editMenuMoveEarlier, enabled: canEdit) { [weak editing] in editing?.moveSelected(earlier: true) }
         add(.editMenuMoveLater, enabled: canEdit) { [weak editing] in editing?.moveSelected(earlier: false) }
         add(.editMenuDelete, enabled: canEdit) { [weak editing] in editing?.deleteCues() }
@@ -528,6 +565,13 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
             element.setAccessibilityParent(self)
             element.setAccessibilityFrameInParentSpace(NSRect(x: rect.minX, y: bounds.height - rect.maxY, width: rect.width, height: rect.height))
             built.append(element)
+        }
+        // Spec 11 §10 as corrected 2026-12-07 (Area 25) — "the band is a row of buttons, one a section, each saying its
+        // name and its cues ("Chorus, section, cues 9 to 10"), with VoiceOver's menu action opening its menu".
+        for run in grid.runs {
+            element(SectionWording.band(run), NSRect(x: g.x(cue: run.first) - scrollX, y: 0, width: g.column * Double(run.count), height: CueGridGeometry.band),
+                    role: .button, menu: { [weak self] in self?.showBandMenu(cue: run.first, event: nil) },
+                    press: { [weak self] in self?.model.editing.clickBand(cue: run.first) })
         }
         for (index, header) in grid.headers.enumerated() {
             element(EditModeWording.header(header), NSRect(x: g.x(cue: index) - scrollX, y: CueGridGeometry.band, width: g.column, height: g.header), role: .button)
@@ -994,15 +1038,18 @@ final class CueGridView: Surface, EditFocus, NSViewToolTipOwner {
         NSRect(x: 0, y: 0, width: bounds.width, height: top).fill()
         NSGraphicsContext.saveGraphicsState()
         NSBezierPath(rect: NSRect(x: left, y: 0, width: max(0, bounds.width - left), height: top)).addClip()
-        // "over each run of cues that share a section, the section's name under a rule of its color".
+        // Spec 11 §4 as corrected 2026-12-07 (Area 25) — "over each section (Spec 7 §2), a rule of its color (Spec 10 §6)
+        // that stops 4 points short of the section's end, so two neighbors part, and at its start the section's name in a
+        // tag of that color, 8 points in, held at the band's left edge while any of the section is in view".
         for run in grid.runs {
             let rect = NSRect(x: x(run.first), y: 0, width: column * CGFloat(run.count), height: headerTop)
             guard rect.maxX > left, rect.minX < bounds.width else { continue }
-            (Palette.section(run.hue) ?? Palette.faintText).setFill()
-            NSRect(x: rect.minX, y: 0, width: rect.width - 1, height: 3).fill()
-            // The name stays in view while any of its run does.
-            let nameX = max(rect.minX, left) + 8
-            text(run.name, in: NSRect(x: nameX, y: 7, width: max(0, rect.maxX - nameX - 6), height: 14), color: Palette.dimText)
+            let hue = SectionMark.color(run.hue) ?? Palette.faintText
+            hue.setFill()
+            NSRect(x: rect.minX, y: 0, width: max(0, rect.width - SectionMark.ruleGap), height: SectionMark.ruleHeight).fill()
+            let tagX = max(rect.minX, left) + SectionMark.bandTagX
+            let tag = SectionMark.rect(for: run.name, at: NSPoint(x: tagX, y: SectionMark.bandTagY), maxWidth: rect.maxX - SectionMark.ruleGap - tagX)
+            SectionMark.draw(run.name, hue: hue, in: tag)
             Palette.hairline.setFill()
             NSRect(x: rect.maxX - 1, y: 0, width: 1, height: headerTop).fill()
         }
