@@ -1,6 +1,6 @@
 ---
 description: "End the session: commit code on its branch, rewrite docs/STATUS.md, add the CHANGELOG line, file spec interpretations under Needs Adam, commit the status documents on main"
-allowed-tools: Bash(git status:*), Bash(git branch:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git add:*), Bash(git commit:*), Bash(git merge:*), Bash(git push:*), Bash(git worktree:*), Bash(git -C:*), Bash(swift test:*), Read, Edit, Write, Grep, Glob
+allowed-tools: Bash(git status:*), Bash(git branch:*), Bash(git log:*), Bash(git diff:*), Bash(git show:*), Bash(git add:*), Bash(git commit:*), Bash(git merge:*), Bash(git push:*), Bash(git worktree:*), Bash(git -C:*), Bash(swift test:*), Bash(scripts/ci-local.sh:*), Read, Edit, Write, Grep, Glob
 ---
 
 End this session the way `CLAUDE.md` ("Session contract") requires. Do the steps in order.
@@ -20,9 +20,10 @@ If a step cannot be done, stop and say which one and why; never skip ahead to th
 
 Say, in a few lines: which area and branch this session worked on, which spec sections it
 touched, whether the area reached review (its brief follows in step 9), and whether
-`swift test` is green.
-If any code changed and the tests have not run since, run `swift test` now. If it is red,
-stop here and report the failures; nothing below may describe red code as done.
+`scripts/ci-local.sh` and, before a brief, the branch's full hosted run are green.
+If any code changed and the tests have not run since, run `scripts/ci-local.sh` now (every
+test from a clean checkout of the commit; it keeps its whole log). If it is red, stop here
+and report the failures; nothing below may describe red code as done.
 
 ### 2. Commit the code on its branch
 
