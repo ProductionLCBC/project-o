@@ -192,6 +192,18 @@ enum MediaChooser {
     }
 }
 
+/// The media chooser opened from the content popover: Choose brings the content popover back on the item at once, and
+/// the chooser's own closing, which follows its Choose, is let go so it can't close the popover that replaced it.
+@MainActor
+private final class HeldPanel {
+    weak var panel: PromptView?
+
+    func reopen(_ again: () -> Void) {
+        panel?.onClose = nil
+        again()
+    }
+}
+
 /// What the content popover holds while it is open: the kind, the text's
 /// fields in order, and the media picked with its overrides.
 @MainActor
@@ -407,12 +419,13 @@ enum EditPopovers {
         // "While the write has no item yet ..., the chooser opens first: Choose opens the popover on the item, and Cancel
         // leaves the cell as it was" (G-89).
         if draft.kind == .media, draft.media == nil {
+            let held = HeldPanel()
             let (chooser, _) = MediaChooser.panel(model: model, machineRoot: machineRoot, selected: nil, kinds: [.video, .image, .audio]) { id in
                 guard let id else { return }
                 draft.media = MediaContent(ref: id)
-                // The chooser closes first; the popover comes back on the item.
-                DispatchQueue.main.async { again() }
+                held.reopen(again)
             }
+            held.panel = chooser
             chooser.finish()
             return chooser
         }
@@ -508,11 +521,13 @@ enum EditPopovers {
             pick.setAccessibilityLabel(Strings.text(.editContentFormItem))
             pick.onPress = {
                 keep()
+                let held = HeldPanel()
                 let (chooser, _) = MediaChooser.panel(model: model, machineRoot: machineRoot, selected: media.ref, kinds: [.video, .image, .audio]) { id in
                     // "another item picked starting without the last one's trim".
                     if let id, id != media.ref { draft.media = MediaContent(ref: id) }
-                    DispatchQueue.main.async { again() }
+                    held.reopen(again)
                 }
+                held.panel = chooser
                 chooser.finish()
                 represent?(chooser)
             }

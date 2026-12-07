@@ -440,7 +440,6 @@ final class LookRenderTests: XCTestCase {
            let mountains = rig.model.store.media.first(where: { $0.entry.path.hasSuffix("mountains.mp4") })?.id {
             picker.pick(mountains)
             chooser.commit()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
             if let prompt = view.prompt { try alone(prompt, "popover-edit-content-media") }
         }
         view.closePrompt()

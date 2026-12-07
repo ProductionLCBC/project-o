@@ -500,7 +500,6 @@ final class EditModeViewTests: XCTestCase {
         let dawn = try XCTUnwrap(rig.model.store.media.first { $0.entry.path.hasSuffix("dawn.mp4") }?.id)
         picker.pick(dawn)
         chooser.commit()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         let content = try XCTUnwrap(rig.view.prompt, "the content popover")
         XCTAssertEqual(content.heading.stringValue, "Cue 2 · channel 1 Background")
         XCTAssertEqual(content.frame.width, 504)
