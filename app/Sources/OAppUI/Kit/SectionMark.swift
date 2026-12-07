@@ -62,13 +62,56 @@ enum SectionMark {
 
     /// The tag's rect at `origin` (its top left in a flipped view), at most `maxWidth` wide.
     static func rect(for name: String, at origin: NSPoint, maxWidth: CGFloat) -> NSRect {
-        NSRect(x: origin.x, y: origin.y, width: max(0, min(width(of: name), maxWidth)), height: height)
+        rect(width: width(of: name), at: origin, maxWidth: maxWidth)
+    }
+
+    /// The same for a tag already measured: a cell measures its name once, when it is shown, not at each layout
+    /// (Area 20 and 24: a step of the cell size lays out every cell).
+    static func rect(width: CGFloat, at origin: NSPoint, maxWidth: CGFloat) -> NSRect {
+        NSRect(x: origin.x, y: origin.y, width: max(0, min(width, maxWidth)), height: height)
+    }
+
+    /// Whole tags already drawn, by color and name: a step of the cell size draws every start cell again, and words are
+    /// the dearest thing a cell draws (Area 24), so a tag that shows whole is drawn from its picture.
+    private static var drawn: [String: NSImage] = [:]
+
+    private static func picture(_ name: String, hue: NSColor) -> NSImage {
+        let key = "\(hue.description)|\(name)"
+        if let image = drawn[key] { return image }
+        if drawn.count > 256 { drawn.removeAll() }
+        let image = NSImage(size: NSSize(width: width(of: name), height: height), flipped: true) { rect in
+            drawWords(name, hue: hue, in: rect)
+            return true
+        }
+        image.cacheMode = .always
+        drawn[key] = image
+        return image
     }
 
     /// Draws the tag in `rect`, in a flipped view: the hue's fill, the name in the gut color, cut short with an
     /// ellipsis where it doesn't fit (Spec 10 §6).
     static func draw(_ name: String, hue: NSColor, in rect: NSRect) {
         guard rect.width > padding * 2 else { return }
+        if rect.width >= width(ofDrawn: name) - 0.5 {
+            picture(name, hue: hue).draw(in: NSRect(origin: rect.origin, size: NSSize(width: width(ofDrawn: name), height: height)),
+                                         from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            return
+        }
+        drawWords(name, hue: hue, in: rect)
+    }
+
+    /// The widths of the names drawn, measured once each.
+    private static var widths: [String: CGFloat] = [:]
+
+    private static func width(ofDrawn name: String) -> CGFloat {
+        if let width = widths[name] { return width }
+        if widths.count > 256 { widths.removeAll() }
+        let width = width(of: name)
+        widths[name] = width
+        return width
+    }
+
+    private static func drawWords(_ name: String, hue: NSColor, in rect: NSRect) {
         hue.setFill()
         NSBezierPath(roundedRect: rect, xRadius: corner, yRadius: corner).fill()
         let style = NSMutableParagraphStyle()

@@ -273,8 +273,10 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         /// not as the cell is shown (Area 20: most chips are never asked about). How many fit is the layout's.
         var chips: [CueChip] = []
         var help: String?
-        /// Spec 10 §6 as corrected 2026-12-07 (Area 25) — at a section's first cue, its name for the start's tag.
+        /// Spec 10 §6 as corrected 2026-12-07 (Area 25) — at a section's first cue, its name for the start's tag, and
+        /// the tag's width, measured when the name changes.
         var start: String?
+        var startWidth: CGFloat = 0
     }
 
     /// Spec 10 §6 — what a chip says to its tooltip and VoiceOver.
@@ -393,7 +395,11 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         if cell.keptUnknown { words.tags.append((Strings.text(.tagUnknownCommand), .amber, 0)) }
         words.tags = words.tags.map { ($0.text, $0.style, TagDrawing.width($0.text)) }
         words.chips = settings.showsChips ? cell.chips : []
-        words.start = cell.startsSection ? cell.section : nil
+        let start = cell.startsSection ? cell.section : nil
+        if start != words.start {
+            words.start = start
+            words.startWidth = start.map(SectionMark.width(of:)) ?? 0
+        }
         // Spec 10 §6 as corrected 2026-12-06 (Area 24) — "With Changes Only on ..., a cell shows the engine's
         // changes-only picture of the cue instead".
         let changesOnly = model.settings.showsChangesOnly
@@ -521,9 +527,10 @@ final class CueCellView: Surface, NSViewToolTipOwner {
             }
             // Spec 10 §6 as corrected 2026-12-07 — "the section's name in a tag of its color at the picture's top left, 4
             // points in", stopping 4 short of the first tag at the top right.
-            if let start = words.start {
+            if words.start != nil {
                 let tags = words.tags.first.map { $0.width + SectionMark.pictureInset } ?? 0
-                placed.start = SectionMark.rect(for: start, at: NSPoint(x: placed.picture.minX + SectionMark.pictureInset, y: placed.picture.minY + SectionMark.pictureInset),
+                placed.start = SectionMark.rect(width: words.startWidth,
+                                                at: NSPoint(x: placed.picture.minX + SectionMark.pictureInset, y: placed.picture.minY + SectionMark.pictureInset),
                                                 maxWidth: placed.picture.width - SectionMark.pictureInset * 2 - tags)
             }
             y += placed.picture.height + inset
@@ -532,8 +539,8 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         // line's, the label following 8 after it, the name cut short with an ellipsis where it doesn't fit" (a chip's
         // width at least stays for what follows it).
         var startWidth: CGFloat = 0
-        if !settings.showsThumbnails, let start = words.start {
-            placed.start = SectionMark.rect(for: start, at: NSPoint(x: left, y: y), maxWidth: max(0, right - left - CGFloat(ChipLine.chipWidth) * 2))
+        if !settings.showsThumbnails, words.start != nil {
+            placed.start = SectionMark.rect(width: words.startWidth, at: NSPoint(x: left, y: y), maxWidth: max(0, right - left - CGFloat(ChipLine.chipWidth) * 2))
             startWidth = (placed.start?.width ?? 0) + SectionMark.gapAfter
         }
         if settings.showsChips {
