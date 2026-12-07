@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-o.lcbcchurch.com/schemas/list.schema.json",
   "title": "lists/NNN-slug.json, lists-local/NNN-slug.json, versions/NNN/vNNNN.json",
-  "description": "Spec 1 §2 — List (a master): title, author, copyright, ccli, trackThrough, version, cues, timeline (reserved). A local copy adds provenance {masterUuid, masterVersion, detachedAt}. Cue: uuid, label, section, note, trigger, advanceAfterMs, commands (§6).",
+  "description": "Spec 1 §2 — List (a master): title, author, copyright, ccli, trackThrough, version, cues, timeline (reserved). A local copy adds provenance {masterUuid, masterVersion, detachedAt}. Cue: uuid, label, section, sectionUuid and sectionHue (optional, Spec 7 §2), note, trigger, advanceAfterMs, commands (§6).",
   "type": "object",
   "required": ["schema", "app", "kind", "number", "uuid", "title", "author", "copyright", "ccli", "trackThrough", "version", "cues", "timeline"],
   "properties": {
@@ -64,6 +64,8 @@
         "uuid": { "$ref": "#/$defs/uuid" },
         "label": { "type": "string" },
         "section": { "type": ["string", "null"] },
+        "sectionUuid": { "$ref": "#/$defs/uuid", "description": "Spec 7 §2 — the section's identity, on every one of its cues; optional, written only when set (Spec 1 §5)." },
+        "sectionHue": { "type": "string", "description": "Spec 7 §2 — the section's own hue: teal, violet, magenta, indigo, lime, sky, slate or lilac; an unknown name counts as none and is kept as written. Optional, written only when set (Spec 1 §5)." },
         "note": { "type": "string" },
         "trigger": { "$ref": "#/$defs/trigger" },
         "advanceAfterMs": { "type": ["integer", "null"] },

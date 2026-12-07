@@ -37,31 +37,6 @@ enum Recorded {
     }
 }
 
-/// Spec 10 §6, "The edge and the tags".
-final class SectionHueTests: XCTestCase {
-    func test_theCommonSectionNamesAlwaysTakeTheSameHue() {
-        XCTAssertEqual(["Verse", "Chorus", "Bridge", "Pre-chorus", "Tag", "Intro", "Outro"].map(SectionHue.index), [0, 1, 2, 3, 4, 5, 6])
-    }
-
-    func test_aNameIsComparedWithoutItsCaseItsSpacesOrANumberAfterIt() {
-        XCTAssertEqual(SectionHue.index(for: "Verse 2"), 0)
-        XCTAssertEqual(SectionHue.index(for: "VERSE"), 0)
-        XCTAssertEqual(SectionHue.index(for: "Pre Chorus"), 3)
-        XCTAssertEqual(SectionHue.index(for: "prechorus 1"), 3)
-        XCTAssertEqual(SectionHue.key("Chorus 12"), "chorus")
-    }
-
-    func test_anyOtherNameTakesAHueByAHashThatNeverChanges() {
-        // FNV-1a over the key's UTF-8, modulo eight: the same on every Mac and at every launch.
-        XCTAssertEqual(SectionHue.index(for: "Refrain"), SectionHue.index(for: "refrain 2"))
-        XCTAssertEqual(SectionHue.index(for: "Refrain"), 0)
-        XCTAssertEqual(SectionHue.index(for: "Out"), 7)
-        for name in ["Refrain", "Out", "Vamp", "Ending", "Interlude", "Turnaround", ""] {
-            XCTAssertTrue((0..<SectionHue.count).contains(SectionHue.index(for: name)), name)
-        }
-    }
-}
-
 final class TimeTextTests: XCTestCase {
     private let english = Locale(identifier: "en_US")
 

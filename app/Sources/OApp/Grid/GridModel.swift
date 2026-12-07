@@ -3,41 +3,6 @@
 import Foundation
 import OCore
 
-/// Spec 10 §6, "The edge and the tags" — "the section's color as the left
-/// edge, from a fixed palette of eight hues that are neither the live red
-/// nor the browse amber, common section names (Verse, Chorus, Bridge,
-/// Pre-chorus, Tag, Intro, Outro) always taking the same hue and other names
-/// a hue by a hash of the name".
-public enum SectionHue {
-    /// "a fixed palette of eight hues".
-    public static let count = 8
-
-    private static let common: [String: Int] = ["verse": 0, "chorus": 1, "bridge": 2, "prechorus": 3, "tag": 4, "intro": 5, "outro": 6]
-
-    /// Area 13 reading — a section's name is compared without its case, its
-    /// spaces and hyphens, or a number after it: "Verse 2", "VERSE" and
-    /// "verse" are one section, and so are "Pre-Chorus" and "prechorus".
-    public static func key(_ name: String) -> String {
-        var letters = name.lowercased().filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
-        while let last = letters.last, last.isNumber { letters.removeLast() }
-        return letters
-    }
-
-    /// The hue's place in the palette. A name that isn't one of the common
-    /// seven takes its hue from a hash that is the same on every Mac and at
-    /// every launch (FNV-1a over the key's UTF-8), which Swift's own hash is not.
-    public static func index(for name: String) -> Int {
-        let key = key(name)
-        if let fixed = common[key] { return fixed }
-        var hash: UInt32 = 2_166_136_261
-        for byte in key.utf8 {
-            hash ^= UInt32(byte)
-            hash = hash &* 16_777_619
-        }
-        return Int(hash % UInt32(count))
-    }
-}
-
 /// Spec 10 §15 — times as the window shows them. Numbers use the system's
 /// formatter, so a decimal comma comes where the Mac's language has one.
 public enum TimeText {

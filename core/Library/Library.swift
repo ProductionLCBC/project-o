@@ -8,20 +8,26 @@ import Foundation
 public struct LibraryInfo: Codable, Equatable, Sendable {
     public var uuid: UUID
     public var name: String
+    /// Spec 1 §5 as corrected 2026-12-07 (Area 25) — "`sectionHues`, a section
+    /// name's hue by its key (Spec 7 §2)", each as written, so an unknown one
+    /// "counts as none and is kept as written".
+    public var sectionHues: [String: String]
     public var extra: [String: JSONValue]
 
-    public init(uuid: UUID = UUID(), name: String = "", extra: [String: JSONValue] = [:]) {
+    public init(uuid: UUID = UUID(), name: String = "", sectionHues: [String: String] = [:], extra: [String: JSONValue] = [:]) {
         self.uuid = uuid
         self.name = name
+        self.sectionHues = sectionHues
         self.extra = extra
     }
 
-    private enum CodingKeys: String, CodingKey, CaseIterable { case uuid, name }
+    private enum CodingKeys: String, CodingKey, CaseIterable { case uuid, name, sectionHues }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         uuid = try c.uuid(.uuid)
         name = try c.value(.name, default: "")
+        sectionHues = try c.value(.sectionHues, default: [:])
         extra = try decoder.unknownKeys(besides: CodingKeys.known)
     }
 
@@ -30,6 +36,8 @@ public struct LibraryInfo: Codable, Equatable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(uuid: uuid, forKey: .uuid)
         try c.encode(name, forKey: .name)
+        // "written only when set (Spec 7 §2), so ... a library that uses none of them saves as it did."
+        if !sectionHues.isEmpty { try c.encode(sectionHues, forKey: .sectionHues) }
     }
 }
 

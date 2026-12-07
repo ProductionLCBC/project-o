@@ -178,6 +178,90 @@ final class FormatRoundTripTests: XCTestCase {
                        [.header(label: "Welcome"), .linked(list: 42, listUuid: F.listUuid(42)), .local(F.localCopyUuid),
                         .header(label: "Response"), .linked(list: 7, listUuid: F.listUuid(7))])
     }
+
+    /// Spec 1 §5 as corrected 2026-12-07 (Area 25) — "A cue's `sectionUuid` and
+    /// `sectionHue`, and `library.json`'s `sectionHues`, are written only when
+    /// set (Spec 7 §2)". Spec 7 §2 — "An unknown name, from a newer app, counts
+    /// as none and is kept as written."
+    func test_aSectionsIdentityAndHueRoundTripAndAreWrittenOnlyWhenSet() throws {
+        let path = "lists/012-section-test.json"
+        let text = """
+        {
+          "app": "0.1.0",
+          "author": "",
+          "ccli": "",
+          "copyright": "",
+          "cues": [
+            {
+              "advanceAfterMs": null,
+              "commands": [],
+              "label": "Chorus",
+              "note": "",
+              "section": "Chorus",
+              "sectionHue": "sky",
+              "sectionUuid": "5ec70000-0000-4000-8000-000000000001",
+              "trigger": { "type": "go" },
+              "uuid": "c0e00000-0000-4000-8000-000000000001"
+            },
+            {
+              "advanceAfterMs": null,
+              "commands": [],
+              "label": "Chorus",
+              "note": "",
+              "section": "Chorus",
+              "sectionHue": "neon",
+              "sectionUuid": "5ec70000-0000-4000-8000-000000000002",
+              "trigger": { "type": "go" },
+              "uuid": "c0e00000-0000-4000-8000-000000000002"
+            },
+            {
+              "advanceAfterMs": null,
+              "commands": [],
+              "label": "Tag",
+              "note": "",
+              "section": "Tag",
+              "trigger": { "type": "go" },
+              "uuid": "c0e00000-0000-4000-8000-000000000003"
+            }
+          ],
+          "kind": "list",
+          "number": 12,
+          "schema": 1,
+          "timeline": null,
+          "title": "Sections",
+          "trackThrough": false,
+          "uuid": "a9f00000-0000-4000-8000-000000000012",
+          "version": 1
+        }
+
+        """
+        let data = Data(text.utf8)
+        let loaded = try Loader.document(path: path, data: data)
+        XCTAssertEqual(Writer.data(for: loaded), data, ByteDiff.describe(expected: data, actual: Writer.data(for: loaded)))
+        guard case .list(let list) = loaded.body else { return XCTFail("not a list") }
+        XCTAssertEqual(list.cues.map(\.sectionUuid), [F.uuid("5ec7", 1), F.uuid("5ec7", 2), nil])
+        XCTAssertEqual(list.cues.map(\.sectionHue), ["sky", "neon", nil], "an unknown hue is kept as written")
+        XCTAssertEqual(Sections.runs(of: list.cues).map { $0.ownHue }, [.sky, nil, nil])
+
+        let info = """
+        {
+          "app": "0.1.0",
+          "kind": "library",
+          "name": "LCBC Library",
+          "schema": 1,
+          "sectionHues": { "chorus": "violet", "vamp": "plaid", "verse": "teal" },
+          "uuid": "11b0a000-0000-4000-8000-000000000001"
+        }
+
+        """
+        let infoData = Data(info.utf8)
+        let loadedInfo = try Loader.document(path: "library.json", data: infoData)
+        XCTAssertEqual(Writer.data(for: loadedInfo), infoData, ByteDiff.describe(expected: infoData, actual: Writer.data(for: loadedInfo)))
+        guard case .library(let libraryInfo) = loadedInfo.body else { return XCTFail("not library.json") }
+        XCTAssertEqual(libraryInfo.sectionHues, ["chorus": "violet", "vamp": "plaid", "verse": "teal"])
+        // Without them, library.json is written as it was: the fixture's own line.
+        XCTAssertEqual(F.load().library.info.sectionHues, [:])
+    }
 }
 
 /// Adds `"zzUnknown": { ... }` to every object the format promises to round-trip.
