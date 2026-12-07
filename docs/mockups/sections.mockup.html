@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sections (Area 25)</title>
+<style>
+/* The mockup's own chrome: the switches over the drawing. Not part of the design. */
+html, body { margin: 0; background: #000; }
+body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; color: #ECEEF2; }
+.mk-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #2a2d33;
+          border-bottom: 1px solid #3a3e46; font-size: 13px; }
+.mk-bar b { font-weight: 600; }
+.mk-bar .mk-sw { display: inline-flex; background: #15171B; border-radius: 6px; padding: 2px; gap: 2px; }
+.mk-bar .mk-sw > span { padding: 4px 10px; border-radius: 4px; color: #9AA0AB; cursor: pointer; white-space: nowrap; }
+.mk-bar .mk-sw > span.on { background: #4a4f5a; color: #fff; font-weight: 600; }
+.mk-bar .mk-note { color: #9AA0AB; font-size: 12px; margin-left: auto; text-align: right; }
+body.mode-asis .proposed, body.mode-proposed .asis { display: none !important; }
+body.mode-asis .only-proposed { visibility: hidden; }
+.mk-page { padding: 16px; }
+.mk-h { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #ECEEF2; }
+.mk-h:first-child { margin-top: 0; }
+.mk-p { font-size: 13px; color: #b9bec7; margin: 0 0 12px; max-width: 980px; line-height: 1.45; }
+.mk-cap { font-size: 12px; color: #9AA0AB; margin: 6px 0 14px; }
+.fit { position: relative; width: 100%; overflow: hidden; }
+.fit > * { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.mk-shot { display: block; max-width: 100%; height: auto; border: 1px solid #2a2d33; }
+.mk-shots { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-shots figure { margin: 0; }
+.mk-shots figcaption { font-size: 12px; color: #9AA0AB; margin-top: 6px; max-width: 520px; }
+
+/* Area 22 — the proposed design reference (draft Spec 10 §4) as CSS, shared by the four look mockups. */
+:root {
+  --gut: #060708; --panel: #15171B; --raised: #1E2127; --raised-hover: #252830;
+  --strong: #282C34; --strong-hover: #2E323B; --strong-pressed: #343944;
+  --well: #08090B; --picture: #000000;
+  --hairline: rgba(255,255,255,0.07); --hairline-strong: rgba(255,255,255,0.13);
+  --text: #ECEEF2; --dim: #9AA0AB; --faint: #626975;
+  --red: #F2453D; --red-tint: rgba(242,69,61,0.14); --red-edge: rgba(242,69,61,0.5); --red-text: #FF8D87;
+  --green: #30C36B; --green-tint: rgba(48,195,107,0.14); --green-edge: rgba(48,195,107,0.5); --green-text: #5BD88E;
+  --amber: #F5A623; --amber-tint: rgba(245,166,35,0.18); --amber-edge: rgba(245,166,35,0.5); --amber-text: #F3C06B;
+  --blue: #4C8DFF; --blue-tint: rgba(76,141,255,0.16); --blue-wash: rgba(76,141,255,0.06); --blue-text: #8DB6FF;
+  --s-verse: #2CB5A9; --s-chorus: #8B6CF6; --s-bridge: #D45DB5; --s-pre: #5B74E8; --s-tag: #9BC53D; --s-intro: #3BB6DE; --s-outro: #7A8BA8; --s-other: #B07CC6;
+  --r-sm: 4px; --r: 6px;
+  --h-lg: 40px; --h: 28px; --h-sm: 24px; --h-pill: 20px; --h-tag: 16px;
+  /* The recommended scale: macOS's own, body 13. */
+  --fs-small: 11px; --fs-sec: 12px; --fs-body: 13px; --fs-title: 16px; --fs-mark: 11px;
+}
+/* Adam's cue-grid drawing's scale: body 12, with 10 for marks that are not words. */
+body.scale-b { --fs-small: 11px; --fs-sec: 11px; --fs-body: 12px; --fs-title: 15px; --fs-mark: 10px; }
+/* Increase Contrast. */
+body.more-contrast { --hairline: rgba(255,255,255,0.20); --hairline-strong: rgba(255,255,255,0.28); }
+
+.k { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; font-size: var(--fs-body); line-height: 1.35; color: var(--text); }
+.k * { box-sizing: border-box; }
+.tnum { font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); } .faint { color: var(--faint); } .sec { font-size: var(--fs-sec); } .small { font-size: var(--fs-small); }
+.spacer { flex: 1; }
+.is-focus, .k :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Panels */
+.k-panel { background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.k-phead { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--hairline); }
+.k-ptitle { font-weight: 600; white-space: nowrap; }
+.k-pbody { flex: 1; min-height: 0; overflow: auto; }
+.k-sect { font-size: var(--fs-small); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+
+/* Buttons */
+.k-btn { height: var(--h); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; flex: none;
+         font-family: inherit; font-size: var(--fs-body); font-weight: 500; color: var(--text); background: var(--raised);
+         border: 1px solid var(--hairline); border-radius: var(--r); white-space: nowrap; cursor: default; }
+.k-btn:hover, .k-btn.is-hover { background: var(--raised-hover); }
+.k-btn:active, .k-btn.is-pressed { background: var(--strong); }
+.k-btn.strong { background: var(--strong); font-weight: 600; }
+.k-btn.strong:hover, .k-btn.strong.is-hover { background: var(--strong-hover); }
+.k-btn.strong:active, .k-btn.strong.is-pressed { background: var(--strong-pressed); }
+.k-btn.danger { background: var(--red-tint); border-color: var(--red-edge); color: var(--red-text); font-weight: 600; }
+.k-btn.danger:hover, .k-btn.danger.is-hover { background: rgba(242,69,61,0.22); }
+.k-btn.danger:active, .k-btn.danger.is-pressed { background: rgba(242,69,61,0.30); }
+.k-btn.amber { background: var(--amber-tint); border-color: transparent; color: var(--amber-text); }
+.k-btn.amber:hover, .k-btn.amber.is-hover { background: rgba(245,166,35,0.26); }
+.k-btn.amber:active, .k-btn.amber.is-pressed { background: rgba(245,166,35,0.34); }
+.k-btn.bare { background: none; border-color: transparent; }
+.k-btn.bare:hover, .k-btn.bare.is-hover { background: var(--raised); }
+.k-btn.bare:active, .k-btn.bare.is-pressed { background: var(--raised-hover); }
+.k-btn.lit { background: var(--red); border-color: var(--red); color: var(--gut); font-weight: 600; } /* a lit Clears tile: a state; gut words, 5.5:1 */
+.k-btn.some { border-color: var(--red); border-width: 1.5px; }
+.k-btn.icon { width: var(--h); padding: 0; }
+.k-btn.sm { height: var(--h-sm); padding: 0 10px; } .k-btn.sm.icon { width: var(--h-sm); padding: 0; }
+.k-btn.lg { height: var(--h-lg); padding: 0 20px; font-size: var(--fs-title); font-weight: 600; }
+.k-btn.lg.icon { width: var(--h-lg); padding: 0; }
+.k-btn.wide { padding: 0 20px; }
+.k-btn:disabled, .k-btn.is-disabled { color: var(--faint); border-color: transparent; background: var(--raised); }
+.k-btn.bare:disabled, .k-btn.bare.is-disabled { background: none; }
+.k-btn svg { display: block; }
+
+/* Segmented control: the tab bar, Show and Edit, the three-way control, the end behavior */
+.k-seg { height: var(--h); display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border-radius: var(--r); flex: none; }
+.k-seg.sm { height: var(--h-sm); }
+.k-seg > span { display: grid; place-items: center; padding: 0 12px; border-radius: var(--r-sm); color: var(--dim); font-weight: 500; white-space: nowrap; cursor: default; }
+.k-seg > span:hover, .k-seg > span.is-hover { background: var(--raised); color: var(--text); }
+.k-seg > span.on { background: var(--strong); color: var(--text); font-weight: 600; }
+.k-seg > span.is-disabled { color: var(--faint); background: none; }
+.k-seg.fill { display: flex; width: 100%; } .k-seg.fill > span { flex: 1; padding: 0 6px; }
+
+/* Fields */
+.k-field { height: var(--h); display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; background: var(--well);
+           border: 1px solid var(--hairline-strong); border-radius: var(--r); white-space: nowrap; overflow: hidden; }
+.k-field.sm { height: var(--h-sm); }
+.k-field .ph { color: var(--faint); }
+.k-field.num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.k-field svg { color: var(--dim); flex: none; }
+.k-field.is-hover { border-color: rgba(255,255,255,0.22); }
+.k-field.is-disabled { color: var(--faint); border-color: var(--hairline); }
+.k-field.is-error { border-color: var(--red); }
+
+/* Picker button: the chosen value and a chevron */
+.k-picker { height: var(--h); display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; background: var(--raised); border: 1px solid var(--hairline);
+            border-radius: var(--r); color: var(--text); font-weight: 500; white-space: nowrap; flex: none; justify-content: space-between; }
+.k-picker.sm { height: var(--h-sm); }
+.k-picker:hover, .k-picker.is-hover { background: var(--raised-hover); }
+.k-picker.is-pressed { background: var(--strong); }
+.k-picker.is-disabled { color: var(--faint); border-color: transparent; }
+.k-picker svg { color: var(--dim); flex: none; }
+
+/* Checkbox */
+.k-check { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.k-check i { width: 14px; height: 14px; flex: none; border-radius: var(--r-sm); background: var(--well); border: 1px solid var(--hairline-strong); display: grid; place-items: center; }
+.k-check.on i { background: var(--blue); border-color: var(--blue); }
+.k-check.on i::after { content: ""; width: 7px; height: 4px; border-left: 1.8px solid #fff; border-bottom: 1.8px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.k-check.is-hover i { border-color: rgba(255,255,255,0.28); }
+.k-check.is-disabled { color: var(--faint); } .k-check.is-disabled i { border-color: var(--hairline); }
+.k-check.is-focus { outline: none; } .k-check.is-focus i { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* The scrubber, and every slider */
+.k-scrub { position: relative; height: 24px; flex: 1; min-width: 60px; cursor: pointer; touch-action: none; }
+.k-scrub .track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--strong-pressed); }
+.k-scrub .played { position: absolute; left: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--text); }
+.k-scrub .head { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text);
+                 box-shadow: 0 0 0 2px var(--panel); transition: width .08s, height .08s, margin .08s, top .08s; }
+.k-scrub:hover .head, .k-scrub.is-hover .head, .k-scrub.held .head { width: 18px; height: 18px; margin-left: -9px; top: 3px; }
+.k-scrub.is-focus { outline: none; } .k-scrub.is-focus .head { outline: 2px solid var(--blue); outline-offset: 2px; }
+.k-scrub.is-disabled .played, .k-scrub.is-disabled .head { background: var(--faint); }
+.k-scrubrow { display: flex; align-items: center; gap: 10px; }
+.k-scrubrow .t { font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; flex: none; min-width: 38px; }
+.k-scrubrow .t.r { text-align: right; }
+
+/* List rows */
+.k-row { height: 26px; padding: 0 12px; display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: default; }
+.k-row:hover, .k-row.is-hover { background: var(--raised); }
+.k-row.sel { background: var(--blue-tint); box-shadow: inset 2px 0 0 var(--blue); }
+.k-row .num { color: var(--dim); font-variant-numeric: tabular-nums; }
+.k-row .tri { width: 10px; color: var(--dim); font-size: var(--fs-mark); flex: none; }
+.k-row.is-disabled { color: var(--faint); }
+
+/* Chips (Spec 10 §6's legend), pills, tags, dots */
+.k-chip { position: relative; height: var(--h-tag); min-width: 18px; padding: 0 4px; border-radius: var(--r-sm); display: inline-grid; place-items: center;
+          font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.k-chip.new { background: var(--blue); color: var(--gut); }
+.k-chip.held { border: 1px solid var(--dim); color: var(--dim); }
+.k-chip.redundant { background: repeating-linear-gradient(135deg, rgba(245,166,35,0.42) 0 3px, rgba(245,166,35,0.16) 3px 6px); color: var(--amber-text); }
+.k-chip.clear { border: 1px solid var(--dim); color: var(--dim); text-decoration: line-through; }
+.k-chip .attr { position: absolute; top: -2px; right: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--raised); }
+.k-pill { height: var(--h-pill); display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; flex: none; border-radius: 999px; background: var(--raised);
+          color: var(--dim); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; }
+.k-pill.set { color: var(--text); } .k-pill.live { background: var(--red-tint); color: var(--red-text); } .k-pill.ok { background: var(--green-tint); color: var(--green-text); }
+.k-tag { height: var(--h-tag); display: inline-flex; align-items: center; padding: 0 5px; border-radius: var(--r-sm); font-size: var(--fs-small); font-weight: 500;
+         white-space: nowrap; flex: none; background: var(--strong); color: var(--dim); }
+.k-tag.red { background: var(--red-tint); color: var(--red-text); }
+.k-tag.amber { background: var(--amber-tint); color: var(--amber-text); }
+.k-tag.dashed { background: rgba(242,69,61,0.10); color: var(--red-text); outline: 1px dashed var(--red); outline-offset: -1px; }
+.k-tag.btn:hover, .k-tag.is-hover { filter: brightness(1.25); }
+.k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; display: inline-block; }
+.k-dot.ok { background: var(--green); } .k-dot.blue { background: var(--blue); }
+.k-dot.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--red); }
+.k-dot.hollow.amber { box-shadow: inset 0 0 0 1.5px var(--amber); } .k-dot.hollow.gray { box-shadow: inset 0 0 0 1.5px var(--faint); }
+
+/* Meter and the transition bar */
+.k-meter { width: 4px; height: 36px; border-radius: 2px; background: var(--strong); position: relative; overflow: hidden; flex: none; }
+.k-meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--green) 0 70%, var(--amber) 70% 90%, var(--red) 90%); }
+.k-tbar { position: absolute; left: 0; bottom: 0; height: 3px; background: rgba(236,238,242,0.6); border-radius: 0 2px 2px 0; }
+
+</style>
+</head>
+<body class="k">
+<div class="mk-bar"><b>Sections (Area 25)</b><span class="mk-note">Spec 7 §2’s sections, as Adam approved them (Area 25).</span></div>
+<style>
+  /* The show grid's cell, as Area 24 placed it (CueCellView): parts 8 from the edges, 11 at the left. */
+  .tile { position: absolute; background: var(--raised); border-radius: var(--r); overflow: hidden; cursor: default; }
+  .tile.live { box-shadow: inset 0 0 0 3px var(--red); }
+  .tile .edge { position: absolute; left: 3px; top: 8px; width: 3px; border-radius: 1.5px; }
+  .tile .edge.start { left: 2px; width: 5px; border-radius: 2.5px; }
+  .pic { position: absolute; background: var(--picture); border-radius: var(--r-sm); overflow: hidden; }
+  .chipline { position: absolute; left: 0; right: 0; height: 16px; }
+  .slot { position: absolute; top: 0; width: 20px; height: 16px; }
+  .slot svg { display: block; font-family: -apple-system, "SF Pro Text", sans-serif; }
+  .labline { position: absolute; height: 16px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .labline .l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; }
+  .labline .tr { flex: none; font-size: 11px; color: var(--dim); }
+  .ly { position: absolute; inset: 0; }
+  .bg.dawn { background: linear-gradient(165deg, #2e2350 0%, #a94a6b 42%, #e8945a 72%, #f6d08f 100%); }
+  .words { display: grid; place-items: center; text-align: center; padding: 0 1.1em; color: #fff; font-size: 1em; font-weight: 600; line-height: 1.25;
+           text-shadow: 0 0.06em 0.2em rgba(0,0,0,0.55); }
+
+  /* Proposed: a section's start, its name in a tag of its hue with the gut color's words (Spec 10 §4's rule for words on
+     a solid fill; 4.9:1 on indigo, the lowest of the eight). */
+  .stag { position: absolute; z-index: 2; box-sizing: border-box; height: 16px; padding: 0 5px; border-radius: var(--r-sm); font-size: 11px; font-weight: 600;
+          line-height: 16px; color: #060708; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stag.sheet { position: static; display: inline-block; vertical-align: middle; max-width: 84px; }
+
+  /* The grid's panel. */
+  .gpanel { position: relative; flex: none; }
+  .ghead { position: absolute; left: 12px; right: 12px; top: 12px; height: 28px; display: flex; align-items: center; }
+  .ghead .ti { font-size: var(--fs-title); font-weight: 600; white-space: nowrap; margin-right: 12px; }
+  .ghead .de { font-size: var(--fs-sec); color: var(--dim); white-space: nowrap; }
+  .gdoc { position: absolute; left: 0; right: 0; top: 40px; }
+  .lhead { position: absolute; height: 34px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .lhead .t { font-weight: 600; } .lhead .d { font-size: var(--fs-sec); color: var(--dim); margin-left: 4px; }
+
+  /* The cue grid (CueGridView): the band 26 high, the channel column 188, headers and rows. */
+  .cgpanel { position: relative; }
+  .cghead { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+  .cghead .ti { font-weight: 600; } .cghead .de { font-size: var(--fs-sec); color: var(--dim); }
+  .cgdoc { position: relative; }
+  .cgdoc > * { position: absolute; }
+  .brule { top: 0; height: 3px; }
+  .bname { top: 7px; height: 14px; font-size: 12px; color: var(--dim); line-height: 14px; white-space: nowrap; overflow: hidden; }
+  .bsep { top: 0; width: 1px; background: var(--hairline); }
+  .bhit { top: 0; height: 26px; cursor: context-menu; }
+  .bhit.on { background: rgba(255,255,255,0.05); }
+  .stag.inband { top: 6px; }
+  .hdr .num { position: absolute; left: 8px; top: 7px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 5px; line-height: 14px; }
+  .hdr .trg { position: absolute; right: 8px; top: 7px; font-size: 11px; color: var(--dim); line-height: 14px; }
+  .hdr .th { position: absolute; left: 8px; top: 26px; background: #000; border-radius: 4px; color: #fff; display: grid; place-items: center; text-align: center; line-height: 1.2; overflow: hidden; }
+  .hdr .hl { position: absolute; left: 8px; right: 8px; bottom: 8px; font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 14px; }
+  .hdr.sel { background: var(--blue-tint); box-shadow: inset 0 -2px 0 var(--blue); }
+  .hdr.sel .hl { color: var(--text); }
+  .hdr.livecue { box-shadow: inset 0 -2px 0 var(--red); }
+  .ldot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+  .crow { left: 0; width: 188px; display: flex; align-items: center; font-size: 13px; }
+  .crow .fold { width: 26px; text-align: center; color: var(--dim); font-size: 11px; }
+  .crow .cn { width: 24px; color: var(--dim); text-align: right; margin-right: 12px; font-variant-numeric: tabular-nums; }
+  .gtile { border-radius: 4px; overflow: hidden; }
+  .cgdoc .tile.media { background: var(--raised); }
+  .cgdoc .tile.media span { position: absolute; left: 6px; bottom: 3px; font-size: 11px; font-weight: 600; }
+  .cgdoc .tile.text { background: #000; border: 1px solid var(--hairline-strong); border-radius: 4px; color: #fff; font-weight: 700; display: grid; place-items: center; text-align: center; line-height: 1.2; box-sizing: border-box; }
+  .holdbar { height: 3px; background: rgba(255,255,255,0.17); }
+  .wash { background: var(--blue-wash); }
+  .rowline { left: 0; height: 1px; background: var(--hairline); }
+  .colline { top: 0; width: 1px; background: var(--hairline); }
+
+  /* The text editor's document (ChunkView) and the sheet view (SheetView). */
+  .tdoc { position: relative; }
+  .chunk { position: absolute; left: 0; right: 0; }
+  .chunk .cnum { position: absolute; top: 4px; width: 22px; text-align: right; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .chunk .crule { position: absolute; top: 11px; height: 1px; background: var(--hairline-strong); }
+  .chunk .mname { position: absolute; left: 8px; top: 26px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .chunk .mbar { position: absolute; left: 8px; width: 3px; border-radius: 1.5px; }
+  .chunk .ctext { position: absolute; font-size: 15px; line-height: 22px; color: var(--text); }
+  .chunk .cthumb { position: absolute; background: #000; border: 1px solid var(--hairline); border-radius: 4px; overflow: hidden; box-sizing: border-box; }
+  .sheetbox { padding: 12px 0; }
+  .sline { display: grid; grid-template-columns: 96px 34px 1fr; align-items: center; height: 22px; font-size: 15px; }
+  .sline.blank { height: 22px; }
+  .smargin { text-align: right; padding-right: 6px; white-space: nowrap; overflow: hidden; }
+  .sname { font-size: 12px; font-weight: 600; }
+  .snum { text-align: right; padding-right: 10px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
+  .sdash { height: 0; margin: 3px 12px 3px 130px; border-top: 1px dashed rgba(255,255,255,0.10); }
+
+  /* Menus, drawn as macOS draws a dark menu (Area 24's). */
+  .menu { min-width: 236px; padding: 5px; background: rgba(40,42,48,0.97); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
+          box-shadow: 0 10px 30px rgba(0,0,0,0.55); font-size: 13px; color: #ECEEF2; box-sizing: border-box; }
+  .menu .mi { height: 22px; display: flex; align-items: center; padding: 0 10px 0 22px; border-radius: 4px; position: relative; white-space: nowrap; cursor: default; }
+  .menu .mi:hover, .menu .mi.sub.open { background: #3d6fd6; }
+  .menu .mi.checked::before { content: "✓"; position: absolute; left: 7px; font-size: 12px; }
+  .menu .mi.disabled { color: rgba(236,238,242,0.35); } .menu .mi.disabled:hover { background: none; }
+  .menu .mi .key { margin-left: auto; padding-left: 24px; color: rgba(236,238,242,0.55); }
+  .menu .sep { height: 1px; margin: 5px 10px; background: rgba(255,255,255,0.12); }
+  .menu .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; flex: none; }
+  .menu .subm { display: none; position: absolute; top: -6px; left: calc(100% + 4px); min-width: 170px; z-index: 30; }
+  .menu .mi.sub.open > .subm { display: block; }
+  .menu.subleft .subm { left: auto; right: calc(100% + 4px); }
+  .menu.flat { position: relative; }
+  .menuhost { position: absolute; z-index: 25; }
+
+  /* The inspector's Cue column (InspectorView): names dim, fields 24 high, rows 12 apart. */
+  .insp { width: 300px; padding: 12px; box-sizing: border-box; }
+  .insp .h { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin-bottom: 12px; }
+  .insp .r { display: grid; grid-template-columns: 58px 1fr; column-gap: 8px; align-items: center; margin-bottom: 12px; font-size: 13px; }
+  .insp .r .n { color: var(--dim); }
+  .insp .r .f { height: 24px; display: flex; align-items: center; padding: 0 8px; background: var(--well); border: 1px solid var(--hairline-strong); border-radius: var(--r); box-sizing: border-box; }
+  .insp .r .combo { display: flex; align-items: center; gap: 8px; position: relative; }
+  .insp .r .combo .f { flex: 1; min-width: 0; }
+  .insp .r .tri { width: 24px; height: 24px; display: grid; place-items: center; color: var(--dim); font-size: 10px; margin-left: -6px; }
+  .swbtn { width: 24px; height: 24px; display: grid; place-items: center; background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: var(--r); box-sizing: border-box; cursor: default; flex: none; }
+  .swbtn i { width: 12px; height: 12px; border-radius: 3px; display: block; }
+  .swhost .menu { position: absolute; right: 0; top: 30px; display: none; z-index: 30; }
+  .swhost .menu.open { display: block; }
+  .insp .note { height: 52px; align-items: flex-start; padding-top: 4px; color: var(--faint); }
+
+  /* The page's own furniture: the in-page switches drawn as the bar's are. */
+  .mk-page .mk-sw { display: inline-flex; background: #15171B; border-radius: 6px; padding: 2px; gap: 2px; }
+  .mk-page .mk-sw > span { padding: 4px 10px; border-radius: 4px; color: #9AA0AB; cursor: pointer; white-space: nowrap; }
+  .mk-page .mk-sw > span.on { background: #4a4f5a; color: #fff; font-weight: 600; }
+  .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .lab { font-size: 12px; color: #9AA0AB; margin-top: 8px; max-width: 520px; line-height: 1.4; }
+  .lab b { color: #ECEEF2; font-weight: 600; }
+  .measure { position: relative; width: 424px; height: 346px; }
+  .measure > .zoom { position: absolute; left: 0; top: 0; transform: scale(2); transform-origin: top left; }
+  .gl { position: absolute; background: rgba(76,141,255,0.9); z-index: 5; }
+  .gt { position: absolute; z-index: 6; font-size: 6.5px; text-shadow: 0 0 2px #000, 0 0 2px #000; color: #8DB6FF; font-weight: 600; white-space: nowrap; }
+  ol.readings { font-size: 13px; color: #b9bec7; line-height: 1.5; max-width: 1040px; padding-left: 20px; }
+  ol.readings b { color: #ECEEF2; }
+  ol.readings li { margin-bottom: 8px; }
+  .huereadout { font-size: 12px; color: #9AA0AB; margin: 8px 0 0; }
+  .huereadout b { color: #ECEEF2; font-weight: 600; }
+  .vo { font-size: 13px; color: #ECEEF2; background: #0b0c0f; border: 1px solid #2a2d33; border-radius: 6px; padding: 10px 14px; max-width: 900px; line-height: 1.6; }
+  .vo span { color: #9AA0AB; }
+  .rules { font-size: 13px; color: #b9bec7; line-height: 1.5; max-width: 1040px; margin: 0 0 12px; padding-left: 20px; }
+  .rules b { color: #ECEEF2; }
+  table.cmp { border-collapse: collapse; font-size: 12.5px; color: #ECEEF2; max-width: 1040px; }
+  table.cmp th, table.cmp td { padding: 6px 12px; border-bottom: 1px solid #2a2d33; text-align: left; vertical-align: top; line-height: 1.4; }
+  table.cmp th { color: #9AA0AB; font-weight: 600; font-size: 11.5px; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.92em; color: #d8dbe2; }
+</style>
+
+
+
+<div class="proposed mk-page">
+  <div class="mk-h">What a section is</div>
+  <ul class="rules">
+    <li><b>A section has an identity of its own</b>, kept on each of its cues (<code>sectionUuid</code>) and copied as the name is. Cues in a row with the same name, ignoring case, and the same identity are one section; a cue without an identity joins the cues of its name just before it, so every list on disk today reads exactly as now. Here the second Chorus (cues 7–8) and its copy (cues 9–10) have one name and two identities: two sections.</li>
+    <li><b>Its color:</b> the section's own, else its name's for the whole library (<code>library.json</code>), else today's automatic hue. The eight hues, or Automatic.</li>
+    <li><b>Its start is marked</b> in all three places: the name in a tag of the section's hue, and a heavier mark where it begins.</li>
+  </ul>
+
+  <div class="mk-h">The show grid</div>
+  <p class="mk-p">The center panel at 1440 by 900 (796 points wide), cells at 212, the first size. Each cue keeps today's 3-point edge in its section's hue; a section's first cue has a 5-point edge and its name in a tag at the picture's top left, 4 in, where nothing else stands (the missing and warning tags are at the top right). Verse 1 and Verse 2 share Verse's teal, as today, and their tags tell them apart; the second Chorus and its copy each have a start. Click a cell to make it live.</p>
+  <div class="row" style="margin-bottom:10px">
+    <span class="mk-sw" data-switch="compact" style="font-size:13px"><span data-v="off">Pictures</span><span data-v="on">Compact</span></span>
+    <span class="mk-sw" data-switch="chips" style="font-size:13px"><span data-v="on">Chips</span><span data-v="off">No chips</span></span>
+    <span class="mk-sw" data-switch="copyhue" style="font-size:13px"><span data-v="auto">The copy: Automatic</span><span data-v="sky">Its own: Sky</span><span data-v="magenta">Its own: Magenta</span></span>
+    <span class="mk-sw" data-switch="reset" style="font-size:13px"><span data-v="x">Clear every color</span></span>
+  </div>
+  <section class="k-panel gpanel" data-show="proposed" data-w="796" style="width:796px">
+    <div class="ghead"><span class="ti">Sunday</span><span class="de">Nov 1 · 1 list</span></div>
+    <div class="gdoc"></div>
+  </section>
+  <div class="huereadout"></div>
+
+  <div class="mk-h">A start, measured</div>
+  <p class="mk-p">The 212-point cell at twice its size, against Spec 10 §4's spacing: the edge 2 from the cell's side and 4 short of the picture at 11; the tag 4 inside the picture's corner, 16 high, its words 5 from its ends, as every tag (Spec 10 §4), semibold on the hue as a chip is on its blue; the 3-point edge of the cues after it where today's stands. In Compact the tag starts the chip line and the chips follow 8 after it; with Chips off it starts the label line.</p>
+  <div class="row">
+    <div class="measure" id="measure1"></div>
+    <div class="measure" id="measure2" style="width:424px;height:130px"></div>
+  </div>
+
+  <div class="mk-h">Edit mode's cue grid: the band, with its menu open</div>
+  <p class="mk-p">The band is drawn per section. Its rule stops 4 short of the section's end, so two neighbors of one name part, and its start has the name's tag, 8 in, pinned at the band's left edge while any of its section is in view, as the name is today. A click on a band selects its section's cues; a right-click opens the band's menu, here on the copy (cues 9–10): Duplicate Section, Join with Section Before (enabled, since the section before is a Chorus), and the two color menus. The menus work: pick a color to see it everywhere on this page.</p>
+  <div class="fit" data-w="1248" data-h="430"><div>
+    <section class="k-panel cgpanel" style="width:1248px;height:318px">
+      <div class="cghead"><span class="ti">Great Is Thy Faithfulness</span><span class="de">10 cues · version 18</span></div>
+      <div class="cgdoc" data-cuegrid="proposed" data-col="100"></div>
+    </section>
+    <div class="menuhost" style="left:996px;top:70px"><div class="menu flat subleft" data-menu="band:c3" data-open="own"></div></div>
+  </div></div>
+
+  <div class="mk-h">The text editor</div>
+  <p class="mk-p">The chunked document: at each section's first chunk the name's tag stands where the margin's label stands today (8 in, 4 under the rule), and a 3-point bar of the hue runs down from it, 4 under the tag, beside the section's chunks and through the rules between them, stopping 10 short of its last chunk's end; the next section's tag starts 36 below. The sheet view: the tag at each section's first line, right-aligned in the margin where the label stands today, with the blank line before each new section, so the copy gets one too.</p>
+  <div class="row">
+    <section class="k-panel" style="width:700px"><div class="tdoc" data-text="proposed" data-w="700"></div></section>
+    <section class="k-panel sheetbox" style="width:420px"><div data-sheet="proposed"></div></section>
+  </div>
+
+  <div class="mk-h">The menus</div>
+  <p class="mk-p">Color ▸ sets the section's own hue (<code>edit list L cue C section hue sky</code>), on every one of its cues, as one undo step. Color for Every "Chorus" ▸ sets the name's hue for the whole library (<code>edit library sectionHues.chorus violet</code>), which every list at every campus shows wherever a section of that name has no color of its own. Automatic carries the swatch it falls back to. The key a name's color is kept under is today's hue key: no case, spaces, hyphens or number at the end, so Verse 1's menu says Color for Every "Verse".</p>
+  <div class="row" style="align-items:flex-start;flex-wrap:nowrap">
+    <div style="width:500px;flex:none">
+      <div style="height:236px"><div class="menu flat" style="width:250px">
+        <div class="mi">Fire</div><div class="mi">Edit Text</div><div class="mi">Edit Cue</div><div class="mi">Note…</div>
+        <div class="mi">Trigger<span class="key">▸</span></div>
+        <div class="mi sub open">Section<span class="key">▸</span><div class="menu subm" data-menu="show:c2" data-open=""></div></div>
+      </div></div>
+      <div class="lab"><b>Show mode, a cue's menu.</b> Duplicate Section moves into Section ▸ with the two color menus. Show mode has no Start or Join.</div>
+    </div>
+    <div style="width:680px;flex:none">
+      <div style="height:400px"><div class="menu flat" style="width:250px">
+        <div class="mi">Fire</div><div class="mi">New Cue After</div><div class="mi">Duplicate</div>
+        <div class="mi sub open">Section<span class="key">▸</span><div class="menu subm" data-menu="header:c1" data-open="name"></div></div>
+        <div class="mi">Move Earlier</div><div class="mi">Move Later</div><div class="mi">Delete</div><div class="sep"></div><div class="mi">Open in Text Editor</div>
+      </div></div>
+      <div class="lab"><b>Edit mode, a cue header's menu</b>, opened on cue 4 (the first Chorus's second cue): Start Section Here makes cue 4 a Chorus of its own; Join with Section Before is disabled, since Verse 1 comes before. Color for Every "Chorus" is open.</div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:24px;align-items:flex-start;min-height:330px">
+    <section class="k-panel" style="width:300px;overflow:visible">
+      <div class="insp">
+        <div class="h">Cue</div>
+        <div class="r"><span class="n">Label</span><span class="f">Morning by morning</span></div>
+        <div class="r"><span class="n">Section</span>
+          <span class="combo swhost" data-swatch="c3"><span class="f">Chorus</span><span class="tri">▾</span><span class="swbtn" title="Section color" role="button" aria-label="Section color"><i></i></span><div class="menu open"></div></span></div>
+        <div class="r" style="margin-bottom:0"><span class="n">Note</span><span class="f note">Add a note</span></div>
+      </div>
+    </section>
+    <div class="lab" style="margin-top:0;max-width:420px"><b>The inspector's Cue column</b>, on cue 10. Today's 9-point dot before the field becomes a 24-point button at the row's end, 8 after the combo box's ▾, so the section field lines up with Label and Note; it shows the resolved color and opens the section's Color menu, with Color for Every "Chorus" ▸ under it. The Text page's fields column gets the same button beside its section field.</div>
+  </div>
+
+  <div class="mk-h">What VoiceOver says</div>
+  <div class="vo">
+    A show cell at a start: "Cue 9, Great is Thy faithfulness!, Chorus, starts a section, Go" <span>(today: "Cue 9, …, Chorus, Go")</span><br>
+    A cue header in the cue grid at a start: "Cue 9, Chorus, starts a section, Go"<br>
+    The band: "Chorus, section, cues 9 to 10", a button whose menu action opens its menu<br>
+    The swatch: "Section color, Sky", a pop-up button
+  </div>
+
+  <div class="mk-h">The readings, as Adam answered them on 2026-12-07: every one as recommended</div>
+  <ol class="readings">
+    <li><b>The look.</b> A start: a 5-point edge and a tag with the name in the section's hue, the gut color's words (4.9:1 on indigo, the lowest), in the show grid, the band and both text views; the names leave the hue-colored words they are today (indigo words on the panel read 4.4:1). The band's rule stops 4 short of each section's end.</li>
+    <li><b>How the new keys are written: only when set.</b> A cue's <code>sectionUuid</code> and <code>sectionHue</code>, and <code>library.json</code>'s <code>sectionHues</code>, are written only when they have a value, against Spec 1 §5's "write every known key, nullable ones as <code>null</code>", as Command objects already are. Every fixture keeps its byte-for-byte round trip, and every campus's list files stay as they are until they use the feature. The alternative writes <code>null</code> on every cue, and rewrites every list at its next save.</li>
+    <li><b>A name's key for its color</b> is today's hue key, so Verse 1 and Verse 2 share Verse's color, and the menu says Color for Every "Verse". The alternative keys by the whole name, ignoring case, which gives Verse 2 a color of its own.</li>
+    <li><b>The hues' names</b>, on disk and in the menu: teal, violet, magenta, indigo, lime, sky, slate, lilac (today's Verse, Chorus, Bridge, Pre-chorus, Tag, Intro, Outro and other). An unknown name, from a newer app, reads as Automatic and is kept as written.</li>
+    <li><b>Names in a file are <code>sectionHue</code> and <code>sectionHues</code></b>, since Spec 1 §5 keeps "color" for <code>{r, g, b, a}</code>; the menus say Color.</li>
+    <li><b>An empty or blank name is no section</b>, everywhere. The engine's section verbs counted "" as one.</li>
+    <li><b>A duplicated section keeps the original's own color</b>, if it has one, with a new identity.</li>
+    <li><b>Where each new action lives</b>: show mode's cue menu, Section ▸ Duplicate Section, Color ▸ and Color for Every ▸; edit mode's header menu, Section ▸ with Start Section Here and Join with Section Before too; the band's menu, the same without Start Section Here (a band is a start); the inspector's and the Text page's swatch, Color with Color for Every ▸ under it. Join is disabled unless the section before has the same name.</li>
+    <li><b>A section renamed from one of its cues on</b> (the carry-forward, Spec 11 §4) keeps its identity and color: with a new name it is a section of its own from there; named back, it joins again.</li>
+    <li><b>Whether this mockup is committed</b> to <code>docs/mockups/sections.mockup.html</code>, the proposed side alone, with the correction (STATUS, Decisions).</li>
+  </ol>
+</div>
+
+<script>
+// The measured close-ups: the proposed start cell at twice its size, with guides.
+document.addEventListener('DOMContentLoaded', () => {
+  const S = window.Sections;
+  function guide(box, x, y, w, h, label, lx, ly) {
+    box.insertAdjacentHTML('beforeend', '<i class="gl" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px"></i>'
+      + (label ? '<span class="gt" style="left:' + lx + 'px;top:' + ly + 'px">' + label + '</span>' : ''));
+  }
+  function closeUp(id, compact) {
+    const host = document.getElementById(id);
+    const s = { compact, chips: true };
+    const h = S.tileHeight(212, s);
+    host.innerHTML = '<div class="zoom" style="width:212px;height:' + h + 'px"><div style="position:relative;width:212px;height:' + h + 'px"></div></div>';
+    const inner = host.querySelector('.zoom > div');
+    const hue = S.HUES[S.autoHue('Chorus')];
+    const tw = S.tagWidth('Chorus');
+    let html = '<div class="tile" style="left:0;top:0;width:212px;height:' + h + 'px">'
+      + '<i class="edge start" style="height:' + (h - 16) + 'px;background:' + hue + '"></i>';
+    let y = 8;
+    if (!compact) {
+      const ph = S.pictureHeight(212);
+      html += '<div class="pic" style="left:11px;top:8px;width:193px;height:' + ph + 'px;font-size:10.72px"><div class="ly words">Great is Thy faithfulness!<br>Great is Thy faithfulness!</div></div>'
+        + '<span class="stag" style="left:15px;top:12px;background:' + hue + '">Chorus</span>';
+      y += ph + 8;
+    } else {
+      html += '<span class="stag" style="left:11px;top:8px;background:' + hue + '">Chorus</span>';
+    }
+    const chipsX = compact ? 11 + tw + 8 : 11;
+    html += '<div class="chipline" style="top:' + y + 'px"><span class="slot" style="left:' + chipsX + 'px"><svg width="20" height="16" viewBox="0 0 20 16"><rect x="1" y="1" width="18" height="14" rx="4" fill="#4C8DFF"/><text x="10" y="11.6" text-anchor="middle" font-size="11" font-weight="600" fill="#060708">2</text></svg></span></div>';
+    y += 24;
+    html += '<div class="labline" style="left:11px;top:' + y + 'px;width:193px"><span class="l">Great is Thy faithfulness!</span><span class="tr">Go</span></div></div>';
+    inner.innerHTML = html;
+    // The guides, in the cell's points.
+    const ey = compact ? 44 : 60;
+    guide(inner, 0, ey, 2, 1, '2', 0, ey + 1);
+    guide(inner, 7, ey, 4, 1, '4', 7, ey + 1);
+    if (!compact) {
+      guide(inner, 11, 34, 4, 1, '4', 11, 35);
+      guide(inner, 15 + tw + 8, 8, 1, 4, '4', 15 + tw + 10, 6.5);
+      guide(inner, 15 + tw + 2, 12, 1, 16, '16', 15 + tw + 4, 16);
+    } else {
+      guide(inner, 11 + tw, 15, 8, 1, '8', 11 + tw + 2, 6);
+    }
+  }
+  closeUp('measure1', false);
+  closeUp('measure2', true);
+});
+</script>
+
+<script>
+// Area 25 mockup: sections drawn three ways (the show grid, the cue grid's band, the text editor), with the app's own
+// numbers, under today's rules and under the proposed ones. The menus recolor the drawings, as the app would.
+(function () {
+  // ---- The hues (Spec 10 §6; Palette.sections, in SectionHue's order) -------------------------------------------
+  const HUES = { teal: '#2CB5A9', violet: '#8B6CF6', magenta: '#D45DB5', indigo: '#5B74E8',
+                 lime: '#9BC53D', sky: '#3BB6DE', slate: '#7A8BA8', lilac: '#B07CC6' };
+  const ORDER = ['teal', 'violet', 'magenta', 'indigo', 'lime', 'sky', 'slate', 'lilac'];
+  const COMMON = { verse: 0, chorus: 1, bridge: 2, prechorus: 3, tag: 4, intro: 5, outro: 6 };
+  const NAMES = { teal: 'Teal', violet: 'Violet', magenta: 'Magenta', indigo: 'Indigo', lime: 'Lime', sky: 'Sky', slate: 'Slate', lilac: 'Lilac' };
+
+  // SectionHue.key: no case, spaces, hyphens or underscores, and no number at the end.
+  function key(name) {
+    let k = name.toLowerCase().replace(/[\s\-_]/g, '');
+    while (/[0-9]$/.test(k)) k = k.slice(0, -1);
+    return k;
+  }
+  // SectionHue.index: the common seven, else FNV-1a over the key's UTF-8.
+  function autoHue(name) {
+    const k = key(name);
+    if (k in COMMON) return ORDER[COMMON[k]];
+    let h = 2166136261;
+    for (const b of new TextEncoder().encode(k)) { h ^= b; h = Math.imul(h, 16777619) >>> 0; }
+    return ORDER[h % 8];
+  }
+  // A name's key as the menu shows it: the name without its number ("Verse 1" → "Verse").
+  const keyName = name => name.trim().replace(/\s*[0-9]+$/, '');
+
+  // ---- The song: Great Is Thy Faithfulness (Chisholm, 1923; public domain), as a list would hold it --------------
+  // `id` is the section's identity (sectionUuid): the second Chorus's copy, made by Duplicate Section, has its own.
+  const T = {
+    v1a: 'Great is Thy faithfulness,<br>O God my Father', v1b: 'There is no shadow<br>of turning with Thee',
+    ca: 'Great is Thy faithfulness!<br>Great is Thy faithfulness!', cb: 'Morning by morning<br>new mercies I see',
+    v2a: 'Summer and winter,<br>and springtime and harvest', v2b: 'Sun, moon and stars<br>in their courses above',
+  };
+  const plain = s => s.replace(/<br>/g, '\n');
+  const SONG = [
+    { label: 'Great is Thy faithfulness,', sec: 'Verse 1', id: 'v1', text: T.v1a, chips: [[1, 'new', true], [2, 'new']], bg: true },
+    { label: 'There is no shadow', sec: 'Verse 1', id: 'v1', text: T.v1b, chips: [[2, 'new']] },
+    { label: 'Great is Thy faithfulness!', sec: 'Chorus', id: 'c1', text: T.ca, chips: [[2, 'new']] },
+    { label: 'Morning by morning', sec: 'Chorus', id: 'c1', text: T.cb, chips: [[2, 'new']] },
+    { label: 'Summer and winter,', sec: 'Verse 2', id: 'v2', text: T.v2a, chips: [[2, 'new']] },
+    { label: 'Sun, moon and stars', sec: 'Verse 2', id: 'v2', text: T.v2b, chips: [[2, 'new']] },
+    { label: 'Great is Thy faithfulness!', sec: 'Chorus', id: 'c2', text: T.ca, chips: [[2, 'new']] },
+    { label: 'Morning by morning', sec: 'Chorus', id: 'c2', text: T.cb, chips: [[2, 'new']] },
+    { label: 'Great is Thy faithfulness!', sec: 'Chorus', id: 'c3', text: T.ca, chips: [[2, 'new']] },
+    { label: 'Morning by morning', sec: 'Chorus', id: 'c3', text: T.cb, chips: [[2, 'new']] },
+  ];
+
+  // ---- What is chosen: each section's own hue, each name's hue (library.json), and the drawing's switches -------
+  // `bandMenu`: the band whose menu is drawn open; `menuCue`: the cue the header's menu is drawn on (cue 4).
+  const state = { own: {}, byName: {}, compact: false, chips: true, live: 6, sel: null, bandMenu: 'c3', menuCue: 3 };
+
+  // Today: a section is a run of cues whose names match exactly (the app) — so the copy joins the Chorus before it.
+  // Proposed (Spec 7 §2): one name, ignoring case, and one identity; a cue without one joins the run of its name.
+  function runs(cues, rules) {
+    const out = [];
+    cues.forEach((c, i) => {
+      const name = (c.sec || '').trim();
+      const last = out[out.length - 1];
+      if (!name) { out.push({ none: true, start: i, end: i }); return; }
+      const joins = last && !last.none && last.end === i - 1 && (rules === 'today'
+        ? last.name === c.sec
+        : last.name.toLowerCase() === name.toLowerCase() && (c.id == null || c.id === last.id));
+      if (joins) last.end = i;
+      else out.push({ name: c.sec, id: c.id, start: i, end: i });
+    });
+    return out;
+  }
+  // The section's own hue, then its name's, then the automatic one.
+  function hueOf(run, rules) {
+    if (!run || run.none) return null;
+    if (rules !== 'today') {
+      if (state.own[run.id]) return state.own[run.id];
+      if (state.byName[key(run.name)]) return state.byName[key(run.name)];
+    }
+    return autoHue(run.name);
+  }
+  const runAt = (rs, i) => rs.find(r => i >= r.start && i <= r.end);
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+  // Words measured as the app measures a line (CueCellView.measure: its width, plus 4, plus 2).
+  const canvas = document.createElement('canvas').getContext('2d');
+  function measure(text, font) { canvas.font = font; return Math.ceil(canvas.measureText(text).width); }
+  const TAG_FONT = '600 11px -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif';
+  // The start's tag: 5 either side of its words, as every tag (Spec 10 §4).
+  const tagWidth = name => measure(name, TAG_FONT) + 10;
+  function startTag(name, hue, x, y, room, cls) {
+    const w = Math.min(tagWidth(name), room);
+    return '<span class="stag' + (cls ? ' ' + cls : '') + '" style="left:' + x + 'px;top:' + y + 'px;max-width:' + w + 'px;background:' + HUES[hue] + '">' + esc(name) + '</span>';
+  }
+
+  // ---- The show grid (Spec 10 §6; GridDocument and CueCellView's numbers, Area 24) -------------------------------
+  const C = { inset: 8, left: 11, chip: 16, pitch: 24, label: 16, std: 212 };
+  const pictureHeight = w => Math.round((w - C.left - C.inset) * 9 / 16);
+  const tileHeight = (w, s) => C.inset + (s.compact ? 0 : pictureHeight(w) + C.inset) + (s.chips ? C.chip + C.inset : 0) + C.label + C.inset;
+  function chipSVG(c) {
+    const [ch, st, attr] = c;
+    const shape = st === 'new' ? '<rect x="1" y="1" width="18" height="14" rx="4" fill="#4C8DFF"/>'
+      : '<rect x="1.5" y="1.5" width="17" height="13" rx="3.5" fill="none" stroke="#9AA0AB" stroke-width="1"/>';
+    const words = st === 'new' ? '#060708' : 'var(--dim)';
+    return '<svg width="20" height="16" viewBox="0 0 20 16">' + shape + '<text x="10" y="11.6" text-anchor="middle" font-size="11" font-weight="600" fill="' + words + '">' + ch
+      + '</text>' + (attr ? '<circle cx="17.5" cy="2.5" r="2.5" fill="#ECEEF2"/>' : '') + '</svg>';
+  }
+
+  function cell(c, i, run, rules, w, s, x, y) {
+    const h = tileHeight(w, s);
+    const room = w - C.left - C.inset;
+    const hue = hueOf(run, rules);
+    const start = rules !== 'today' && run && !run.none && run.start === i;
+    let parts = '';
+    // "the section's color as the left edge": 3 wide at x 3; proposed, a section's first cue's 5 wide at x 2.
+    if (hue) parts += start
+      ? '<i class="edge start" style="height:' + (h - 16) + 'px;background:' + HUES[hue] + '"></i>'
+      : '<i class="edge" style="height:' + (h - 16) + 'px;background:' + HUES[hue] + '"></i>';
+    let yy = C.inset;
+    if (!s.compact) {
+      const ph = pictureHeight(w);
+      parts += '<div class="pic" style="left:' + C.left + 'px;top:' + yy + 'px;width:' + room + 'px;height:' + ph + 'px;font-size:' + (room / 18).toFixed(2) + 'px">'
+        + (c.bg ? '<div class="ly bg dawn"></div>' : '') + '<div class="ly words">' + c.text + '</div></div>';
+      // Proposed: the start's name in a tag of its hue, at the picture's top left, 4 in.
+      if (start) parts += startTag(run.name, hue, C.left + 4, yy + 4, room - 8);
+      yy += ph + C.inset;
+    }
+    let lead = 0;
+    if (s.compact && start) {
+      // In Compact, the tag starts the chip line, or the label line with Chips off; what follows stands 8 after it.
+      const tw = Math.min(tagWidth(run.name), room - 40);
+      parts += startTag(run.name, hue, C.left, yy, room - 40);
+      lead = tw + 8;
+    }
+    if (s.chips) {
+      let cx = C.left + (s.compact ? lead : 0), line = '';
+      c.chips.forEach(k => { line += '<span class="slot" style="left:' + cx + 'px">' + chipSVG(k) + '</span>'; cx += C.pitch; });
+      parts += '<div class="chipline" style="top:' + yy + 'px">' + line + '</div>';
+      yy += C.chip + C.inset;
+      lead = 0;
+    }
+    parts += '<div class="labline" style="left:' + (C.left + lead) + 'px;top:' + yy + 'px;width:' + (room - lead) + 'px"><span class="l">' + esc(c.label)
+      + '</span><span class="tr">Go</span></div>';
+    const live = state.live === i;
+    const words = 'Cue ' + (i + 1) + ', ' + c.label + (run && !run.none ? ', ' + run.name + (start ? ', starts a section' : '') : '') + ', Go' + (live ? ', live' : '');
+    return '<div class="tile' + (live ? ' live' : '') + '" role="button" aria-label="' + esc(words) + '" title="' + esc(words) + '" data-cue="' + i + '" style="left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px">' + parts + '</div>';
+  }
+
+  // GridDocument.arrange: 12 from the panel's sides, cells 12 apart, the list header 34 high and 4 over its cells.
+  function showGrid(width, rules, s) {
+    const w = C.std, h = tileHeight(w, s), rs = runs(SONG, rules);
+    let y = 12, out = '';
+    out += '<div class="lhead" style="left:12px;top:' + y + 'px"><span class="k-dot"></span><span class="t">Great Is Thy Faithfulness</span><span class="d">10 cues · Public domain</span></div>';
+    y += 38;
+    let x = 12;
+    SONG.forEach((c, i) => {
+      if (x + w > width - 12 + 1 && x > 12) { x = 12; y += h + 12; }
+      out += cell(c, i, runAt(rs, i), rules, w, s, x, y);
+      x += w + 12;
+    });
+    return { html: out, height: y + h + 12 };
+  }
+
+  // ---- The cue grid (Spec 11 §4; CueGridGeometry's numbers) ------------------------------------------------------
+  const G = { channel: 188, band: 26, fold: 28 };
+  const headerHeight = col => 8 + 14 + 4 + (col - 16) * 9 / 16 + 4 + 14 + 8;
+  const rowHeight = col => (col - 12) * 9 / 16 + 12;
+  function cueGrid(col, rules, opts) {
+    const rs = runs(SONG, rules), hh = headerHeight(col), rh = rowHeight(col);
+    const left = G.channel, n = SONG.length, gridW = left + n * col + 60;
+    let out = '';
+    // The band.
+    rs.forEach(r => {
+      if (r.none) return;
+      const hue = hueOf(r, rules), x0 = left + r.start * col, wd = (r.end - r.start + 1) * col;
+      if (rules === 'today') {
+        out += '<i class="brule" style="left:' + x0 + 'px;width:' + (wd - 1) + 'px;background:' + HUES[hue] + '"></i>';
+        out += '<span class="bname" style="left:' + (x0 + 8) + 'px;width:' + (wd - 14) + 'px">' + esc(r.name) + '</span>';
+      } else {
+        // Proposed: the rule stops 4 short of the section's end, so two neighbors part; the start's name in a tag.
+        const sel = opts.menuOn === r.id ? ' on' : '';
+        out += '<i class="brule" style="left:' + x0 + 'px;width:' + (wd - 4) + 'px;background:' + HUES[hue] + '"></i>';
+        out += '<div class="bhit' + sel + '" data-band="' + r.id + '" title="' + esc(r.name) + ': a click selects its cues; a right-click opens its menu" style="left:' + x0 + 'px;width:' + wd + 'px"></div>';
+        out += startTag(r.name, hue, x0 + 8, 6, wd - 16, 'inband');
+      }
+      out += '<i class="bsep" style="left:' + (x0 + wd - 1) + 'px;height:' + (G.band + hh) + 'px"></i>';
+    });
+    // The headers.
+    SONG.forEach((c, i) => {
+      const x = left + i * col, sel = state.sel === i;
+      out += '<div class="hdr' + (sel ? ' sel' : '') + (state.live === i ? ' livecue' : '') + '" style="left:' + x + 'px;top:' + G.band + 'px;width:' + col + 'px;height:' + hh + 'px">'
+        + '<span class="num">' + (i + 1) + (state.live === i ? '<i class="ldot"></i>' : '') + '</span><span class="trg">Go</span>'
+        + '<div class="th" style="width:' + (col - 16) + 'px;height:' + ((col - 16) * 9 / 16) + 'px;font-size:' + ((col - 16) / 15).toFixed(2) + 'px">' + c.text + '</div>'
+        + '<span class="hl">' + esc(c.label) + '</span></div>';
+    });
+    // The rows: 1 Background (a media write held through), 2 Foreground (a text write at each cue), 3 Clock folded.
+    let y = G.band + hh;
+    const rows = [['1', 'Background', rh], ['2', 'Foreground', rh], ['3', 'Clock', G.fold]];
+    rows.forEach(([num, name, height], r) => {
+      out += '<div class="crow" style="top:' + y + 'px;height:' + height + 'px"><span class="fold">' + (r < 2 ? '▾' : '▸') + '</span><span class="cn">' + num + '</span><span class="cl">' + name + '</span></div>';
+      SONG.forEach((c, i) => {
+        const x = left + i * col;
+        if (state.sel === i) out += '<i class="wash" style="left:' + x + 'px;top:' + y + 'px;width:' + col + 'px;height:' + height + 'px"></i>';
+        if (r === 0) {
+          if (i === 0) out += '<div class="tile media" style="left:' + (x + 6) + 'px;top:' + (y + 6) + 'px;width:' + (col - 12) + 'px;height:' + (height - 12) + 'px"><div class="ly bg dawn"></div><span>dawn.mp4</span></div>';
+          else out += '<i class="holdbar" style="left:' + x + 'px;top:' + (y + height / 2 - 1.5) + 'px;width:' + col + 'px"></i>';
+        }
+        if (r === 1) out += '<div class="tile text" style="left:' + (x + 6) + 'px;top:' + (y + 6) + 'px;width:' + (col - 12) + 'px;height:' + (height - 12) + 'px;font-size:' + ((col - 12) / 14).toFixed(2) + 'px">' + c.text + '</div>';
+      });
+      out += '<i class="rowline" style="top:' + (y + height - 1) + 'px;width:' + gridW + 'px"></i>';
+      y += height;
+    });
+    out += '<i class="colline" style="left:' + (left - 1) + 'px;height:' + y + 'px"></i>';
+    return { html: out, width: gridW, height: y };
+  }
+
+  // ---- The text editor (Spec 11 §5; ChunkView's numbers: a rule 22 high, the margin 104, the thumbnail 128) -------
+  const X = { rule: 22, margin: 104, gap: 14, thumb: 128, bottom: 10 };
+  function textDoc(width, rules) {
+    const rs = runs(SONG, rules), thumbH = X.thumb * 9 / 16;
+    const textX = X.margin + X.gap;
+    let y = 0, out = '';
+    SONG.forEach((c, i) => {
+      const run = runAt(rs, i), hue = hueOf(run, rules), start = run && !run.none && run.start === i, last = run && !run.none && run.end === i;
+      const lines = plain(c.text).split('\n');
+      const body = Math.max(lines.length * 22 + 4, thumbH);
+      const h = X.rule + body + X.bottom;
+      out += '<div class="chunk" style="top:' + y + 'px;height:' + h + 'px">';
+      out += '<span class="cnum" style="left:' + (textX - 30) + 'px">' + (i + 1) + '</span><i class="crule" style="left:' + textX + 'px;width:' + (width - textX - X.gap) + 'px"></i>';
+      if (state.live === i) out += '<i class="ldot" style="position:absolute;left:' + (textX - 44) + 'px;top:8px"></i>';
+      if (rules === 'today') {
+        if (start) out += '<span class="mname" style="color:' + HUES[hue] + '">' + esc(run.name) + '</span>';
+      } else if (hue) {
+        // Proposed: the start's name in a tag of its hue, at the margin's top left; a bar of the hue runs down from
+        // it beside the section's chunks, through the rules between them, and stops 10 short of its last chunk's end.
+        if (start) out += startTag(run.name, hue, 8, X.rule + 4, X.margin - 16);
+        const top = start ? X.rule + 24 : 0, bottom = h - (last ? X.bottom : 0);
+        out += '<i class="mbar" style="top:' + top + 'px;height:' + (bottom - top) + 'px;background:' + HUES[hue] + '"></i>';
+      }
+      out += '<div class="ctext" style="left:' + textX + 'px;top:' + (X.rule + 2) + 'px">' + c.text + '</div>';
+      out += '<div class="cthumb" style="left:' + (width - X.gap - X.thumb) + 'px;top:' + X.rule + 'px;width:' + X.thumb + 'px;height:' + thumbH + 'px;font-size:' + (X.thumb / 15).toFixed(2) + 'px">'
+        + (c.bg ? '<div class="ly bg dawn"></div>' : '') + '<div class="ly words">' + c.text + '</div></div>';
+      out += '</div>';
+      y += h;
+    });
+    return { html: out, height: y };
+  }
+
+  // The sheet view (Spec 11 §5, G-50; SheetView's margin: 96 for the section, then the number).
+  function sheet(rules) {
+    const rs = runs(SONG, rules);
+    let out = '';
+    SONG.forEach((c, i) => {
+      const run = runAt(rs, i), hue = hueOf(run, rules), start = run && !run.none && run.start === i;
+      if (start && i > 0) out += '<div class="sline blank"></div>';
+      plain(c.text).split('\n').forEach((line, k) => {
+        let margin = '';
+        if (k === 0 && start) margin = rules === 'today'
+          ? '<span class="sname" style="color:' + HUES[hue] + '">' + esc(run.name) + '</span>'
+          : '<span class="stag sheet" style="background:' + HUES[hue] + '">' + esc(run.name) + '</span>';
+        out += '<div class="sline' + (k === 0 ? ' first' : '') + '"><span class="smargin">' + margin + '</span><span class="snum">' + (k === 0 ? (state.live === i ? '<i class="ldot"></i>' : '') + (i + 1) : '') + '</span><span class="stext">' + esc(line) + '</span></div>';
+      });
+      out += '<div class="sdash"></div>';
+    });
+    return out;
+  }
+
+  // ---- The color menus (Color ▸, Color for Every "Chorus" ▸, and the inspector's swatch) --------------------------
+  function sw(hue) { return '<i class="sw" style="background:' + HUES[hue] + '"></i>'; }
+  function colorItems(kind, run) {
+    // kind "own": the section's own hue; kind "name": the name's, kept in library.json for every list.
+    const chosen = kind === 'own' ? state.own[run.id] : state.byName[key(run.name)];
+    const fallback = kind === 'own' ? (state.byName[key(run.name)] || autoHue(run.name)) : autoHue(run.name);
+    let html = '<div class="mi' + (chosen ? '' : ' checked') + '" data-set="' + kind + '" data-hue="">' + sw(fallback) + 'Automatic</div><div class="sep"></div>';
+    ORDER.forEach(h => { html += '<div class="mi' + (chosen === h ? ' checked' : '') + '" data-set="' + kind + '" data-hue="' + h + '">' + sw(h) + NAMES[h] + '</div>'; });
+    return html;
+  }
+  function sectionMenu(run, where) {
+    // where: "band" (edit mode's band), "header" (edit mode's cue header, Section ▸), "show" (show mode's cue, Section ▸).
+    const rs = runs(SONG, 'proposed');
+    const before = rs[rs.findIndex(r => r.id === run.id && r.start === run.start) - 1];
+    const canJoin = before && !before.none && before.end === run.start - 1 && before.name.toLowerCase() === run.name.toLowerCase();
+    const isStart = state.menuCue == null || state.menuCue === run.start;
+    let html = '<div class="mi">Duplicate Section</div>';
+    if (where === 'header') html += '<div class="mi' + (isStart ? ' disabled' : '') + '">Start Section Here</div>';
+    if (where !== 'show') html += '<div class="mi' + (canJoin ? '' : ' disabled') + '">Join with Section Before</div>';
+    html += '<div class="sep"></div>';
+    html += '<div class="mi sub" data-sub="own">Color<span class="key">▸</span><div class="menu subm">' + colorItems('own', run) + '</div></div>';
+    html += '<div class="mi sub" data-sub="name">Color for Every “' + esc(keyName(run.name)) + '”<span class="key">▸</span><div class="menu subm">' + colorItems('name', run) + '</div></div>';
+    return html;
+  }
+
+  // ---- Drawing everything, and the switches ----------------------------------------------------------------------
+  function draw() {
+    document.querySelectorAll('[data-show]').forEach(box => {
+      const rules = box.dataset.show;
+      const s = { compact: rules === 'today' ? false : state.compact, chips: state.chips };
+      const g = showGrid(Number(box.dataset.w), rules, s);
+      box.querySelector('.gdoc').innerHTML = g.html;
+      box.style.height = (g.height + 40) + 'px';
+    });
+    document.querySelectorAll('[data-cuegrid]').forEach(box => {
+      const rules = box.dataset.cuegrid;
+      const g = cueGrid(Number(box.dataset.col), rules, { menuOn: state.bandMenu });
+      const doc = box;
+      doc.innerHTML = g.html;
+      doc.style.width = g.width + 'px';
+      doc.style.height = g.height + 'px';
+    });
+    document.querySelectorAll('[data-text]').forEach(box => {
+      const g = textDoc(Number(box.dataset.w), box.dataset.text);
+      box.innerHTML = g.html;
+      box.style.height = g.height + 'px';
+    });
+    document.querySelectorAll('[data-sheet]').forEach(box => { box.innerHTML = sheet(box.dataset.sheet); });
+    // The menus drawn open.
+    const rs = runs(SONG, 'proposed');
+    document.querySelectorAll('[data-menu]').forEach(box => {
+      const [where, id] = box.dataset.menu.split(':');
+      const run = rs.find(r => r.id === id);
+      box.innerHTML = sectionMenu(run, where);
+      if (box.dataset.open) box.querySelectorAll('.mi.sub').forEach(m => m.classList.toggle('open', m.dataset.sub === box.dataset.open));
+    });
+    document.querySelectorAll('[data-swatch]').forEach(box => {
+      const run = rs.find(r => r.id === box.dataset.swatch);
+      box.querySelector('.swbtn i').style.background = HUES[hueOf(run, 'proposed')];
+      box.querySelector('.menu').innerHTML = colorItems('own', run) + '<div class="sep"></div><div class="mi sub" data-sub="name">Color for Every “' + esc(keyName(run.name))
+        + '”<span class="key">▸</span><div class="menu subm">' + colorItems('name', run) + '</div></div>';
+    });
+    document.querySelectorAll('[data-switch="compact"] > span').forEach(sp => sp.classList.toggle('on', (sp.dataset.v === 'on') === state.compact));
+    document.querySelectorAll('[data-switch="chips"] > span').forEach(sp => sp.classList.toggle('on', (sp.dataset.v === 'on') === state.chips));
+    document.querySelectorAll('[data-switch="copyhue"] > span').forEach(sp => sp.classList.toggle('on', sp.dataset.v === (state.own.c3 || 'auto')));
+    const readout = document.querySelector('.huereadout');
+    if (readout) {
+      const parts = rs.filter(r => !r.none).map(r => '<b>' + esc(r.name) + '</b> (cues ' + (r.start + 1) + '–' + (r.end + 1) + '): '
+        + (state.own[r.id] ? NAMES[state.own[r.id]] + ', its own' : state.byName[key(r.name)] ? NAMES[state.byName[key(r.name)]] + ', every “' + esc(keyName(r.name)) + '”' : NAMES[autoHue(r.name)] + ', automatic'));
+      readout.innerHTML = parts.join(' · ');
+    }
+    if (window.lookFit) window.lookFit();
+  }
+
+  function setHue(kind, hue, run) {
+    if (kind === 'own') { if (hue) state.own[run.id] = hue; else delete state.own[run.id]; }
+    else { if (hue) state.byName[key(run.name)] = hue; else delete state.byName[key(run.name)]; }
+    draw();
+  }
+
+  document.addEventListener('click', ev => {
+    const item = ev.target.closest('.mi[data-set]');
+    if (item) {
+      const host = item.closest('[data-menu],[data-swatch]');
+      const id = host.dataset.swatch || host.dataset.menu.split(':')[1];
+      const run = runs(SONG, 'proposed').find(r => r.id === id);
+      setHue(item.dataset.set, item.dataset.hue, run);
+      ev.stopPropagation();
+      return;
+    }
+    const sub = ev.target.closest('.mi.sub');
+    if (sub) {
+      const open = !sub.classList.contains('open');
+      sub.parentElement.querySelectorAll('.mi.sub').forEach(m => m.classList.remove('open'));
+      sub.classList.toggle('open', open);
+      const host = sub.closest('[data-menu]');
+      if (host) host.dataset.open = open ? sub.dataset.sub : '';
+      return;
+    }
+    const swb = ev.target.closest('.swbtn');
+    if (swb) { swb.parentElement.querySelector('.menu').classList.toggle('open'); return; }
+    const cueCell = ev.target.closest('[data-cue]');
+    if (cueCell && cueCell.closest('[data-show="proposed"]')) { state.live = Number(cueCell.dataset.cue); draw(); }
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-switch="compact"] > span').forEach(sp => sp.addEventListener('click', () => { state.compact = sp.dataset.v === 'on'; draw(); }));
+    document.querySelectorAll('[data-switch="chips"] > span').forEach(sp => sp.addEventListener('click', () => { state.chips = sp.dataset.v === 'on'; draw(); }));
+    document.querySelectorAll('[data-switch="copyhue"] > span').forEach(sp => sp.addEventListener('click', () => {
+      if (sp.dataset.v === 'auto') delete state.own.c3; else state.own.c3 = sp.dataset.v;
+      draw();
+    }));
+    document.querySelectorAll('[data-switch="reset"] > span').forEach(sp => sp.addEventListener('click', () => { state.own = {}; state.byName = {}; draw(); }));
+    draw();
+  });
+  window.Sections = { state, draw, runs, autoHue, key, tagWidth, tileHeight, pictureHeight, SONG, HUES };
+})();
+
+</script>
+<script>
+// Area 22 mockups — the switches: As it is / Proposed, and the two type scales; and fitting a 1440-point window to the view.
+(function () {
+  const body = document.body;
+  function set(name, value) {
+    document.querySelectorAll('[data-switch="' + name + '"] > span').forEach(s => s.classList.toggle('on', s.dataset.v === value));
+    if (name === 'mode') { body.classList.toggle('mode-asis', value === 'asis'); body.classList.toggle('mode-proposed', value === 'proposed'); }
+    if (name === 'scale') { body.classList.toggle('scale-b', value === 'b'); }
+    if (name === 'contrast') { body.classList.toggle('more-contrast', value === 'on'); }
+    fit();
+  }
+  document.querySelectorAll('[data-switch] > span').forEach(s => s.addEventListener('click', () => set(s.parentElement.dataset.switch, s.dataset.v)));
+  // A fixed-size drawing (data-w by data-h points) scaled to the width it has, never above 1.
+  function fit() {
+    document.querySelectorAll('.fit').forEach(box => {
+      const inner = box.firstElementChild;
+      if (!inner) return;
+      const w = Number(box.dataset.w), h = Number(box.dataset.h);
+      const scale = Math.min(1, box.clientWidth / w);
+      inner.style.width = w + 'px';
+      inner.style.height = h + 'px';
+      inner.style.transform = 'scale(' + scale + ')';
+      box.style.height = (h * scale) + 'px';
+    });
+  }
+  window.addEventListener('resize', fit);
+  window.lookFit = fit;
+  set('mode', 'proposed');
+  set('scale', 'a');
+})();
+
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Spec 2: Commands
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
 
 ## 1. Purpose and scope
 
@@ -113,7 +113,7 @@ Also in the channel family: `channel N build K` (`channel.build`), which changes
 | `next`, `previous` | `playlist.next`, `playlist.previous` | Fires the next or previous cue; crosses item boundaries; nothing past the end | passes (the cue's writes obey lock) | runtime |
 | `cue N [state]` | `playlist.cue` | Fires cue N of the live list; with `state`, after taking up the state its list leaves before it (Spec 3 §5) | passes | runtime |
 | `item N cue M [state]` | `playlist.goto` | Fires that cue and makes its item live; `state` as for `cue` | passes | runtime |
-| `item N section "NAME"` | `playlist.section` | Fires the first cue of that section in item N | passes | runtime |
+| `item N section "NAME"` | `playlist.section` | Fires the first cue of the nearest section of that name in item N: the one the live cue is in, else the next after it, else the last before it (Spec 3 §5) | passes | runtime |
 | `list N cue M [state]` | `list.goto` | Fires that cue in a library master; the list becomes live with lookahead confined to it; `state` as for `cue` | passes | runtime |
 | `playlist "TITLE"` | `playlist.load` | Makes a playlist live with no cue fired; the first `next` fires its first cue (Spec 7 §3–§4) | passes | none |
 | `disarm` | `playlist.disarm` | Clears the armed trigger, so nothing fires on its own; the engine sends it when a trigger's cue is no longer next at its time (Spec 7 §4) | passes | none |
