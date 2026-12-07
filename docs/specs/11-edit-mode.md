@@ -641,3 +641,9 @@ What the drawing and those answers left open, the session settled in the drawing
 | --- | --- | --- | --- |
 | G-84 | Two sections of one name that a `section move` or `remove` leaves side by side | They stay two: the later one, with no identity, is given one of its own, its cues staying where and what they were | They join, as before identities, until Start Section Here parts them |
 | G-85 | The Undo menu's names for `start`, `join` and `hue` | Undo Start Section, Undo Join Sections and Undo Section Color | Undo Change, as any other field |
+
+**Asked for 2026-12-07, at Area 25's approval.** Adam tried the Release build of the branch and answered the brief: "Ok looks good, would be nice if the section text in the showtime view was an optional toggle under view. Otherwise when that's done approved"; Spec 10 §4 and §6 read accordingly:
+
+| # | Question | Answer | Alternative |
+| --- | --- | --- | --- |
+| G-86 | The show grid's section names | A Section Names item in the View menu and in the grid header's View menu, on at first and kept in `view.json`: off, a section's first cue shows no tag, its wider edge still marking the start, and VoiceOver still says "starts a section"; edit mode's band and the text editor's margin keep their tags | Always shown |
