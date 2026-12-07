@@ -1,31 +1,102 @@
 name: CI
 
+# A push that changes only documentation starts no run: no test reads docs/,
+# and no rule on main waits for a check. "Run workflow" on the Actions page
+# starts one by hand.
 on:
   push:
     branches: ['**']
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.claude/**'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.claude/**'
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: 'Measuring only: a tracked file to change before the build'
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
+# A new push to a branch cancels that branch's run in progress, which tests a
+# tree already superseded. Every run on main has a group of its own, so a
+# merge's run is never cancelled or held back.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # The macOS tests in two halves, side by side: the app's view tests, and
+  # everything else followed by the app's build. Each half builds the package
+  # itself, from the build folder of an earlier run when the cache has one.
   macos:
-    name: macOS build and test
+    name: macOS — ${{ matrix.name }}
     runs-on: macos-latest
     # A hung test must fail with its log, not sit until GitHub's six-hour limit.
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: app view tests
+            tests: --filter '^OAppViewTests\.'
+            save_cache: true
+          - name: other tests and the app
+            tests: --skip '^OAppViewTests\.'
+            build_app: true
     steps:
       - uses: actions/checkout@v4
-      - run: swift --version
-      - run: swift build
-      # The suite takes about a minute here; a step killed at this limit keeps
-      # its log, which names the last test that started. XCTest writes its
-      # progress to stdout, block-buffered into a pipe, so without unbuffered
-      # output the log lags the hang by a buffer's worth of tests.
-      # The runner's virtual GPU and media engine stall about one run in four in a
-      # state the runner cannot kill, so the tests that need Metal or a video
+      - name: Toolchain
+        id: toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          echo "key=$( (xcodebuild -version; swift --version) 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      # The build folder of the latest run on this branch, or else on main,
+      # made by the same Xcode and Swift. A fresh checkout stamps every file
+      # with the checkout's time, so ci-mtimes.py gives each file unchanged
+      # since that build its timestamp back, and only what changed compiles.
+      - name: Restore the build folder
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
+          restore-keys: build-${{ steps.toolchain.outputs.key }}-
+      - run: python3 -I scripts/ci-mtimes.py restore
+      - name: Change the probe file (measuring only)
+        if: github.event_name == 'workflow_dispatch' && inputs.probe != ''
+        env:
+          PROBE: ${{ inputs.probe }}
+        run: printf '\n// CI probe\n' >> "$PROBE"
+      - run: swift build --build-tests
+      # One half saves the build folder, before its tests, so a failing test
+      # still leaves the next run a warm build.
+      - name: Record the timestamps
+        if: matrix.save_cache && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'workflow_dispatch'
+        run: python3 -I scripts/ci-mtimes.py save
+      - name: Save the build folder
+        if: matrix.save_cache && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'workflow_dispatch'
+        uses: actions/cache/save@v4
+        with:
+          path: .build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      # Each half's tests take a few minutes here; a step killed at this limit
+      # keeps its log, which names the last test that started. XCTest writes
+      # its progress to stdout, block-buffered into a pipe, so without
+      # unbuffered output the log lags the hang by a buffer's worth of tests.
+      # The runner's virtual GPU and media engine stall about one run in four in
+      # a state the runner cannot kill, so the tests that need Metal or a video
       # encoder and decoder skip here and run on the self-hosted bench Mac.
-      - run: swift test
+      - name: swift test (${{ matrix.name }})
+        run: swift test --skip-build ${{ matrix.tests }}
         timeout-minutes: 12
         env:
           NSUnbufferedIO: "YES"
@@ -37,6 +108,7 @@ jobs:
       # engine embedded (the debug build already in .build) verifies as
       # signed. Nothing is run and no UI test is: those need a screen.
       - name: Build Project O.app
+        if: matrix.build_app
         timeout-minutes: 15
         run: |
           plutil -lint app/ProjectO.xcodeproj/project.pbxproj
