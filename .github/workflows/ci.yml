@@ -33,8 +33,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The macOS tests in two halves, side by side: the app's view tests, and
-  # everything else followed by the app's build. Each half builds the package
+  # The macOS tests in two halves, side by side with the app's build below:
+  # the app's view tests, and everything else. Each half builds the package
   # itself, from the build folder of an earlier run when the cache has one.
   macos:
     name: macOS — ${{ matrix.name }}
@@ -48,9 +48,8 @@ jobs:
           - name: app view tests
             tests: --filter '^OAppViewTests\.'
             save_cache: true
-          - name: other tests and the app
+          - name: other tests
             tests: --skip '^OAppViewTests\.'
-            build_app: true
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -101,14 +100,34 @@ jobs:
         env:
           NSUnbufferedIO: "YES"
           O_HOSTED_RUNNER: "1"
-      # Spec 10 §2 — the operator app's shell. The gate is `swift test` above,
-      # which builds and tests the app's code as package targets; this step
-      # only keeps the shell from rotting: the hand-written project file
-      # reads, the app builds around those targets, and the bundle with the
-      # engine embedded (the debug build already in .build) verifies as
-      # signed. Nothing is run and no UI test is: those need a screen.
+
+  # Spec 10 §2 — the operator app's shell, beside the tests. The gate is
+  # `swift test` above, which builds and tests the app's code as package
+  # targets; this job only keeps the shell from rotting: the hand-written
+  # project file reads, the app builds around those targets, and the bundle
+  # with the engine embedded (the debug build, from the cached build folder
+  # when there is one) verifies as signed. Nothing is run and no UI test is:
+  # those need a screen.
+  macos-app:
+    name: macOS — Project O.app
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        id: toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          echo "key=$( (xcodebuild -version; swift --version) 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build folder
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
+          restore-keys: build-${{ steps.toolchain.outputs.key }}-
+      - run: python3 -I scripts/ci-mtimes.py restore
       - name: Build Project O.app
-        if: matrix.build_app
         timeout-minutes: 15
         run: |
           plutil -lint app/ProjectO.xcodeproj/project.pbxproj
