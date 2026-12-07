@@ -105,6 +105,53 @@ final class EntryTests: XCTestCase {
         XCTAssertFalse(menu.items.contains { $0.submenu?.title == "Window" }, "and no Window menu")
     }
 
+    /// Spec 10 §6 as corrected at Area 24's approval — "View ▸ Larger Cues (⌘+, or ⌘= without Shift, as Zoom In takes
+    /// in Apple's apps) and Smaller Cues (⌘−)": a "+" item answers ⌘⇧= and the keypad's + only, so a second item the
+    /// menu doesn't show answers ⌘=; the View menu shows Larger Cues once.
+    func test_commandEqualsReachesLargerCuesAsCommandPlusDoes() throws {
+        let delegate = AppDelegate()
+        let made = controller().0
+        delegate.openMainWindow(show: false, controller: made)
+        let bar = try XCTUnwrap(delegate.menuBar)
+        let model = made.model
+        // The grid as wide as 1200 points before each press, wherever the window's own layout put the top since: a
+        // hosted runner's smaller screen narrows the window to a grid with no room for a step. A layout the last change
+        // left waiting runs first, so it can't run inside the press (as AppKit built with a later SDK may) and put the
+        // narrow top back. The menu then brings its entries' enabling up to date, as it does when AppKit updates it; a
+        // key sent to the menu directly finds them as they were last brought up to date.
+        func room() {
+            delegate.mainWindow?.contentView?.layoutSubtreeIfNeeded()
+            model.gridLaidOut(width: 1200)
+            bar.refresh()
+        }
+        room()
+        model.setCueWidth(CueTileSize.least)
+        func press(_ characters: String, flags: NSEvent.ModifierFlags, keyCode: UInt16, _ step: (Double, Double) -> Double,
+                   _ what: String) throws {
+            room()
+            let before = model.shownCueWidth
+            let expected = step(before, model.largestCueWidth)
+            XCTAssertNotEqual(expected, before, "\(what) has room for a step")
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                                                      characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                                                      keyCode: keyCode))
+            XCTAssertTrue(bar.menu.performKeyEquivalent(with: event), what)
+            XCTAssertEqual(model.settings.cueWidth, expected, "\(what) steps the size")
+        }
+        // The = key is key code 24 on a US keyboard; with ⇧ it types +. The keypad's + is key code 69.
+        try press("=", flags: [.command], keyCode: 24, CueTileSize.larger, "⌘= without Shift")
+        try press("+", flags: [.command, .shift], keyCode: 24, CueTileSize.larger, "⌘+, typed with Shift")
+        try press("-", flags: [.command], keyCode: 27, CueTileSize.smaller, "⌘−")
+        try press("+", flags: [.command, .numericPad], keyCode: 69, CueTileSize.larger, "the keypad's +")
+        // Shown once: the ⌘= item is hidden, its key kept.
+        XCTAssertEqual(bar.entries(of: "View").filter { $0.title == "Larger Cues" }.map(\.keyEquivalent), ["+"])
+        let twin = try XCTUnwrap(bar.menu.items.first { $0.submenu?.title == "View" }?.submenu?.items.first { $0.keyEquivalent == "=" })
+        XCTAssertEqual(twin.title, "Larger Cues")
+        XCTAssertTrue(twin.isHidden)
+        XCTAssertTrue(twin.allowsKeyEquivalentWhenHidden)
+        XCTAssertEqual(twin.keyEquivalentModifierMask, [.command])
+    }
+
     /// Spec 10 §4, "Menus" — "The menu bar holds every app-level action,
     /// with these shortcuts." An entry whose area isn't built yet is there
     /// and disabled (Spec 10 §16).
@@ -130,8 +177,13 @@ final class EntryTests: XCTestCase {
         XCTAssertEqual(bar.entries(of: "Edit").first { $0.title == "Move Line to Next Cue" }?.keyEquivalentModifierMask, [.option, .command])
         XCTAssertEqual(bar.entries(of: "Edit").first { $0.title == "Paste as Two-Line Cues" }?.keyEquivalentModifierMask, [.option, .command])
         // "in edit mode, its six pages, ⌥⌘1 to ⌥⌘6 (Spec 11 §2)".
-        XCTAssertEqual(entries("View"), ["Multiviewer m", "Show Archived Playlists", "Compact Grid", "Collapse Panel", "Reset Layout", "Enter Full Screen",
+        // Spec 10 §4 as corrected 2026-12-06 (Area 24) — "Changes-Only Thumbnails, disabled while Compact Grid is on;
+        // Larger Cues ⌘+, which ⌘= reaches too; Smaller Cues ⌘− (§6)": the entries the menu shows.
+        XCTAssertEqual(entries("View"), ["Multiviewer m", "Show Archived Playlists", "Compact Grid", "Changes-Only Thumbnails", "Larger Cues +",
+                                         "Smaller Cues -", "Collapse Panel", "Reset Layout", "Enter Full Screen",
                                          "Cues 1", "Text 2", "Stacks 3", "Channels 4", "Presets 5", "Objects 6"])
+        XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Larger Cues" }?.keyEquivalentModifierMask, [.command])
+        XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Smaller Cues" }?.keyEquivalentModifierMask, [.command])
         XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Text" }?.isEnabled, true, "the text editor, since Area 10")
         XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Cues" }?.keyEquivalentModifierMask, [.option, .command])
         XCTAssertEqual(entries("Go"), ["Back to Live l", "Go to Cue… j", "Hold Auto-Advance", "Command Bar k"])

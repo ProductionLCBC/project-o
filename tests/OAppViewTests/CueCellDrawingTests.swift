@@ -40,8 +40,8 @@ final class CueCellDrawingTests: XCTestCase {
             let label = !cell.cell.note.isEmpty ? cell.cell.label + "  ✎" : cell.cell.label
             XCTAssertEqual(cell.labelWords, label, "the label, with the note's glyph when notes aren't shown")
             XCTAssertEqual(cell.triggerWords, ShowWording.trigger(cell.cell, armedMs: cell.cell.isArmed ? rig.model.countdownMs : nil))
-            let chips = cell.cell.shownChips.chips.map { ShowWording.chip($0, label: rig.model.channelLabel($0.channel)) }
-            XCTAssertEqual(cell.chipPlaces.map(\.words), chips, "a chip per channel, in number order")
+            let chips = cell.cell.chips.map { ShowWording.chip($0, label: rig.model.channelLabel($0.channel)) }
+            XCTAssertEqual(cell.chipPlaces.map(\.words), chips, "a chip per channel the cue changes, in number order: the fixture's all fit")
             for place in cell.chipPlaces {
                 XCTAssertEqual(cell.help(at: NSPoint(x: place.rect.midX, y: place.rect.midY)), place.words, "a chip's own help")
             }
@@ -128,12 +128,80 @@ final class CueCellDrawingTests: XCTestCase {
         }
     }
 
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "The picture keeps the thumbnail's 16:9 shape, so a cell grows
+    /// whole. Its parts stand 8 points from its edges and from each other, 11 at the left".
+    func test_thePictureKeepsTheThumbnailsShapeAtEverySize() throws {
+        let rig = try Rig()
+        rig.view.layoutSubtreeIfNeeded()
+        // The top of the range: two a row of the grid at 1440 by 900 (Area 24, on Adam's word after his try).
+        let largest = rig.model.largestCueWidth
+        XCTAssertLessThan(largest, 480)
+        for width in [180.0, 212, 320, largest] {
+            rig.model.setCueWidth(width)
+            rig.view.layoutSubtreeIfNeeded()
+            let cell = try rig.cell("Verse 1")
+            XCTAssertEqual(cell.frame.width, CGFloat(width))
+            XCTAssertEqual(cell.frame.height, CGFloat(CueTileSize.height(cellWidth: width, parts: .init(rig.model.settings))))
+            let picture = cell.pictureRect
+            XCTAssertEqual(picture.minX, 11, "at \(width)")
+            XCTAssertEqual(picture.minY, 8)
+            XCTAssertEqual(cell.bounds.width - picture.maxX, 8, "8 from the right edge")
+            XCTAssertEqual(Double(picture.width) * 9 / 16, Double(picture.height), accuracy: 0.5, "16:9 at \(width)")
+            // The chip line 8 under the picture, the label line 8 under it, and 8 to the cell's foot.
+            if let chip = cell.chipPlaces.first?.rect {
+                XCTAssertEqual(chip.minY - picture.maxY, 8, "at \(width)")
+                XCTAssertEqual(chip.minX, 11)
+            }
+            XCTAssertEqual(cell.clippedWords, [], "the app's own words show whole at \(width)")
+        }
+    }
+
+    /// "The chips fill one line at the cell's width; when the rest don't fit, "+N" ends the line, inside the cell, and
+    /// lists them on hover, and VoiceOver hears it as a button that says how many more and which".
+    func test_plusNEndsTheLineInsideTheCellAndIsSpoken() throws {
+        let rig = try Rig()
+        let base = try rig.cell("Verse 1")
+        var twelve = base.cell
+        twelve.chips = (1...12).map { CueChip(channel: $0, state: $0 == 7 ? .clear : .new) }
+        let cell = CueCellView(cell: twelve, section: base.section, model: rig.model, machineRoot: nil)
+        for (width, shown) in [(180.0, 5), (212, 7), (320, 12), (480, 12)] {
+            cell.frame = NSRect(x: 0, y: 0, width: width, height: Double(CueCellView.height(cellWidth: width, settings: rig.model.settings)))
+            cell.layoutSubtreeIfNeeded()
+            cell.layout()
+            XCTAssertEqual(cell.chipPlaces.count, shown, "at \(width)")
+            guard shown < 12 else {
+                XCTAssertNil(cell.morePlace, "at \(width) every chip fits")
+                continue
+            }
+            let more = try XCTUnwrap(cell.morePlace, "at \(width)")
+            XCTAssertEqual(more.text, "+\(12 - shown)")
+            XCTAssertLessThanOrEqual(more.rect.maxX, cell.bounds.width - 8, "inside the cell, short of its 8-point edge, at \(width)")
+            XCTAssertGreaterThanOrEqual(more.rect.minX, try XCTUnwrap(cell.chipPlaces.last?.rect.maxX) + 4)
+            XCTAssertTrue(more.words.hasPrefix("\(12 - shown) more: "), more.words)
+            XCTAssertTrue(more.words.contains("12 "), "the last chip is listed: \(more.words)")
+            XCTAssertEqual(cell.help(at: NSPoint(x: more.rect.midX, y: more.rect.midY)), more.words, "listed on hover")
+            let elements = (cell.accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityElement }
+            let spoken = try XCTUnwrap(elements.last)
+            XCTAssertEqual(spoken.accessibilityRole(), .button)
+            XCTAssertEqual(spoken.accessibilityLabel(), more.words, "VoiceOver hears it")
+        }
+    }
+
+    /// Spec 10 §4 — "The live cue's red outline is 3 points" and "4 points for small things: ... a thumbnail inside a
+    /// cell", which the cell was drawn short of (2.5 and 6) until Area 24.
+    func test_theLiveOutlineIsThreePointsAndThePicturesCornersFour() throws {
+        let rig = try Rig()
+        let live = try XCTUnwrap(rig.view.grid.document.cells.first { $0.cell.isLive })
+        XCTAssertEqual(live.outlineWidth, 3)
+        XCTAssertEqual(CueCellView.pictureCorner, 4)
+    }
+
     func test_editingInPlaceStillLiesOverThePicture() throws {
         let rig = try Rig()
         rig.view.layoutSubtreeIfNeeded()
         let cell = try rig.cell("Verse 1")
         XCTAssertEqual(cell.editRect.minY, 8, "over the picture, at its top")
-        XCTAssertEqual(cell.editRect.height, 96)
+        XCTAssertEqual(cell.editRect.height, 109, "the picture at 212 points: 193 by 109, 16:9 (Area 24)")
         rig.model.change { $0.showsThumbnails = false }
         rig.view.layoutSubtreeIfNeeded()
         let compact = try rig.cell("Verse 1")

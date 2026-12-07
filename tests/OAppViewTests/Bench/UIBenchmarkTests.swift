@@ -131,6 +131,24 @@ final class UIBenchmarkTests: XCTestCase {
             m.frame()
             bench.model.resize { $0.rightColumnWidth = 380 }
         }
+        // Spec 10 §18 as corrected 2026-12-06 (Area 24) — "The benchmark times twenty steps of the size slider, and
+        // Changes Only turned on and off", against Area 20's 16 ms a step.
+        try bench.moment("cue size slider 20 steps", group: "show", setUp: { bench.model.setCueWidth(CueTileSize.standard) }) { m in
+            let slider = bench.view.grid.size
+            for step in 1...20 {
+                m.step {
+                    slider.doubleValue = CueTileSize.standard + Double(step * 6)
+                    _ = NSApplication.shared.sendAction(slider.action!, to: slider.target, from: slider)
+                }
+            }
+            bench.model.setCueWidth(CueTileSize.standard)
+        }
+        try bench.moment("Changes Only on and off", group: "show", setUp: { bench.model.change { $0.changesOnly = false } }) { m in
+            m.act { bench.model.change { $0.changesOnly = true } }
+            m.converse()
+            m.act { bench.model.change { $0.changesOnly = false } }
+            m.frame()
+        }
 
         // Spec 10 §7 — "While it is less than 1000 points high the tabbed panel collapses to its tab bar": at 1440 by
         // 900 the tabs show nothing to press, so their moments run in a window 1080 points high.

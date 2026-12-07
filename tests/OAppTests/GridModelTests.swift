@@ -120,24 +120,86 @@ final class GridModelTests: XCTestCase {
         XCTAssertNil(cells[0].thumbnail, "the recorded answer has no file yet")
     }
 
-    func test_theChipsComeFromTheAppsOwnFoldOfTheList() throws {
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "one per channel the cue changes, in number order ... A channel
+    /// the cue only holds has no chip, unless the cue writes its attributes, when its chip is outlined gray."
+    func test_theChipsAreWhatTheCueChangesFromTheAppsOwnFoldOfTheList() throws {
         let cells = GridModel.make(try Recorded.inputs(.playlist(Recorded.sunday))).sections[1].cells
-        XCTAssertEqual(cells[0].chips.map(\.channel), [1, 2, 3], "one per channel in number order")
-        XCTAssertEqual(cells[0].chips.map(\.state), [.new, .new, .held])
-        XCTAssertEqual(cells[1].chips.map(\.state), [.held, .new, .held])
-        XCTAssertEqual(cells[3].chips.map(\.state), [.held, .new, .held])
+        // Cue 1 writes the background and the words; channel 3, which holds nothing, has no chip.
+        XCTAssertEqual(cells[0].chips.map(\.channel), [1, 2], "in number order, only what the cue changes")
+        XCTAssertEqual(cells[0].chips.map(\.state), [.new, .new])
+        // Cue 2 writes its words; the background it holds has no chip.
+        XCTAssertEqual(cells[1].chips.map(\.channel), [2])
+        XCTAssertEqual(cells[1].chips.map(\.state), [.new])
+        // Cue 4 sets channel 1's gain on the background it holds: that chip stays, outlined, with the dot.
+        XCTAssertEqual(cells[3].chips.map(\.channel), [1, 2])
+        XCTAssertEqual(cells[3].chips.map(\.state), [.held, .new])
         XCTAssertEqual(cells[3].chips[0].attributes.map(\.attribute), [.gain], "a dot marks attribute writes: channel 1's gain")
         XCTAssertEqual(cells[3].chips[1].attributes.map(\.attribute), [.grade, .audioTransition], "its write's two riders, listed on hover")
     }
 
-    func test_pastEightChannelsTheRowEndsWithHowManyMore() {
-        var cell = CueCell(uuid: "c", number: 1, label: "", note: "", section: nil, hue: nil, trigger: .go, advanceAfterMs: nil,
-                           chips: (1...11).map { CueChip(channel: $0, state: .held) }, text: nil, thumbnail: nil, isLive: false, isArmed: false,
-                           missingMedia: false, keptUnknown: false, matchesSearch: false)
-        XCTAssertEqual(cell.shownChips.chips.map(\.channel), Array(1...8))
-        XCTAssertEqual(cell.shownChips.more, 3, "+3")
-        cell.chips = Array(cell.chips.prefix(8))
-        XCTAssertEqual(cell.shownChips.more, 0)
+    /// The same rule for a clear, a redundant write and a cue that changes nothing: "A cue that changes nothing has an
+    /// empty chip line".
+    func test_aClearAndARedundantWriteHaveChipsAndACueThatChangesNothingHasNone() throws {
+        var inputs = try Recorded.inputs(.playlist(Recorded.sunday))
+        var document = try XCTUnwrap(inputs.lists[Recorded.list42])
+        func cue(_ n: Int, _ label: String, _ commands: [GuardedCommand]) throws -> Cue {
+            Cue(uuid: try XCTUnwrap(UUID(uuidString: "55ee0000-0000-4000-8000-00000000000\(n)")), label: label, commands: commands)
+        }
+        let chorus = try XCTUnwrap(document.list.cues[3].commands.first { if case .channelWrite = $0.command { return true }; return false })
+        document.list.cues += [
+            try cue(5, "Again", [chorus]),
+            try cue(6, "Nothing", []),
+            try cue(7, "Clear", [try CommandText.parse("channel 2 clear").get()]),
+        ]
+        inputs.lists[Recorded.list42] = document
+        let cells = GridModel.make(inputs).sections[1].cells
+        XCTAssertEqual(cells[4].chips.map(\.state), [.redundant], "the chorus's words written again")
+        XCTAssertEqual(cells[4].chips.map(\.channel), [2])
+        XCTAssertEqual(cells[5].chips, [], "a cue that changes nothing has an empty chip line")
+        XCTAssertEqual(cells[6].chips.map(\.state), [.clear])
+        XCTAssertEqual(cells[6].chips.map(\.channel), [2])
+    }
+
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — a cell carries both files: the show grid's cell shows the one
+    /// Changes Only picks, and edit mode's cue header (`CueGridView`) the full one, "which edit mode's cue headers and Text
+    /// page show".
+    func test_aCellCarriesBothKindsOfThumbnail() throws {
+        var inputs = try Recorded.inputs(.playlist(Recorded.sunday))
+        inputs.thumbnails[Recorded.list42] = [Recorded.cues42[0]: "thumbnails/1/a.png"]
+        inputs.changesThumbnails[Recorded.list42] = [Recorded.cues42[0]: "thumbnails/1-changes/a.png"]
+        let cells = GridModel.make(inputs).sections[1].cells
+        XCTAssertEqual(cells[0].thumbnail, "thumbnails/1/a.png")
+        XCTAssertEqual(cells[0].changesThumbnail, "thumbnails/1-changes/a.png")
+        XCTAssertNil(cells[1].changesThumbnail, "none yet for cue 2")
+    }
+
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "The chips fill one line at the cell's width; when the rest don't
+    /// fit, "+N" ends the line, inside the cell". A chip's place is 20 points, 4 apart; "+N" as wide as its words.
+    func test_theChipLineFillsTheCellsWidthAndPlusNCountsTheRest() {
+        let mark: (Int) -> Double = { $0 < 10 ? 21 : 28 }
+        // The line's room is the cell's width less 11 at the left and 8 at the right.
+        XCTAssertEqual(ChipLine.room(cellWidth: 212), 193)
+        XCTAssertEqual(ChipLine.room(cellWidth: 180), 161)
+        // Twelve changes: five and "+7" at 180, seven and "+5" at 212, all twelve at 320 and 480.
+        XCTAssertEqual(ChipLine.fit(count: 12, room: ChipLine.room(cellWidth: 180), more: mark).shown, 5)
+        XCTAssertEqual(ChipLine.fit(count: 12, room: ChipLine.room(cellWidth: 180), more: mark).more, 7)
+        XCTAssertEqual(ChipLine.fit(count: 12, room: ChipLine.room(cellWidth: 212), more: mark).shown, 7)
+        XCTAssertEqual(ChipLine.fit(count: 12, room: ChipLine.room(cellWidth: 212), more: mark).more, 5)
+        XCTAssertEqual(ChipLine.fit(count: 12, room: ChipLine.room(cellWidth: 320), more: mark).shown, 12)
+        XCTAssertEqual(ChipLine.fit(count: 12, room: ChipLine.room(cellWidth: 480), more: mark).more, 0)
+        // As many as fit whole: eight at 212 (eight places and seven gaps, 188 points), six at 180.
+        XCTAssertEqual(ChipLine.fit(count: 8, room: 193, more: mark).shown, 8)
+        XCTAssertEqual(ChipLine.fit(count: 6, room: 161, more: mark).more, 0)
+        XCTAssertEqual(ChipLine.fit(count: 7, room: 161, more: mark).shown, 5, "five and \"+2\": six and the mark don't fit")
+        XCTAssertEqual(ChipLine.fit(count: 0, room: 193, more: mark).shown, 0)
+        // In Compact a tag takes the line's right end, 8 short of the chips: the room left is what they fill.
+        let tagged = ChipLine.room(cellWidth: 212, tags: [50])
+        XCTAssertEqual(tagged, 193 - 50 - 8)
+        XCTAssertEqual(ChipLine.room(cellWidth: 212, tags: [50, 40]), 193 - 50 - 4 - 40 - 8, "tags 4 apart")
+        XCTAssertEqual(ChipLine.fit(count: 12, room: tagged, more: mark).shown, 4)
+        // Too narrow for even one chip and its mark: the mark alone counts them all.
+        XCTAssertEqual(ChipLine.fit(count: 3, room: 10, more: mark).shown, 0)
+        XCTAssertEqual(ChipLine.fit(count: 3, room: 10, more: mark).more, 3)
     }
 
     func test_theLiveItemAndTheLiveCueAreMarkedAndOnlyUnderThatItem() throws {

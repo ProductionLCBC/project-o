@@ -128,6 +128,42 @@ final class ShowStoreTests: XCTestCase {
         XCTAssertEqual(store.issues, [], "everything the engine sent was read")
     }
 
+    /// Spec 10 §3 and §6 as corrected 2026-12-06 (Area 24) — changes-only thumbnails are kept apart: an answer that
+    /// echoes `changes`, or an event that says it, never takes a full file's place, and an answer without the echo, from
+    /// an engine of another build, is of full thumbnails.
+    func test_aChangesOnlyAnswerOrEventNeverTakesAFullFilesPlace() throws {
+        let store = try connectedStore()
+        store.apply(catalog: try RecordedAPI.load("catalog"))
+        store.apply(list: try RecordedAPI.load("list-42"))
+        let uuid = "a9f00000-0000-4000-8000-00000000002a"
+        func answer(_ file: String, changes: Bool?) -> [String: JSONValue] {
+            var members: [String: JSONValue] = ["stack": .number(1), "thumbnails": .array([.object(["cue": .string("11aa"), "file": .string(file)])])]
+            if let changes { members["changes"] = .bool(changes) }
+            return members
+        }
+        store.apply(thumbnails: answer("thumbnails/1/a.png", changes: nil), list: uuid)
+        store.apply(thumbnails: answer("thumbnails/1-changes/a.png", changes: true), list: uuid)
+        XCTAssertEqual(store.thumbnails[uuid], ["11aa": "thumbnails/1/a.png"], "the full file stays")
+        XCTAssertEqual(store.changesThumbnails[uuid], ["11aa": "thumbnails/1-changes/a.png"])
+        func event(_ cue: String, _ file: String, changes: Bool) -> [String: JSONValue] {
+            var members: [String: JSONValue] = ["topic": .string("thumbnails"), "stack": .number(1), "list": .number(42), "listUuid": .string(uuid),
+                                                "cue": .string(cue), "file": .string(file)]
+            if changes { members["changes"] = .bool(true) }
+            return members
+        }
+        store.apply(event: "thumbnails", event("22bb", "thumbnails/1-changes/b.png", changes: true), now: 30)
+        XCTAssertNil(store.thumbnails[uuid]?["22bb"], "a changes-only event writes no full file")
+        XCTAssertEqual(store.changesThumbnails[uuid]?["22bb"], "thumbnails/1-changes/b.png")
+        store.apply(event: "thumbnails", event("22bb", "thumbnails/1/b.png", changes: false), now: 31)
+        XCTAssertEqual(store.thumbnails[uuid]?["22bb"], "thumbnails/1/b.png")
+        XCTAssertEqual(store.changesThumbnails[uuid]?["22bb"], "thumbnails/1-changes/b.png", "and a full one leaves the changes-only one")
+        // `changes: false` echoed, or no echo at all, is the full kind.
+        store.apply(thumbnails: answer("thumbnails/1/c.png", changes: false), list: uuid)
+        XCTAssertEqual(store.thumbnails[uuid], ["11aa": "thumbnails/1/c.png"])
+        store.drop(list: uuid)
+        XCTAssertNil(store.changesThumbnails[uuid], "a list let go takes both kinds with it")
+    }
+
     func test_aMediaItemsFileGoingAndComingAndItsTileBeingWritten() throws {
         let store = try connectedStore()
         store.apply(media: try RecordedAPI.load("media"))

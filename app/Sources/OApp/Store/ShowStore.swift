@@ -39,8 +39,9 @@ public enum StoreMoment: Equatable, Sendable {
     /// Spec 2 §9, the `commands` topic — an executed command, which gives a live change its source (Spec 10 §15).
     case command([String: JSONValue])
     /// Spec 10 §3, the `thumbnails` topic — one cue's thumbnail written, said just before the store's `thumbnails`
-    /// change, so the grid can change that one cell (Spec 10 §18 as corrected 2026-12-05, Area 20).
-    case thumbnail(list: String, cue: String, file: String)
+    /// change, so the grid can change that one cell (Spec 10 §18 as corrected 2026-12-05, Area 20); `changes` for a
+    /// changes-only one (Area 24).
+    case thumbnail(list: String, cue: String, file: String, changes: Bool)
     /// Spec 10 §15 — a `live` report as it came, so "every change of the live cue is announced" with the source of the
     /// command just before it, though a burst's changes are told once (Adam's order of 2026-12-05, Area 20).
     /// `standing` is the `state` answer's: where things stand at a connection, not a change.
@@ -90,6 +91,9 @@ public final class ShowStore {
     public private(set) var media: [MediaItem] = []
     /// Cue thumbnails' files, relative to the machine root, by list uuid and cue uuid.
     public private(set) var thumbnails: [String: [String: String]] = [:]
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the changes-only thumbnails' files, kept apart from the full
+    /// ones, which edit mode shows whatever the grid does.
+    public private(set) var changesThumbnails: [String: [String: String]] = [:]
     /// What couldn't be read, newest last, for the log; never shown as a failure of the show.
     public private(set) var issues: [String] = []
 
@@ -311,9 +315,10 @@ public final class ShowStore {
         case "thumbnails":
             guard let event = ThumbnailEvent(event: fields) else { return note("a thumbnails event couldn't be read") }
             switch event {
-            case .cue(_, let list, let cue, let file):
-                thumbnails[list, default: [:]][cue] = file
-                happened(.thumbnail(list: list, cue: cue, file: file))
+            case .cue(_, let list, let cue, let file, let changes):
+                // A changes-only file never takes a full one's place (Area 24).
+                if changes { changesThumbnails[list, default: [:]][cue] = file } else { thumbnails[list, default: [:]][cue] = file }
+                happened(.thumbnail(list: list, cue: cue, file: file, changes: changes))
                 changed([.thumbnails])
             case .tile(let id, let file):
                 if let index = media.firstIndex(where: { $0.id == id }) {
@@ -379,6 +384,7 @@ public final class ShowStore {
         let known = Set(read.lists.map(\.uuid))
         lists = lists.filter { known.contains($0.key) }
         thumbnails = thumbnails.filter { known.contains($0.key) }
+        changesThumbnails = changesThumbnails.filter { known.contains($0.key) }
         changed([.catalog, .lists])
     }
 
@@ -393,6 +399,7 @@ public final class ShowStore {
     public func drop(list uuid: String) {
         guard lists.removeValue(forKey: uuid) != nil else { return }
         thumbnails[uuid] = nil
+        changesThumbnails[uuid] = nil
         changed([.lists])
     }
 
@@ -406,9 +413,12 @@ public final class ShowStore {
     }
 
     /// Spec 10 §3, `thumbnails` — a list's cue thumbnails as they stand; a
-    /// `thumbnails` event follows each one the engine still has to draw.
+    /// `thumbnails` event follows each one the engine still has to draw. As
+    /// corrected 2026-12-06 (Area 24), an answer that echoes `changes` is of
+    /// changes-only thumbnails and never takes the full ones' place.
     public func apply(thumbnails answer: [String: JSONValue], list uuid: String) {
-        thumbnails[uuid] = CueThumbnails(answer: answer).files
+        let read = CueThumbnails(answer: answer)
+        if read.changes { changesThumbnails[uuid] = read.files } else { thumbnails[uuid] = read.files }
         changed([.thumbnails])
     }
 

@@ -39,6 +39,9 @@ final class ViewSettingsFileTests: XCTestCase {
         settings.showsChips = false
         settings.showsTriggers = false
         settings.showsNotes = true
+        // Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells' size and Changes Only.
+        settings.cueWidth = 320
+        settings.changesOnly = true
         settings.poolFolder = "backgrounds"
         settings.poolSort = .dateAdded
         settings.poolKind = .video
@@ -104,7 +107,7 @@ final class ViewSettingsFileTests: XCTestCase {
     /// The repository's JSON on disk: sorted keys, two-space indent, LF.
     func test_theFileIsWrittenAsTheRepositoryWritesJSON() throws {
         let text = try XCTUnwrap(String(data: try ViewSettingsFile.data(changed()), encoding: .utf8))
-        XCTAssertTrue(text.hasPrefix("{\n  \"boxAnchor\" : 4,\n  \"browserTab\" : \"media\",\n  \"dismissedRestoreRun\" : \"51e2\",\n  \"editBrowserWidth\" : 300,\n  \"editChannel\""), String(text.prefix(80)))
+        XCTAssertTrue(text.hasPrefix("{\n  \"boxAnchor\" : 4,\n  \"browserTab\" : \"media\",\n  \"changesOnly\" : true,\n  \"cueWidth\" : 320,\n  \"dismissedRestoreRun\" : \"51e2\",\n  \"editBrowserWidth\" : 300,\n  \"editChannel\""), String(text.prefix(80)))
         XCTAssertTrue(text.hasSuffix("\n}\n"))
         XCTAssertFalse(text.contains("\r"))
         XCTAssertFalse(text.contains("\\/"), "a folder's path is written plain")
@@ -135,6 +138,27 @@ final class ViewSettingsFileTests: XCTestCase {
         XCTAssertEqual(read.leftSplit, 0.8)
         XCTAssertNil(read.windowFrame, "a frame is four numbers")
         XCTAssertEqual(read.recentMedia.count, 20)
+    }
+
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells' size "from 180 points to the width at which two cells fill a row, 212 at first ...
+    /// `view.json` keeps it", and Changes Only, off at first: a value that doesn't read gives the default, and a width
+    /// outside the range is held to it.
+    func test_theCellsSizeAndChangesOnlyReadHeldToTheRange() throws {
+        XCTAssertEqual(ViewSettings().cueWidth, 212)
+        XCTAssertFalse(ViewSettings().changesOnly)
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 900 }"#.utf8)).cueWidth, 900, "a size a wide screen allows")
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 90000 }"#.utf8)).cueWidth, CueTileSize.ceiling)
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 12 }"#.utf8)).cueWidth, 180)
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": 250.6 }"#.utf8)).cueWidth, 251, "whole points")
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "cueWidth": "wide", "changesOnly": "yes" }"#.utf8)), ViewSettings())
+        XCTAssertTrue(ViewSettingsFile.settings(from: Data(#"{ "changesOnly": true }"#.utf8)).changesOnly)
+        // Compact drops the pictures, so it shows no changes-only one either; the setting itself is kept.
+        var compact = ViewSettings()
+        compact.changesOnly = true
+        XCTAssertTrue(compact.showsChangesOnly)
+        compact.showsThumbnails = false
+        XCTAssertFalse(compact.showsChangesOnly)
+        XCTAssertTrue(compact.changesOnly)
     }
 
     /// Spec 11 §4 as corrected 2026-12-06 — "The toggles are off at first, and `view.json` keeps them by channel number

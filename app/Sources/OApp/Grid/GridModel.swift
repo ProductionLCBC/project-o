@@ -118,12 +118,15 @@ public struct CueCell: Equatable, Sendable {
     public var hue: Int?
     public var trigger: CueTrigger.Kind
     public var advanceAfterMs: Int?
-    /// One per channel, in number order.
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "one per channel the cue changes, in number order".
     public var chips: [CueChip]
     /// "Until a file arrives, the cell shows the cue's text, if it has any, on black."
     public var text: String?
     /// The thumbnail's file, relative to the machine root.
     public var thumbnail: String?
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — the changes-only thumbnail's file, which the show grid's cell
+    /// shows while Changes Only is on; edit mode shows the full one.
+    public var changesThumbnail: String? = nil
     /// "a red outline on the live cue".
     public var isLive: Bool
     /// "on the cue armed to fire next, "Auto 0:08" in amber".
@@ -135,9 +138,44 @@ public struct CueCell: Equatable, Sendable {
     /// The search field "highlights the cues whose label or text matches".
     public var matchesSearch: Bool
 
-    /// "Past eight channels the row ends with "+N"": the chips shown, and how many are left over.
-    public var shownChips: (chips: [CueChip], more: Int) {
-        chips.count > 8 ? (Array(chips.prefix(8)), chips.count - 8) : (chips, 0)
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "A channel the cue only holds has no chip, unless the cue writes
+    /// its attributes, when its chip is outlined gray": the chips of the fold that say the cue changed something.
+    public static func changed(_ chips: [CueChip]) -> [CueChip] {
+        chips.filter { $0.state != .held || !$0.attributes.isEmpty }
+    }
+}
+
+/// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "The chips fill one line at
+/// the cell's width; when the rest don't fit, "+N" ends the line, inside the
+/// cell". Where the line is and how much of it the chips fill, apart from how
+/// a chip and its words are drawn.
+public enum ChipLine {
+    /// A chip's place on the line, and the room between two (Spec 10 §4's chip is tag height, 16).
+    public static let chipWidth: Double = 20
+    public static let gap: Double = 4
+    /// The cell's parts stand 8 from its edges, 11 at the left where the section's edge stands; tags in Compact stand
+    /// 4 apart, and the chips stop 8 short of the first.
+    public static let leftInset: Double = 11
+    public static let rightInset: Double = 8
+    public static let tagGap: Double = 4
+    public static let beforeTags: Double = 8
+
+    /// The line's room in a cell `cellWidth` wide, less the tags at its right end in Compact (their widths).
+    public static func room(cellWidth: Double, tags: [Double] = []) -> Double {
+        let line = cellWidth - leftInset - rightInset
+        guard !tags.isEmpty else { return line }
+        return line - tags.reduce(0, +) - tagGap * Double(tags.count - 1) - beforeTags
+    }
+
+    /// How many of `count` chips show in `room`, and how many the "+N" that ends the line counts; `more` is the width
+    /// of "+N" for an N. All of them when they fit; otherwise as many as fit with the mark after them, 4 apart.
+    public static func fit(count: Int, room: Double, more: (Int) -> Double) -> (shown: Int, more: Int) {
+        guard count > 0 else { return (0, 0) }
+        if chipWidth * Double(count) + gap * Double(count - 1) <= room { return (count, 0) }
+        for shown in stride(from: count - 1, through: 0, by: -1) where (chipWidth + gap) * Double(shown) + more(count - shown) <= room {
+            return (shown, count - shown)
+        }
+        return (0, count)
     }
 }
 
@@ -206,6 +244,8 @@ public struct GridInputs: Sendable {
     public var catalog: Catalog?
     public var lists: [String: ListDocument] = [:]
     public var thumbnails: [String: [String: String]] = [:]
+    /// The changes-only thumbnails' files, by list and cue (Spec 10 §6 as corrected 2026-12-06, Area 24).
+    public var changesThumbnails: [String: [String: String]] = [:]
     public var media: [MediaItem] = []
     public var live = LiveStatus()
     /// The search field's text; empty for none.
@@ -270,6 +310,7 @@ extension GridModel {
             let steps = inputs.folds?.steps(of: document.list, catalog: catalog, media: inputs.media)
                 ?? CueFold.steps(of: document.list, catalog: catalog, media: inputs.media)
             let files = inputs.thumbnails[document.uuid] ?? [:]
+            let changesFiles = inputs.changesThumbnails[document.uuid] ?? [:]
             let needle = inputs.search.trimmingCharacters(in: .whitespacesAndNewlines)
             return document.list.cues.enumerated().map { index, cue in
                 let uuid = cue.uuid.uuidString.lowercased()
@@ -282,9 +323,9 @@ extension GridModel {
                 return CueCell(uuid: uuid, number: index + 1, label: cue.label, note: cue.note, section: cue.section,
                                hue: cue.section.flatMap { $0.isEmpty ? nil : SectionHue.index(for: $0) },
                                trigger: cue.trigger.kind, advanceAfterMs: cue.advanceAfterMs,
-                               chips: index < steps.count ? steps[index].chips : [],
+                               chips: index < steps.count ? CueCell.changed(steps[index].chips) : [],
                                text: texts.first { $0.channel == textChannel }?.text ?? texts.first?.text,
-                               thumbnail: files[uuid], isLive: isLive, isArmed: isArmed,
+                               thumbnail: files[uuid], changesThumbnail: changesFiles[uuid], isLive: isLive, isArmed: isArmed,
                                missingMedia: Self.refs(written: commands).contains { missing.contains($0) },
                                keptUnknown: commands.contains { $0.isUnknown },
                                matchesSearch: !needle.isEmpty && ([cue.label] + texts.map(\.text)).contains { Self.matches($0, needle) })

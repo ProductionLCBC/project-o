@@ -751,6 +751,13 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             if editing { workspace.zoomChanged() }
             return
         }
+        // The show grid's cells' size (Area 24): its cells placed again and its slider, with the regions placed again in
+        // case the grid's least height moved the pool's divider; nothing is built or made again.
+        if changes.contains(.cueSize) {
+            if editing { gridIsStale = true } else { grid.cueSizeChanged() }
+            needsLayout = true
+            if changes == [.cueSize] { return }
+        }
         if changes.contains(.layout) || changes.contains(.edit) { placeModes() }
         // A region placeModes showed again, when no change redraws edit mode's regions anyway.
         if changes.contains(.layout), !changes.contains(.edit) { refreshShownStale() }
@@ -923,7 +930,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         let barHeight = commandBar.isHidden ? 0 : CommandBarView.height
         commandBar.frame = NSRect(x: centerX, y: top, width: centerInner, height: barHeight)
         let gridTop = top + (barHeight > 0 ? barHeight + gap : 0)
-        let poolHeight = min(wanted, max(PoolView.headerHeight, top + height - gridTop - gap - GridView.headerHeight - CueCellView.height(settings: model.settings) - 70))
+        let poolHeight = min(wanted, max(PoolView.headerHeight, top + height - gridTop - gap - GridView.headerHeight - CueCellView.height(cellWidth: model.shownCueWidth, settings: model.settings) - 70))
         pool.frame = NSRect(x: centerX, y: top + height - poolHeight, width: centerInner, height: poolHeight)
         grid.frame = NSRect(x: centerX, y: gridTop, width: centerInner, height: max(0, pool.frame.minY - gap - gridTop))
 
@@ -1064,6 +1071,13 @@ final class MenuBar: NSObject, NSMenuDelegate {
             if let named { item?.title = named() }
             if let reason { item?.toolTip = item?.isEnabled == false ? reason() : nil }
         }
+        return item
+    }
+
+    /// An item the menu doesn't show whose key still works: a second key for the item before it.
+    private func hidden(_ item: NSMenuItem) -> NSMenuItem {
+        item.isHidden = true
+        item.allowsKeyEquivalentWhenHidden = true
         return item
     }
 
@@ -1210,9 +1224,28 @@ final class MenuBar: NSObject, NSMenuDelegate {
             item(.menuShowArchived, state: { [weak self] in self?.model?.settings.showsArchivedPlaylists ?? false }) { [weak self] in
                 self?.model?.change { $0.showsArchivedPlaylists.toggle() }
             },
+            .separator(),
             item(.menuCompactGrid, state: { [weak self] in self?.model?.settings.isCompact ?? false }) { [weak self] in
                 self?.model?.change { $0.showsThumbnails.toggle() }
             },
+            // Spec 10 §4 as corrected 2026-12-06 (Area 24) — "Changes-Only Thumbnails, disabled while Compact Grid is on;
+            // Larger Cues ⌘+, which ⌘= reaches too; Smaller Cues ⌘− (§6)".
+            item(.menuChangesOnly, state: { [weak self] in self?.model?.settings.changesOnly ?? false },
+                 enabled: { [weak self] in !(self?.model?.settings.isCompact ?? true) }) { [weak self] in
+                self?.model?.change { $0.changesOnly.toggle() }
+            },
+            item(.menuLargerCues, key: "+", enabled: { [weak self] in self?.model?.canEnlargeCues ?? false }) { [weak self] in
+                self?.model?.largerCues()
+            },
+            // Spec 10 §6 as corrected at Area 24's approval — "Larger Cues (⌘+, or ⌘= without Shift, as Zoom In takes in
+            // Apple's apps)": a "+" item answers only ⌘⇧= and the keypad's +, so its twin on ⌘= is kept out of sight.
+            hidden(item(.menuLargerCues, key: "=", enabled: { [weak self] in self?.model?.canEnlargeCues ?? false }) { [weak self] in
+                self?.model?.largerCues()
+            }),
+            item(.menuSmallerCues, key: "-", enabled: { [weak self] in self?.model?.canShrinkCues ?? false }) { [weak self] in
+                self?.model?.smallerCues()
+            },
+            .separator(),
             item(.menuCollapsePanel, state: { [weak self] in self?.model?.settings.tabbedPanelCollapsed ?? false }) { [weak self] in
                 self?.model?.change { $0.tabbedPanelCollapsed.toggle() }
             },
@@ -1263,11 +1296,11 @@ final class MenuBar: NSObject, NSMenuDelegate {
         refresh()
     }
 
-    /// The menus' titles, and one menu's entries, for a test.
+    /// The menus' titles, and the entries one menu shows, for a test.
     var titles: [String] { menu.items.compactMap { $0.submenu?.title } }
 
     func entries(of title: String) -> [NSMenuItem] {
-        menu.items.first { $0.submenu?.title == title }?.submenu?.items.filter { !$0.isSeparatorItem } ?? []
+        menu.items.first { $0.submenu?.title == title }?.submenu?.items.filter { !$0.isSeparatorItem && !$0.isHidden } ?? []
     }
 }
 

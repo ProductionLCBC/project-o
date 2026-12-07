@@ -146,6 +146,44 @@ final class RenderPictureTests: XCTestCase {
         XCTAssertEqual(try Picture(try draw(service, .cue(list: list, index: 1, stack: stack1, hide: [99])).png).differs(from: whole), 0)
     }
 
+    /// Spec 11 §3 as corrected 2026-12-06 (Area 24) — "a hidden channel's content is emptied and its slot draws as a
+    /// muted one does (Spec 6 §2, §3), so its static boxes, a `[Time]` box among them, draw nothing either".
+    func test_aHiddenChannelsStaticBoxesDrawNothing() throws {
+        let service = try service()
+        let list = try XCTUnwrap(library.list(number: 42))
+        // The confidence stack: channel 2 through a body box and a +1 body box, channel 3 through the Clock preset's
+        // static [Time] box, which draws whatever the channel holds (Spec 6 §3).
+        let stack2 = try XCTUnwrap(machine.stack(2))
+        XCTAssertTrue(stack2.slots.contains { $0.channel == 3 })
+        let clockOnly = try Picture(try draw(service, .cue(list: list, index: 1, stack: stack2, hide: [2])).png)
+        XCTAssertGreaterThan(clockOnly.lit(0, 1), 0, "with the words hidden, the clock still draws")
+        let nothing = try Picture(try draw(service, .cue(list: list, index: 1, stack: stack2, hide: [2, 3])).png)
+        XCTAssertEqual(nothing.lit(0, 1), 0, "with channel 3 hidden too, its [Time] box draws nothing")
+    }
+
+    /// The same rule in the states drawn and the pass made from them: a hidden channel holds nothing, nothing goes out
+    /// from it mid-transition, and its slot is muted.
+    func test_hidingAChannelEmptiesItsContentAndWhatGoesOutAndMutesItsSlot() throws {
+        let service = try service()
+        let list = try XCTUnwrap(library.list(number: 42))
+        let roots = (library: service.library, machine: service.machine)
+        var states = service.projectedStates(of: list, through: 1, roots: roots)
+        // Channel 1 mid-transition: the background going out under itself.
+        let media = try XCTUnwrap(states[1].channels[1]?.content.media)
+        states[1].channels[1]?.outgoing = [OutgoingInstance(instance: media, endsAtFrame: 30)]
+        let hidden = ThumbnailService.hiding([1, 99], in: states)
+        XCTAssertEqual(hidden[1].channels[1]?.content, .empty)
+        XCTAssertEqual(hidden[1].channels[1]?.outgoing, [], "neither side of a transition draws")
+        XCTAssertEqual(hidden[1].channels[2], states[1].channels[2], "the other channels are as they were")
+        XCTAssertNil(hidden[1].channels[99], "a number no channel has is ignored")
+        let stack2 = try XCTUnwrap(machine.stack(2))
+        let pass = service.stackPass(states: hidden, index: 1, roots: roots, list: list, stack: stack2, size: PixelSize(width: 480, height: 270),
+                                     target: TextureHandle.none, hidden: [3])
+        let clock = pass.boxes.filter { $0.channel == 3 }
+        XCTAssertFalse(clock.isEmpty, "the clock's box is resolved")
+        XCTAssertTrue(clock.allSatisfy { $0.opacity == 0 }, "and drawn at no opacity, as a muted slot's")
+    }
+
     func test_aPicturesShapeIsItsStacksAtThatMoment() throws {
         let service = try service()
         let list = try XCTUnwrap(library.list(number: 42))

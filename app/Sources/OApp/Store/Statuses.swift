@@ -610,10 +610,11 @@ public struct MediaEvent: Equatable, Sendable {
 }
 
 /// Spec 10 §3, the `thumbnails` topic — "A cue thumbnail written, with its
-/// stack, list, cue and file; or a pool tile written, with its id and file",
-/// the file "relative to the machine root".
+/// stack, list, cue and file, and `changes: true` for a changes-only one
+/// (Spec 4 §10, Area 24); or a pool tile written, with its id and file", the
+/// file "relative to the machine root".
 public enum ThumbnailEvent: Equatable, Sendable {
-    case cue(stack: Int, listUuid: String, cue: String, file: String)
+    case cue(stack: Int, listUuid: String, cue: String, file: String, changes: Bool)
     case tile(id: String, file: String)
 
     public init?(event: [String: JSONValue]) {
@@ -621,7 +622,7 @@ public enum ThumbnailEvent: Equatable, Sendable {
         if let id = event.text("id") {
             self = .tile(id: id, file: file)
         } else if let cue = event.text("cue"), let list = event.text("listUuid") {
-            self = .cue(stack: event.integer("stack") ?? 0, listUuid: list, cue: cue, file: file)
+            self = .cue(stack: event.integer("stack") ?? 0, listUuid: list, cue: cue, file: file, changes: event["changes"] == .bool(true))
         } else {
             return nil
         }

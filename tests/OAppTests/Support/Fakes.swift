@@ -98,7 +98,8 @@ final class FakeTransport: EngineTransport, @unchecked Sendable {
     /// The queries sent, as `what` and, when the query names a list, its uuid.
     var queries: [String] {
         sent("query").map { query in
-            let what = query["what"]?.stringValue ?? "?"
+            // A changes-only thumbnails query (Spec 10 §3, Area 24) reads "thumbnails+changes".
+            let what = (query["what"]?.stringValue ?? "?") + (query["changes"] == .bool(true) ? "+changes" : "")
             let list = query["listUuid"]?.stringValue ?? query["local"]?.stringValue
             return list.map { "\(what) \($0.prefix(4))" } ?? what
         }

@@ -6,16 +6,38 @@
 import Foundation
 import CoreGraphics
 
-/// Spec 4 §10 — "(cue uuid, stack, library version)".
+/// Spec 4 §10 as corrected 2026-12-06 (Area 24) — the two kinds of a cue's
+/// thumbnail: the full picture of its projected state, and "A cue's
+/// changes-only thumbnail ... the same job's picture of the same projected
+/// state with only the channels whose chip at that cue is new".
+public enum ThumbnailKind: String, Hashable, Sendable {
+    case full
+    case changes
+}
+
+/// Spec 4 §10 — "(cue uuid, stack, library version)"; as corrected 2026-12-06
+/// (Area 24), each kind kept apart: the changes-only one "in
+/// `thumbnails/<stack>-changes/`, named by its cue uuid and library version".
 public struct ThumbnailKey: Hashable, Sendable {
     public var cue: UUID
     public var stack: Int
     public var version: String
+    public var kind: ThumbnailKind
 
-    public init(cue: UUID, stack: Int, version: String) {
+    public init(cue: UUID, stack: Int, version: String, kind: ThumbnailKind = .full) {
         self.cue = cue
         self.stack = stack
         self.version = version
+        self.kind = kind
+    }
+
+    /// Spec 4 §10 and Spec 1 §5 — the folder a kind's files are in, under `thumbnails/`: `<stack>`, or
+    /// `<stack>-changes` for the changes-only ones.
+    public var folderName: String {
+        switch kind {
+        case .full: return String(stack)
+        case .changes: return "\(stack)-changes"
+        }
     }
 }
 
@@ -48,7 +70,7 @@ public final class ThumbnailCache: @unchecked Sendable {
     // MARK: - Keys and files
 
     public func fileURL(for key: ThumbnailKey) -> URL {
-        folder.appendingPathComponent(String(key.stack)).appendingPathComponent("\(key.cue.uuidString.lowercased())-\(key.version).png")
+        folder.appendingPathComponent(key.folderName).appendingPathComponent("\(key.cue.uuidString.lowercased())-\(key.version).png")
     }
 
     /// Where a cached thumbnail is, if anywhere.
@@ -89,7 +111,8 @@ public final class ThumbnailCache: @unchecked Sendable {
 
     /// Spec 4 §10 — write the PNG for a key: the file (atomically), the stale
     /// versions of the same cue on the same stack removed, and the memory
-    /// updated. Returns the file's URL.
+    /// updated. Returns the file's URL. Each kind has its own folder, so
+    /// "writing one kind never removes the other" (corrected 2026-12-06, Area 24).
     @discardableResult
     public func store(_ png: Data, for key: ThumbnailKey) throws -> URL {
         let url = fileURL(for: key)

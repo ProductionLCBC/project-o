@@ -321,14 +321,20 @@ public struct SnapshotSummary: Equatable, Sendable {
 }
 
 /// Spec 10 §3, the `thumbnails` query — "For a list ... and `stack` S, each
-/// cue's thumbnail file or null."
+/// cue's thumbnail file or null"; as corrected 2026-12-06 (Area 24), "with
+/// `changes: true`, each cue's changes-only thumbnail ..., the answer echoing
+/// `changes: true`". An answer without the echo, from an engine of another
+/// build, is of full thumbnails.
 public struct CueThumbnails: Equatable, Sendable {
     public var stack: Int
+    /// Whether these are changes-only thumbnails: the answer's echo.
+    public var changes: Bool
     /// By cue uuid; a cue with no file yet isn't in it.
     public var files: [String: String]
 
     public init(answer: [String: JSONValue]) {
         stack = answer.integer("stack") ?? 0
+        changes = answer["changes"] == .bool(true)
         files = [:]
         for value in answer.items("thumbnails") ?? [] {
             guard let members = value.objectValue, let cue = members.text("cue"), let file = members.text("file") else { continue }

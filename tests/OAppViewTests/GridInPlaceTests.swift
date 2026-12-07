@@ -195,6 +195,9 @@ final class GridInPlaceTests: XCTestCase {
         if let cell = view as? CueCellView {
             line += " draws \"\(cell.labelWords)\" \"\(cell.triggerWords)\" chips \(cell.chipPlaces.map(\.words)) at \(cell.chipPlaces.map { Int($0.rect.minX) })"
             line += " tags \(cell.shownTags) picture \(cell.shownPicture != nil) help \"\(cell.help(at: NSPoint(x: 2, y: 2)) ?? "")\""
+            // Area 24 — which picture, where it is, and the line's "+N".
+            line += " file \(cell.shownFile ?? "-") changes \(cell.showsChangesOnlyPicture) at \(Int(cell.pictureRect.width))x\(Int(cell.pictureRect.height))"
+            line += " more \(cell.morePlace.map { "\($0.text) at \(Int($0.rect.minX))" } ?? "-")"
         }
         if let words = view.accessibilityLabel(), !words.isEmpty { line += " says \"\(words)\"" }
         return ([line] + view.subviews.map { describe($0, depth: depth + 1) }).joined(separator: "\n")
@@ -257,5 +260,94 @@ final class GridInPlaceTests: XCTestCase {
         bench.settle()
         XCTAssertTrue(bench.model.grid.sections.contains { $0.isRemoved }, "the removed live item stays, finishing")
         assertSameAsFresh(bench, "the live item removed")
+    }
+
+    // MARK: - The cells' size and Changes Only (Area 24)
+
+    /// Spec 10 §18 as corrected 2026-12-06 (Area 24) — "a step of the size places every cell again and makes none
+    /// again, a setting the cells don't draw makes none again, and the grid in place equals the grid built fresh at
+    /// another size and with Changes Only".
+    func test_aStepOfTheSizePlacesEveryCellAgainAndMakesNoneAgain() throws {
+        let bench = try live(try Bench(counts: LongSunday.long))
+        defer { bench.stop() }
+        // The hosted runner's screen holds the window narrower than 1440 points: the columns at their least give the grid
+        // room for a step, and the step is to 320 where two cells of 320 fit a row, to 180 where they don't.
+        bench.model.resize {
+            $0.leftColumnWidth = ViewSettings.leftWidth.min
+            $0.rightColumnWidth = ViewSettings.rightWidth.min
+        }
+        bench.settle()
+        let step = bench.model.largestCueWidth >= 320 ? 320 : CueTileSize.least
+        XCTAssertNotEqual(bench.model.shownCueWidth, step, "the grid has room for a step: \(bench.model.largestCueWidth) at most")
+        let before = cells(bench)
+        let builds = bench.model.gridBuilds
+        let placements = bench.view.grid.document.placements
+        bench.model.setCueWidth(step)
+        bench.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(cells(bench).map(\.view), before.map(\.view), "every cell is the same view")
+        XCTAssertEqual(cells(bench), before, "showing the same")
+        XCTAssertEqual(bench.model.gridBuilds, builds, "nothing is built again")
+        XCTAssertEqual(bench.view.grid.document.placements, placements + 1, "every cell is placed again, once")
+        XCTAssertTrue(bench.view.grid.document.cells.allSatisfy { $0.frame.width == CGFloat(step) })
+        XCTAssertEqual(bench.view.grid.size.doubleValue, step, "the slider follows")
+        assertSameAsFresh(bench, "at \(step) points")
+        // Steps that keep the size place nothing.
+        bench.model.setCueWidth(step)
+        bench.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(bench.view.grid.document.placements, placements + 1)
+
+        // A setting the cells don't draw makes none again.
+        bench.model.change { $0.multiviewer.toggle() }
+        bench.settle()
+        XCTAssertEqual(cells(bench).map(\.view), before.map(\.view), "the multiviewer is no cell's")
+
+        // Changes Only: every cell shows the changes-only kind, in place.
+        bench.model.change { $0.changesOnly = true }
+        bench.settle()
+        XCTAssertEqual(cells(bench).map(\.view), before.map(\.view), "Changes Only makes no cell again")
+        XCTAssertTrue(bench.view.grid.document.cells.allSatisfy(\.showsChangesOnlyPicture))
+        assertSameAsFresh(bench, "Changes Only at \(step) points")
+        bench.model.setCueWidth(CueTileSize.standard)
+        bench.view.layoutSubtreeIfNeeded()
+        assertSameAsFresh(bench, "Changes Only at 212 points, or two a row")
+        bench.model.setCueWidth(180)
+        bench.view.layoutSubtreeIfNeeded()
+        assertSameAsFresh(bench, "Changes Only at 180 points")
+        // Compact, which the cells draw, makes them again, and shows no changes-only picture.
+        bench.model.change { $0.showsThumbnails = false }
+        bench.settle()
+        XCTAssertFalse(bench.view.grid.document.cells.contains(where: \.showsChangesOnlyPicture))
+        assertSameAsFresh(bench, "Compact at 180 points")
+        bench.model.change { $0.showsThumbnails = true }
+        bench.model.change { $0.changesOnly = false }
+        bench.model.setCueWidth(CueTileSize.ceiling)
+        bench.settle()
+        assertSameAsFresh(bench, "back to full pictures at the largest size, two a row")
+        XCTAssertEqual(bench.model.settings.cueWidth, bench.model.largestCueWidth)
+    }
+
+    /// A changes-only thumbnail's event updates its one cell's changes-only file, and leaves the full one as it was.
+    func test_aChangesOnlyThumbnailUpdatesItsOneCell() throws {
+        let bench = try live(try Bench(counts: LongSunday.long))
+        defer { bench.stop() }
+        bench.model.change { $0.changesOnly = true }
+        bench.settle()
+        let before = cells(bench)
+        let target = try XCTUnwrap(bench.view.grid.document.cells.first { $0.section.listUuid == bench.engine.sunday.lists[6] && !$0.cell.isLive })
+        let file = LongSunday.thumbnailPath(cue: target.cell.uuid, version: 43)
+        try LongSunday.png(width: 320, height: 180, seed: 43).write(to: bench.engine.sunday.machineRoot.appendingPathComponent(file))
+        let event = Incoming.event(topic: "thumbnails", ["topic": .string("thumbnails"), "stack": .number(1), "list": .number(107),
+                                                         "listUuid": .string(bench.engine.sunday.lists[6]), "cue": .string(target.cell.uuid),
+                                                         "file": .string(file), "changes": .bool(true)])
+        bench.warm([event])
+        bench.session?.receive(event)
+        bench.view.layoutSubtreeIfNeeded()
+        let after = cells(bench)
+        XCTAssertEqual(after.map(\.view), before.map(\.view), "every cell is the same view")
+        XCTAssertEqual(zip(before, after).filter { $0.cell != $1.cell }.map(\.1.cell.uuid), [target.cell.uuid], "its one cell")
+        let updated = try XCTUnwrap(after.first { $0.cell.uuid == target.cell.uuid }?.cell)
+        XCTAssertEqual(updated.changesThumbnail, file)
+        XCTAssertEqual(updated.thumbnail, before.first { $0.cell.uuid == target.cell.uuid }?.cell.thumbnail, "the full one as it was")
+        XCTAssertEqual(target.shownFile, file, "and the cell shows it")
     }
 }

@@ -156,6 +156,44 @@ final class EngineSessionTests: XCTestCase {
         }
     }
 
+    /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "The grid asks `thumbnails` for it with `changes` (§3) beside
+    /// the full one, for the same lists and after the same `library` events, and keeps asking for the full one as before".
+    func test_withChangesOnlyOnItAsksForBothKindsOfEveryListItHolds() throws {
+        let session = startedSession()
+        try answerOpening()
+        // Off: the full kind alone, as before.
+        session.hold(lists: [list42])
+        XCTAssertEqual(Array(transport.queries.suffix(2)), ["list a9f0", "thumbnails a9f0"])
+        // Turned on, every held list's changes-only thumbnails are asked for.
+        session.changesOnly = true
+        XCTAssertEqual(transport.queries.last, "thumbnails+changes a9f0")
+        XCTAssertEqual(transport.sent("query").last?["changes"], .bool(true))
+        let before = transport.queries.count
+        session.changesOnly = true
+        XCTAssertEqual(transport.queries.count, before, "already on: nothing more")
+        // A list held from now on (list 7): both kinds.
+        session.hold(lists: [list42, list7])
+        XCTAssertEqual(Array(transport.queries.dropFirst(before)), ["list a9f0", "thumbnails a9f0", "thumbnails+changes a9f0"])
+        XCTAssertEqual(transport.sent("query").last?["listUuid"], .string(list7))
+        for query in transport.sent("query") {
+            let what = query["what"]?.stringValue
+            if what == "list" { transport.engineAnswers(query["id"]?.intValue, try RecordedAPI.load(query["listUuid"] == .string(list42) ? "list-42" : "list-7")) }
+            if what == "thumbnails" {
+                var answer: [String: JSONValue] = ["stack": .number(1), "thumbnails": .array([])]
+                if query["changes"] == .bool(true) { answer["changes"] = .bool(true) }
+                transport.engineAnswers(query["id"]?.intValue, answer)
+            }
+        }
+        // A `library` event that names list 42 asks again for its thumbnails of both kinds.
+        let then = transport.queries.count
+        transport.engineSends(try RecordedAPI.event("library.edit"))
+        XCTAssertEqual(Array(transport.queries.dropFirst(then)), ["catalog", "list a9f0", "thumbnails a9f0", "thumbnails+changes a9f0"])
+        // Turned off, nothing is asked: the full ones go on as before.
+        let off = transport.queries.count
+        session.changesOnly = false
+        XCTAssertEqual(transport.queries.count, off)
+    }
+
     func test_aBurstOfLibraryEventsCostsOneMoreCatalogNotOneEach() throws {
         _ = startedSession()
         try answerOpening()

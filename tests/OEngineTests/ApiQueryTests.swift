@@ -262,7 +262,26 @@ final class ApiQueryTests: XCTestCase {
         let thumbnails = try XCTUnwrap(answer["thumbnails"]?.arrayValue?.compactMap(\.objectValue))
         XCTAssertEqual(thumbnails.compactMap { $0["cue"]?.stringValue }, EngineFixtures.list42Cues.map { $0.uuidString.lowercased() })
         XCTAssertEqual(thumbnails.map { $0["file"] }, Array(repeating: .null, count: 4))
+        XCTAssertNil(answer["changes"], "the full kind's answer is as before")
         rejected(try ask(api, client, "thumbnails", ["list": .number(999)]), "unknownObject")
+    }
+
+    /// Spec 10 §3 as corrected 2026-12-06 (Area 24) — "with `changes: true`, each cue's changes-only thumbnail (Spec 4
+    /// §10), the answer echoing `changes: true`, while one without it, or with `changes: false`, is answered as before
+    /// ... A `changes` that isn't true or false is `badValue`".
+    func test_thumbnailsWithChangesEchoesItAndAnythingButABooleanIsABadValue() throws {
+        let api = try ApiFixture()
+        let client = api.local()
+        let answer = try ask(api, client, "thumbnails", ["list": .number(42), "stack": .number(1), "changes": .bool(true)])
+        XCTAssertEqual(answer["changes"], .bool(true))
+        let thumbnails = try XCTUnwrap(answer["thumbnails"]?.arrayValue?.compactMap(\.objectValue))
+        XCTAssertEqual(thumbnails.compactMap { $0["cue"]?.stringValue }, EngineFixtures.list42Cues.map { $0.uuidString.lowercased() })
+        XCTAssertEqual(thumbnails.map { $0["file"] }, Array(repeating: .null, count: 4), "no job here: every file null")
+        let plain = try ask(api, client, "thumbnails", ["list": .number(42), "changes": .bool(false)])
+        XCTAssertNil(plain["changes"])
+        XCTAssertEqual(plain["stack"], .number(1))
+        rejected(try ask(api, client, "thumbnails", ["list": .number(42), "changes": .string("yes")]), "badValue")
+        rejected(try ask(api, client, "thumbnails", ["list": .number(42), "changes": .number(1)]), "badValue")
     }
 
     // MARK: - not yet, and never

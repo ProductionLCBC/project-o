@@ -100,6 +100,9 @@ final class BenchEngine {
             guard let session else { return answer(nil) }
             session.send(request, completion: answer)
         }
+        // Area 24 — the changes-only pictures asked for while the grid shows them, as `SessionWiring` has it.
+        session.changesOnly = model.settings.showsChangesOnly
+        model.showsChangesOnly = { [weak session] on in session?.changesOnly = on }
         model.hold = { [weak session] lists in session?.hold(lists: lists) }
         model.note = { [weak session] fields, text in session?.send(.note(fields, text: text)) }
         mach?.connect(name: hello.mach)

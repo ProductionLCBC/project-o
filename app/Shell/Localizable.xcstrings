@@ -10285,6 +10285,18 @@
         }
       }
     },
+    "grid.changesOnly" : {
+      "comment" : "A tag in the grid's header while the thumbnails show only what each cue changes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes only"
+          }
+        }
+      }
+    },
     "grid.cue" : {
       "comment" : "VoiceOver: a cue's number and label.",
       "extractionState" : "manual",
@@ -10418,13 +10430,25 @@
       }
     },
     "grid.more" : {
-      "comment" : "After the eighth channel chip: how many more channels there are.",
+      "comment" : "Ends a cue's line of channel chips when the rest don't fit: how many more there are.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "+%lld"
+          }
+        }
+      }
+    },
+    "grid.more.spoken" : {
+      "comment" : "VoiceOver, and the tooltip's lead: the chips that don't fit on a cue's line. %1$lld is how many, %2$@ the list of them, such as 8 Countdown: new, 9 Camera: new.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld more: %2$@"
           }
         }
       }
@@ -10453,6 +10477,30 @@
         }
       }
     },
+    "grid.size" : {
+      "comment" : "VoiceOver and tooltip: the slider in the grid's header that sets how wide each cue is.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue size"
+          }
+        }
+      }
+    },
+    "grid.size.value" : {
+      "comment" : "VoiceOver: the cue size slider's value.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld points wide"
+          }
+        }
+      }
+    },
     "grid.view" : {
       "comment" : "A button that opens the grid's view options.",
       "extractionState" : "manual",
@@ -10461,6 +10509,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "View"
+          }
+        }
+      }
+    },
+    "grid.view.changesOnly" : {
+      "comment" : "Grid view option: each cue's thumbnail shows only what the cue changes. Disabled while Compact is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes Only"
           }
         }
       }
@@ -12445,6 +12505,18 @@
         }
       }
     },
+    "menu.changesOnly" : {
+      "comment" : "View menu: each cue's thumbnail shows only what the cue changes, not what it holds. Disabled while Compact Grid is on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes-Only Thumbnails"
+          }
+        }
+      }
+    },
     "menu.collapsePanel" : {
       "comment" : "View menu: folds the tabbed panel to its tab bar.",
       "extractionState" : "manual",
@@ -12789,6 +12861,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keys"
+          }
+        }
+      }
+    },
+    "menu.largerCues" : {
+      "comment" : "View menu: makes the cues in the grid a quarter larger. Its shortcut is Command-Plus.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Larger Cues"
           }
         }
       }
@@ -13149,6 +13233,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show in Library"
+          }
+        }
+      }
+    },
+    "menu.smallerCues" : {
+      "comment" : "View menu: makes the cues in the grid a quarter smaller. Its shortcut is Command-Minus.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaller Cues"
           }
         }
       }

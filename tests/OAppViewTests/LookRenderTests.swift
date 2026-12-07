@@ -228,6 +228,32 @@ final class LookRenderTests: XCTestCase {
         try region(view, view.left, "left-column-search")
         rig.model.search(library: "")
 
+        // Area 24 — the cells at their sizes, Changes Only's tag, Compact at the smallest, and a line that ends in "+N".
+        for (width, name) in [(180.0, "180"), (320, "320"), (CueTileSize.ceiling, "largest")] {
+            rig.model.setCueWidth(width)
+            refreshed(rig)
+            try region(view, view.grid, "grid-size-\(name)")
+        }
+        rig.model.setCueWidth(CueTileSize.standard)
+        rig.model.change { $0.changesOnly = true }
+        refreshed(rig)
+        try region(view, view.grid, "grid-changes-only")
+        rig.model.change { $0.showsThumbnails = false }
+        rig.model.setCueWidth(180)
+        refreshed(rig)
+        try region(view, view.grid, "grid-compact-180")
+        rig.model.change { $0.showsThumbnails = true; $0.changesOnly = false }
+        rig.model.setCueWidth(CueTileSize.standard)
+        refreshed(rig)
+        let base = try rig.cell("Verse 1", at: 1)
+        var twelve = base.cell
+        twelve.chips = (1...12).map { CueChip(channel: $0, state: $0 == 7 ? .clear : $0 == 5 ? .redundant : .new) }
+        for width in [180.0, 212, 320] {
+            let cell = CueCellView(cell: twelve, section: base.section, model: rig.model, machineRoot: nil)
+            cell.frame = NSRect(x: 0, y: 0, width: width, height: Double(CueCellView.height(cellWidth: width, settings: rig.model.settings)))
+            try alone(cell, "cell-twelve-\(Int(width))")
+        }
+
         // The pool: a tile selected, its details in the header; an import under way.
         try rig.tile("dawn.mp4").onClick?(1, NSEvent())
         rig.media("j1", file: "/staging/Ocean loop.mov", state: "running", progress: 0.4)

@@ -239,8 +239,18 @@ enum ApiQueries {
     /// Spec 10 §3 — "For a list (by `listUuid`, number or `local` uuid) and `stack` S, each cue's thumbnail file or
     /// null. The engine queues the missing ones, and a `thumbnails` event follows each". In v1 the thumbnail job
     /// draws on the machine's thumbnail stack alone (Spec 4 §10), so another stack is refused.
+    ///
+    /// As corrected 2026-12-06 (Area 24) — "with `changes: true`, each cue's changes-only thumbnail (Spec 4 §10), the
+    /// answer echoing `changes: true`, while one without it, or with `changes: false`, is answered as before ... A
+    /// `changes` that isn't true or false is `badValue`".
     static func thumbnails(_ request: [String: JSONValue], in snapshot: ApiSnapshot, service: ThumbnailService?, machineRoot: URL?) -> Result<[String: JSONValue], Rejection> {
         let wanted = request["stack"]?.intValue ?? snapshot.machine.settings.thumbnailStack
+        var kind = ThumbnailKind.full
+        switch request["changes"] {
+        case nil, .bool(false)?: break
+        case .bool(true)?: kind = .changes
+        case let other?: return .failure(Rejection(reason: .badValue, message: "\"changes\" is true or false, not \(other)"))
+        }
         switch find(request, in: snapshot, allowLocal: true) {
         case .failure(let rejection): return .failure(rejection)
         case .success(let found):
@@ -249,12 +259,14 @@ enum ApiQueries {
             }
             var missing = false
             let files: [JSONValue] = found.list.cues.map { cue in
-                let url = service?.thumbnailURL(forCue: cue.uuid, in: found.list)
+                let url = service?.thumbnailURL(forCue: cue.uuid, in: found.list, kind: kind)
                 if url == nil { missing = true }
                 return .object(["cue": .string(cue.uuid.uuidString.lowercased()), "file": url.map { .string(relative($0, to: machineRoot)) } ?? .null])
             }
-            if missing { service?.warm(list: found.list) }
-            return .success(["stack": .number(Double(wanted)), "thumbnails": .array(files)])
+            if missing { service?.warm(list: found.list, kind: kind) }
+            var answer: [String: JSONValue] = ["stack": .number(Double(wanted)), "thumbnails": .array(files)]
+            if kind == .changes { answer["changes"] = .bool(true) }
+            return .success(answer)
         }
     }
 
