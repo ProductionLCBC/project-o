@@ -48,6 +48,14 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
+**CI speed, a tooling session, waiting for Adam's approval** on `ci/speed` (c5f084f,
+2026-12-06), nothing of it on `main`: docs-only pushes start no run; the macOS job split
+into three side by side (the app view tests, the other tests, the app's build) with the
+build folder cached across runs, 12.9 minutes before against 5.2 on the branch's full run;
+on a branch the hosted macOS jobs run only when asked, and `scripts/ci-local.sh` checks a
+branch's commits on the dev Mac between (Needs Adam). `main`'s CI is as it was until the
+merge.
+
 **Area 24, cue tiles, merged** (59c981a, 2026-12-06) on Adam's `approved` ("Looks good,
 approved."), after his try of the branch with `main` (Area 23) merged into it on his word,
 with the brief's recommended answers. Two were built on the branch first: plain ⌘= for
@@ -77,7 +85,26 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None. Area 24's revised brief (the final message of its session, 2026-12-06) was answered
+- **CI speed** (`ci/speed`, c5f084f; the report is the final message of the tooling
+  session of 2026-12-06). Adam asked for CI to be faster for small changes, then for most
+  branch checks to run locally with a full hosted run before a merge. Decisions:
+  - *Merge `ci/speed`.* Docs-only pushes (`docs/**`, top-level `.md`, `.claude/**`) start
+    no run; three macOS jobs, with `.build` cached per Xcode and Swift and
+    `scripts/ci-mtimes.py` giving unchanged files their timestamps back; a new push to a
+    branch cancels its run in progress. The hosted macOS jobs run on every push to
+    `main`, on a run started by hand (`gh workflow run ci.yml --ref <branch>`), and on a
+    branch push whose last commit message carries `[hosted ci]`; the Linux job on every
+    push. Recommended: merge.
+  - *The rules' words for the new flow*, not changed, since CLAUDE.md and the prompts
+    need his word: CLAUDE.md's loop step 4 and Definition of done ("`swift test` green" →
+    `scripts/ci-local.sh` green, then the branch's full hosted run by hand green before
+    the brief), its Commands and its paragraph on the hosted CI; the common preamble in
+    `docs/build-order.md` and the Build tracker's copies of it ("When swift test is
+    green"). Recommended: those words, applied in the session that merges.
+  - *The stale test it found* (Housekeeping): recommended, a tooling session makes it
+    expect the engine's own three-tick lead, with the engine left as it is.
+
+Area 24's revised brief (the final message of its session, 2026-12-06) was answered
 after his try of round two ("It looks fine, merge into main I'll test it then we can
 approve") and his try of the branch with `main` merged into it ("Looks good, approved."),
 with every recommended answer; Area 24 merged (59c981a). Area 23's revised brief (the final message of its session, 2026-12-06) was answered after
@@ -354,7 +381,12 @@ fix's on 2026-11-30.
   slower than the dev Mac, and tests of Area 19 that leaned on timing failed there until
   they were made to wait on what they were waiting for. A self-hosted runner on the bench
   Mac, without the variable, is what should run the goldens, the decode tests and the
-  soak; until it exists, `swift test` on the bench by hand is the proof, as CLAUDE.md says.
+  soak; until it exists, `swift test` on the bench by hand is the proof, as CLAUDE.md says
+  (or `scripts/ci-local.sh`, which runs them from a clean checkout, once `ci/speed`
+  merges). A self-hosted runner on this Mac was weighed for CI on 2026-12-06 and not
+  recommended: the repository is public, so a fork's pull request could bring its own
+  workflow onto it; it would take the GPU unannounced beside soaks, benchmarks and his
+  tries; and it would lose the runner's newer Xcode and narrow screen.
   GitHub's macOS runner queue cancels a job after fifteen minutes of waiting when several
   pushes land together, as it did to the decoder fix's branch run on 2026-11-30;
   `gh run rerun <id> --failed` is the remedy.
@@ -366,6 +398,23 @@ fix's on 2026-11-30.
   a worktree with the SDK linked in; `MediaTrashTests`' real-Trash test skips everywhere
   unless `O_REAL_TRASH=1`, `KeychainTests`' bench test unless `O_REAL_KEYCHAIN=1`, and
   `VideoSourceTests`' real-file check unless `O_PLAYBACK_FILE` names a file.
+- **A test that never ran, and fails when it does** (found 2026-12-06 by the first clean
+  local CI run). `EmbeddedAudioFeedTests`' unavailable-sink test runs only without the
+  DeckLink SDK on a Mac with a GPU: the hosted runner skips it with the Metal tests, and
+  every checkout here has the SDK. Run so, it fails: the sink's audio lead before any
+  measurement reads 49,999,998 ns where the test expects 50,000,000, three frames at
+  60 Hz rounded per tick, since the A/V clock fix made the lead computed (7b31ae2).
+  Harmless on air; the fix waits for Adam (Briefs waiting for approval).
+- **Local CI on the dev Mac** (`scripts/ci-local.sh`, on `ci/speed` until it merges). It
+  checks a commit out into its own checkout under `~/Library/Caches/ProjectO/ci-local/`,
+  outside every worktree, and runs the hosted macOS job there: every test by default,
+  the Metal and codec tests too, with the SDK linked in from the main checkout
+  (`checkout-full`); `--hosted` builds as the runner does, without the SDK, skipping what
+  it skips (`checkout-hosted`). Measured on c5f084f: a full run about ten minutes, its
+  build seconds after a small change; `--hosted` about five minutes cold. It can't show
+  what the runner's newer Xcode and narrow screen catch, which is why the full hosted run
+  before a merge stays. The folder `checkout` beside them is this session's first,
+  without the SDK, left because its removal was refused; it can be deleted.
 
 ### Spec interpretations made so far
 
@@ -383,7 +432,7 @@ Spec 11 §9 as corrected on its branch (b1a0709, 73d8ecf, fec848a). Area 20's we
 with its `approved` on 2026-12-05; they follow. Its stops' answers (the order of fixes, the targets, the
 narrowed thumbnails re-ask, drawn cue cells) are in Spec 10 §6 and §18 and Spec 11 §13 as
 corrected on its branch (8845a02) and in the brief. The docs session of 2026-12-02 made
-none. Area 7's were answered with its `approved` on 2026-12-01; they follow.
+none, nor did the CI tooling session of 2026-12-06. Area 7's were answered with its `approved` on 2026-12-01; they follow.
 Then the A/V clock fix's, the transport rework's and the decoder fix's, answered with their
 `approved` on 2026-11-30, then Area 18's, answered with its `approved` on 2026-11-29. Area
 18's plan's readings
