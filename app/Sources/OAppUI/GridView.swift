@@ -395,7 +395,9 @@ final class CueCellView: Surface, NSViewToolTipOwner {
         if cell.keptUnknown { words.tags.append((Strings.text(.tagUnknownCommand), .amber, 0)) }
         words.tags = words.tags.map { ($0.text, $0.style, TagDrawing.width($0.text)) }
         words.chips = settings.showsChips ? cell.chips : []
-        let start = cell.startsSection ? cell.section : nil
+        // "the name's tag shows while Section Names is on, ... and with it off the wider edge alone marks the start"
+        // (corrected at Area 25's approval, G-86): the edge is drawn from `startsSection`, the tag from this.
+        let start = cell.startsSection && settings.showsSectionNames ? cell.section : nil
         if start != words.start {
             words.start = start
             words.startWidth = start.map(SectionMark.width(of:)) ?? 0
@@ -762,6 +764,10 @@ final class CueCellView: Surface, NSViewToolTipOwner {
     /// Where the picture is, for the tests of its shape (Area 24).
     var pictureRect: NSRect { places.picture }
 
+    /// Where the section's start tag is, nil where none is drawn, and where the label is (Area 25, G-86).
+    var startTagRect: NSRect? { places.start }
+    var labelRect: NSRect { places.label }
+
     /// Which picture the cell shows: the changes-only kind or the full one (Area 24).
     var showsChangesOnlyPicture: Bool { showingChangesOnly }
 
@@ -1099,12 +1105,14 @@ final class GridDocument: Surface {
         var chips: Bool
         var triggers: Bool
         var notes: Bool
+        var sectionNames: Bool
 
         init(_ settings: ViewSettings) {
             thumbnails = settings.showsThumbnails
             chips = settings.showsChips
             triggers = settings.showsTriggers
             notes = settings.showsNotes
+            sectionNames = settings.showsSectionNames
         }
     }
 
@@ -1472,8 +1480,9 @@ final class GridView: Surface {
         scrollBy(Double(top - 8) - visibleSpan.lowerBound)
     }
 
-    /// Spec 10 §6 — "the View menu: chips, trigger glyph, notes, Compact, which drops the thumbnails, and Changes Only
-    /// (below), which is disabled while Compact is on" (corrected 2026-12-06, Area 24).
+    /// Spec 10 §6 — "the View menu: chips, trigger glyph, notes, section names (the tag at a section's first cue, below;
+    /// Area 25), Compact, which drops the thumbnails, and Changes Only (below), which is disabled while Compact is on"
+    /// (corrected 2026-12-06, Area 24, and at Area 25's approval, G-86).
     func viewMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -1487,6 +1496,7 @@ final class GridView: Surface {
         item(.gridViewChips, settings.showsChips) { $0.showsChips.toggle() }
         item(.gridViewTriggers, settings.showsTriggers) { $0.showsTriggers.toggle() }
         item(.gridViewNotes, settings.showsNotes) { $0.showsNotes.toggle() }
+        item(.gridViewSectionNames, settings.showsSectionNames) { $0.showsSectionNames.toggle() }
         menu.addItem(.separator())
         item(.gridViewCompact, settings.isCompact) { $0.showsThumbnails.toggle() }
         item(.gridViewChangesOnly, settings.changesOnly, enabled: !settings.isCompact) { $0.changesOnly.toggle() }

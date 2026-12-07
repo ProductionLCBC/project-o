@@ -10633,6 +10633,18 @@
         }
       }
     },
+    "grid.view.sectionNames" : {
+      "comment" : "Grid view option: the cue that starts a section shows the section's name in a tag of its color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section Names"
+          }
+        }
+      }
+    },
     "grid.view.triggers" : {
       "comment" : "Grid view option.",
       "extractionState" : "manual",
@@ -13413,6 +13425,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Color"
+          }
+        }
+      }
+    },
+    "menu.sectionNames" : {
+      "comment" : "View menu: in the show grid, the cue that starts a section shows the section's name in a tag of its color. Off, its wider colored edge alone marks the start.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section Names"
           }
         }
       }

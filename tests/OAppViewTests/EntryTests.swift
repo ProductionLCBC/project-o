@@ -152,6 +152,25 @@ final class EntryTests: XCTestCase {
         XCTAssertEqual(twin.keyEquivalentModifierMask, [.command])
     }
 
+    /// Spec 10 §4 and §6 as corrected at Area 25's approval (2026-12-07, G-86) — View ▸ Section Names, "on at first",
+    /// checked as it stands and turning the show grid's section names off and on, as the grid header's item does.
+    func test_viewSectionNamesTogglesTheShowGridsSectionNames() throws {
+        let delegate = AppDelegate()
+        let made = controller().0
+        delegate.openMainWindow(show: false, controller: made)
+        let bar = try XCTUnwrap(delegate.menuBar)
+        let view = try XCTUnwrap(bar.menu.items.first { $0.submenu?.title == "View" }?.submenu)
+        let names = try XCTUnwrap(view.items.firstIndex { $0.title == "Section Names" })
+        bar.refresh()
+        XCTAssertEqual(view.items[names].state, .on)
+        view.performActionForItem(at: names)
+        XCTAssertFalse(made.model.settings.showsSectionNames)
+        bar.refresh()
+        XCTAssertEqual(view.items[names].state, .off)
+        view.performActionForItem(at: names)
+        XCTAssertTrue(made.model.settings.showsSectionNames)
+    }
+
     /// Spec 10 §4, "Menus" — "The menu bar holds every app-level action,
     /// with these shortcuts." An entry whose area isn't built yet is there
     /// and disabled (Spec 10 §16).
@@ -179,7 +198,8 @@ final class EntryTests: XCTestCase {
         // "in edit mode, its six pages, ⌥⌘1 to ⌥⌘6 (Spec 11 §2)".
         // Spec 10 §4 as corrected 2026-12-06 (Area 24) — "Changes-Only Thumbnails, disabled while Compact Grid is on;
         // Larger Cues ⌘+, which ⌘= reaches too; Smaller Cues ⌘− (§6)": the entries the menu shows.
-        XCTAssertEqual(entries("View"), ["Multiviewer m", "Show Archived Playlists", "Compact Grid", "Changes-Only Thumbnails", "Larger Cues +",
+        // "Section Names (§6, Area 25)", added at Area 25's approval (G-86).
+        XCTAssertEqual(entries("View"), ["Multiviewer m", "Show Archived Playlists", "Compact Grid", "Changes-Only Thumbnails", "Section Names", "Larger Cues +",
                                          "Smaller Cues -", "Collapse Panel", "Reset Layout", "Enter Full Screen",
                                          "Cues 1", "Text 2", "Stacks 3", "Channels 4", "Presets 5", "Objects 6"])
         XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Larger Cues" }?.keyEquivalentModifierMask, [.command])
