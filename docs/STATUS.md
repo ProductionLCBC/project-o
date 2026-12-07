@@ -40,7 +40,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | in progress | Started 2026-12-07 on `area/sections`, plan approved with Adam's answers (an identity per section kept on each of its cues; colors by name across the library and per section; the eight hues or Automatic; a jump fires the nearest section of its name; older lists read as they are); stopped for his look at the mockup (`nimbalyst-local/mockups/sections.mockup.html`) and the corrections' text beside it, before any spec correction or code; the branch has no commits of its own yet. |
+| 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | in progress | Started 2026-12-07 on `area/sections`, plan approved with Adam's answers (an identity per section kept on each of its cues; colors by name across the library and per section; the eight hues or Automatic; a jump fires the nearest section of its name; older lists read as they are); stop 1 answered the same day (the look approved as drawn, every reading as recommended, the mockup kept in `docs/mockups/`, the Undo menu's name for a section verb fixed here), the corrections on the branch (f0baf4a); stopped for review after core and the engine's edit path (stop 2), branch at 420f7e1, pushed, `scripts/ci-local.sh` green (2,935 tests, 4 skipped); the app is stage 4. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-07 on `area/in-out`, beside Area 25, plan approved with Adam's answers (steps of 5, 10, 15, 30 and 60 seconds, ten at first, each drawn with its number; one step for the station, set by a right-click on Back or Ahead; the inspector's frames from the engine's `render` query, no new query); stopped for his look at the mockup (`nimbalyst-local/mockups/in-out-inspector.mockup.html`) and the corrections' text beside it, before any spec correction or code; the stage 1 engine checks pass on `main`'s engine and wait uncommitted in the worktree; the branch has no commits of its own yet. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; the query that fills the log in at connect stops for review before its code. |
@@ -60,16 +60,21 @@ neighbors of one name stay two and a cue without one joins the run of its name b
 (`library.json`) and per section, the section's own first, then its name's, then today's
 automatic hue; the eight section hues or Automatic, no free picker; a jump fires the
 nearest section of its name (the live cue's, else the next, else the last before it); an
-older list's merged run stays one section until Start Section Here splits it. **Stopped for
-his look** at the mockup (the main checkout's `nimbalyst-local/mockups/sections.mockup.html`,
-built from parts in `.build/area-sections-scratch/mockups/`, `main`'s own renders beside the
-proposal) and the corrections' exact text beside it (`sections-corrections.md`): a section's
-start marked by its name in a tag of its hue, with a 5-point edge in the show grid, a rule
-stopping short of the next on the band and a bar in the text margin; Color ▸ and Color for
-Every "NAME" ▸ in a Section ▸ submenu; the inspector's color button. Ten readings wait on his
-word, with whether the mockup is committed to `docs/mockups/` and whether the Undo menu's
-name for a section verb ("Undo Add (3 changes)") is fixed here. No spec correction or code
-yet; the branch has no commits of its own.
+older list's merged run stays one section until Start Section Here splits it. At stop 1
+(the same day) he approved the look as drawn, a section's start marked by its name in a tag
+of its hue, took every reading as recommended (G-73 to G-83), had the mockup kept as
+`docs/mockups/sections.mockup.html` and the Undo menu's name for a section verb fixed here
+(a Spec 9 §5 correction), adding "Be prepared to change the visual style, I really can't
+make my mind up until I see it in a test program". **Stopped for review after core and the
+engine's edit path (stop 2).** On the branch: the corrections and the mockup (f0baf4a);
+core's one rule for what a section is, its start and its color, with a cue's `sectionUuid`
+and `sectionHue` and `library.json`'s `sectionHues` written only when set (eed18f7); the
+section verbs `start`, `join` and `hue`, `edit library`, and the undo step named by its
+section verb (1995947); the jump to the nearest section and a thumbnail version that leaves
+out a section's identity and hue (420f7e1). `scripts/ci-local.sh` green on 420f7e1 (2,935
+tests, 4 skipped, the app built); the branch is pushed. One reading of mine waits in the
+stop's message: a `section move` or `remove` gives a section that would otherwise run on
+into a neighbor of its name an identity of its own. Next, on his word: stage 4, the app.
 
 **Area 26, seek step and the in/out inspector, in progress** (2026-12-07) on
 `area/in-out`, in its worktree `.claude/worktrees/area-in-out`, beside Area 25 in its own
