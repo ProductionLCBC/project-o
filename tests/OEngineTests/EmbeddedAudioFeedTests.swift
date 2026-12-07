@@ -190,7 +190,11 @@ final class EmbeddedAudioFeedTests: XCTestCase {
         try sink.start()
         guard !DeckLinkSink.sdkAvailable else { throw XCTSkip("a card may be present") }
         XCTAssertNil(sink.streamTimeNowNs)
-        XCTAssertEqual(sink.audioLeadNs, 3 * FrameRate.fps60.nanosecondsPerFrame, "three video frames, the depth the sink schedules video")
+        // Three frames counted on the stream's frame grid (exactly 50 ms at
+        // 60 Hz), as stream times are since 377c5b1, not three times a frame
+        // rounded down to the nanosecond (49,999,998).
+        XCTAssertEqual(sink.audioLeadNs, DeckLinkSink.streamTime(start: 0, frame: 3, rate: .fps60),
+                       "three video frames, the depth the sink schedules video")
         let samples = [Int32](repeating: 0, count: 4)
         XCTAssertEqual(samples.withUnsafeBufferPointer { sink.scheduleAudio($0, frames: 2, streamTime: 0) }, 0)
         sink.stop()

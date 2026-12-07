@@ -1,41 +1,135 @@
 name: CI
 
+# When the macOS jobs run:
+# - every push to main, where a merge lands;
+# - by hand, on any branch: `gh workflow run ci.yml --ref <branch>`, or "Run
+#   workflow" on the Actions page. This is the full run a branch passes
+#   before it merges; between, its pushes are checked on the dev Mac with
+#   scripts/ci-local.sh;
+# - a branch push whose last commit message carries [hosted ci].
+# The Linux job runs on every push. A push that changes only documentation
+# starts no run at all: no test reads docs/, and no rule on main waits for a
+# check.
 on:
   push:
     branches: ['**']
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.claude/**'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+      - '.claude/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a branch cancels that branch's run in progress, which tests a
+# tree already superseded. Every run on main, and every run started by hand,
+# has a group of its own, so a merge's run or a branch's full run is never
+# cancelled or held back by a push.
+concurrency:
+  group: ci-${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # The macOS tests in two halves, side by side with the app's build below:
+  # the app's view tests, and everything else. Each half builds the package
+  # itself, from the build folder of an earlier run when the cache has one.
+  # The two halves' counts of tests run add up to one whole run's.
   macos:
-    name: macOS build and test
+    name: macOS — ${{ matrix.name }}
+    if: github.ref == 'refs/heads/main' || github.event_name != 'push' || contains(github.event.head_commit.message, '[hosted ci]')
     runs-on: macos-latest
     # A hung test must fail with its log, not sit until GitHub's six-hour limit.
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The typing sweep (about a minute here) runs with the other tests,
+          # which evens the halves.
+          - name: app view tests
+            tests: --filter '^OAppViewTests\.' --skip '^OAppViewTests\.TypingSweepTests(/|$)'
+            save_cache: true
+          - name: other tests
+            tests: --skip '^OAppViewTests\.(?!TypingSweepTests(/|$))'
     steps:
       - uses: actions/checkout@v4
-      - run: swift --version
-      - run: swift build
-      # The suite takes about a minute here; a step killed at this limit keeps
-      # its log, which names the last test that started. XCTest writes its
-      # progress to stdout, block-buffered into a pipe, so without unbuffered
-      # output the log lags the hang by a buffer's worth of tests.
-      # The runner's virtual GPU and media engine stall about one run in four in a
-      # state the runner cannot kill, so the tests that need Metal or a video
+      - name: Toolchain
+        id: toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          echo "key=$( (xcodebuild -version; swift --version) 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      # The build folder of the latest run on this branch, or else on main,
+      # made by the same Xcode and Swift. A fresh checkout stamps every file
+      # with the checkout's time, so ci-mtimes.py gives each file unchanged
+      # since that build its timestamp back, and only what changed compiles.
+      - name: Restore the build folder
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
+          restore-keys: build-${{ steps.toolchain.outputs.key }}-
+      - run: python3 -I scripts/ci-mtimes.py restore
+      - run: swift build --build-tests
+      # One half saves the build folder, before its tests, so a failing test
+      # still leaves the next run a warm build.
+      - name: Record the timestamps
+        if: matrix.save_cache && steps.cache.outputs.cache-hit != 'true'
+        run: python3 -I scripts/ci-mtimes.py save
+      - name: Save the build folder
+        if: matrix.save_cache && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .build
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      # Each half's tests take a few minutes here; a step killed at this limit
+      # keeps its log, which names the last test that started. XCTest writes
+      # its progress to stdout, block-buffered into a pipe, so without
+      # unbuffered output the log lags the hang by a buffer's worth of tests.
+      # The runner's virtual GPU and media engine stall about one run in four in
+      # a state the runner cannot kill, so the tests that need Metal or a video
       # encoder and decoder skip here and run on the self-hosted bench Mac.
-      - run: swift test
+      - name: swift test (${{ matrix.name }})
+        run: swift test --skip-build ${{ matrix.tests }}
         timeout-minutes: 12
         env:
           NSUnbufferedIO: "YES"
           O_HOSTED_RUNNER: "1"
-      # Spec 10 §2 — the operator app's shell. The gate is `swift test` above,
-      # which builds and tests the app's code as package targets; this step
-      # only keeps the shell from rotting: the hand-written project file
-      # reads, the app builds around those targets, and the bundle with the
-      # engine embedded (the debug build already in .build) verifies as
-      # signed. Nothing is run and no UI test is: those need a screen.
+
+  # Spec 10 §2 — the operator app's shell, beside the tests. The gate is
+  # `swift test` above, which builds and tests the app's code as package
+  # targets; this job only keeps the shell from rotting: the hand-written
+  # project file reads, the app builds around those targets, and the bundle
+  # with the engine embedded (the debug build, from the cached build folder
+  # when there is one) verifies as signed. Nothing is run and no UI test is:
+  # those need a screen.
+  macos-app:
+    name: macOS — Project O.app
+    if: github.ref == 'refs/heads/main' || github.event_name != 'push' || contains(github.event.head_commit.message, '[hosted ci]')
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        id: toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          echo "key=$( (xcodebuild -version; swift --version) 2>&1 | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build folder
+        uses: actions/cache/restore@v4
+        with:
+          path: .build
+          key: build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
+          restore-keys: build-${{ steps.toolchain.outputs.key }}-
+      - run: python3 -I scripts/ci-mtimes.py restore
       - name: Build Project O.app
         timeout-minutes: 15
         run: |
