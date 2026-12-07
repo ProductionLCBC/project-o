@@ -3,10 +3,12 @@ import XCTest
 
 /// Spec 10 §6 as corrected 2026-12-06 (Area 24), "The cells' size" — "Every
 /// cue cell has one width, the same for every list: the size slider in the
-/// grid's header sets it, from 180 to 480 points, 212 at first, and so do a
-/// pinch on the grid, the slider's arrow keys while it has the focus, and View
-/// ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller,
-/// as far as the range allows". As edit mode's zoom is tested (`CueGridZoom`).
+/// grid's header sets it, from 180 points to the width at which two cells fill
+/// a row of the grid as it stands, 212 at first, and so do a pinch on the
+/// grid, the slider's arrow keys while it has the focus, and View ▸ Larger
+/// Cues (⌘+, or ⌘= without Shift, ...) and Smaller Cues (⌘−), each a quarter
+/// larger or smaller, as far as the range allows". As edit mode's zoom is
+/// tested (`CueGridZoom`).
 final class CueTileSizeTests: XCTestCase {
     /// As corrected 2026-12-06 on Adam's word after his try: "the slider should max out at the width of 2 cues" — the
     /// top is the width at which two cells fill a row of the grid (12 from its sides, 12 between the two).

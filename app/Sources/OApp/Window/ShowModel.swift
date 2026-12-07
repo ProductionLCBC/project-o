@@ -803,7 +803,8 @@ public final class ShowModel {
         setCueWidth(CueTileSize.pinched(shownCueWidth, by: magnification, largest: largestCueWidth))
     }
 
-    /// "View ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller, as far as the range allows",
+    /// "View ▸ Larger Cues (⌘+, or ⌘= without Shift, ...) and Smaller Cues (⌘−), each a quarter larger or smaller, as
+    /// far as the range allows",
     /// from the width shown.
     public func largerCues() { setCueWidth(CueTileSize.larger(shownCueWidth, largest: largestCueWidth)) }
     public func smallerCues() { setCueWidth(CueTileSize.smaller(shownCueWidth, largest: largestCueWidth)) }

@@ -54,7 +54,7 @@ public enum CueTileSize {
         clamped(width * (1 + magnification), largest: largest)
     }
 
-    /// View ▸ Larger Cues (⌘+).
+    /// View ▸ Larger Cues (⌘+, or ⌘=).
     public static func larger(_ width: Double, largest: Double) -> Double { clamped(width * step, largest: largest) }
 
     /// View ▸ Smaller Cues (⌘−).

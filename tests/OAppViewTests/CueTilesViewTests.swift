@@ -46,9 +46,9 @@ final class CueTilesViewTests: XCTestCase {
 
     /// "the size slider in the grid's header sets it, from 180 points to the width at which two cells fill a row of
     /// the grid as it stands, 212 at first, and so do a pinch on the grid, the slider's arrow keys while it has the
-    /// focus, and View ▸ Larger Cues (⌘+) and Smaller Cues (⌘−), each a quarter larger or smaller, as far as the range
-    /// allows" (the top corrected 2026-12-06 on Adam's word after his try: "the slider should max out at the width of 2
-    /// cues").
+    /// focus, and View ▸ Larger Cues (⌘+, or ⌘= without Shift, ...) and Smaller Cues (⌘−), each a quarter larger or
+    /// smaller, as far as the range allows" (the top corrected 2026-12-06 on Adam's word after his try: "the slider
+    /// should max out at the width of 2 cues"; the keys tested in `EntryTests`).
     func test_theSliderAPinchAndTheMenusSetTheSize() throws {
         let rig = try Rig()
         let grid = rig.view.grid
