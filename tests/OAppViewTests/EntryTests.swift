@@ -114,17 +114,22 @@ final class EntryTests: XCTestCase {
         delegate.openMainWindow(show: false, controller: made)
         let bar = try XCTUnwrap(delegate.menuBar)
         let model = made.model
-        // From the least size, so each step has room below the grid's top (two cells a row), whatever the screen.
+        // The grid as wide as 1200 points before each press, wherever the window's own layout put the top since: a
+        // hosted runner's smaller screen narrows the window to a grid with no room for a step.
+        func room() { model.gridLaidOut(width: 1200) }
+        room()
         model.setCueWidth(CueTileSize.least)
         func press(_ characters: String, flags: NSEvent.ModifierFlags, keyCode: UInt16, _ step: (Double, Double) -> Double,
                    _ what: String) throws {
+            room()
             let before = model.shownCueWidth
+            let expected = step(before, model.largestCueWidth)
+            XCTAssertNotEqual(expected, before, "\(what) has room for a step")
             let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
                                                       characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
                                                       keyCode: keyCode))
             XCTAssertTrue(bar.menu.performKeyEquivalent(with: event), what)
-            XCTAssertEqual(model.settings.cueWidth, step(before, model.largestCueWidth), what)
-            XCTAssertNotEqual(model.settings.cueWidth, before, "\(what) steps the size")
+            XCTAssertEqual(model.settings.cueWidth, expected, "\(what) steps the size")
         }
         // The = key is key code 24 on a US keyboard; with ⇧ it types +. The keypad's + is key code 69.
         try press("=", flags: [.command], keyCode: 24, CueTileSize.larger, "⌘= without Shift")
