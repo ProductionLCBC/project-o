@@ -1,8 +1,15 @@
 name: CI
 
-# A push that changes only documentation starts no run: no test reads docs/,
-# and no rule on main waits for a check. "Run workflow" on the Actions page
-# starts one by hand.
+# When the macOS jobs run:
+# - every push to main, where a merge lands;
+# - by hand, on any branch: `gh workflow run ci.yml --ref <branch>`, or "Run
+#   workflow" on the Actions page. This is the full run a branch passes
+#   before it merges; between, its pushes are checked on the dev Mac with
+#   scripts/ci-local.sh;
+# - a branch push whose last commit message carries [hosted ci].
+# The Linux job runs on every push. A push that changes only documentation
+# starts no run at all: no test reads docs/, and no rule on main waits for a
+# check.
 on:
   push:
     branches: ['**']
@@ -16,28 +23,26 @@ on:
       - '*.md'
       - '.claude/**'
   workflow_dispatch:
-    inputs:
-      probe:
-        description: 'Measuring only: a tracked file to change before the build'
-        required: false
-        default: ''
 
 permissions:
   contents: read
 
 # A new push to a branch cancels that branch's run in progress, which tests a
-# tree already superseded. Every run on main has a group of its own, so a
-# merge's run is never cancelled or held back.
+# tree already superseded. Every run on main, and every run started by hand,
+# has a group of its own, so a merge's run or a branch's full run is never
+# cancelled or held back by a push.
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  group: ci-${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
   # The macOS tests in two halves, side by side with the app's build below:
   # the app's view tests, and everything else. Each half builds the package
   # itself, from the build folder of an earlier run when the cache has one.
+  # The two halves' counts of tests run add up to one whole run's.
   macos:
     name: macOS — ${{ matrix.name }}
+    if: github.ref == 'refs/heads/main' || github.event_name != 'push' || contains(github.event.head_commit.message, '[hosted ci]')
     runs-on: macos-latest
     # A hung test must fail with its log, not sit until GitHub's six-hour limit.
     timeout-minutes: 45
@@ -45,11 +50,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The typing sweep (about a minute here) runs with the other tests,
+          # which evens the halves.
           - name: app view tests
-            tests: --filter '^OAppViewTests\.'
+            tests: --filter '^OAppViewTests\.' --skip '^OAppViewTests\.TypingSweepTests(/|$)'
             save_cache: true
           - name: other tests
-            tests: --skip '^OAppViewTests\.'
+            tests: --skip '^OAppViewTests\.(?!TypingSweepTests(/|$))'
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -70,21 +77,14 @@ jobs:
           key: build-${{ steps.toolchain.outputs.key }}-${{ github.sha }}
           restore-keys: build-${{ steps.toolchain.outputs.key }}-
       - run: python3 -I scripts/ci-mtimes.py restore
-      # A new public function changes the module's interface, as a real
-      # change to a type would; a comment alone changes nothing downstream.
-      - name: Change the probe file (measuring only)
-        if: github.event_name == 'workflow_dispatch' && inputs.probe != ''
-        env:
-          PROBE: ${{ inputs.probe }}
-        run: printf '\npublic func ciProbe() {}\n' >> "$PROBE"
       - run: swift build --build-tests
       # One half saves the build folder, before its tests, so a failing test
       # still leaves the next run a warm build.
       - name: Record the timestamps
-        if: matrix.save_cache && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'workflow_dispatch'
+        if: matrix.save_cache && steps.cache.outputs.cache-hit != 'true'
         run: python3 -I scripts/ci-mtimes.py save
       - name: Save the build folder
-        if: matrix.save_cache && steps.cache.outputs.cache-hit != 'true' && github.event_name != 'workflow_dispatch'
+        if: matrix.save_cache && steps.cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: .build
@@ -112,6 +112,7 @@ jobs:
   # those need a screen.
   macos-app:
     name: macOS — Project O.app
+    if: github.ref == 'refs/heads/main' || github.event_name != 'push' || contains(github.event.head_commit.message, '[hosted ci]')
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
