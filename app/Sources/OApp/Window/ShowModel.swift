@@ -181,7 +181,7 @@ public final class ShowModel {
 
     /// Runs `work` on the app's clock, `seconds` from now.
     @discardableResult
-    func later(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) -> any ClockTask {
+    public func later(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) -> any ClockTask {
         clock.after(seconds, work)
     }
 

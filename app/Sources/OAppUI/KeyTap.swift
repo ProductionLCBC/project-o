@@ -86,7 +86,20 @@ final class KeyTap {
         // keys ... and Delete and Forward Delete"; and plain Escape, with nothing else to close, leaves edit mode.
         context.editMode = regions.model.mode == .edit
         context.editFocus = context.editMode && !elsewhere && responder is any EditFocus
+        // Spec 10 §9 as corrected 2026-12-07 (Area 26), item 6 — the media inspector has the focus but not one of its
+        // two time fields: in its popover's window, in either mode.
+        context.inspector = context.field == nil && Self.inInspector(responder)
         return context
+    }
+
+    /// Whether the focus is inside a media inspector.
+    static func inInspector(_ responder: NSResponder?) -> Bool {
+        var view = responder as? NSView
+        while let at = view {
+            if at is MediaInspectorView { return true }
+            view = at.superview
+        }
+        return false
     }
 
     /// Reads one key-down. Says whether the app took it; a key it didn't take goes on as if the app had never looked.

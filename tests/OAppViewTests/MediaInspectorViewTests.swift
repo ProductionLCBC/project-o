@@ -1,0 +1,137 @@
+import AppKit
+import XCTest
+import OCore
+@testable import OApp
+@testable import OAppUI
+
+/// Spec 11 §4 as corrected 2026-12-07 (Area 26) — the media inspector as it draws and takes clicks and keys, in show
+/// mode's Defaults… (Spec 10 §6) and in edit mode's Browser.
+@MainActor
+final class MediaInspectorViewTests: XCTestCase {
+    typealias Rig = DropsViewTests.Rig
+
+    override func setUp() async throws {
+        try await MainActor.run { try ViewStrings.install() }
+    }
+
+    private func key(_ characters: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                                       characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+    }
+
+    /// Defaults… of the fixture's mountains: 29.97 frames a second, a minute long, its defaults In 1.5 s and Out 58 s.
+    private func mountains(_ rig: Rig) throws -> DefaultsPanel {
+        try XCTUnwrap(try rig.tile("mountains.mp4").menuNow?.entry("Defaults…")).choose()
+        return try XCTUnwrap(rig.view.defaultsPanel)
+    }
+
+    /// "The scrubber: Spec 10 §4's trim scrubber over the item's whole length"; the handles and the head from the value;
+    /// "the picture: the frame at the head, 480 points wide and 16:9", asked of `render` on the canvas `trim`.
+    func test_theInspectorDrawsWhatItsValueHoldsAndAsksForTheFrame() throws {
+        let rig = try Rig()
+        let made = try mountains(rig)
+        let inspector = made.inspector
+        made.panel.layoutSubtreeIfNeeded()
+        inspector.layoutSubtreeIfNeeded()
+        XCTAssertEqual(made.panel.frame.width, 504, "one column, 504 points wide")
+        XCTAssertEqual(inspector.frame.width, 480)
+        XCTAssertEqual(inspector.picture.frame.height, 270, "16:9")
+        XCTAssertEqual(inspector.scrubber.lengthMs, 60_000)
+        XCTAssertEqual(inspector.scrubber.inMs, 1_500)
+        XCTAssertEqual(inspector.scrubber.outMs, 58_000)
+        XCTAssertEqual(inspector.inField.stringValue, "0:01.50")
+        XCTAssertEqual(inspector.outField.stringValue, "0:58.00")
+        XCTAssertEqual(inspector.lengthTime.stringValue, "1:00.00")
+        let asked = rig.sent.filter { $0.fields["what"] == .string("render") }
+        XCTAssertEqual(asked.count, 1)
+        XCTAssertEqual(asked.first?.fields["canvas"], .string("trim"))
+        XCTAssertEqual(asked.first?.fields["subject"]?.objectValue?["atMs"], .number(1_502))
+        XCTAssertEqual(Audit.unlabeled(in: made.panel), [])
+        XCTAssertEqual(inspector.scrubber.accessibilityRole(), .slider)
+        XCTAssertEqual((inspector.scrubber.accessibilityChildren() as? [NSAccessibilityElement])?.compactMap { $0.accessibilityLabel() }, ["In", "Out"])
+    }
+
+    /// "I and O set In and Out, ⌥I and ⌥O clear them, ← and → (with ⌥ too) move the head a frame, and ⇧← and ⇧→ a second";
+    /// "Set In makes the frame at the head the first shown"; Return saves and Escape cancels.
+    func test_itsKeysAndButtonsSetItsPointsAndReturnSaves() throws {
+        let rig = try Rig()
+        let made = try mountains(rig)
+        let inspector = made.inspector, scrubber = inspector.scrubber
+        let id = try rig.tile("mountains.mp4").tile.id
+        for _ in 0..<3 { scrubber.keyDown(with: try key("", 124)) }
+        XCTAssertEqual(inspector.session.inspector.headMs, 1_602, "three frames on: frame 48")
+        scrubber.keyDown(with: try key("", 124, .shift))
+        XCTAssertEqual(inspector.headTime.stringValue, "0:02.57", "a second on: frame 77, 29.97 frames on")
+        scrubber.keyDown(with: try key("i", 34))
+        XCTAssertEqual(inspector.inField.stringValue, "0:02.57")
+        scrubber.keyDown(with: try key("o", 31, .option))
+        XCTAssertEqual(inspector.outField.stringValue, "", "⌥O clears the default")
+        XCTAssertEqual(inspector.outField.placeholderString, "1:00.00", "an item's own: the end")
+        // A refused Set Out says why where the length stands.
+        scrubber.keyDown(with: try key("", 123, .shift))
+        scrubber.keyDown(with: try key("", 123, .shift))
+        inspector.setOut.press()
+        XCTAssertEqual(inspector.length.stringValue, "Out would be at or before In (0:02.57)")
+        XCTAssertEqual(inspector.outField.stringValue, "")
+        XCTAssertEqual(rig.sent.filter { $0.fields["what"] != .string("render") }.count, 0, "nothing sent yet")
+        // Return on the scrubber saves.
+        scrubber.keyDown(with: try key("\r", 36))
+        XCTAssertEqual(rig.commands.last, ["edit media \(id) defaults.trimInMs 2569", "edit media \(id) defaults.trimOutMs null"])
+        XCTAssertNil(rig.view.defaultsPanel, "the panel closes")
+    }
+
+    /// "Return applies the field's time and saves, Tab applies it and moves on"; a typed time goes to the nearest frame
+    /// boundary; Escape on the scrubber cancels and sends nothing.
+    func test_aTypedTimeAppliesAndEscapeCancels() throws {
+        let rig = try Rig()
+        var made = try mountains(rig)
+        made.trimOut.stringValue = "40"
+        made.panel.commit()
+        let id = try rig.tile("mountains.mp4").tile.id
+        XCTAssertEqual(rig.commands.last, ["edit media \(id) defaults.trimOutMs 40006"], "frame 1199's start")
+        made = try mountains(rig)
+        made.inspector.scrubber.keyDown(with: try key("i", 34))
+        made.inspector.scrubber.keyDown(with: try key("\u{1b}", 53))
+        XCTAssertNil(rig.view.defaultsPanel)
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.count, 1, "Escape sent nothing")
+    }
+
+    /// Spec 10 §9 as corrected 2026-12-07, item 6 — the inspector's keys while the focus is in it but not in its fields.
+    func test_theKeyContextSaysWhenTheFocusIsInTheInspector() throws {
+        let rig = try Rig()
+        let made = try mountains(rig)
+        XCTAssertTrue(KeyTap.inInspector(made.inspector.scrubber))
+        XCTAssertTrue(KeyTap.inInspector(made.inspector.setIn))
+        XCTAssertFalse(KeyTap.inInspector(made.panel.save))
+        XCTAssertFalse(KeyTap.inInspector(rig.view.grid))
+    }
+
+    /// "A still shows itself, asked for once" with its controls disabled, each saying why (G-90).
+    func test_aStillsControlsAreDisabledAndSayWhy() throws {
+        let rig = try Rig()
+        try XCTUnwrap(try rig.tile("cross.png").menuNow?.entry("Defaults…")).choose()
+        let inspector = try XCTUnwrap(rig.view.defaultsPanel).inspector
+        XCTAssertFalse(inspector.setIn.isEnabled)
+        XCTAssertFalse(inspector.inField.isEnabled)
+        XCTAssertFalse(inspector.scrubber.isEnabled)
+        XCTAssertEqual(inspector.setIn.toolTip, "A still has no in or out")
+        XCTAssertEqual(inspector.loop.toolTip, "A still has no in or out")
+        XCTAssertEqual(inspector.headTime.stringValue, "–:––")
+    }
+
+    /// Spec 11 §2 as corrected 2026-12-07 (Area 26) — Defaults…'s refusals in edit mode "are listed at the tab's foot as
+    /// an import's are", what show mode's pool header says.
+    func test_aRefusalShowsAtTheBrowsersMediaFoot() throws {
+        let rig = try Rig()
+        rig.view.enterEdit()
+        rig.model.editing.show(tab: .media)
+        rig.view.refreshAll()
+        XCTAssertTrue(rig.view.browser.notice.isHidden)
+        rig.model.say(.notSent(.missing), at: .pool)
+        rig.view.browser.refresh()
+        rig.view.layoutSubtreeIfNeeded()
+        XCTAssertFalse(rig.view.browser.notice.isHidden)
+        XCTAssertFalse(rig.view.browser.notice.stringValue.isEmpty)
+        XCTAssertGreaterThan(rig.view.browser.notice.frame.height, 0)
+    }
+}

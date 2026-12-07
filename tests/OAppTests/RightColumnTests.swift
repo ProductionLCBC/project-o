@@ -120,10 +120,10 @@ final class TransportPanelTests: XCTestCase {
         XCTAssertEqual(SeekStep.standard, 10_000)
         for step in SeekStep.choices {
             XCTAssertEqual(SeekStep.valid(step), step)
-            XCTAssertEqual(TransportPanel.jump(from: 70_000, by: -step, durationMs: 120_000), 70_000 - step)
-            XCTAssertEqual(TransportPanel.jump(from: 70_000, by: step, durationMs: 120_000), 70_000 + step)
-            XCTAssertEqual(TransportPanel.jump(from: 2_000, by: -step, durationMs: 120_000), 0, "held at the start")
-            XCTAssertEqual(TransportPanel.jump(from: 119_000, by: step, durationMs: 120_000), 119_999, "held inside the media")
+            XCTAssertEqual(TransportPanel.jump(from: 70_000, by: -step, durationMs: 200_000), 70_000 - step)
+            XCTAssertEqual(TransportPanel.jump(from: 70_000, by: step, durationMs: 200_000), 70_000 + step)
+            XCTAssertEqual(TransportPanel.jump(from: 2_000, by: -step, durationMs: 200_000), 0, "held at the start")
+            XCTAssertEqual(TransportPanel.jump(from: 199_000, by: step, durationMs: 200_000), 199_999, "held inside the media")
         }
         for odd in [0, -5_000, 7_000, 120_000] { XCTAssertEqual(SeekStep.valid(odd), 10_000, "\(odd) reads as ten seconds") }
     }

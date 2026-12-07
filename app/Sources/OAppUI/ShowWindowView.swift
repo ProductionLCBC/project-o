@@ -453,7 +453,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
 
     func showDefaults(of id: String, at anchor: NSView?) {
         guard let item = model.store.media.first(where: { $0.id == id }) else { return }
-        let made = Prompts.mediaDefaults(item, model: model)
+        let made = Prompts.mediaDefaults(item, model: model, machineRoot: machineRoot)
         present(made.panel, at: anchor)
         defaultsPanel = made
     }

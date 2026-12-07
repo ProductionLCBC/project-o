@@ -344,43 +344,60 @@ final class PromptView: Surface {
         return picker
     }
 
+    /// Spec 10 §4's spacing rule for a panel that holds it whole (the media inspector's two popovers, Area 26): 12 from
+    /// every edge, rows 12 apart. Other panels keep the 14 and 8 they were drawn at.
+    func holdsSpacingRule(labelWidth: CGFloat? = nil) {
+        edge = Kit.inset
+        rowGap = Kit.rowGap
+        fixedLabelWidth = labelWidth
+    }
+
+    private var edge: CGFloat = 14
+    private var rowGap: CGFloat = 8
+    /// The label column's width, so a row's control lines up with a view's own column above it (the media inspector's
+    /// fields); nil measures the labels.
+    private var fixedLabelWidth: CGFloat?
+
     /// Sizes the panel to what it holds.
     func finish() {
-        let inner = width - 28
+        let edge = self.edge, gap = rowGap
+        let inner = width - 2 * edge
         let headingHeight = ceil(heading.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: inner, height: 100)).height ?? 17)
-        var y: CGFloat = 14
-        heading.frame = NSRect(x: 14, y: y, width: inner, height: headingHeight)
-        y += headingHeight + 10
-        let labelWidth = min(inner * 0.4, (rows.map { Kit.width(of: $0.label) }.max() ?? 0) + 6)
+        var y: CGFloat = edge
+        heading.frame = NSRect(x: edge, y: y, width: inner, height: headingHeight)
+        y += headingHeight + (edge == 14 ? 10 : gap)
+        let labelWidth = fixedLabelWidth ?? min(inner * 0.4, (rows.map { Kit.width(of: $0.label) }.max() ?? 0) + 6)
         for (index, row) in rows.enumerated() {
             let height = index < heights.count ? heights[index] : Kit.Height.regular
             // A row with no label gives its control the panel's whole width.
             if row.label.stringValue.isEmpty {
                 row.label.frame = .zero
-                row.control.frame = NSRect(x: 14, y: y, width: inner, height: height)
-                y += height + 8
+                row.control.frame = NSRect(x: edge, y: y, width: inner, height: height)
+                y += height + gap
                 continue
             }
-            row.label.frame = NSRect(x: 14, y: y + (height - 16) / 2, width: labelWidth, height: 16)
+            row.label.frame = NSRect(x: edge, y: y + (height - 16) / 2, width: labelWidth, height: 16)
             var controlWidth = inner - labelWidth - 6
             if let none = row.none {
                 none.frame.size = none.fittingSize
-                none.frame.origin = NSPoint(x: 14 + inner - none.frame.width, y: y + (height - none.frame.height) / 2)
+                none.frame.origin = NSPoint(x: edge + inner - none.frame.width, y: y + (height - none.frame.height) / 2)
                 controlWidth -= none.frame.width + 8
             }
-            row.control.frame = NSRect(x: 14 + labelWidth + 6, y: y, width: controlWidth, height: height)
-            y += height + 8
+            row.control.frame = NSRect(x: edge + labelWidth + 6, y: y, width: controlWidth, height: height)
+            y += height + gap
         }
         if !problem.isHidden {
             let height = ceil(problem.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: inner, height: 100)).height ?? 16)
-            problem.frame = NSRect(x: 14, y: y, width: inner, height: height)
-            y += height + 8
+            problem.frame = NSRect(x: edge, y: y, width: inner, height: height)
+            y += height + gap
         }
         let saveWidth = max(64, save.fitting.width)
         let cancelWidth = max(64, cancel.fitting.width)
-        save.frame = NSRect(x: width - 14 - saveWidth, y: y + 2, width: saveWidth, height: Kit.Height.regular)
-        cancel.frame = NSRect(x: save.frame.minX - 8 - cancelWidth, y: y + 2, width: cancelWidth, height: Kit.Height.regular)
-        y += Kit.Height.regular + 14
+        let buttonsTop = edge == 14 ? y + 2 : y
+        save.frame = NSRect(x: width - edge - saveWidth, y: buttonsTop, width: saveWidth, height: Kit.Height.regular)
+        cancel.frame = NSRect(x: save.frame.minX - 8 - cancelWidth, y: buttonsTop, width: cancelWidth, height: Kit.Height.regular)
+        // The panels drawn before the rule end 12 under their buttons too.
+        y = buttonsTop + Kit.Height.regular + (edge == 14 ? 12 : edge)
         frame.size = NSSize(width: width, height: y)
     }
 

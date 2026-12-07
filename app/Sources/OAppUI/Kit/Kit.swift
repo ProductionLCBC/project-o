@@ -541,7 +541,7 @@ final class FlatButton: NSControl {
     /// button is placed by its words, which line up with the edge of what is above or below it".
     var wordsFrame: NSRect {
         let size = (title as NSString).size(withAttributes: [.font: font_])
-        let chevronWidth: CGFloat = dropMenu == nil || title.isEmpty || !chevron ? 0 : 14
+        let chevronWidth: CGFloat = !showsChevron ? 0 : 14
         let x = leading ? 8 : (bounds.width - size.width - chevronWidth) / 2
         return NSRect(x: x, y: (bounds.height - size.height) / 2, width: size.width + chevronWidth, height: size.height)
     }
@@ -550,7 +550,7 @@ final class FlatButton: NSControl {
     /// words, not its frame, meet the edge.
     var wordsInset: CGFloat {
         let size = (title as NSString).size(withAttributes: [.font: font_])
-        let chevronWidth: CGFloat = dropMenu == nil || title.isEmpty || !chevron ? 0 : 14
+        let chevronWidth: CGFloat = !showsChevron ? 0 : 14
         return leading ? 8 : max(0, (fitting.width - size.width - chevronWidth) / 2)
     }
 
@@ -559,7 +559,7 @@ final class FlatButton: NSControl {
         if tagStyle != nil { return NSSize(width: width + 10, height: Kit.Height.tag) }
         // A segment has 12 points either side of its words, or, in a row too narrow for that, the well's 2.
         let padding: CGFloat = style == .segment ? 2 * (isCompact ? Self.segmentInset : Kit.Space.regular) : 22
-        return NSSize(width: width + padding + (dropMenu == nil || title.isEmpty || !chevron ? 0 : 14), height: max(Kit.Height.small, (textSize?.points ?? fontSize) + 12))
+        return NSSize(width: width + padding + (!showsChevron ? 0 : 14), height: max(Kit.Height.small, (textSize?.points ?? fontSize) + 12))
     }
 
     override func becomeFirstResponder() -> Bool {
@@ -592,6 +592,10 @@ final class FlatButton: NSControl {
     var dropMenu: NSMenu? { didSet { needsDisplay = true } }
     /// Whether the chevron shows: not on a row's ⋯, which says it already.
     var chevron = true { didSet { needsDisplay = true } }
+    /// Spec 10 §4, "Picker button" — "a plain button holding its chosen value, at the left, and a chevron", for one that
+    /// opens a panel of choices rather than a menu (the content popover's item, which opens the media chooser).
+    var drawsChevron = false { didSet { needsDisplay = true } }
+    private var showsChevron: Bool { (dropMenu != nil || drawsChevron) && !title.isEmpty && chevron }
 
     /// A glyph drawn in place of the title, by its SF Symbols name (the Transport tab's buttons, Spec 10 §7). The title
     /// stays the button's name, which VoiceOver reads and its tooltip shows.
@@ -758,10 +762,10 @@ final class FlatButton: NSControl {
         if let symbol, drawSymbol(symbol, color: text) { return }
         let attributes: [NSAttributedString.Key: Any] = [.font: font_, .foregroundColor: text]
         let size = (title as NSString).size(withAttributes: attributes)
-        let chevronWidth: CGFloat = dropMenu == nil || title.isEmpty || !chevron ? 0 : 14
+        let chevronWidth: CGFloat = !showsChevron ? 0 : 14
         let x = leading ? 8 : (bounds.width - size.width - chevronWidth) / 2
         (title as NSString).draw(at: NSPoint(x: x, y: (bounds.height - size.height) / 2), withAttributes: attributes)
-        if dropMenu != nil, chevron {
+        if showsChevron {
             // The chevron: a menu opens under it.
             let mid = title.isEmpty ? bounds.midX : min(bounds.width - 10, x + size.width + 9)
             let y = bounds.midY + 1

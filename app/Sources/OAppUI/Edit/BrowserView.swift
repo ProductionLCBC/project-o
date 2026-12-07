@@ -114,6 +114,9 @@ final class BrowserView: PanelView {
     private(set) var tiles: [PoolTileView] = []
     private(set) var rows: [MediaRowView] = []
     private var jobs: [ImportRowView] = []
+    /// Spec 11 §2 as corrected 2026-12-07 (Area 26) — Defaults…'s refusals "are listed at the tab's foot as an import's are":
+    /// what show mode's pool header says, here while the Media tab shows.
+    let notice = NoticeLabel()
     private var isMarked = false { didSet { if isMarked != oldValue { needsDisplay = true } } }
     var machineRoot: URL? {
         didSet {
@@ -148,7 +151,7 @@ final class BrowserView: PanelView {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.documentView = document
-        for view in [tabs, search, filter, count, views, scroll] as [NSView] { addSubview(view) }
+        for view in [tabs, search, filter, count, views, scroll, notice] as [NSView] { addSubview(view) }
         // "Files dropped on the tab are imported as on the pool (Spec 10 §6)".
         registerForDraggedTypes(Dragging.withFiles)
         refresh()
@@ -239,6 +242,7 @@ final class BrowserView: PanelView {
         tabs.selected = BrowserTab.allCases.firstIndex(of: tab)
         let showsMedia = tab == .media
         for view in [search, filter, count, views, scroll] as [NSView] { view.isHidden = !showsMedia }
+        if !showsMedia { notice.show(nil) }
         jobs.forEach { $0.removeFromSuperview() }
         jobs = []
         let grid = showsMedia && model.settings.mediaView == .grid
@@ -284,6 +288,7 @@ final class BrowserView: PanelView {
         // "with the jobs and the refusals listed at the tab's foot until dismissed".
         jobs = model.imports.rows.suffix(3).map { ImportRowView($0, model: model) }
         jobs.forEach { addSubview($0) }
+        notice.show(model.notices[.pool])
         needsLayout = true
     }
 
@@ -310,6 +315,11 @@ final class BrowserView: PanelView {
         count.frame = NSRect(x: filter.frame.maxX + 4, y: y + (viewsSize.height - 14) / 2, width: max(0, views.frame.minX - filter.frame.maxX - 8), height: 14)
         y += viewsSize.height + 10
         var foot = bounds.height
+        let noticeHeight = notice.height(width: w - 24)
+        if noticeHeight > 0 {
+            foot -= noticeHeight + 8
+            notice.frame = NSRect(x: 12, y: foot, width: w - 24, height: noticeHeight)
+        }
         for job in jobs.reversed() {
             foot -= ImportRowView.height + 2
             job.frame = NSRect(x: 8, y: foot, width: w - 16, height: ImportRowView.height)
