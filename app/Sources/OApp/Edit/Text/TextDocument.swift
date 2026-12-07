@@ -32,10 +32,14 @@ public struct TextChunk: Equatable, Sendable {
     /// The cue's number in the list, from 1.
     public var number: Int
     public var label: String
+    /// Spec 7 §2 — the section the cue is in, as its first cue spells it; nil for a cue in no section.
     public var section: String?
-    /// "In the left margin, the section's label at the first chunk of each run of cues that share it".
+    /// Spec 11 §5 as corrected 2026-12-07 (Area 25) — "at each section's first chunk (Spec 7 §2), its name in a tag of
+    /// its color".
     public var startsRun: Bool
-    /// The section's place in Spec 10 §6's palette, at the first chunk of a run.
+    /// "... to 10 points short of its last chunk's end": the section's last chunk, where its bar stops.
+    public var endsRun = false
+    /// The section's place in Spec 10 §6's palette, on every chunk of a section, for the bar beside them.
     public var hue: Int?
     public var kind: Kind
     public var isLive = false
@@ -153,12 +157,11 @@ public struct TextDocument: Equatable, Sendable {
             }
         }
         var chunks: [TextChunk] = []
-        var open: String?
+        // Spec 7 §2 — the sections, and Spec 10 §6, their colors with the library's by name.
+        let spans = SectionSpan.of(list.cues, names: catalog.info?.sectionHues ?? [:])
         for (index, cue) in list.cues.enumerated() {
             let uuid = cue.uuid.uuidString.lowercased()
-            let section = cue.section.flatMap { $0.isEmpty ? nil : $0 }
-            let starts = section != nil && section != open
-            open = section
+            let span = SectionSpan.at(index, in: spans)
             let kind: TextChunk.Kind
             switch CueSays.about(channel, in: cue).state {
             case .write(.text(let fields), _):
@@ -196,8 +199,9 @@ public struct TextDocument: Equatable, Sendable {
                     kind = .holdsNothing
                 }
             }
-            var chunk = TextChunk(cue: uuid, number: index + 1, label: cue.label, section: section, startsRun: starts,
-                                  hue: starts ? section.map(SectionHue.index) : nil, kind: kind)
+            var chunk = TextChunk(cue: uuid, number: index + 1, label: cue.label, section: span?.name, startsRun: span?.first == index,
+                                  hue: span?.hue, kind: kind)
+            chunk.endsRun = span?.last == index
             chunk.isLive = live.cue == uuid
             chunk.isArmed = live.armed == uuid
             chunk.holdsBack = live.holdsBack.contains(uuid)

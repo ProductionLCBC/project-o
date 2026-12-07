@@ -187,9 +187,40 @@ extension ShowModel {
 
     public func cueContext(_ cell: CueCell, in section: GridSection) -> Menus.CueContext {
         let cannotFire: CannotEdit? = store.cannotSend.map(CannotEdit.unavailable) ?? section.refusal.map(CannotEdit.fire) ?? (section.isRemoved ? .removed : nil)
+        let place = sectionSpan(cell, in: section)
         return Menus.CueContext(fire: cannotFire, edit: section.isRemoved ? .removed : cannotEdit(listUuid: section.listUuid),
                                 hasText: textBody(of: cell, in: section) != nil, trigger: cell.trigger, advanceAfterMs: cell.advanceAfterMs,
-                                isArmed: cell.isArmed, cannotSend: store.cannotSend, editCue: editing.cannotOpen.map(CannotEdit.unavailable))
+                                isArmed: cell.isArmed, cannotSend: store.cannotSend, editCue: editing.cannotOpen.map(CannotEdit.unavailable),
+                                section: place.span, index: cell.number - 1, canJoin: place.canJoin)
+    }
+
+    /// Spec 7 §2 — the section a cell's cue is in, from the list the app holds, colored with the library's names;
+    /// and whether it may join the one before it.
+    public func sectionSpan(_ cell: CueCell, in section: GridSection) -> (span: SectionSpan?, canJoin: Bool) {
+        guard let uuid = section.listUuid, let list = store.lists[uuid]?.list else { return (nil, false) }
+        let spans = SectionSpan.of(list.cues, names: store.catalog?.info?.sectionHues ?? [:])
+        guard let span = SectionSpan.at(cell.number - 1, in: spans) else { return (nil, false) }
+        return (span, SectionSpan.canJoin(span, in: spans))
+    }
+
+    /// Spec 10 §6 as corrected 2026-12-07 (Area 25) — Color ▸: "`edit list L cue C section hue sky`, or `… section hue
+    /// null` for Automatic". `hue` is a place in the palette, nil for Automatic.
+    @discardableResult
+    public func sectionColor(_ hue: Int?, cell: CueCell, in section: GridSection) -> CannotEdit? {
+        let chosen = hue.flatMap(SectionHue.init(index:))
+        guard sectionSpan(cell, in: section).span?.own != chosen else { return nil }
+        return cueEdit(cell, section) { cue, list in Edits.sectionHue(chosen, list: list, cue: cue.uuid) }
+    }
+
+    /// Color for Every "NAME" ▸ — "`edit library sectionHues.chorus violet`, or `edit library unset
+    /// sectionHues.chorus` for Automatic". "A list whose edits are disabled (above) has both disabled."
+    @discardableResult
+    public func nameColor(_ hue: Int?, cell: CueCell, in section: GridSection) -> CannotEdit? {
+        guard let span = sectionSpan(cell, in: section).span else { return nil }
+        let chosen = hue.flatMap(SectionHue.init(index:))
+        guard span.named != chosen else { return nil }
+        if let cannot = section.isRemoved ? CannotEdit.removed : cannotEdit(listUuid: section.listUuid) { return cannot }
+        return commit(Edits.nameHue(chosen, name: span.name), master: true, at: .grid)
     }
 
     private func cueEdit(_ cell: CueCell, _ section: GridSection, _ make: (Cue, Int) -> Sending?) -> CannotEdit? {

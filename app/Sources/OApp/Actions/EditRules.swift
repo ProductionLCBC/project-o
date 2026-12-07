@@ -34,6 +34,12 @@ public enum CannotEdit: Equatable, Sendable {
     case dropOnThePool
     /// Another area builds it (Spec 10 §16).
     case later
+    /// Spec 7 §2 — a cue in no section has no section to start, join or color (Area 25).
+    case noSection
+    /// Spec 11 §4 as corrected 2026-12-07 — "Start Section Here (... disabled on a section's first cue)".
+    case startsSection
+    /// "Join with Section Before ..., enabled when the section just before has the same name".
+    case nothingToJoin
 }
 
 /// Spec 10 §10, "Undo and redo" — "Their names come from the `history`
@@ -42,6 +48,8 @@ public enum CannotEdit: Equatable, Sendable {
 /// Undo Delete Media, Undo Restore, or Undo Change".
 public enum HistoryKind: Equatable, Sendable, CaseIterable {
     case rename, typing, add, remove, move, duplicate, deleteMedia, restore, change
+    /// Spec 10 §10 as corrected 2026-12-07 (Area 25, G-85) — "Undo Start Section, Undo Join Sections, Undo Section Color".
+    case startSection, joinSections, sectionColor
 
     public static func of(_ command: Command) -> HistoryKind {
         switch command {
@@ -59,8 +67,10 @@ public enum HistoryKind: Equatable, Sendable, CaseIterable {
             case .cueChannel(let channel):
                 if case .write(.text, _) = channel.state { return .typing }
                 return .change
-            // Spec 5 §4 as corrected 2026-12-07 — a section's start, join and hue change its cues' fields.
-            case .unset, .renumber, .swap, .section(.start), .section(.join), .section(.hue): return .change
+            case .section(.start): return .startSection
+            case .section(.join): return .joinSections
+            case .section(.hue): return .sectionColor
+            case .unset, .renumber, .swap: return .change
             }
         case .media(.delete): return .deleteMedia
         case .systemRestoreList, .systemRestoreSnapshot: return .restore
@@ -162,6 +172,9 @@ public struct MenuEntry: Equatable, Sendable {
         case renameFolder, newFolder, deleteFolder
         // A cue (§6)
         case fire, editText, editCue, note, triggerMenu, triggerGo, triggerTime, advanceAfter, duplicateSection, hold
+        // A section (Spec 10 §6, Spec 11 §4 as corrected 2026-12-07): a cue's Section ▸, the band's menu, Color ▸ with
+        // Automatic (nil) or one of the eight by its place, and Color for Every "NAME" ▸ the same.
+        case sectionMenu, startSection, joinSection, sectionColorMenu, sectionColor(Int?), nameColorMenu, nameColor(Int?)
         // A list header (§6)
         case gradeMenu(channel: Int), grade(channel: Int, grade: Int?)
         // A pool tile (§6)
@@ -176,14 +189,18 @@ public struct MenuEntry: Equatable, Sendable {
     /// What a menu names of the library: a playlist's title, a channel, a grade.
     public var name: String
     public var children: [MenuEntry]
+    /// Spec 10 §6 as corrected 2026-12-07 — a section color's swatch, its place in the palette of eight: "the eight
+    /// hues, each with its swatch"; "Automatic's swatch is the color the section falls back to".
+    public var swatch: Int?
 
-    public init(_ kind: Kind, reason: CannotEdit? = nil, isOn: Bool = false, name: String = "", children: [MenuEntry] = []) {
+    public init(_ kind: Kind, reason: CannotEdit? = nil, isOn: Bool = false, name: String = "", children: [MenuEntry] = [], swatch: Int? = nil) {
         self.kind = kind
         self.isEnabled = reason == nil
         self.reason = reason
         self.isOn = isOn
         self.name = name
         self.children = children
+        self.swatch = swatch
     }
 
     public static let separator = MenuEntry(.separator)
@@ -279,9 +296,15 @@ public enum Menus {
         public var cannotSend: Unavailable?
         /// Why Edit Cue can't open edit mode: Spec 11 §2 — "While operator lock is on ... every entry above [is] disabled with the reason".
         public var editCue: CannotEdit?
+        /// Spec 7 §2 — the section the cue is in, nil for none; the cue's place in its list, from 0; and whether its
+        /// section may join the one before it (Area 25).
+        public var section: SectionSpan?
+        public var index: Int
+        public var canJoin: Bool
 
         public init(fire: CannotEdit? = nil, edit: CannotEdit? = nil, hasText: Bool = false, trigger: CueTrigger.Kind = .go, advanceAfterMs: Int? = nil,
-                    isArmed: Bool = false, cannotSend: Unavailable? = nil, editCue: CannotEdit? = nil) {
+                    isArmed: Bool = false, cannotSend: Unavailable? = nil, editCue: CannotEdit? = nil, section: SectionSpan? = nil, index: Int = 0,
+                    canJoin: Bool = false) {
             self.editCue = editCue
             self.fire = fire
             self.edit = edit
@@ -290,13 +313,61 @@ public enum Menus {
             self.advanceAfterMs = advanceAfterMs
             self.isArmed = isArmed
             self.cannotSend = cannotSend
+            self.section = section
+            self.index = index
+            self.canJoin = canJoin
         }
+    }
+
+    /// Where a section's menu opens: a cue's menu in show mode, a cue header's in edit mode, or the band's.
+    public enum SectionPlace: Equatable, Sendable {
+        case cue, header, band
+    }
+
+    /// Spec 10 §6 and Spec 11 §4 as corrected 2026-12-07 (Area 25, G-80) — a section's actions: show mode's "Section ▸
+    /// Duplicate Section (`… section duplicate`), Color ▸ and Color for Every "NAME" ▸"; a header's "Section ▸ Duplicate
+    /// Section ..., Start Section Here (`… section start`, disabled on a section's first cue), Join with Section Before
+    /// (as on the band), Color ▸ and Color for Every "NAME" ▸"; the band's "Duplicate Section; Join with Section Before
+    /// ..., enabled when the section just before has the same name; Color ▸ and Color for Every "NAME" ▸". A cue in no
+    /// section duplicates alone, as before, and has nothing to start, join or color.
+    public static func section(_ span: SectionSpan?, at index: Int, canJoin: Bool, edit: CannotEdit?, place: SectionPlace) -> [MenuEntry] {
+        let ofSection = edit ?? (span == nil ? .noSection : nil)
+        var entries = [MenuEntry(.duplicateSection, reason: edit)]
+        if place == .header {
+            entries.append(MenuEntry(.startSection, reason: ofSection ?? (span?.first == index ? .startsSection : nil)))
+        }
+        if place != .cue {
+            entries.append(MenuEntry(.joinSection, reason: ofSection ?? (canJoin ? nil : .nothingToJoin)))
+        }
+        entries.append(.separator)
+        entries += colorMenus(span, edit: ofSection)
+        return entries
+    }
+
+    /// Spec 10 §6 — "Color ▸ offers Automatic, then the eight hues, each with its swatch, and checks the section's own
+    /// ... Color for Every "NAME" ▸ offers the same for the name's key ... Automatic's swatch is the color the section
+    /// falls back to." Also the color button's menu (Spec 11 §4).
+    public static func colorMenus(_ span: SectionSpan?, edit: CannotEdit?) -> [MenuEntry] {
+        let automatic = span?.automatic ?? .teal
+        func hues(_ make: (Int?) -> MenuEntry.Kind, chosen: SectionHue?, fallsBack: SectionHue) -> [MenuEntry] {
+            [MenuEntry(make(nil), reason: edit, isOn: span != nil && chosen == nil, swatch: fallsBack.index), .separator]
+                + SectionHue.allCases.map { MenuEntry(make($0.index), reason: edit, isOn: chosen == $0, swatch: $0.index) }
+        }
+        let own = hues(MenuEntry.Kind.sectionColor, chosen: span?.own, fallsBack: span?.named ?? automatic)
+        let named = hues(MenuEntry.Kind.nameColor, chosen: span?.named, fallsBack: automatic)
+        var color = MenuEntry(.sectionColorMenu, reason: edit, children: own)
+        var every = MenuEntry(.nameColorMenu, reason: edit, name: span?.menuName ?? "", children: named)
+        // A submenu opens whatever its entries say, so a reason that stops them shows on the submenu itself.
+        color.isEnabled = edit == nil
+        every.isEnabled = edit == nil
+        return [color, every]
     }
 
     /// "A cue's menu: Fire; Edit Text (for a text cue, without firing it);
     /// Edit Cue ...; Note… ...; Trigger ▸ Go, Time after Previous…
-    /// (seconds), Advance After… (seconds or none); Duplicate Section ...;
-    /// and Hold, on the armed cue (`disarm`)."
+    /// (seconds), Advance After… (seconds or none); Section ▸ Duplicate
+    /// Section ..., Color ▸ and Color for Every "NAME" ▸ (as corrected
+    /// 2026-12-07); and Hold, on the armed cue (`disarm`)."
     public static func cue(_ context: CueContext) -> [MenuEntry] {
         var entries = [MenuEntry(.fire, reason: context.fire)]
         if context.hasText { entries.append(MenuEntry(.editText, reason: context.edit)) }
@@ -307,7 +378,8 @@ public enum Menus {
                        .separator,
                        MenuEntry(.advanceAfter, reason: context.edit, isOn: context.advanceAfterMs != nil)]
         entries += [MenuEntry(.editCue, reason: context.editCue), .separator, MenuEntry(.note, reason: context.edit),
-                    MenuEntry(.triggerMenu, children: trigger), MenuEntry(.duplicateSection, reason: context.edit)]
+                    MenuEntry(.triggerMenu, children: trigger),
+                    MenuEntry(.sectionMenu, children: section(context.section, at: context.index, canJoin: context.canJoin, edit: context.edit, place: .cue))]
         if context.isArmed { entries += [.separator, MenuEntry(.hold, reason: reason(context.cannotSend))] }
         return entries
     }

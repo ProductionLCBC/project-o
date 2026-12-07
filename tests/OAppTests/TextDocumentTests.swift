@@ -115,7 +115,9 @@ final class TextDocumentTests: XCTestCase {
         let hymn = try document(try Self.list("list-42"))
         XCTAssertEqual(hymn.chunks.map(\.startsRun), [true, false, false, true])
         XCTAssertEqual(hymn.chunks.map(\.section), ["Verse 1", "Verse 1", "Verse 1", "Chorus"])
-        XCTAssertEqual(hymn.chunks.map(\.hue), [SectionHue.index(for: "Verse 1"), nil, nil, SectionHue.index(for: "Chorus")])
+        // Spec 11 §5 as corrected 2026-12-07 (Area 25) — the color on every chunk of a section, for the bar beside them.
+        XCTAssertEqual(hymn.chunks.map(\.hue), [SectionHue.index(for: "Verse 1"), SectionHue.index(for: "Verse 1"), SectionHue.index(for: "Verse 1"),
+                                                SectionHue.index(for: "Chorus")])
         // A cue with no section starts no run, and the run after it starts again.
         let varied = try document(try Self.list("list-42") { $0.cues[1].section = nil })
         XCTAssertEqual(varied.chunks.map(\.startsRun), [true, false, true, true])

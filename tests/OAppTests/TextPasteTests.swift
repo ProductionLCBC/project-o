@@ -73,9 +73,13 @@ final class TextPasteTests: XCTestCase {
 
     private func length(_ text: String) -> Int { (text as NSString).length }
 
-    private func insert(_ n: Int, _ body: String, label: String, section: String?, at: Int, fields: [String: String] = [:], list: Int = 42) throws -> String {
+    /// `identity` is the n-th uuid the editor made, for a section the paste makes (Spec 11 §5 as corrected 2026-12-07:
+    /// a section line "starts a section of its own", each copy a repeat makes has "a section identity of its own"); the
+    /// cues' uuids are made first, then one for each section.
+    private func insert(_ n: Int, _ body: String, label: String, section: String?, identity: Int? = nil, at: Int, fields: [String: String] = [:],
+                        list: Int = 42) throws -> String {
         let command: Command = body.isEmpty ? .channelClear(channel: .number(2)) : TextDocumentTests.write(2, TextTypingTests.text(body, fields))
-        let cue = Cue(uuid: Self.made(n), label: label, section: section, commands: [GuardedCommand(command)])
+        let cue = Cue(uuid: Self.made(n), label: label, section: section, sectionUuid: identity.map(Self.made), commands: [GuardedCommand(command)])
         return try XCTUnwrap(CommandText.print(TextEdits.insert(cue, at: at, list: list)))
     }
 
@@ -91,7 +95,7 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, try LyricSheetTests.fixture("songselect-amazing-grace"), at: NSRange(location: 0, length: 0))
         let verses = try LyricSheet.read(try LyricSheetTests.fixture("songselect-amazing-grace"), breaking: .paragraphs, words: .english).chunks
         XCTAssertEqual(rig.commands.last, try verses.enumerated().map { index, verse in
-            try insert(index + 1, verse.text, label: String(verse.text.split(separator: "\n")[0]), section: "Verse \(index + 1)", at: index)
+            try insert(index + 1, verse.text, label: String(verse.text.split(separator: "\n")[0]), section: "Verse \(index + 1)", identity: index + 5, at: index)
         } + [try set("ccli", "22025"), try set("copyright", "© Public Domain")],
                        "one cue per chunk, labeled by the start of its text (G-53), with its section, every other channel held; the footer fills the empty fields")
         XCTAssertEqual(rig.sent.last?.type, "commands")
@@ -119,14 +123,16 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, try LyricSheetTests.fixture("typed-nothing-but-the-blood"), at: NSRange(location: 0, length: 0))
         let commands = try XCTUnwrap(rig.commands.last)
         XCTAssertEqual(commands.count, 20)
-        XCTAssertEqual(commands[0], try insert(1, "What can wash away my sin?", label: "What can wash away my sin?", section: "Verse 1", at: 0))
-        XCTAssertEqual(commands[4], try insert(5, "Oh! precious is the flow", label: "Oh! precious is the flow", section: "Pre-Chorus 1", at: 4),
+        XCTAssertEqual(commands[0], try insert(1, "What can wash away my sin?", label: "What can wash away my sin?", section: "Verse 1", identity: 21, at: 0))
+        XCTAssertEqual(commands[4], try insert(5, "Oh! precious is the flow", label: "Oh! precious is the flow", section: "Pre-Chorus 1", identity: 22, at: 4),
                        "PRE-CHORUS 1 sets \"Pre-Chorus 1\", as E3 spells it (G-52)")
-        XCTAssertEqual(commands[8], try insert(9, "", label: "Interlude", section: "Interlude", at: 8), "a bare section's empty cue clears, named by its section")
+        XCTAssertEqual(commands[8], try insert(9, "", label: "Interlude", section: "Interlude", identity: 24, at: 8),
+                       "a bare section's empty cue clears, named by its section")
         XCTAssertTrue(heard.asked.isEmpty, "nothing is asked, since every line is a cue already")
         XCTAssertEqual(text.document.chunks.count, 20)
+        // Spec 11 §5 as corrected 2026-12-07 (Area 25) — "(2x)" and "x2" make copies that are sections of their own.
         XCTAssertEqual(text.document.chunks.filter(\.startsRun).compactMap(\.section),
-                       ["Verse 1", "Pre-Chorus 1", "Chorus 1", "Interlude", "Verse 2", "Chorus 2", "Instrumental", "Tag"])
+                       ["Verse 1", "Pre-Chorus 1", "Chorus 1", "Interlude", "Verse 2", "Chorus 2", "Chorus 2", "Instrumental", "Tag", "Tag"])
     }
 
     func test_aSingleLineIsTypingInTheSheetView() throws {
@@ -148,7 +154,7 @@ final class TextPasteTests: XCTestCase {
         XCTAssertEqual(rig.commands.last, [
             try TextTypingTests.cueChannel(42, c[1], .write(TextTypingTests.text("There is no shadow at all"), .none)),
             try insert(1, "Not one", label: "Not one", section: "Verse 1", at: 2),
-            try insert(2, "Never\nof turning with Thee", label: "Never", section: "Chorus", at: 3),
+            try insert(2, "Never\nof turning with Thee", label: "Never", section: "Chorus", identity: 3, at: 3),
         ], "one group, with the chunk's own edit; each new cue labeled by its text, a cue before any section line in the chunk's section")
         XCTAssertEqual(text.caret, name(2))
         XCTAssertEqual(text.caretText, "Never\nof turning with Thee")
@@ -174,7 +180,7 @@ final class TextPasteTests: XCTestCase {
         paste(text, heard, "Bridge\nNo shadow\n", at: NSRange(location: length("There is no shadow\n"), length: 0))
         XCTAssertEqual(rig.commands.last, [
             try TextTypingTests.cueChannel(42, c[1], .write(TextTypingTests.text("There is no shadow"), .none)),
-            try insert(1, "No shadow\nof turning with Thee", label: "No shadow", section: "Bridge", at: 2),
+            try insert(1, "No shadow\nof turning with Thee", label: "No shadow", section: "Bridge", identity: 2, at: 2),
         ], "the text above the caret stays, its line end going with the break; the paste ended a line, so the rest starts one")
     }
 

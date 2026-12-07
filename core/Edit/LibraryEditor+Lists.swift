@@ -688,13 +688,13 @@ extension Editor {
         }
     }
 
-    /// Spec 7 §2 — "A section moved whole stays whole, and apart from a
-    /// section of its name beside it until `section join` merges them." A
-    /// section without an identity runs on from one of its name just before
-    /// it, so after a section verb moves or removes cues, each section from
-    /// before that would now run on from another is given an identity of its
-    /// own; its cues stay where and what they were. Area 25 reading: a remove
-    /// keeps the two sections either side of it apart too.
+    /// Spec 7 §2 as corrected 2026-12-07 at Area 25's second stop (G-84) — "A
+    /// section moved whole stays whole, and apart from a section of its name
+    /// beside it until `section join` merges them; so do the sections either
+    /// side of one removed whole ...: a section with no identity that `section
+    /// move` or `remove` would leave running on from one of its name just
+    /// before it is given an identity of its own, its cues staying where and
+    /// what they were."
     func keepApart(_ before: [Cue], _ after: [Cue], list number: Int, makeUUID: () -> UUID) -> [EditCommand] {
         var owner: [UUID: Int] = [:]
         for (s, run) in Sections.runs(of: before).enumerated() {

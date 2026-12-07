@@ -616,7 +616,8 @@ public final class TextEditor {
         let result: TextPaste.Result?
         if caret == Self.emptyChunk {
             guard isEmptyList else { return }
-            result = TextPaste.intoEmpty(sheet, uuids: sheet.chunks.map { _ in editing.makeUuid() }, list: list, channel: channel)
+            result = TextPaste.intoEmpty(sheet, uuids: sheet.chunks.map { _ in editing.makeUuid() },
+                                         identities: (0..<sheet.sections).map { _ in editing.makeUuid() }, list: list, channel: channel)
         } else {
             guard let chunk = document.chunk(caret), chunk.isEditable, let cue = cue(caret),
                   let index = list.cues.firstIndex(where: { $0.uuid == cue.uuid }) else { return }
@@ -627,7 +628,8 @@ public final class TextEditor {
             let end = max(start, min(range.location + range.length, text.length))
             let made = max(0, sheet.chunks.count - (sheet.leadingBreak ? 0 : 1))
             result = TextPaste.intoChunk(sheet, side: side, before: text.substring(to: start), after: text.substring(from: end), index: index,
-                                         uuids: (0..<made).map { _ in editing.makeUuid() }, list: list, channel: channel)
+                                         uuids: (0..<made).map { _ in editing.makeUuid() },
+                                         identities: (0..<sheet.sections).map { _ in editing.makeUuid() }, list: list, channel: channel)
         }
         guard let result, send(result.sending, shown: true, caretBefore: caret) else { return }
         // Spec 11 §10 — what a change did, said to VoiceOver.
@@ -724,7 +726,9 @@ public final class TextEditor {
         fields["body"] = ghost.text
         let uuid = editing.makeUuid()
         let write = ghost.text.isEmpty ? nil : ChannelWrite(channel: .number(channel), content: .text(fields: fields))
-        let cue = TextEdits.newCue(uuid: uuid, label: ghost.was.label, section: ghost.was.section, write: write)
+        // Spec 7 §2 as corrected 2026-12-07 — Add as New Cue keeps the removed cue's section, its identity and hue.
+        let cue = TextEdits.newCue(uuid: uuid, label: ghost.was.label, section: ghost.was.section, sectionUuid: ghost.was.sectionUuid,
+                                   sectionHue: ghost.was.sectionHue, write: write)
         let at = min(ghost.index, list.cues.count)
         removed = nil
         caret = nil
@@ -826,6 +830,35 @@ public final class TextEditor {
     public func setSection(_ section: String) {
         guard let cue = columnCue, let list = editing.list else { return }
         send(CueEdits.sectionRun(section, from: cue, in: list))
+    }
+
+    /// Spec 11 §5 as corrected 2026-12-07 (Area 25) — the fields column's section "and the color button §4 gives the
+    /// Cue column": the section the column's cue is in, colored with the library's names; nil for none.
+    public var columnSpan: SectionSpan? {
+        guard let cue = columnCue, let list = editing.list, let position = list.position(of: cue.uuid) else { return nil }
+        return SectionSpan.at(position - 1, in: SectionSpan.of(list.cues, names: store.catalog?.info?.sectionHues ?? [:]))
+    }
+
+    /// The color button's menu: "Color's items, Automatic and the eight hues, then Color for Every "NAME" ▸".
+    public var colorMenu: [MenuEntry] {
+        let span = columnSpan
+        let menus = Menus.colorMenus(span, edit: editing.cannotEdit ?? (span == nil ? .noSection : nil))
+        return (menus.first?.children ?? []) + [.separator] + menus.dropFirst()
+    }
+
+    /// What one of the color button's entries sends.
+    public func performColor(_ entry: MenuEntry) {
+        guard let cue = columnCue, let list = editing.list, let span = columnSpan else { return }
+        switch entry.kind {
+        case .sectionColor(let hue):
+            send(CueEdits.sectionHue(hue.flatMap(SectionHue.init(index:)), cues: [cue], in: list))
+        case .nameColor(let hue):
+            let chosen = hue.flatMap(SectionHue.init(index:))
+            guard span.named != chosen else { return }
+            send(Edits.nameHue(chosen, name: span.name))
+        default:
+            break
+        }
     }
 
     /// "and Hold, which returns the channel to hold on that cue, keeping `track` riders as §4 says".

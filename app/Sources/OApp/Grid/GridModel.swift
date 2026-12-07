@@ -78,8 +78,10 @@ public struct CueCell: Equatable, Sendable {
     public var label: String
     /// "a note glyph, with the note on hover"; empty for none.
     public var note: String
+    /// Spec 7 §2 — the section the cue is in, as its first cue spells it; nil for a cue in no section.
     public var section: String?
-    /// The section's place in the palette of eight; nil for a cue with no section, which has a plain edge.
+    /// The section's place in the palette of eight, its own, its name's or the automatic one (Spec 10 §6 as corrected
+    /// 2026-12-07); nil for a cue in no section, which has a plain edge.
     public var hue: Int?
     public var trigger: CueTrigger.Kind
     public var advanceAfterMs: Int?
@@ -102,6 +104,9 @@ public struct CueCell: Equatable, Sendable {
     public var keptUnknown: Bool
     /// The search field "highlights the cues whose label or text matches".
     public var matchesSearch: Bool
+    /// Spec 10 §6 as corrected 2026-12-07 (Area 25) — "at a section's first cue ..., the edge 5 points wide and 2 in,
+    /// and the section's name in a tag of its color".
+    public var startsSection = false
 
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "A channel the cue only holds has no chip, unless the cue writes
     /// its attributes, when its chip is outlined gray": the chips of the fold that say the cue changed something.
@@ -277,7 +282,10 @@ extension GridModel {
             let files = inputs.thumbnails[document.uuid] ?? [:]
             let changesFiles = inputs.changesThumbnails[document.uuid] ?? [:]
             let needle = inputs.search.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Spec 7 §2 — the sections, and Spec 10 §6, their colors with the library's by name.
+            let spans = SectionSpan.of(document.list.cues, names: catalog.info?.sectionHues ?? [:])
             return document.list.cues.enumerated().map { index, cue in
+                let span = SectionSpan.at(index, in: spans)
                 let uuid = cue.uuid.uuidString.lowercased()
                 let commands = cue.commands.map(\.command)
                 let texts = Self.texts(written: commands)
@@ -285,15 +293,15 @@ extension GridModel {
                     && (section.itemUuid == nil || inputs.live.item == section.itemUuid)
                 let isArmed = inputs.live.armed?.cue == uuid && (section.itemUuid == nil || inputs.live.armed?.item == section.itemUuid)
                     && (section.itemUuid != nil || inputs.live.listUuid == section.listUuid)
-                return CueCell(uuid: uuid, number: index + 1, label: cue.label, note: cue.note, section: cue.section,
-                               hue: cue.section.flatMap { $0.isEmpty ? nil : SectionHue.index(for: $0) },
+                return CueCell(uuid: uuid, number: index + 1, label: cue.label, note: cue.note, section: span?.name, hue: span?.hue,
                                trigger: cue.trigger.kind, advanceAfterMs: cue.advanceAfterMs,
                                chips: index < steps.count ? CueCell.changed(steps[index].chips) : [],
                                text: texts.first { $0.channel == textChannel }?.text ?? texts.first?.text,
                                thumbnail: files[uuid], changesThumbnail: changesFiles[uuid], isLive: isLive, isArmed: isArmed,
                                missingMedia: Self.refs(written: commands).contains { missing.contains($0) },
                                keptUnknown: commands.contains { $0.isUnknown },
-                               matchesSearch: !needle.isEmpty && ([cue.label] + texts.map(\.text)).contains { Self.matches($0, needle) })
+                               matchesSearch: !needle.isEmpty && ([cue.label] + texts.map(\.text)).contains { Self.matches($0, needle) },
+                               startsSection: span?.first == index)
             }
         }
 

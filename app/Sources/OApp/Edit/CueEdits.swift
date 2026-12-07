@@ -215,14 +215,20 @@ public enum CueEdits {
     // MARK: - Cues (Spec 11 §4, "Selecting")
 
     /// "A new cue holds every channel, has a Go trigger, an empty label and
-    /// note, and the section of the cue before it: `edit list L insert cues
-    /// K {…}` with a uuid the app makes, so a group can name the cue it
-    /// inserts". After `cue`, or at the end for the + header.
+    /// note, and the section of the cue before it, with its identity and hue,
+    /// so it joins that section (Spec 7 §2): `edit list L insert cues K {…}`
+    /// with a uuid the app makes, so a group can name the cue it inserts"
+    /// (Spec 11 §4 as corrected 2026-12-07). After `cue`, or at the end for the
+    /// + header.
     public static func newCue(uuid: UUID, after cue: Cue?, in list: List) -> Sending {
         let before = cue ?? list.cues.last
         let position = cue.flatMap { list.position(of: $0.uuid) } ?? list.cues.count
         var body: [String: JSONValue] = ["uuid": .string(uuid.uuidString.lowercased())]
-        if let section = before?.section, !section.isEmpty { body["section"] = .string(section) }
+        if let before, let section = Sections.name(of: before) {
+            body["section"] = .string(section)
+            if let identity = before.sectionUuid { body["sectionUuid"] = .string(identity.uuidString.lowercased()) }
+            if let hue = before.sectionHue { body["sectionHue"] = .string(hue) }
+        }
         return edit(.list(list.number), .insert(path: "cues", at: position, value: .object(body)))
     }
 
@@ -262,19 +268,39 @@ public enum CueEdits {
         return edit(.cue(list: list, cue: cue.uuid), .set(path: "section", value: name.isEmpty ? .null : .string(name)))
     }
 
-    /// Spec 11 §4 — "A section carries forward in the editor alone (Adam,
-    /// 2026-11-24): set on one cue, it is set too on the cues after it whose
-    /// section was the same as that cue's, up to the first that differs, all
-    /// as one group". Nil when the cue has that section already.
+    /// Spec 11 §4 as corrected 2026-12-07 (Area 25) — "A section carries
+    /// forward in the editor alone (Adam, 2026-11-24): set on one cue, it is
+    /// set too on the cues after it in its section (Spec 7 §2), all as one
+    /// group, so a band is set once and runs on to its section's end; they keep
+    /// their identity and hue". Area 25 reading: a cue in no section carries
+    /// the name on to the cues after it that are in none, as it did before
+    /// sections had identities, so naming a new list's first cue names the
+    /// rest. Nil when every cue has that section already.
     public static func sectionRun(_ section: String, from cue: Cue, in list: List) -> Sending? {
         guard let start = list.cues.firstIndex(where: { $0.uuid == cue.uuid }) else { return nil }
-        let old = cue.section ?? ""
-        var run: [Sending?] = []
-        for next in list.cues[start...] {
-            guard (next.section ?? "") == old else { break }
-            run.append(Self.section(section, cue: next, list: list.number))
+        let end: Int
+        if let run = Sections.run(around: start, in: list.cues) {
+            end = run.range.upperBound
+        } else {
+            end = list.cues[start...].firstIndex { Sections.name(of: $0) != nil } ?? list.cues.count
         }
-        return group(run)
+        return group(list.cues[start..<end].map { Self.section(section, cue: $0, list: list.number) })
+    }
+
+    // MARK: - Sections (Spec 5 §4, Spec 11 §4 as corrected 2026-12-07)
+
+    /// The color button and the menus' Color ▸ — "`edit list L cue C section hue sky`, or `… section hue null` for
+    /// Automatic" (Spec 10 §6), for each section the cues are in, one group. Nil when each has that color already.
+    public static func sectionHue(_ hue: SectionHue?, cues: [Cue], in list: List) -> Sending? {
+        let spans = SectionSpan.of(list.cues, names: [:])
+        var seen: Set<Int> = []
+        var edits: [Sending?] = []
+        for cue in cues {
+            guard let index = list.position(of: cue.uuid).map({ $0 - 1 }), let span = SectionSpan.at(index, in: spans),
+                  seen.insert(span.first).inserted, span.own != hue else { continue }
+            edits.append(Edits.sectionHue(hue, list: list.number, cue: cue.uuid))
+        }
+        return group(edits)
     }
 
     /// "Headers drag to a new place: `edit list L cue C move K`, several in

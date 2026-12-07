@@ -212,6 +212,29 @@ public enum Edits {
         edit(.cue(list: list, cue: cue), .section(.duplicate))
     }
 
+    /// Spec 11 §4 as corrected 2026-12-07 (Area 25) — "Start Section Here (`… section start`...)".
+    public static func sectionStart(list: Int, cue: UUID) -> Sending {
+        edit(.cue(list: list, cue: cue), .section(.start))
+    }
+
+    /// "Join with Section Before (`… section join`)".
+    public static func sectionJoin(list: Int, cue: UUID) -> Sending {
+        edit(.cue(list: list, cue: cue), .section(.join))
+    }
+
+    /// Spec 10 §6 as corrected 2026-12-07 — Color ▸: "`edit list L cue C section hue sky`, or `… section hue null`
+    /// for Automatic, one group across the section's cues and one undo step" (the engine makes the group, Spec 5 §4).
+    public static func sectionHue(_ hue: SectionHue?, list: Int, cue: UUID) -> Sending {
+        edit(.cue(list: list, cue: cue), .section(.hue(hue?.rawValue)))
+    }
+
+    /// Color for Every "NAME" ▸ — "`edit library sectionHues.chorus violet`, or `edit library unset
+    /// sectionHues.chorus` for Automatic", under the name's key (Spec 7 §2).
+    public static func nameHue(_ hue: SectionHue?, name: String) -> Sending {
+        let path = "sectionHues." + SectionHue.key(name)
+        return edit(.library, hue.map { .set(path: path, value: .string($0.rawValue)) } ?? .unset(path: path))
+    }
+
     // MARK: Edits from show mode (Spec 10 §10)
 
     /// "In-place text ... A commit sends one `edit.cueChannel` for that cue
