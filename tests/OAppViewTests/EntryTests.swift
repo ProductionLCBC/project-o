@@ -115,8 +115,13 @@ final class EntryTests: XCTestCase {
         let bar = try XCTUnwrap(delegate.menuBar)
         let model = made.model
         // The grid as wide as 1200 points before each press, wherever the window's own layout put the top since: a
-        // hosted runner's smaller screen narrows the window to a grid with no room for a step.
-        func room() { model.gridLaidOut(width: 1200) }
+        // hosted runner's smaller screen narrows the window to a grid with no room for a step. The menu then brings
+        // its entries' enabling up to date, as it does when AppKit updates it; a key sent to the menu directly finds
+        // them as they were last brought up to date, which on that runner's narrow window was disabled.
+        func room() {
+            model.gridLaidOut(width: 1200)
+            bar.refresh()
+        }
         room()
         model.setCueWidth(CueTileSize.least)
         func press(_ characters: String, flags: NSEvent.ModifierFlags, keyCode: UInt16, _ step: (Double, Double) -> Double,
