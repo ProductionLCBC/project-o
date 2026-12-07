@@ -40,7 +40,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 22 | Look and consistency (`app/`): a written design reference, every view moved onto it, the playhead area | `specs/10-show-mode-ui.md` §4 | merged | Adam's `approved` on 2026-12-06 with every recommended answer ("Rec all, approved"), after his look at the brief found the spacing sloppy and the spacing round answered it on the branch; Spec 10 §4 (the design reference, the spacing rule, the radio button, switch and overlay rows), §7, §15, §18 and Spec 11 §2, §9, §10, §13 corrected on the branch before the code (b1a0709, 73d8ecf, fec848a); `area/look` merged into `main` with `--no-ff` (4ee68d5), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | in progress | Started 2026-12-07 on `area/sections`, plan approved with Adam's answers (an identity per section kept on each of its cues; colors by name across the library and per section; the eight hues or Automatic; a jump fires the nearest section of its name; older lists read as they are); stop 1 answered the same day (the look approved as drawn, every reading as recommended, the mockup kept in `docs/mockups/`, the Undo menu's name for a section verb fixed here), the corrections on the branch (f0baf4a); stopped for review after core and the engine's edit path (stop 2), branch at 420f7e1, pushed, `scripts/ci-local.sh` green (2,935 tests, 4 skipped); the app is stage 4. |
+| 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | brief waiting for approval | Built on `area/sections` on 2026-12-07 to Adam's plan answers and his answers at both stops, each put in the specs on the branch before its code (f0baf4a, 810f767): core, the engine's edit path and the app; branch at 5a9c742, pushed, `scripts/ci-local.sh` and the full hosted run green; the brief, the final message of its session, waits for his try of the Release build of the branch and his `approved`. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-07 on `area/in-out`, beside Area 25, plan approved with Adam's answers (steps of 5, 10, 15, 30 and 60 seconds, ten at first, each drawn with its number; one step for the station, set by a right-click on Back or Ahead; the inspector's frames from the engine's `render` query, no new query); stop 1 answered (the look approved as drawn, both engine changes, every reading as recommended, the mockup in `docs/mockups/`); the corrections, stage 1's tests and the engine change on the branch (ab4005d, pushed); the app is next. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; the query that fills the log in at connect stops for review before its code. |
@@ -50,31 +50,34 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 25, sections, in progress** (2026-12-07) on `area/sections`, in its worktree
-`.claude/worktrees/area-sections`. The plan
-(`nimbalyst-local/plans/implement-tracker-item-build-17962336627-kind-stroustrup.md`) is
-approved with Adam's answers in his form, every recommendation taken: an identity per
-section (`sectionUuid`), kept on each of its cues and copied as the name is, so two
-neighbors of one name stay two and a cue without one joins the run of its name before it
-(today's lists read as now, no migration); colors both by name across the library
-(`library.json`) and per section, the section's own first, then its name's, then today's
-automatic hue; the eight section hues or Automatic, no free picker; a jump fires the
-nearest section of its name (the live cue's, else the next, else the last before it); an
-older list's merged run stays one section until Start Section Here splits it. At stop 1
-(the same day) he approved the look as drawn, a section's start marked by its name in a tag
-of its hue, took every reading as recommended (G-73 to G-83), had the mockup kept as
-`docs/mockups/sections.mockup.html` and the Undo menu's name for a section verb fixed here
-(a Spec 9 §5 correction), adding "Be prepared to change the visual style, I really can't
-make my mind up until I see it in a test program". **Stopped for review after core and the
-engine's edit path (stop 2).** On the branch: the corrections and the mockup (f0baf4a);
-core's one rule for what a section is, its start and its color, with a cue's `sectionUuid`
-and `sectionHue` and `library.json`'s `sectionHues` written only when set (eed18f7); the
-section verbs `start`, `join` and `hue`, `edit library`, and the undo step named by its
-section verb (1995947); the jump to the nearest section and a thumbnail version that leaves
-out a section's identity and hue (420f7e1). `scripts/ci-local.sh` green on 420f7e1 (2,935
-tests, 4 skipped, the app built); the branch is pushed. One reading of mine waits in the
-stop's message: a `section move` or `remove` gives a section that would otherwise run on
-into a neighbor of its name an identity of its own. Next, on his word: stage 4, the app.
+**Area 25, sections, brief waiting for approval** (2026-12-07) on `area/sections`, in its
+worktree `.claude/worktrees/area-sections`, branch at 5a9c742, pushed; `scripts/ci-local.sh`
+green on it, and the branch's full hosted run (47893258463) green once its app view tests,
+cancelled by the macOS queue, were run again. Built to Adam's answers to the plan
+(`nimbalyst-local/plans/implement-tracker-item-build-17962336627-kind-stroustrup.md`) and
+at both stops, each put in the specs on the branch before its code: at stop 1 the look
+approved as drawn, every reading as recommended (G-73 to G-83), the mockup kept as
+`docs/mockups/sections.mockup.html`, the Undo menu's name for a section verb fixed here
+(f0baf4a); at stop 2 a `section move` and a `remove` both keeping two sections of one name
+apart, and the section verbs named in the Undo menu (G-84, G-85; 810f767). On the branch:
+each section an identity of its own (`sectionUuid`) on its cues, so Duplicate Section, a
+pasted repeat and Start Section Here make distinct sections and two neighbors of one name
+stay two, while older lists read as they are; a section's own color (`sectionHue`) and
+colors by name across the library (`library.json`'s `sectionHues`), else the automatic
+hue, each written only when set (eed18f7); `section start`, `join` and `hue` and `edit
+library`, each one undo step named by its verb (1995947, 810f767); a jump firing the
+nearest section of its name, and a section's identity or color redrawing no thumbnail
+(420f7e1); in the app, a section's start marked by its name in a tag of its color in the
+show grid (beside a wider edge), at the start of the cue grid's band and in the text
+editor's margin, Section ▸ in the cue menus with Duplicate Section, Start Section Here,
+Join with Section Before, Color ▸ and Color for Every "NAME" ▸, a color button in the
+inspector and the Text page's fields column, and the text editor's section lines and
+repeats making sections of their own (98f91bb, 29d5065, 5a9c742). Every measure of the
+start mark is in one place, `SectionMark`, for the restyle Adam expects once he has tried
+it ("Be prepared to change the visual style"). The Release build of the branch, for that
+try, is in the worktree's `.build/xcode`; the Desktop shortcut still opens `main`'s, and
+points at the branch's only on his word. Nothing of the area is on `main` but its status
+documents.
 
 **Area 26, seek step and the in/out inspector, in progress** (2026-12-07) on
 `area/in-out`, in its worktree `.claude/worktrees/area-in-out`, beside Area 25 in its own
@@ -155,7 +158,24 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None. The CI speed report (the final message of the tooling session of 2026-12-06) was
+- **Area 25, sections**: the brief is the final message of its session (2026-12-07). It
+  asks for, with the recommended answer:
+  - *His try of the Release build of the branch* (in the worktree's `.build/xcode`), since
+    he wanted to see the look in a test program before settling it; a restyle after it is
+    one place, `SectionMark`. Recommended: try it before answering.
+  - *The readings marked Area 25* at the top of the table below. Recommended: as built.
+  - *Color for Every "NAME" in the Undo menu*: "Undo Change", by Spec 10 §10's rule of
+    the first command's verb (an `edit library … set`). Recommended: as built; the
+    alternative, "Undo Section Color", is a small change in the app made before the merge.
+  - *A step of the cue size with start tags drawn*: 22.4 ms in Release at the median
+    against Area 24's 20.8 (Area 20's target 16, Area 24's step accepted for now); Changes
+    Only on and off 54.0 against 49.6. Recommended: accepted with Area 24's, for the same
+    later session.
+  - `approved`, which merges `area/sections`. Area 26, beside it, corrects the same
+    sections of Spec 10 and Spec 11 and also numbers its choices from G-73: whichever merges
+    second renumbers its own and resolves the overlaps at its merge.
+
+None other. The CI speed report (the final message of the tooling session of 2026-12-06) was
 answered on 2026-12-07 ("approved all with rec"): `ci/speed` merged (ecc388d), the rules'
 words for the new flow changed in CLAUDE.md, `docs/build-order.md` and the unstarted
 areas' tracker tasks, and the stale test it found made to expect the engine's lead
@@ -475,8 +495,11 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 24's were answered with its `approved` on 2026-12-06 ("Looks good, approved."), as
-built; they are the first rows below. His answers to its plan and at its look stop are in
+Area 25's wait for the answer to its brief (2026-12-07); they are the first rows below.
+His answers to its plan and at its two stops are in the specs as corrected on its branch
+(f0baf4a, 810f767): Spec 7 §11's Q-13 to Q-17 and Spec 11 §14's G-73 to G-85. Area 24's
+were answered with its `approved` on 2026-12-06 ("Looks good, approved."), as
+built; they follow. His answers to its plan and at its look stop are in
 Spec 10, Spec 4, Spec 11 and Spec 1 as corrected on its branch (5c46eee), his answer on
 the least size in Spec 10 §6 and §18 (1aecad5), his answers after his try, the top at two
 cells a row, in the same two (82f50b7), and the brief's recommended ⌘= and "+N" example
@@ -509,6 +532,15 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 11 §4 as corrected 2026-12-07, the section field's carry forward | A name given to a cue in no section | It runs on to the cues after it that are in no section, as before identities, so naming a new list's first cue names the rest; in a section, to the section's end (Area 25) | That cue alone |
+| Spec 11 §5 as corrected 2026-12-07, a repeat mark inside a section | Where the lines after the mark go | On in the repeat's last copy (Area 25) | A section of their own after the copies |
+| Spec 5 §4 as corrected 2026-12-07, the section verbs at the edges | `start` at a section's first cue; `start`, `join` and `hue` on a cue in no section; `duplicate`, `move` and `remove` on one | `start` at a first cue changes nothing (a `noop`; the app disables Start Section Here there, "starts a section"); `start`, `join` and `hue` on a cue in no section refused `badValue`; `duplicate`, `move` and `remove` take that cue alone, as before, a duplicate given no identity (Area 25) | `start` at a first cue refused; a lone cue's duplicate given an identity |
+| Spec 10 §6 and Spec 11 §4 as corrected 2026-12-07, Color for Every "NAME" for a cue in no section | Shown or not | Shown disabled, as "Color for Every Section of This Name" (Area 25) | Hidden |
+| Spec 11 §4 as corrected 2026-12-07, Section ▸ with several cues selected | What each item does | Duplicate Section, Start Section Here and Join with Section Before disabled; a color applies to every section the selection touches, one group (Area 25) | Each acting on the cue clicked |
+| Spec 11 §4 as corrected 2026-12-07, a right-click on a section's band | The selection | The section's cues selected first, then the menu over them (Area 25) | The menu over the selection as it was |
+| Spec 10 §10 as corrected 2026-12-07, the Undo menu after Color for Every "NAME" | Its name | "Undo Change", by the rule of the first command's verb (`edit library … set`) (Area 25) | "Undo Section Color" |
+| Spec 10 §6 as corrected 2026-12-07, the start tag in a Compact cell | How wide it may grow | Up to the line less room for two chips, then cut short with "…" (Area 25) | Its whole name, pushing the chips into "+N" |
+| Spec 10 §18 (Area 20's targets), the start tags | What a step of the cue size may cost | The tag measured once when a cell is shown and drawn from a kept picture: 22.4 ms at the median in Release against Area 24's 20.8 (measured afresh in every cell it was 35.4) (Area 25) | Text drawn afresh in every cell |
 | Spec 10 §4 as corrected 2026-12-06, `view.json`'s cell size "outside the range" | What it is clamped to, now the top moves with the grid | 180 at the bottom and 2000 points at the top, a guard against a garbled value, so a large size chosen survives a launch on a smaller screen (Area 24, after his try) | The top of the moment, losing the size chosen on a smaller screen |
 | Spec 10 §6 as corrected 2026-12-06, a grid narrowed below the size chosen | What the slider shows, and where a step starts | The width shown, at the slider's top; the slider, a pinch or Larger and Smaller Cues starts from the width shown and sets the size chosen; Larger Cues disabled there (Area 24, after his try) | The size chosen, beyond the slider's top, a step starting from it |
 | Spec 10 §6 as corrected 2026-12-06, "+N" | How "+N" draws | As the dim words it was, inside the cell; a button to VoiceOver, its list on hover (Area 24) | A quiet tag |
@@ -676,6 +708,18 @@ session if the largest cells want sharper pictures. At his approval, ⌘= beside
 Larger Cues and §6's "+N" example quoting the app (Spec 10 §4, §6, §9 and §18, 8f8c036).
 They are on `main` with its merge (59c981a).
 
+Area 25's corrections were made on its branch before its code, on Adam's answers to its
+plan and at stop 1 (f0baf4a): Spec 7 §2 (a section's identity, start and color), §9, §10
+and §11 (Q-13 to Q-17); Spec 1 §2 and §5 (a cue's `sectionUuid` and `sectionHue`,
+`library.json`'s `sectionHues`); Spec 2 §3; Spec 3 §5 (the nearest section); Spec 4 §10
+(a thumbnail's version without a section's identity and color); Spec 5 §3 to §7 (`section
+start`, `join`, `hue`, `edit library`); Spec 9 §5 (an undo step named by its section verb);
+Spec 10 §4, §6, §15 and §18; Spec 11 §4, §5, §10, §13 and §14 (G-73 to G-83); with the
+approved mockup as `docs/mockups/sections.mockup.html`. On his answers at stop 2 (810f767):
+Spec 7 §2, `remove` keeping two sections of one name apart as `move` does; Spec 10 §10, the
+section verbs' names in the Undo menu; Spec 11 §14's G-84 and G-85. The app's stage proposed
+none. They reach `main` with its merge.
+
 Found by the docs session of 2026-12-02, for the next session that corrects that spec:
 
 - Spec 9 §7 and Spec 10 §1 name v1.5's "distribution conventions"; the row is now
@@ -692,9 +736,10 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 ## Next
 
-**Area 25, sections** (branch `area/sections`), in its own Nimbalyst worktree session; it
-changes the format, so its first stage is the spec
-correction and a mockup of the marking alone, and it stops for review before any code. Its
+**Area 28, the command log** (branch `area/command-log`), in its own Nimbalyst worktree
+session: the next area in `docs/build-order.md` that can start, since Area 25 waits for
+its approval, Area 26 is in progress in its own session and Area 27 waits for Area 26's
+merge. Its mockup stops for Adam's look, and its new query for review before its code. Its
 prompt, verbatim from `docs/build-order.md`:
 
 ```
@@ -713,40 +758,45 @@ message under the four headings in CLAUDE.md. Then stop. Merge only when I write
 ```
 
 ```
-Area: 25, sections. Spec: docs/specs/7-cues-lists-and-playlists.md (sections), Spec 1 §2
-(a cue's section), Spec 5 §4 (edit.section: duplicate, move, remove), Spec 3 §5 (section
-jumps), Spec 10 §6 (the edge and its hues) and Spec 11 §4 and §5 (the cue grid's section
-band; the text editor's margin, its section lines and repeats). Starts after Area 22 is
-merged. From Adam's tries of 2026-11-30: "ability to change color of section markers";
-"more clarity on how sections are marked (perhaps bolding the origin section track
-origin)"; "ability to copy sections and for them to be able to be distinguished from one
-next to it". On main: a section is a run of consecutive cues that share a section label,
-so Duplicate Section, which puts the copy just after the original under the same label,
-makes one section of the two (one band, one color, and the next duplicate, move or remove
-takes both), as a pasted repeat in the text editor does; the hues come from a fixed
-palette of eight, common names always the same hue and other names a hue by a hash; a
-jump fires the first cue whose section matches. This changes the format and the edit
-path, so the first stage is the spec correction alone: a section with a start of its own,
-so two adjacent sections with one label stay two (for example a flag on the cue that
-starts a section, or the label kept only on that cue), with the migration of existing
-lists; Duplicate Section and repeats making distinct sections; a section's start drawn
-in bold in the show grid, the cue grid and the text editor's margin; colors that can be
-changed, by name across the library, per section, or both (ask Adam); what a jump does
-with two sections of one label. Draw the marking as a Nimbalyst mockup in
-~/Developer/project-o/nimbalyst-local/mockups/. Stop for review; on Adam's OK the
-correction goes on the branch before any code. Then core (the format, the migration, the
-fold) and the engine's edit path, tests first; stop for review; then the app. Nothing in
-core/ or engine/ runs unattended.
+Area: 28, the command log. Spec: docs/specs/10-show-mode-ui.md §9 (the command bar), §3
+(topics and queries), §4 (view.json and the design reference) and §15; Spec 2 §5 (the
+sources) and §9 (the commands topic); Spec 9 §2 (the command log's lines). Starts after
+Area 22 is merged. Adam's word of 2026-12-07: "a way to view recently run commands when
+the command bar is enabled, some kind of scrolling log presumably above it", and "a log
+of all commands run not just by direct user input". On main: the command bar, off by
+default (commandBar), is a field across the top of the center; Return sends the command
+with source commandbar and shows the result beside it; up and down arrows recall the
+last fifty commands typed in the run. The engine already streams every command it runs,
+from every source, on the commands topic, each as its log line (time, seq, group,
+source, result, the command and its canonical text); the app subscribes to it and shows
+none of it. His answers of 2026-12-07: while the bar is on, a scrolling log of every
+command the engine runs, whatever its source (a cue, a macro, a key, OSC, the API, the
+command bar, the app, the engine itself); each line its time, its source, the command in
+canonical text and its result (ok, blocked, stepped on, noop, or refused with the
+reason), with a cue's or a macro's commands indented under it; when the app connects,
+the run's recent lines filled in from the engine, so an app restart doesn't empty it; a
+filter by source; a search of the text; a click on a line puts its command in the bar,
+unsent; lines can be copied; the log resizes and collapses, kept in view.json. Propose
+the Spec 10 §9, §3 and §4 corrections in the plan: where the log sits (his "presumably
+above it"), how many lines it keeps, how a line is tied to the cue or macro that ran it
+(its group, the fire record, or a new field), whether notes (Spec 9 §2) show, and the
+query that fills it in (its name, how many lines, whether a LAN client may ask), merged
+with the live events by seq as Spec 10 §3 merges answers. Draw it as a Nimbalyst mockup
+in ~/Developer/project-o/nimbalyst-local/mockups/ on Spec 10 §4's reference and stop for
+Adam's look; on his OK the corrections go on the branch before the code. The new query
+stops for review before its code; nothing in engine/ runs unattended. Tests first: the
+lines made from topic events, the fill-in merged without a line lost or shown twice, the
+indenting, the filter, the search, the click into the bar, and a burst (an OSC fader
+sending gain thirty times a second) measured with Area 20's benchmark
+(tests/OAppViewTests/Bench), the grid and the strip keeping their targets.
 ```
 
-**Beside it:** Areas 22, 23 and 24 have merged. Area 21, output performance and quality
-(`area/output-performance`, engine only), whenever Adam sets the bench Mac aside; its first
-measuring run is the soak Area 17 owes, and nothing in it runs unattended. Area 26 can start
-after Area 25's session, in its own; Area 27 waits for Area 26's merge. Areas 28 (the
-command log, `area/command-log`) and 29 (every command in the command browser,
-`area/command-browser`), added 2026-12-07, can start now, each in its own session: 28's
-new query stops for review before its code, and 29 is app only. Besides the areas, each on
-Adam's word:
+**Beside it:** Areas 22, 23 and 24 have merged; Area 25 waits for the answer to its brief.
+Area 26 is in progress in its own session, and Area 27 waits for its merge. Area 29 (every
+command in the command browser, `area/command-browser`, app only) can start now in its own
+session, beside 28. Area 21, output performance and quality (`area/output-performance`,
+engine only), whenever Adam sets the bench Mac aside; its first measuring run is the soak
+Area 17 owes, and nothing in it runs unattended. Besides the areas, each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
