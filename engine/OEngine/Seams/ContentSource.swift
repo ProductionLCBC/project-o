@@ -38,10 +38,16 @@ public protocol ContentSource: AnyObject, Sendable {
     /// Control side — the source will not be sampled again; its decoder and
     /// pool go back on the decode thread. Never on the render thread.
     func release()
+
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — "The readers, picture and sound, read whether to loop at
+    /// each pass's switch, so `channel N end` takes effect in the pass that plays". Control side; the decode thread
+    /// reads it at its next switch. A source that never loops ignores it.
+    func setLoop(_ loop: Bool)
 }
 
 extension ContentSource {
     public var poolBytes: Int { 0 }
+    public func setLoop(_ loop: Bool) {}
 }
 
 /// Spec 4 §6 — what a pick found.

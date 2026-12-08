@@ -103,11 +103,11 @@ final class LayoutRhythmTests: XCTestCase {
         func rows() -> [String: NSRect] {
             settle(rig)
             transport.layoutSubtreeIfNeeded()
-            let buttons = transport.shownControls.filter { !$0.isHidden && $0.superview === transport && !transport.ending.segments.contains($0) }
+            let buttons = transport.shownControls.filter { !$0.isHidden && $0.superview === transport && !transport.ending.segments.contains($0) && $0 !== transport.clearLine }
             let row = buttons.map(\.frame).reduce(buttons.first?.frame ?? .zero) { $0.union($1) }
             return ["title": transport.header.frame, "scrubber": transport.scrubber.frame, "elapsed": transport.elapsed.frame,
                     "remaining": transport.remaining.frame, "atEnd": transport.atEnd.frame, "ending": transport.ending.frame,
-                    "buttons": NSRect(x: 0, y: row.minY, width: 0, height: row.height)]
+                    "clear": transport.clearLine.frame, "buttons": NSRect(x: 0, y: row.minY, width: 0, height: row.height)]
         }
         rig.model.selectOnly(1)
         let one = rows()
@@ -117,14 +117,17 @@ final class LayoutRhythmTests: XCTestCase {
         for key in one.keys.sorted() {
             XCTAssertEqual(several[key], one[key], "\(key): the same place with several channels")
         }
-        for view in [transport.header, transport.scrubber, transport.elapsed, transport.remaining, transport.atEnd, transport.ending] as [NSView] {
+        for view in [transport.header, transport.scrubber, transport.elapsed, transport.remaining, transport.atEnd, transport.ending,
+                     transport.clearLine] as [NSView] {
             XCTAssertFalse(view.isHidden, "\(type(of: view)) stays with several channels")
         }
+        XCTAssertFalse(transport.clearLine.isEnabled, "no one clear with several channels")
+        XCTAssertEqual(transport.clearLine.title, "–")
         XCTAssertFalse(transport.scrubber.isEnabled, "no one position to seek with several channels")
         XCTAssertTrue(transport.ending.segments.allSatisfy { !$0.isEnabled }, "no one end behavior with several")
         rig.model.selectNone()
         let none = rows()
-        for key in ["title", "scrubber", "atEnd", "ending", "buttons"] {
+        for key in ["title", "scrubber", "atEnd", "ending", "clear", "buttons"] {
             XCTAssertEqual(none[key], one[key], "\(key): the same place with nothing to play")
         }
         XCTAssertEqual(transport.header.stringValue, Strings.text(.transportNone))
@@ -133,7 +136,7 @@ final class LayoutRhythmTests: XCTestCase {
         for state in ["one", "several"] {
             if state == "one" { rig.model.selectOnly(1) } else { rig.model.selectAll() }
             settle(rig)
-            let buttons = transport.shownControls.filter { !transport.ending.segments.contains($0) }
+            let buttons = transport.shownControls.filter { !transport.ending.segments.contains($0) && $0 !== transport.clearLine }
             XCTAssertGreaterThanOrEqual(buttons.count, 4)
             for button in buttons {
                 XCTAssertEqual(button.frame.height, Kit.Height.large, "\(state): \(button.title) at the row's height")
@@ -153,9 +156,10 @@ final class LayoutRhythmTests: XCTestCase {
         let transport = tabs.transport
         let title = rect(transport.header, in: tabs)
         let scrubberRow = rect(transport.scrubber, in: tabs)
-        let buttons = transport.shownControls.filter { !transport.ending.segments.contains($0) }.map { rect($0, in: tabs) }
+        let buttons = transport.shownControls.filter { !transport.ending.segments.contains($0) && $0 !== transport.clearLine }.map { rect($0, in: tabs) }
         let row = buttons.reduce(buttons[0]) { $0.union($1) }
         let ending = rect(transport.ending, in: tabs)
+        let clear = rect(transport.clearLine, in: tabs)
         // Through the panel's scroll view, which keeps its content on the screen's pixels: half a point either way.
         XCTAssertEqual(title.minY, rect(tabs.bar, in: tabs).maxY + inset, accuracy: 0.5, "the first row 12 under the tab bar")
         XCTAssertEqual(scrubberRow.minY, title.maxY + inset, accuracy: 0.01)
@@ -168,7 +172,13 @@ final class LayoutRhythmTests: XCTestCase {
         let segments = transport.ending.segments.map(\.frame)
         XCTAssertEqual(segments.last?.maxX ?? 0, transport.ending.bounds.width - Kit.Space.well, accuracy: 0.5, "its segments share its width")
         XCTAssertEqual(row.midX, tabs.bounds.width / 2, accuracy: 0.5, "the buttons in the middle")
-        XCTAssertEqual(TabsView.defaultHeight, rect(transport.ending, in: tabs).maxY + inset, accuracy: 0.5, "the panel starts 12 under its last row")
+        // Spec 10 §7 as corrected 2026-12-08 (Area 27) — the clear's line, "under the segmented control, a row with no
+        // label, a button drawn as a pop-up across the tab".
+        XCTAssertEqual(clear.minY, ending.maxY + inset, accuracy: 0.01, "the clear's line 12 under the end action")
+        XCTAssertEqual(clear.height, Kit.Height.regular)
+        XCTAssertEqual(clear.minX, inset, "across the tab")
+        XCTAssertEqual(clear.maxX, tabs.bounds.width - inset)
+        XCTAssertEqual(TabsView.defaultHeight, clear.maxY + inset, accuracy: 0.5, "the panel starts 12 under its last row")
     }
 
     // MARK: - The panels' edges

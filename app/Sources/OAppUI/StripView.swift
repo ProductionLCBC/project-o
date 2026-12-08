@@ -398,10 +398,14 @@ final class StripCellView: Surface {
             item.isEnabled = away == nil
             sub.addItem(item)
         }
+        // Spec 10 §7 as corrected 2026-12-08 (Area 27) — "End Behavior ▸ checks the one in force"; Clear keeps the clear's
+        // settings as the `channels` topic reports them, as the Transport tab's does.
+        let content = model.store.channels[number]?.content
         submenu(Strings.text(.stripEndBehavior)) { sub in
-            entry(sub, Strings.text(.transportLoop)) { Actions.end(.loop, channel: number) }
-            entry(sub, Strings.text(.transportHold)) { Actions.end(.hold, channel: number) }
-            entry(sub, Strings.text(.transportClear)) { Actions.end(.clear, channel: number) }
+            for (behavior, words) in [(EndBehavior.loop, StringKey.transportLoop), (.hold, .transportHold), (.clear, .transportClear)] {
+                entry(sub, Strings.text(words)) { Actions.end(behavior, channel: number, keeping: content) }
+                sub.items.last?.state = cell.endBehavior == behavior ? .on : .off
+            }
         }
         // "Grade ▸ (None and each grade; `channel N grade G`, which tracks, Spec 2 §3)".
         submenu(Strings.text(.stripGrade)) { sub in

@@ -136,6 +136,10 @@ public enum References {
             for entry in entries {
                 add(.grade, entry.defaults.grade, .media(entry.id, machineIndex: machineIndex, field: "defaults.grade"))
                 add(.channel, entry.defaults.defaultChannel, .media(entry.id, machineIndex: machineIndex, field: "defaults.defaultChannel"))
+                // Spec 1 §4 as corrected 2026-12-08 — "a transition named by ... an item's `defaults.end` ... counts
+                // as a reference wherever references are counted".
+                add(.transition, entry.defaults.end?.transition?.ref,
+                    .media(entry.id, machineIndex: machineIndex, field: "defaults.end.transition.ref"))
             }
         }
 

@@ -593,6 +593,7 @@ public final class ControlLoop: @unchecked Sendable {
         // `ok` finds the station unlocked.
         absorbLock(frame: frame, now: now)
         for group in groups { run(group, frame: frame, now: now) }
+        playPastEndStart(frame: frame, now: now)
         // Spec 5 §2 — the writes that are due, planned here and carried out on the writer's queue.
         if let documents, documents.writeDue(library: &library, machine: &machine, now: now) {
             lastRootsChanged = true
@@ -774,6 +775,13 @@ public final class ControlLoop: @unchecked Sendable {
     /// line, and the operator fires on by hand." Spec 4 §6 — end of media
     /// with `clear` "asks the control thread to issue `channel N clear` with
     /// source `engine`".
+    ///
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), End of media — "A Clear starts at the out-point in force less its
+    /// offset, never before the in-point." In the build for the first frame the picture's media time, read on its
+    /// own clock, is at or past the start, before the queued groups: so a pause before the start puts it off, a
+    /// seek's first frame past it while the media plays starts it on that frame, and a pause landing on the start's
+    /// own frame comes after the clear and does nothing. While a seek's reader pre-rolls the check waits for its
+    /// first frame. `play` while paused past the start is `playPastEndStart`'s, after the queued groups.
     private func engineGroups(_ frame: Int64) -> [CommandGroup] {
         var groups: [CommandGroup] = []
         if let armed = model.state.armed, Int64(armed.atFrame) <= frame {
@@ -784,17 +792,18 @@ public final class ControlLoop: @unchecked Sendable {
             groups.append(CommandGroup(id: GroupID.random(), source: CommandSource(kind: .scheduler), commands: [live ? Command.next : Command.disarm]))
         }
         for channel in model.channels.keys.sorted() {
-            guard var rt = model.channels[channel], case .media(var m) = rt.live, !m.missing, m.ready,
-                  m.transport == .playing, !m.loops, m.outMs.isFinite, !m.isStill else { continue }
-            let raw = m.clock.mediaTime(at: frame, millisecondsPerTick: pacing.millisecondsPerTick)
-            guard raw >= m.outMs else { continue }
-            if m.endBehavior == .clear, !m.clearIssued {
-                m.clearIssued = true
-                rt.live = .media(m)
-                model.channels[channel] = rt
-                groups.append(CommandGroup(id: GroupID.random(), source: CommandSource(kind: .engine),
-                                           commands: [Command.channelClear(channel: .number(channel))]))
-            }
+            guard var rt = model.channels[channel], case .media(var m) = rt.live, !m.missing, m.ready, m.pendingSeek == nil,
+                  m.transport == .playing, m.endBehavior == .clear, !m.clearIssued, m.outMs.isFinite, !m.isStill,
+                  let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref,
+                  let clear = EndClear.of(instance, channel: channel, in: model.state, library: library, machine: machine),
+                  passTime(m, at: frame) >= clear.startMs(inMs: m.inMs, outMs: m.outMs) else { continue }
+            m.clearIssued = true
+            rt.live = .media(m)
+            model.channels[channel] = rt
+            // Spec 2 §3 — `channel N clear [transition R [DURATION]]`, the instance's own transition when it names one
+            // that exists; the channel's otherwise (Spec 1 §8).
+            groups.append(CommandGroup(id: GroupID.random(), source: CommandSource(kind: .engine),
+                                       commands: [Command.channelClear(channel: .number(channel), transition: clear.own)]))
         }
         // Spec 6 §7 — "`clearafter` clears the slot that many seconds after the set ... The clear is logged as a
         // `popup N clear` from source `engine` (Spec 2 §5), so replaying the log reproduces it."
@@ -804,6 +813,31 @@ public final class ControlLoop: @unchecked Sendable {
             groups.append(CommandGroup(id: GroupID.random(), source: CommandSource(kind: .engine), commands: [Command.popupClear(popup: popup)]))
         }
         return groups
+    }
+
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), End of media, A pause, a seek or a scrub — "`play` ... starts the
+    /// clear on that frame". A channel paused at or past its Clear's start that this build's queued groups set playing
+    /// starts playing first, so the outgoing instance plays on under the clear's transition, then takes the engine's
+    /// clear in the same build, logged after the `play` (G-168). `play` after `stop` is a seek to the in-point, which
+    /// `engineGroups` waits for; a seek in the same group, still pre-rolling, waits too.
+    private func playPastEndStart(frame: Int64, now: MonotonicTime) {
+        for channel in model.channels.keys.sorted() {
+            guard let rt = model.channels[channel], case .media(let m) = rt.live, !m.missing, m.ready, m.pendingSeek == nil,
+                  m.transport == .paused, !m.clearIssued, m.outMs.isFinite, !m.isStill,
+                  let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref,
+                  instance.transport == .playing, instance.endBehavior == .clear,
+                  let clear = EndClear.of(instance, channel: channel, in: model.state, library: library, machine: machine),
+                  passTime(m, at: frame) >= clear.startMs(inMs: m.inMs, outMs: m.outMs) else { continue }
+            syncTransport(channel: channel, frame: frame)
+            guard var played = model.channels[channel], case .media(var p) = played.live, p.transport == .playing else { continue }
+            p.clearIssued = true
+            played.live = .media(p)
+            model.channels[channel] = played
+            // Spec 2 §3 — as `engineGroups`' clear, source `engine`.
+            run(CommandGroup(id: GroupID.random(), source: CommandSource(kind: .engine),
+                             commands: [Command.channelClear(channel: .number(channel), transition: clear.own)]),
+                frame: frame, now: now)
+        }
     }
 
     func projectionContext(frame: Int64, source: CommandSource) -> ProjectionContext {
@@ -1222,7 +1256,7 @@ public final class ControlLoop: @unchecked Sendable {
         rt.outgoingSoundUntil = nil
         rt.snapshotPending = false
 
-        let incoming = makeRuntime(for: e.to, channel: e.channel, frame: frame)
+        let incoming = makeRuntime(for: settledEnd(of: e.to, channel: e.channel), channel: e.channel, frame: frame)
         let previousHasPicture = previous.hasPixels
         // Spec 4 §11 as corrected 2026-11-27 — a J cut "starts it at the trigger and the channel's picture transition
         // that long after it, ..., the outgoing picture held until then" (the projection's `pictureDelayMs`).
@@ -1319,51 +1353,79 @@ public final class ControlLoop: @unchecked Sendable {
     /// media time; `stop` flushes the ring and resets to the in-point; `play`
     /// resumes." (Spec 4 §11.) The clock follows the state's transport.
     private func syncTransports(_ frame: Int64) {
-        for channel in model.channels.keys {
-            guard var rt = model.channels[channel], case .media(var m) = rt.live,
-                  let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref else { continue }
-            var restart = false
-            if instance.transport != m.transport {
-                switch instance.transport {
-                case .paused:
-                    m.clock.pause(at: frame, millisecondsPerTick: pacing.millisecondsPerTick)
-                    if let a = m.audio { audio?.setPlaying(false, for: a) }
-                case .playing:
-                    if m.transport == .stopped {
-                        m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: true)
-                        m.clearIssued = false
-                        // Spec 4 §11 — after `stop`, play resumes from the in-point: a fresh decoder. Spec 4 §6 as
-                        // corrected 2026-11-30 — "`play` after `stop` is a seek to the in-point: the reader starts
-                        // there again, its sound with it", unless a seek in the same group already placed it.
-                        releaseAudio(of: &m)
-                        restart = m.pendingSeek == nil
-                    } else {
-                        m.clock.resume(at: frame)
-                        // While a seek waits, the sound comes back with its reader.
-                        if let a = m.audio, m.pendingSeek == nil {
-                            // Spec 4 §11 as corrected 2026-11-30 — the host time is read again after a pause.
-                            forgetFrameLock(of: a)
-                            audio?.setPlaying(true, for: a)
-                        }
-                    }
-                case .stopped:
-                    m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: false)
-                    // Spec 4 §11 — "stop flushes the ring".
+        for channel in model.channels.keys { syncTransport(channel: channel, frame: frame) }
+    }
+
+    /// Spec 3 §4 — one channel's transport, as `syncTransports`.
+    private func syncTransport(channel: Int, frame: Int64) {
+        guard var rt = model.channels[channel], case .media(var m) = rt.live,
+              let instance = model.state.channels[channel]?.content.media, instance.ref == m.ref else { return }
+        var restart = false
+        if instance.transport != m.transport {
+            switch instance.transport {
+            case .paused:
+                m.clock.pause(at: frame, millisecondsPerTick: pacing.millisecondsPerTick)
+                if let a = m.audio { audio?.setPlaying(false, for: a) }
+            case .playing:
+                if m.transport == .stopped {
+                    m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: true)
+                    m.clearIssued = false
+                    // Spec 4 §11 — after `stop`, play resumes from the in-point: a fresh decoder. Spec 4 §6 as
+                    // corrected 2026-11-30 — "`play` after `stop` is a seek to the in-point: the reader starts
+                    // there again, its sound with it", unless a seek in the same group already placed it.
                     releaseAudio(of: &m)
+                    restart = m.pendingSeek == nil
+                } else {
+                    m.clock.resume(at: frame)
+                    // While a seek waits, the sound comes back with its reader.
+                    if let a = m.audio, m.pendingSeek == nil {
+                        // Spec 4 §11 as corrected 2026-11-30 — the host time is read again after a pause.
+                        forgetFrameLock(of: a)
+                        audio?.setPlaying(true, for: a)
+                    }
                 }
-                m.transport = instance.transport
+            case .stopped:
+                m.clock = MediaClock(anchorFrame: frame, anchorMs: m.inMs, playing: false)
+                m.passOffsetMs = 0
+                // Spec 4 §11 — "stop flushes the ring".
+                releaseAudio(of: &m)
             }
-            m.endBehavior = instance.endBehavior
+            m.transport = instance.transport
+        }
+        let replay = changeEndAction(of: &m, to: instance.endBehavior, frame: frame)
+        rt.live = .media(m)
+        model.channels[channel] = rt
+        // A reader that couldn't open leaves the instance as before 2026-11-30: its sound from the in-point now.
+        if restart, !beginSeek(channel: channel, targetMs: m.inMs, holdsPoster: true, frame: frame),
+           var rt = model.channels[channel], case .media(var m) = rt.live {
+            attachAudio(to: &m, channel: channel, atMs: m.inMs)
             rt.live = .media(m)
             model.channels[channel] = rt
-            // A reader that couldn't open leaves the instance as before 2026-11-30: its sound from the in-point now.
-            if restart, !beginSeek(channel: channel, targetMs: m.inMs, holdsPoster: true, frame: frame),
-               var rt = model.channels[channel], case .media(var m) = rt.live {
-                attachAudio(to: &m, channel: channel, atMs: m.inMs)
-                rt.live = .media(m)
-                model.channels[channel] = rt
-            }
         }
+        // Hold to Loop once held at the out-point: "plays again from the in-point", a seek there.
+        if replay, !restart { beginSeek(channel: channel, targetMs: m.inMs, holdsPoster: false, frame: frame) }
+    }
+
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — "The readers, picture and sound, read whether to loop at
+    /// each pass's switch, so `channel N end` (Spec 3 §4) takes effect in the pass that plays: Loop to Hold or Clear
+    /// ends at the current pass's out-point, picture and sound together, a Clear starting within that pass by its
+    /// rule (End of media, below); Hold to Loop goes on into the next pass, or, once held at the out-point, plays
+    /// again from the in-point." True when the instance is held at its out-point and now loops: the caller seeks.
+    func changeEndAction(of m: inout MediaRuntime, to behavior: EndBehavior, frame: Int64) -> Bool {
+        guard behavior != m.endBehavior else { return false }
+        let wasLooping = m.loops
+        let length = m.outMs - m.inMs
+        let time = m.ready && m.pendingSeek == nil ? passTime(m, at: frame) : m.inMs
+        if wasLooping, behavior != .loop, length > 0 {
+            // The passes played before this one, whose frames the queue timed before it.
+            m.passOffsetMs += max(0, ((time - m.inMs) / length).rounded(.down)) * length
+        }
+        m.endBehavior = behavior
+        let loops = behavior == .loop
+        m.source?.setLoop(loops)
+        m.pendingSeek?.source.setLoop(loops)
+        m.audioDecoder?.setLoop(loops)
+        return !wasLooping && m.loops && m.ready && m.pendingSeek == nil && m.transport != .stopped && time >= m.outMs
     }
 
     // MARK: - Runtimes
@@ -1371,6 +1433,18 @@ public final class ControlLoop: @unchecked Sendable {
     func allocateHandle() -> InstanceHandle? {
         guard let raw = handlePool.popLast() else { return nil }
         return InstanceHandle(rawValue: raw)
+    }
+
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — "A write whose end action isn't Loop opens no looping reader":
+    /// the write's instance with the end action its group left in force, so a `channel N end` later in the same group
+    /// reaches the reader as it opens. The group has run when its effects apply; an instance the group replaced, or
+    /// cleared, keeps its own.
+    private func settledEnd(of content: ContentInstance, channel: Int) -> ContentInstance {
+        guard case .media(var written) = content, let settled = model.state.channels[channel]?.content.media,
+              settled.ref == written.ref, settled.inMs == written.inMs, settled.outMs == written.outMs,
+              settled.startedAtFrame == written.startedAtFrame else { return content }
+        written.endBehavior = settled.endBehavior
+        return .media(written)
     }
 
     /// Spec 4 §6 — open the content's source: media through the factory
@@ -1418,6 +1492,8 @@ public final class ControlLoop: @unchecked Sendable {
             let request = SourceRequest(url: url, entry: entry, inMs: inMs,
                                         outMs: outMs.isFinite ? outMs : nil, loop: m.endBehavior == .loop, handle: handle)
             let source = sourceFactory.adoptPrefetched(request) ?? sourceFactory.open(request)
+            // A reader prefetched under another end action takes this write's (Spec 4 §6, Loops).
+            source.setLoop(request.loop)
             sources.install(source, at: handle)
             runtime.handle = handle
             runtime.source = source
@@ -1600,7 +1676,8 @@ public final class ControlLoop: @unchecked Sendable {
             guard length > 0 else { return m.inMs }
             return m.inMs + (raw - m.inMs).truncatingRemainder(dividingBy: length)
         }
-        return min(raw, m.outMs)
+        // Spec 4 §6 as corrected 2026-12-08, Loops — a loop that became Hold or Clear plays out the pass it was in.
+        return min(raw - m.passOffsetMs, m.outMs)
     }
 
     func binding(for content: ContentRuntime, at frame: Int64) -> SourceBinding? {
@@ -1935,8 +2012,12 @@ public final class ControlLoop: @unchecked Sendable {
             guard case .media(let m) = runtime.live, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
             let duration = max(0, Int((m.outMs - m.inMs).rounded()))
             let position = min(duration, max(0, Int((mediaTime(m, at: frame) - m.inMs).rounded())))
+            // Spec 10 §3 as corrected 2026-12-08 — where its clear starts, or would start, past the in-point.
+            let endStart = model.state.channels[channel]?.content.media.flatMap { instance in
+                instance.ref == m.ref ? EndClear.wouldBe(instance, channel: channel, in: model.state, library: library, machine: machine) : nil
+            }.map { Int(($0.startMs(inMs: m.inMs, outMs: m.outMs) - m.inMs).rounded()) }
             timings[channel] = MediaTiming(durationMs: duration, positionMs: position, playing: m.ready && m.transport == .playing,
-                                           soundFailed: m.soundFailed)
+                                           soundFailed: m.soundFailed, endStartMs: endStart)
         }
         return timings
     }

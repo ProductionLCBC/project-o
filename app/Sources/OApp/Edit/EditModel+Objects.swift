@@ -572,7 +572,10 @@ extension EditModel {
 
     /// A command's plain name (Spec 10 §15); a channel write, which a cue shows in its grid, says what it shows here.
     private func macroCommandName(_ command: Command) -> String {
-        guard case .channelWrite(let write) = command, case .number(let channel) = write.channel else { return KeyWording.plain(command) }
+        let transitions = model.store.catalog?.transitions ?? []
+        guard case .channelWrite(let write) = command, case .number(let channel) = write.channel else {
+            return KeyWording.plain(command, transitions: transitions)
+        }
         switch write.content {
         case .media(let media):
             let name = model.store.media.first { $0.id == media.ref }.map { ($0.entry.path as NSString).lastPathComponent } ?? media.ref
@@ -581,7 +584,7 @@ extension EditModel {
             let body = fields["body"] ?? fields.keys.sorted().first.flatMap { fields[$0] } ?? ""
             return Strings.text(.editObjectWriteText, channel, body.components(separatedBy: "\n").first ?? body)
         default:
-            return KeyWording.plain(command)
+            return KeyWording.plain(command, transitions: transitions)
         }
     }
 

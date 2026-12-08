@@ -281,7 +281,8 @@ struct DefaultsPanel {
     let inspector: MediaInspectorView
     var trimIn: ShowField { inspector.inField }
     var trimOut: ShowField { inspector.outField }
-    var loop: NSButton { inspector.loop }
+    /// Spec 11 §4 as corrected 2026-12-08 (Area 27) — "In Defaults…, Loop, Hold and Clear".
+    var endAction: NSPopUpButton { inspector.endAction }
     let gain: ShowField
     let grade: NSPopUpButton
     let syncOffset: ShowField
@@ -322,7 +323,8 @@ extension Prompts {
         let panel = PromptView(heading: Strings.text(.defaultsHeading, MediaPool.name(of: item.entry)), width: MediaInspectorView.width + 2 * Kit.inset)
         panel.holdsSpacingRule(labelWidth: MediaInspectorView.labelWidth - 6)
         let scale = NSScreen.main?.backingScaleFactor ?? 2
-        let session = InOutSession(inspector: InOutInspector(defaults: item.entry), model: model, pixels: Int(MediaInspectorView.width * scale))
+        let session = InOutSession(inspector: InOutInspector(defaults: item.entry, transitions: model.store.catalog?.transitions ?? []), model: model,
+                                   pixels: Int(MediaInspectorView.width * scale))
         let inspector = MediaInspectorView(session: session, model: model, machineRoot: machineRoot)
         panel.addRow("", inspector, height: MediaInspectorView.height)
         inspector.onSave = { [weak panel] in panel?.commit() }
@@ -340,8 +342,6 @@ extension Prompts {
         let id = item.id
         panel.onSave = { [weak model, weak inspector, weak gain, weak grade, weak sync, weak channel] in
             guard let model, let inspector else { return nil }
-            // Loop as the checkbox shows it, read before a change draws the inspector again.
-            let looped = inspector.loop.state == .on
             // What is typed in In or Out and not yet applied is applied first, refused in place as Return would be.
             for (field, point) in [(inspector.inField, InOutInspector.Point.in), (inspector.outField, .out)]
             where field.stringValue != (point == .in ? session.inspector.inMs : session.inspector.outMs).map({ TrimClock.text(ms: $0) }) ?? "" {
@@ -349,8 +349,8 @@ extension Prompts {
                     return .invalid(MediaInspectorView.words(refused))
                 }
             }
-            // Loop as the checkbox shows it.
-            session.change { $0.loop = looped; return nil }
+            // The clear's length and Starts, typed and not yet applied (Area 27).
+            if let refused = inspector.applyTypedClear() { return .invalid(MediaInspectorView.words(refused)) }
             // The Thumbnail field's time, typed and not yet applied (G-108).
             if inspector.thumbnailField.stringValue != (session.inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? ""),
                let refused = session.change({ $0.type(thumbnail: inspector.thumbnailField.stringValue) }) {

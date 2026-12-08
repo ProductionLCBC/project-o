@@ -92,8 +92,8 @@ struct Fold {
         // Channels (§4)
         case .channelWrite(let write):
             forEachChannel(write.channel, command) { fold, n in fold.write(n, write, command: command, source: source) }
-        case .channelClear(let target):
-            forEachChannel(target, command) { fold, n in fold.clear(n, command: command, source: source) }
+        case .channelClear(let target, let transition):
+            forEachChannel(target, command) { fold, n in fold.clear(n, transition: transition, command: command, source: source) }
         case .channelReset(let target):
             forEachChannel(target, command) { fold, n in fold.reset(n) }
         case .channelTransition(let target, let ref, let ms):
@@ -116,8 +116,10 @@ struct Fold {
             forEachChannel(target, command) { fold, n in fold.transport(n, mode, command: command) }
         case .channelSeek(let target, let ms):
             forEachChannel(target, command) { fold, n in fold.seek(n, ms: ms) }
-        case .channelEndBehavior(let target, let mode):
-            forEachChannel(target, command) { fold, n in fold.endBehavior(n, mode, command: command) }
+        case .channelEndBehavior(let target, let mode, let transition, let offsetMs):
+            forEachChannel(target, command) { fold, n in
+                fold.endBehavior(n, mode, transition: transition, offsetMs: offsetMs, command: command)
+            }
         case .channelLock(let target, let locked):
             forEachChannel(target, command) { fold, n in fold.lock(n, locked, command: command) }
         case .channelFreeze(let target, let switchState):

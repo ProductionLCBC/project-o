@@ -15,7 +15,7 @@ enum LocalEdits {
     private static func concerns(_ command: Command, _ channel: Int) -> Bool {
         switch command {
         case .channelWrite(let write): return write.channel == .number(channel)
-        case .channelClear(.number(let n)): return n == channel
+        case .channelClear(.number(let n), _): return n == channel
         default: return command.isStandaloneAttribute(channel: channel)
         }
     }

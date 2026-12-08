@@ -67,7 +67,7 @@ final class TextPageViewTests: XCTestCase {
         list.cues[index].commands.removeAll { command in
             switch command.command {
             case .channelWrite(let write): return write.channel == .number(channel)
-            case .channelClear(let target): return target == .number(channel)
+            case .channelClear(let target, _): return target == .number(channel)
             default: return false
             }
         }

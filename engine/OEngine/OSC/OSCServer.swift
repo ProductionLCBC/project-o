@@ -494,7 +494,7 @@ public enum OSCFeedbackDeriver {
                     out.append(OSCFeedback.channelState(t.channel, feedbackState(of: t.to)))
                 case .applied(let command):
                     switch command {
-                    case .channelTransport(let target, _), .channelEndBehavior(let target, _):
+                    case .channelTransport(let target, _), .channelEndBehavior(let target, _, _, _):
                         for number in numbers(target, state: state) {
                             if let content = state.channels[number]?.content { out.append(OSCFeedback.channelState(number, feedbackState(of: content))) }
                         }

@@ -108,7 +108,7 @@ final class MediaInspectorViewTests: XCTestCase {
         let id = try rig.tile("mountains.mp4").tile.id
         XCTAssertTrue(inspector.thumbnailField.superview === inspector, "in Defaults…")
         XCTAssertGreaterThan(inspector.thumbnailField.frame.minY, inspector.outField.frame.maxY, "under Out")
-        XCTAssertLessThan(inspector.thumbnailField.frame.maxY, inspector.loop.frame.minY, "above At the end")
+        XCTAssertLessThan(inspector.thumbnailField.frame.maxY, inspector.endAction.frame.minY, "above At the end")
         XCTAssertEqual(inspector.thumbnailField.stringValue, "")
         XCTAssertEqual(inspector.thumbnailField.placeholderString, "0:01.50", "the poster's frame, the In's")
         XCTAssertNil(scrubber.thumbnailMs)
@@ -151,7 +151,7 @@ final class MediaInspectorViewTests: XCTestCase {
         inspector.layoutSubtreeIfNeeded()
         XCTAssertTrue(inspector.thumbnailField.superview === inspector, "in the content popover too")
         XCTAssertGreaterThan(inspector.thumbnailField.frame.minY, inspector.outField.frame.maxY, "under Out")
-        XCTAssertLessThan(inspector.thumbnailField.frame.maxY, inspector.loop.frame.minY, "above At the end")
+        XCTAssertLessThan(inspector.thumbnailField.frame.maxY, inspector.endAction.frame.minY, "above At the end")
         XCTAssertEqual(inspector.frame.height, MediaInspectorView.height)
         XCTAssertTrue(inspector.setThumbnail.isEnabled)
         XCTAssertEqual(inspector.thumbnailField.placeholderString, "0:01.50", "the poster's frame: the item's own In")
@@ -201,7 +201,11 @@ final class MediaInspectorViewTests: XCTestCase {
         XCTAssertFalse(inspector.inField.isEnabled)
         XCTAssertFalse(inspector.scrubber.isEnabled)
         XCTAssertEqual(inspector.setIn.toolTip, "A still has no in or out")
-        XCTAssertEqual(inspector.loop.toolTip, "A still has no in or out")
+        XCTAssertFalse(inspector.endAction.isEnabled)
+        XCTAssertEqual(inspector.endAction.toolTip, "A still has no in or out")
+        XCTAssertFalse(inspector.clearTransition.isEnabled)
+        XCTAssertFalse(inspector.startsField.isEnabled)
+        XCTAssertEqual(inspector.startsField.toolTip, "A still has no in or out")
         XCTAssertEqual(inspector.headTime.stringValue, "–:––")
     }
 

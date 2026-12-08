@@ -769,6 +769,30 @@
         }
       }
     },
+    "command.channel.clear.all.with" : {
+      "comment" : "Plain name of `channel all clear transition R [DURATION]`. %@ is the transition, as \"Dissolve over 5 seconds\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear every channel with %@"
+          }
+        }
+      }
+    },
+    "command.channel.clear.with" : {
+      "comment" : "Plain name of `channel N clear transition R [DURATION]`. %2$@ is the transition, as \"Dissolve\" or \"Dissolve over 5 seconds\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear channel %1$lld with %2$@"
+          }
+        }
+      }
+    },
     "command.channel.end.clear" : {
       "comment" : "Plain name of `channel N end clear`.",
       "extractionState" : "manual",
@@ -776,7 +800,43 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Channel %lld clears at its end"
+            "value" : "At its end, channel %lld clears"
+          }
+        }
+      }
+    },
+    "command.channel.end.clear.starting" : {
+      "comment" : "Plain name of `channel N end clear offset DURATION`. %2$@ is a span, as \"5 seconds\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At its end, channel %1$lld clears, starting %2$@ before the end"
+          }
+        }
+      }
+    },
+    "command.channel.end.clear.with" : {
+      "comment" : "Plain name of `channel N end clear transition R [DURATION]`. %2$@ is the transition, as \"Dissolve over 5 seconds\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At its end, channel %1$lld clears with %2$@"
+          }
+        }
+      }
+    },
+    "command.channel.end.clear.withStarting" : {
+      "comment" : "Plain name of `channel N end clear transition R [DURATION] offset DURATION`. %2$@ is the transition, %3$@ a span, as \"5 seconds\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At its end, channel %1$lld clears with %2$@, starting %3$@ before the end"
           }
         }
       }
@@ -788,7 +848,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Channel %lld holds its last frame at its end"
+            "value" : "At its end, channel %lld holds its last frame"
           }
         }
       }
@@ -800,7 +860,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Channel %lld loops at its end"
+            "value" : "At its end, channel %lld loops"
           }
         }
       }
@@ -1377,6 +1437,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start timer %lld"
+          }
+        }
+      }
+    },
+    "command.transition.number" : {
+      "comment" : "A transition the app has no name for, in a plain name: \"Clear channel 2 with transition 5\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transition %lld"
+          }
+        }
+      }
+    },
+    "command.transition.over" : {
+      "comment" : "A transition at a length of its own, in a plain name: \"Dissolve over 5 seconds\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ over %2$@"
           }
         }
       }
@@ -11677,6 +11761,42 @@
         }
       }
     },
+    "inspector.atEnd.itemsDefault" : {
+      "comment" : "The first item of a cue's end action pop-up in the media inspector: the item's own end action, Loop, Hold or Clear. Chosen, the cue writes none of its own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item’s Default (%@)"
+          }
+        }
+      }
+    },
+    "inspector.audioClear" : {
+      "comment" : "The tooltip of the disabled Clear with pop-up and length field on an audio item.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A clear’s sound takes the channel’s audio transition"
+          }
+        }
+      }
+    },
+    "inspector.beforeEnd" : {
+      "comment" : "After the Starts field: \"Starts [0:05.00] before the end\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "before the end"
+          }
+        }
+      }
+    },
     "inspector.broken" : {
       "comment" : "In red where the length stands, while the points in force are the wrong way round.",
       "extractionState" : "manual",
@@ -11685,6 +11805,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In is after Out"
+          }
+        }
+      }
+    },
+    "inspector.channelSetsLength" : {
+      "comment" : "The tooltip of the disabled length field while the clear takes the channel's transition.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The channel’s transition sets its length"
+          }
+        }
+      }
+    },
+    "inspector.channelsTransition" : {
+      "comment" : "An item of the Clear with pop-up: the transition the channel has when the clear starts. Title case, as menu items are.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel’s Transition"
+          }
+        }
+      }
+    },
+    "inspector.clearLength" : {
+      "comment" : "VoiceOver's label for the field after the Clear with pop-up: the transition's length.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The clear’s length"
+          }
+        }
+      }
+    },
+    "inspector.clearWith" : {
+      "comment" : "The media inspector: the row of the transition a clear at the end of the media takes, and its length.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear with"
           }
         }
       }
@@ -11713,6 +11881,42 @@
         }
       }
     },
+    "inspector.itemNamesTransition" : {
+      "comment" : "The tooltip of the disabled Channel's Transition item on a cue whose item's own clear names a transition.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item’s clear names a transition: a cue can choose another, not the channel’s"
+          }
+        }
+      }
+    },
+    "inspector.itemsDefault" : {
+      "comment" : "The first item of the media inspector's Clear with pop-up on a cue: the item's own transition and its length.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item’s Default"
+          }
+        }
+      }
+    },
+    "inspector.itsLength" : {
+      "comment" : "The Starts field's placeholder with the channel's transition: the clear starts as long before the end as its transition lasts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its length"
+          }
+        }
+      }
+    },
     "inspector.length" : {
       "comment" : "Before the time between In and Out, as \"Length 0:35.67\".",
       "extractionState" : "manual",
@@ -11725,18 +11929,6 @@
         }
       }
     },
-    "inspector.loopsByDefault" : {
-      "comment" : "The tooltip of a disabled Loop: the item's own default loops, which a write can't turn off.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The item loops by default"
-          }
-        }
-      }
-    },
     "inspector.notVideo" : {
       "comment" : "The tooltip of the disabled Thumbnail row on an image or audio, and the reason a T press there is refused.",
       "extractionState" : "manual",
@@ -11745,6 +11937,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Only a video has a thumbnail frame"
+          }
+        }
+      }
+    },
+    "inspector.onlyClear" : {
+      "comment" : "The tooltip of the disabled Clear with and Starts rows while the end action is Loop or Hold.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only a clear has a transition and a start"
           }
         }
       }
@@ -11821,6 +12025,18 @@
         }
       }
     },
+    "inspector.refuse.startsBeforeIn" : {
+      "comment" : "In red where the length stands, for three seconds: a Starts time longer than In to Out. %@ is the In in force, as 0:12.38.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It would start before In (%@)"
+          }
+        }
+      }
+    },
     "inspector.setIn" : {
       "comment" : "A button: the frame at the head becomes the first shown. Its key is I.",
       "extractionState" : "manual",
@@ -11853,6 +12069,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set Thumbnail"
+          }
+        }
+      }
+    },
+    "inspector.starts" : {
+      "comment" : "The media inspector: the row of how long before the end the clear starts. The row reads \"Starts [0:05.00] before the end\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts"
           }
         }
       }
@@ -19189,6 +19417,42 @@
         }
       }
     },
+    "time.secondsCount" : {
+      "comment" : "A whole number of seconds, in a sentence: \"over 5 seconds\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seconds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "time.secondsWords" : {
+      "comment" : "A number of seconds with a fraction, in a sentence: \"over 1.5 seconds\". %@ is the number, already formatted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ seconds"
+          }
+        }
+      }
+    },
     "timer.direction" : {
       "comment" : "VoiceOver: a timer row's Down and Up control (Area 22).",
       "extractionState" : "manual",
@@ -19693,6 +19957,66 @@
         }
       }
     },
+    "transport.clearForm" : {
+      "comment" : "The title of the clear's form, a popover from the Transport tab's clear line. %@ is the channel, its number and label, as \"1 Background\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear · %@"
+          }
+        }
+      }
+    },
+    "transport.clearForm.set" : {
+      "comment" : "The clear's form's button: sends the clear's transition and start to the channel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set"
+          }
+        }
+      }
+    },
+    "transport.clearLine" : {
+      "comment" : "The Transport tab's clear line, under Loop, Hold and Clear: the clear's transition, its length and where in the media it starts, as \"Dissolve 5.0 s · from 1:25\". %1$@ is the transition's name, %2$@ its length (\"5.0 s\"), %3$@ the position.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ · from %3$@"
+          }
+        }
+      }
+    },
+    "transport.clearLine.channels" : {
+      "comment" : "The Transport tab's clear line when the clear takes the channel's transition: where in the media it starts, as 1:25.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel’s transition · from %@"
+          }
+        }
+      }
+    },
+    "transport.clearLine.label" : {
+      "comment" : "VoiceOver's label for the Transport tab's clear line, a button that opens the clear's form. %@ is what the line says, whole, as \"Dissolve 5.0 s · from 1:25\", or \"–\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The clear’s transition and start: %@"
+          }
+        }
+      }
+    },
     "transport.hold" : {
       "comment" : "What media does at its end: stays on its last frame.",
       "extractionState" : "manual",
@@ -19701,6 +20025,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hold"
+          }
+        }
+      }
+    },
+    "transport.length" : {
+      "comment" : "A transition's length in seconds with one decimal, as 5.0 s. %@ is the number, already formatted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s"
           }
         }
       }

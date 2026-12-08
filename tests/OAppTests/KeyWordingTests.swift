@@ -88,9 +88,9 @@ final class CommandPlainNameTests: XCTestCase {
         (.channelTransport(channel: .all, mode: .play), "Play every channel"),
         (.channelTransport(channel: .all, mode: .pause), "Pause every channel"),
         (.channelTransport(channel: .all, mode: .stop), "Stop every channel"),
-        (.channelEndBehavior(channel: .number(1), mode: .loop), "Channel 1 loops at its end"),
-        (.channelEndBehavior(channel: .number(1), mode: .hold), "Channel 1 holds its last frame at its end"),
-        (.channelEndBehavior(channel: .number(1), mode: .clear), "Channel 1 clears at its end"),
+        (.channelEndBehavior(channel: .number(1), mode: .loop), "At its end, channel 1 loops"),
+        (.channelEndBehavior(channel: .number(1), mode: .hold), "At its end, channel 1 holds its last frame"),
+        (.channelEndBehavior(channel: .number(1), mode: .clear), "At its end, channel 1 clears"),
         (.channelLock(channel: .number(3), locked: true), "Lock channel 3"),
         (.channelLock(channel: .number(3), locked: false), "Unlock channel 3"),
         (.channelLock(channel: .all, locked: true), "Lock every channel"),
@@ -134,6 +134,32 @@ final class CommandPlainNameTests: XCTestCase {
         }
         XCTAssertEqual(Self.table.count, 61)
         XCTAssertEqual(Set(Self.table.map(\.1)).count, 61, "no two commands share a sentence")
+    }
+
+    /// Spec 10 §15 as corrected 2026-12-08 (Area 27) — "A form with parts has a sentence for each: a clear with its own
+    /// transition ("Clear channel 2 with Dissolve over 5 seconds") and each end action ("At its end, channel 2 clears
+    /// with Dissolve over 5 seconds, starting 5 seconds before the end"; "At its end, channel 2 holds its last frame")."
+    /// A transition the library hasn't named is said by its number; a length of no whole seconds keeps its fraction.
+    func test_aFormWithPartsHasASentenceForEach() {
+        let transitions = [Transition(number: 2, type: .dissolve, ms: 500, label: "Dissolve"),
+                           Transition(number: 4, type: .dissolve, ms: 500, label: "")]
+        let dissolve5 = TransitionSetting(ref: 2, ms: 5_000)
+        let cases: [(Command, String)] = [
+            (.channelClear(channel: .number(2), transition: dissolve5), "Clear channel 2 with Dissolve over 5 seconds"),
+            (.channelClear(channel: .number(2), transition: TransitionSetting(ref: 2, ms: nil)), "Clear channel 2 with Dissolve"),
+            (.channelClear(channel: .all, transition: dissolve5), "Clear every channel with Dissolve over 5 seconds"),
+            (.channelClear(channel: .number(1), transition: TransitionSetting(ref: 4, ms: 1_500)), "Clear channel 1 with transition 4 over 1.5 seconds"),
+            (.channelEndBehavior(channel: .number(2), mode: .clear, transition: dissolve5, offsetMs: 5_000),
+             "At its end, channel 2 clears with Dissolve over 5 seconds, starting 5 seconds before the end"),
+            (.channelEndBehavior(channel: .number(2), mode: .clear, transition: dissolve5), "At its end, channel 2 clears with Dissolve over 5 seconds"),
+            (.channelEndBehavior(channel: .number(2), mode: .clear, offsetMs: 1_000), "At its end, channel 2 clears, starting 1 second before the end"),
+            (.channelEndBehavior(channel: .number(2), mode: .hold), "At its end, channel 2 holds its last frame"),
+        ]
+        for (command, sentence) in cases {
+            XCTAssertEqual(KeyWording.plain(command, transitions: transitions), sentence, CommandText.print(command) ?? command.cmd)
+        }
+        // Without the library's transitions, by number.
+        XCTAssertEqual(KeyWording.plain(.channelClear(channel: .number(2), transition: dissolve5)), "Clear channel 2 with transition 2 over 5 seconds")
     }
 
     /// "It names `system clearall` "Clear all channels (popups stay)"".

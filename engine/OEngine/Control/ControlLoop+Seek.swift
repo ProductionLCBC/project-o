@@ -69,6 +69,8 @@ extension ControlLoop {
         m.matrix = (m.size.width <= 720 && m.size.height <= 576) ? .bt601 : .bt709
         m.range = pending.source.layout.isYCbCr ? .limited : .full
         m.clearIssued = false
+        // The new reader's first pass starts at the position; its frames are timed from there.
+        m.passOffsetMs = 0
         if m.ready {
             m.clock = MediaClock(anchorFrame: frame, anchorMs: pending.targetMs, playing: m.transport == .playing)
         }
@@ -83,7 +85,17 @@ extension ControlLoop {
         guard m.ready, m.transport != .stopped, !m.isStill else { return m.inMs }
         let raw = rawMediaTime(m, at: frame)
         guard m.outMs.isFinite else { return raw }
-        return m.loops ? raw : min(raw, m.outMs)
+        // Spec 4 §6 as corrected 2026-12-08, Loops — held at the out-point of the pass that played, whose frames the
+        // queue times after the passes before it; a hair short of it, as the decoder keeps a pass's frames, so the
+        // next pass's first frame, read ahead before the loop became Hold or Clear, never shows.
+        return m.loops ? raw : min(raw, m.outMs + m.passOffsetMs - 0.001)
+    }
+
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), End of media — the picture's own media time in the pass that
+    /// plays, unclamped: the audio clock when the clip has sound (Spec 4 §2), the tick's media clock otherwise, less
+    /// the passes a loop played before it became Hold or Clear.
+    func passTime(_ m: MediaRuntime, at frame: Int64) -> Double {
+        rawMediaTime(m, at: frame) - m.passOffsetMs
     }
 
     /// Spec 4 §2 — the instance's clock, or its sound's when it has one: unwrapped.

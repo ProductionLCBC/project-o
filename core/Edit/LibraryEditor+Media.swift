@@ -58,7 +58,7 @@ extension Editor {
     /// Spec 5 §6, check 3 — the path names one of the defaults; the entry's
     /// other fields are "read from the file".
     func mediaField(_ path: String) throws -> String {
-        let fields = ["trimInMs", "trimOutMs", "loop", "gain", "grade", "syncOffsetMs", "defaultChannel", "thumbnailMs"]
+        let fields = ["trimInMs", "trimOutMs", "loop", "gain", "grade", "syncOffsetMs", "defaultChannel", "thumbnailMs", "end"]
         if path.hasPrefix("defaults.") {
             let field = String(path.dropFirst("defaults.".count))
             guard fields.contains(field) else { throw reject(.unknownPath, "a media item's defaults have no \(field)") }
@@ -83,8 +83,36 @@ extension Editor {
         case "grade": return number(d.grade)
         case "syncOffsetMs": return number(d.syncOffsetMs)
         case "thumbnailMs": return number(d.thumbnailMs)
+        case "end": return d.end.flatMap { try? JSONCoding.encode($0) } ?? .null
         default: return number(d.defaultChannel)
         }
+    }
+
+    /// Spec 8 §5 as corrected 2026-12-08 (Area 27) — "`defaults.end` is null or the end action a media write's `end` is
+    /// (Spec 1 §6): `action` `hold` or `clear`; with `clear` only, a `transition` that applies to pixels (Spec 1 §2) with
+    /// an `ms` of 0 or more, and an `offsetMs` of 0 or more and no longer than the item's `durationMs` where it has one.
+    /// Anything else is refused with `badValue`, and a transition that doesn't exist with `unknownReference` (Spec 5
+    /// §6)." On a still it is kept and does nothing (G-129).
+    func endDefault(_ value: JSONValue, of entry: MediaEntry) throws -> EndAction? {
+        if value.isNull { return nil }
+        guard case .object = value, let end = try? JSONCoding.decode(EndAction.self, from: value) else {
+            throw reject(.badValue, "defaults.end is null or an end action: action hold or clear, then with clear a transition and an offset")
+        }
+        guard end.isWellFormed else { throw reject(.badValue, "only an end action that clears has a transition and an offset") }
+        if let t = end.transition {
+            guard let transition = library.transition(t.ref) else { throw reject(.unknownReference, "there is no transition \(t.ref)") }
+            guard transition.type.appliesToPixels else {
+                throw reject(.badValue, "transition \(t.ref) applies to text only; a clear needs one that applies to pixels")
+            }
+            if let ms = t.ms, ms < 0 { throw reject(.badValue, "the clear's transition length is 0 or more") }
+        }
+        if let offset = end.offsetMs {
+            guard offset >= 0 else { throw reject(.badValue, "defaults.end's offset is 0 or more") }
+            if let duration = entry.durationMs, offset > duration {
+                throw reject(.badValue, "defaults.end's offset \(offset) ms is longer than the item, \(duration) ms")
+            }
+        }
+        return end
     }
 
     /// Spec 5 §6, checks 4 and 5 — one default, typed and range-checked.
@@ -139,6 +167,8 @@ extension Editor {
                 }
             }
             d.thumbnailMs = ms
+        case "end":
+            d.end = try endDefault(value, of: entry)
         default:
             let n = try integer()
             if let n, library.channel(n) == nil { throw reject(.unknownReference, "there is no channel \(n)") }

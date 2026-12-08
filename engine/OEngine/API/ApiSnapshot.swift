@@ -12,12 +12,16 @@ public struct MediaTiming: Equatable, Sendable {
     public var playing: Bool
     /// Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
     public var soundFailed: Bool
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 27) — "`endStartMs`, the position past the in-point at which its clear
+    /// starts, or would start were Clear its end action, the J cut's earlier start included (Spec 4 §6)".
+    public var endStartMs: Int?
 
-    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false) {
+    public init(durationMs: Int, positionMs: Int, playing: Bool, soundFailed: Bool = false, endStartMs: Int? = nil) {
         self.durationMs = durationMs
         self.positionMs = positionMs
         self.playing = playing
         self.soundFailed = soundFailed
+        self.endStartMs = endStartMs
     }
 }
 

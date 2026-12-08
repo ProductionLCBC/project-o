@@ -744,7 +744,7 @@ extension Editor {
     static func isChannelCommand(_ command: Command, channel: Int) -> Bool {
         switch command {
         case .channelWrite(let w): return w.channel == .number(channel)
-        case .channelClear(.number(let n)): return n == channel
+        case .channelClear(.number(let n), _): return n == channel
         default: return command.isStandaloneAttribute(channel: channel)
         }
     }

@@ -7,8 +7,11 @@ public enum Scope: String, Codable, Equatable, Sendable {
 }
 
 /// Spec 1 §6 — `media` content: "`ref` is a hash; optional `in`, `out` in ms,
-/// `loop`, `gain` override, `syncOffsetMs` override". As in the §9 example,
-/// absent optionals are omitted and `loop` is written only when true.
+/// `loop`, `end`, `gain` override, `syncOffsetMs` override". As in the §9
+/// example, absent optionals are omitted and `loop` is written only when true.
+/// As corrected 2026-12-08 (Area 27), `end` is "an end action other than the
+/// loop" (`EndAction`), written only when set; "a write has `loop` or `end`,
+/// never both" is validation's to refuse (Spec 2 §8).
 public struct MediaContent: Codable, Equatable, Sendable {
     public var ref: String
     public var inMs: Int?
@@ -16,16 +19,19 @@ public struct MediaContent: Codable, Equatable, Sendable {
     public var loop: Bool
     public var gain: Double?
     public var syncOffsetMs: Int?
+    /// Spec 1 §6 as corrected 2026-12-08 — the write's own Hold or Clear; none falls back (Spec 3 §4).
+    public var end: EndAction?
     public var extra: [String: JSONValue]
 
     public init(ref: String, inMs: Int? = nil, outMs: Int? = nil, loop: Bool = false,
-                gain: Double? = nil, syncOffsetMs: Int? = nil, extra: [String: JSONValue] = [:]) {
+                gain: Double? = nil, syncOffsetMs: Int? = nil, end: EndAction? = nil, extra: [String: JSONValue] = [:]) {
         self.ref = ref
         self.inMs = inMs
         self.outMs = outMs
         self.loop = loop
         self.gain = gain
         self.syncOffsetMs = syncOffsetMs
+        self.end = end
         self.extra = extra
     }
 
@@ -33,7 +39,7 @@ public struct MediaContent: Codable, Equatable, Sendable {
         case ref
         case inMs = "in"
         case outMs = "out"
-        case loop, gain, syncOffsetMs
+        case loop, gain, syncOffsetMs, end
     }
 
     public init(from decoder: Decoder) throws {
@@ -44,6 +50,7 @@ public struct MediaContent: Codable, Equatable, Sendable {
         loop = try c.decodeIfPresent(Bool.self, forKey: .loop) ?? false
         gain = try c.decodeIfPresent(Double.self, forKey: .gain)
         syncOffsetMs = try c.decodeIfPresent(Int.self, forKey: .syncOffsetMs)
+        end = try c.decodeIfPresent(EndAction.self, forKey: .end)
         // `kind` belongs to the enclosing content object (ContentExpression).
         extra = try decoder.unknownKeys(besides: CodingKeys.known.union(["kind"]))
     }
@@ -57,6 +64,7 @@ public struct MediaContent: Codable, Equatable, Sendable {
         if loop { try c.encode(loop, forKey: .loop) }
         try c.encodeIfPresent(gain, forKey: .gain)
         try c.encodeIfPresent(syncOffsetMs, forKey: .syncOffsetMs)
+        try c.encodeIfPresent(end, forKey: .end)
     }
 }
 

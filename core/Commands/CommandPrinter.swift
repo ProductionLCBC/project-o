@@ -99,6 +99,12 @@ enum CommandPrinter {
             return [word, secondsText(ms: value.intValue ?? 0)]
         case .flag(let word):
             return value.boolValue == true ? [word] : []
+        case .clearTransition:
+            // Spec 2 §3 as corrected 2026-12-08 — `transition R [DURATION]`, the duration as seconds (Spec 2 §4).
+            guard let ref = value.objectValue?["ref"]?.intValue else { return [] }
+            return ["transition"] + transitionWords(TransitionSetting(ref: ref, ms: value.objectValue?["ms"]?.intValue))
+        case .optionalKeywordDuration(let word, let style):
+            return [word, DurationText.text(ms: value.intValue ?? 0, style: style)]
         case .hash:
             // Spec 2 §4 — "Printing is canonical: ... full hashes".
             return [value.stringValue ?? ""]
@@ -126,6 +132,12 @@ enum CommandPrinter {
             if let v = m.inMs { words += ["in", DurationText.text(ms: v, style: .clock)] }
             if let v = m.outMs { words += ["out", DurationText.text(ms: v, style: .clock)] }
             if m.loop { words.append("loop") }
+            // Spec 2 §2 as corrected 2026-12-08 — `end hold | end clear [transition REF [DURATION]] [offset DURATION]`.
+            if let end = m.end {
+                words += ["end", end.action.rawValue]
+                if let t = end.transition { words += ["transition"] + transitionWords(t) }
+                if let o = end.offsetMs { words += ["offset", DurationText.text(ms: o, style: .seconds)] }
+            }
             if let g = m.gain { words += ["gain", decimalText(g)] }
             if let s = m.syncOffsetMs { words += ["sync", String(s)] }
         case .text(let fields):
@@ -173,6 +185,11 @@ enum CommandPrinter {
             words += ["build", String(b)]
         }
         return words.joined(separator: " ")
+    }
+
+    /// A clear's transition after the word `transition`: its number, then its duration as seconds when it names one.
+    static func transitionWords(_ t: TransitionSetting) -> [String] {
+        [String(t.ref)] + (t.ms.map { [DurationText.text(ms: $0, style: .seconds)] } ?? [])
     }
 
     static func targetText(_ target: Target) -> String {

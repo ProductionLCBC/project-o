@@ -455,7 +455,7 @@ extension Command {
         case .channelWrite(let write):
             if case .number(let n) = write.channel { return n }
             return nil
-        case .channelClear(.number(let n)), .channelTransition(.number(let n), _, _), .channelAudioTransition(.number(let n), _, _),
+        case .channelClear(.number(let n), _), .channelTransition(.number(let n), _, _), .channelAudioTransition(.number(let n), _, _),
              .channelGrade(.number(let n), _, _), .channelGain(.number(let n), _):
             return n
         default:

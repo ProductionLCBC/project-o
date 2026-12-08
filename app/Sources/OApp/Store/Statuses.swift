@@ -121,9 +121,15 @@ public struct ChannelContent: Equatable, Sendable {
     public var positionMs: Int?
     /// Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
     public var soundFailed: Bool
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 27) — "its clear's settings ...: `endTransition` (`{ref, ms}`, or null
+    /// for the channel's transition), `endOffsetMs` (or null for the transition's length) and `endStartMs`, the position
+    /// past the in-point at which its clear starts, or would start were Clear its end action".
+    public var endTransition: TransitionSetting?
+    public var endOffsetMs: Int?
+    public var endStartMs: Int?
 
     public init(kind: Kind, label: String, hasPicture: Bool = false, hasAudio: Bool = false, durationMs: Int? = nil, positionMs: Int? = nil,
-                soundFailed: Bool = false) {
+                soundFailed: Bool = false, endTransition: TransitionSetting? = nil, endOffsetMs: Int? = nil, endStartMs: Int? = nil) {
         self.kind = kind
         self.label = label
         self.hasPicture = hasPicture
@@ -131,6 +137,9 @@ public struct ChannelContent: Equatable, Sendable {
         self.durationMs = durationMs
         self.positionMs = positionMs
         self.soundFailed = soundFailed
+        self.endTransition = endTransition
+        self.endOffsetMs = endOffsetMs
+        self.endStartMs = endStartMs
     }
 
     public init?(_ content: [String: JSONValue]) {
@@ -156,6 +165,11 @@ public struct ChannelContent: Equatable, Sendable {
         durationMs = content.integer("durationMs")
         positionMs = content.integer("positionMs")
         soundFailed = content.flag("soundFailed") ?? false
+        if let transition = content.members("endTransition"), let ref = transition.integer("ref") {
+            endTransition = TransitionSetting(ref: ref, ms: transition.integer("ms"))
+        }
+        endOffsetMs = content.integer("endOffsetMs")
+        endStartMs = content.integer("endStartMs")
     }
 
     /// Whether this is media with a length: what the Transport tab and a cell's remaining time are about.
@@ -163,6 +177,17 @@ public struct ChannelContent: Equatable, Sendable {
         if case .media = kind { return durationMs != nil }
         return false
     }
+
+    /// The end action in force (Spec 3 §4): the instance's `endBehavior`, which `channel N end` changes; an engine that
+    /// doesn't report it, the write's `loop`.
+    public var endBehavior: EndBehavior? {
+        guard case .media(_, _, let loop, let end) = kind else { return nil }
+        return EndBehavior(rawValue: end) ?? (loop ? .loop : .hold)
+    }
+
+    /// Spec 10 §7 as corrected 2026-12-08 (Area 27) — "after `end hold` on a looping clip the cell stops saying "loops"
+    /// and the position stops wrapping": a loop is the end action in force, not the write's `loop`.
+    public var loops: Bool { endBehavior == .loop }
 }
 
 /// Spec 10 §3 — one channel as its event reports it: "its content ...,

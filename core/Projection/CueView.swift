@@ -174,7 +174,7 @@ public enum CueView {
                             writes[n, default: ContentWrite()].same = true
                         }
                     }
-                case .channelClear(let target):
+                case .channelClear(let target, _):
                     for n in numbers(target) { writes[n, default: ContentWrite()].emptyClear = true }
                 case .systemClearAll:
                     for n in channels { writes[n, default: ContentWrite()].emptyClear = true }
@@ -253,7 +253,7 @@ public enum CueView {
     private static func reachesClearOfAll(_ commands: [Command], library: Library, machine: Machine, levels: Int) -> Bool {
         for command in commands {
             switch command {
-            case .systemClearAll, .channelClear(channel: .all):
+            case .systemClearAll, .channelClear(channel: .all, _):
                 return true
             case .channelWrite(let write):
                 if case .all = write.channel, case .empty = write.content { return true }

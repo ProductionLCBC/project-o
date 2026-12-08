@@ -100,6 +100,34 @@ public struct InOutInspector: Equatable, Sendable {
         case still
         /// Spec 8 §5 — "only a video has one" (a thumbnail frame).
         case notVideo
+        /// Spec 11 §4 as corrected 2026-12-08 (Area 27) — "An offset longer than Out less In is refused in place, "It
+        /// would start before In (0:12.38)"", the In in force given.
+        case startsBeforeIn(Int)
+        /// "Only a clear has a transition and a start" (G-130).
+        case onlyClear
+        /// "The channel's transition sets its length".
+        case channelSetsLength
+        /// "A clear's sound takes the channel's audio transition" (G-122).
+        case audioClear
+        /// A write can't name the channel's transition over its item's own (G-169): the format's write has no way to.
+        case itemNamesTransition
+    }
+
+    /// Spec 11 §4 as corrected 2026-12-08 (Area 27) — the end action's pop-up: "Loop, Hold and Clear".
+    public enum EndChoice: Equatable, Sendable {
+        case loop, hold, clear
+    }
+
+    /// Spec 11 §4 as corrected 2026-12-08 — the Clear with pop-up: "Item's Default" on a write, "Channel's Transition",
+    /// or a transition of the library.
+    public enum ClearTransition: Equatable, Sendable {
+        /// "On a write the transition's pop-up starts with "Item's Default" ..., taking back the transition and its
+        /// length".
+        case itemDefault
+        /// "Channel's Transition": the channel's transition attribute at the clear's start (Spec 4 §6).
+        case channels
+        /// A transition that applies to pixels, at its own length or the one typed.
+        case own(TransitionSetting)
     }
 
     /// Spec 11 §3 as corrected 2026-12-07 (G-106) — where the frame `render` drew starts and where the next one starts.
@@ -119,7 +147,16 @@ public struct InOutInspector: Equatable, Sendable {
     /// The write's override, or the item's default.
     public private(set) var inMs: Int?
     public private(set) var outMs: Int?
-    public var loop: Bool
+    /// Spec 11 §4 as corrected 2026-12-08 (Area 27) — the write's own end action, nil for "Item's Default"; an item's,
+    /// Hold being no default.
+    public private(set) var endChoice: EndChoice?
+    /// The Clear's own transition: a write's falls back to the item's, an item's to the channel's.
+    public private(set) var clearTransition: ClearTransition
+    /// The Clear's own offset, "Starts … before the end": none falls back, a write's to the item's, else the clear's
+    /// length.
+    public private(set) var clearOffsetMs: Int?
+    /// The library's transitions: their names and lengths, for the pop-up and the placeholders.
+    public let transitions: [Transition]
     /// Where the head stands: the time `render` is asked at.
     public private(set) var headMs: Int
     /// What `render` said of the frame at `headMs`, once it has.
@@ -131,27 +168,38 @@ public struct InOutInspector: Equatable, Sendable {
     public private(set) var thumbnailMs: Int?
 
     /// A cue's media write on `entry`'s item, with the item's own thumbnail frame (G-114).
-    public init(write media: MediaContent, entry: MediaEntry) {
+    public init(write media: MediaContent, entry: MediaEntry, transitions: [Transition] = []) {
         purpose = .write
         original = media
         inMs = media.inMs
         outMs = media.outMs
-        loop = media.loop
+        (endChoice, clearTransition, clearOffsetMs) = Self.end(loop: media.loop, end: media.end, fallback: .itemDefault)
+        if media.loop || media.end == nil { endChoice = media.loop ? .loop : nil }
+        self.transitions = transitions
         thumbnailMs = entry.defaults.thumbnailMs
         (kind, lengthMs, grid, itemDefaults, headMs) = Self.item(entry)
         headMs = startHead()
     }
 
     /// An item's own defaults.
-    public init(defaults entry: MediaEntry) {
+    public init(defaults entry: MediaEntry, transitions: [Transition] = []) {
         purpose = .defaults
         original = MediaContent(ref: entry.id)
         inMs = entry.defaults.trimInMs
         outMs = entry.defaults.trimOutMs
-        loop = entry.defaults.loop
+        (endChoice, clearTransition, clearOffsetMs) = Self.end(loop: entry.defaults.loop, end: entry.defaults.end, fallback: .channels)
+        self.transitions = transitions
         thumbnailMs = entry.defaults.thumbnailMs
         (kind, lengthMs, grid, itemDefaults, headMs) = Self.item(entry)
         headMs = startHead()
+    }
+
+    /// The action and a Clear's own settings as a write's `loop` and `end`, or an item's: "`loop` wins over it".
+    private static func end(loop: Bool, end: EndAction?, fallback: ClearTransition) -> (EndChoice?, ClearTransition, Int?) {
+        let clear = end?.action == .clear ? end : nil
+        let transition = clear?.transition.map(ClearTransition.own) ?? fallback
+        let choice: EndChoice = loop ? .loop : (end?.action == .clear ? .clear : .hold)
+        return (choice, transition, clear?.offsetMs)
     }
 
     private static func item(_ entry: MediaEntry) -> (Kind, Int?, FrameGrid?, MediaDefaults, Int) {
@@ -174,7 +222,7 @@ public struct InOutInspector: Equatable, Sendable {
 
     /// Another item picked for the write: "another item picked starting without the last one's trim".
     public func picking(entry: MediaEntry) -> InOutInspector {
-        InOutInspector(write: MediaContent(ref: entry.id), entry: entry)
+        InOutInspector(write: MediaContent(ref: entry.id), entry: entry, transitions: transitions)
     }
 
     // MARK: - What it shows
@@ -198,9 +246,6 @@ public struct InOutInspector: Equatable, Sendable {
         if point == .in { return TrimClock.text(ms: fallback(.in) ?? 0) }
         return (fallback(.out) ?? lengthMs).map { TrimClock.text(ms: $0) } ?? ""
     }
-    /// "Loop ... on an item that loops by default it shows checked and disabled" (G-105).
-    public var loopsByDefault: Bool { purpose == .write && itemDefaults.loop }
-    public var showsLoop: Bool { loop || loopsByDefault }
     /// "A pair a later edit of the item's defaults broke opens with both fields outlined in red".
     public var isBroken: Bool { saveRefusal != nil }
     /// "The points in force keep 0 ≤ In < Out ≤ the item's length".
@@ -419,25 +464,178 @@ public struct InOutInspector: Equatable, Sendable {
         return nil
     }
 
+    // MARK: - The end action (Spec 11 §4 as corrected 2026-12-08, Area 27)
+
+    /// The item's own action: "`defaults.loop` and else `defaults.end` ..., else `hold`" (Spec 3 §4).
+    public var itemEnd: EndChoice {
+        itemDefaults.loop ? .loop : (itemDefaults.end?.action == .clear ? .clear : .hold)
+    }
+    /// The item's own Clear, when its action is one: what a write's Clear settings fall back to, part by part (G-123).
+    private var itemClear: EndAction? { itemDefaults.loop || itemDefaults.end?.action != .clear ? nil : itemDefaults.end }
+    /// The action in force: the write's own, else the item's; an item's, Hold being no default.
+    public var endInForce: EndChoice { endChoice ?? (purpose == .write ? itemEnd : .hold) }
+    /// "Two rows follow, always there and disabled unless Clear is in force, chosen or the item's".
+    public var clearInForce: Bool { isTimed && endInForce == .clear }
+    /// "On an audio item the transition and its length are disabled" (G-122).
+    public var takesClearTransition: Bool { kind == .video }
+    /// "Channel's Transition" on a write only where the item's Clear names none: a write's `end` with no transition
+    /// falls back to the item's (Spec 3 §4), so a write can't name the channel's over the item's own (G-169).
+    public var choosesChannelsTransition: Bool { purpose == .defaults || itemClear?.transition == nil }
+
+    /// The Clear's transition in force, nil for the channel's.
+    public var transitionInForce: TransitionSetting? {
+        switch clearTransition {
+        case .own(let setting): return setting
+        case .channels: return nil
+        case .itemDefault: return purpose == .write ? itemClear?.transition : nil
+        }
+    }
+    /// "its words are dim while they are the item's".
+    public var transitionIsItems: Bool { purpose == .write && clearTransition == .itemDefault }
+    /// The Clear's offset in force, nil for its length.
+    public var offsetInForce: Int? { clearOffsetMs ?? (purpose == .write ? itemClear?.offsetMs : nil) }
+
+    /// A transition's length: its own `ms`, else the library transition's; nil where it doesn't exist.
+    public func length(of setting: TransitionSetting) -> Int? {
+        setting.ms ?? transitions.first { $0.number == setting.ref }?.ms
+    }
+    /// The length field's own value: the length typed for the write's or item's own transition.
+    public var clearLengthMs: Int? {
+        if case .own(let setting) = clearTransition { return setting.ms }
+        return nil
+    }
+    /// "whose placeholder is the transition's own", a write's showing the item's value; none for the channel's.
+    public var lengthPlaceholderMs: Int? {
+        switch clearTransition {
+        case .own(let setting): return transitions.first { $0.number == setting.ref }?.ms
+        case .channels: return nil
+        case .itemDefault: return transitionInForce.flatMap(length)
+        }
+    }
+    /// The length field takes a length: Clear in force, a picture, and a transition that isn't the channel's.
+    public var takesClearLength: Bool { clearInForce && takesClearTransition && transitionInForce != nil }
+    /// "Starts [field] "before the end": the offset, whose placeholder is the clear's length, so the picture ends on the
+    /// last frame (Spec 4 §6), or "Its length" with the channel's transition", a write's showing the item's offset: nil
+    /// for "Its length".
+    public var startPlaceholderMs: Int? {
+        if clearOffsetMs == nil, purpose == .write, let item = itemClear?.offsetMs { return item }
+        return transitionInForce.flatMap(length)
+    }
+    /// Spec 10 §4 as corrected 2026-12-08 — "With Clear in force and its start known, the clear is drawn as a ramp ...
+    /// from nothing at its start to 10 points tall at Out. With the channel's transition and no offset the start is known
+    /// only on the channel, so there is no ramp" (G-131). Spec 4 §6 — "never before the in-point".
+    public var rampStartMs: Int? {
+        guard clearInForce, let lengthMs, let offset = offsetInForce ?? transitionInForce.flatMap(length) else { return nil }
+        return max(inForce, min(outForce, lengthMs) - offset)
+    }
+
+    /// "Item's Default writing none of the end, the clear's settings included, and the others written as chosen"
+    /// (G-124). Defaults… has no Item's Default: none is Hold.
+    public mutating func choose(end choice: EndChoice?) {
+        endChoice = choice ?? (purpose == .defaults ? .hold : nil)
+    }
+
+    /// The Clear with pop-up. "Item's Default ... taking back the transition and its length and keeping the start"; "A
+    /// part chosen or typed while the write's action is the item's Clear makes the write's own Clear".
+    public mutating func choose(transition: ClearTransition) -> Refusal? {
+        guard clearInForce else { return .onlyClear }
+        guard takesClearTransition else { return .audioClear }
+        var chosen = transition
+        if purpose == .defaults, chosen == .itemDefault { chosen = .channels }
+        if chosen == .channels, !choosesChannelsTransition { return .itemNamesTransition }
+        // A transition picked keeps the length typed for the one before it only when it is the same transition.
+        if case .own(let picked) = chosen, picked.ms == nil, case .own(let before) = clearTransition, before.ref == picked.ref { chosen = clearTransition }
+        if chosen != .itemDefault { ownClear() }
+        clearTransition = chosen
+        return nil
+    }
+
+    /// The length field: a time, empty for the transition's own.
+    public mutating func type(clearLength typed: String) -> Refusal? {
+        guard clearInForce else { return .onlyClear }
+        guard takesClearTransition else { return .audioClear }
+        guard let setting = transitionInForce else { return .channelSetsLength }
+        let text = typed.trimmingCharacters(in: .whitespaces)
+        if let own = clearLengthMs, TrimClock.text(ms: own) == text { return nil }
+        if text.isEmpty {
+            // Empty on a write's Item's Default stays the item's; on a transition of its own, its own length.
+            if case .own = clearTransition { clearTransition = .own(TransitionSetting(ref: setting.ref, ms: nil)) }
+            return nil
+        }
+        guard let ms = TrimClock.ms(text) else { return .notATime }
+        ownClear()
+        clearTransition = .own(TransitionSetting(ref: setting.ref, ms: ms))
+        return nil
+    }
+
+    /// The Starts field: "An offset longer than Out less In is refused in place, "It would start before In (0:12.38)"".
+    public mutating func type(clearStart typed: String) -> Refusal? {
+        guard clearInForce else { return .onlyClear }
+        let text = typed.trimmingCharacters(in: .whitespaces)
+        if let own = clearOffsetMs, TrimClock.text(ms: own) == text { return nil }
+        if text.isEmpty {
+            clearOffsetMs = nil
+            return nil
+        }
+        guard let ms = TrimClock.ms(text) else { return .notATime }
+        if hasLength, ms > lengthBetween { return .startsBeforeIn(inForce) }
+        ownClear()
+        clearOffsetMs = ms
+        return nil
+    }
+
+    /// "A part chosen or typed while the write's action is the item's Clear makes the write's own Clear, its empty parts
+    /// still the item's (Spec 3 §4)."
+    private mutating func ownClear() {
+        if endChoice == nil { endChoice = .clear }
+    }
+
     // MARK: - The edit
 
-    /// "Save sends one `edit.cueChannel` with the item and its `in`, `out` and `loop`": the write as it came, its points
-    /// and loop as the inspector holds them. "Loop only turns looping on, since a write can't refuse an item's own loop".
+    /// Spec 11 §4 as corrected 2026-12-08 (Area 27) — "Save sends one `edit.cueChannel` with the item and its `in`,
+    /// `out` and end action": the write as it came, its points and end as the inspector holds them, `loop` for Loop and
+    /// `end` for Hold or Clear, never both (Spec 1 §6); Item's Default writes none of the end (G-124).
     public var media: MediaContent {
         var made = original
         made.inMs = inMs
         made.outMs = outMs
-        if !loopsByDefault { made.loop = loop }
+        (made.loop, made.end) = Self.written(endChoice, transition: clearTransition, offset: clearOffsetMs, old: original.end)
         return made
     }
 
-    /// An item's defaults with the inspector's points and loop, everything else as `old` has it.
+    /// An item's defaults with the inspector's points and end action, everything else as `old` has it: Loop is
+    /// `defaults.loop`, Clear `defaults.end`, Hold neither (Spec 11 §4, "Hold being no default").
     public func defaults(from old: MediaDefaults) -> MediaDefaults {
         var made = old
         made.trimInMs = inMs
         made.trimOutMs = outMs
-        made.loop = loop
+        switch endChoice ?? .hold {
+        case .loop:
+            // Already the item's, its `end`, which the loop wins over, is left as it was.
+            if !old.loop { (made.loop, made.end) = (true, nil) }
+        case .hold:
+            made.loop = false
+            // An item's own `end hold`, written by a command, is Hold as none is: left as it was.
+            if old.end?.action != .hold { made.end = nil }
+        case .clear:
+            (made.loop, made.end) = Self.written(.clear, transition: clearTransition, offset: clearOffsetMs, old: old.end)
+        }
         return thumbnail(on: made)
+    }
+
+    /// `loop` and `end` for an action, an `end` the same as `old` but for its settings keeping `old`'s unknown keys.
+    private static func written(_ choice: EndChoice?, transition: ClearTransition, offset: Int?, old: EndAction?) -> (Bool, EndAction?) {
+        switch choice {
+        case nil: return (false, nil)
+        case .loop: return (true, nil)
+        case .hold: return (false, old?.action == .hold ? old : EndAction(action: .hold, extra: old?.extra ?? [:]))
+        case .clear:
+            var setting: TransitionSetting?
+            if case .own(let own) = transition { setting = own }
+            let keeps = old?.transition?.ref == setting?.ref
+            return (false, EndAction(action: .clear, transition: setting, offsetMs: offset, extra: old?.extra ?? [:],
+                                     transitionExtra: keeps ? old?.transitionExtra ?? [:] : [:]))
+        }
     }
 
     /// Spec 11 §4 as corrected 2026-12-08 (G-114) — an item's defaults with the row's thumbnail frame, everything else
