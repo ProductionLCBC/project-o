@@ -42,7 +42,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-12-07, after his try of the branch's Release build ("Ok looks good"), given once one change was made, View ▸ Section Names (G-86, built on the branch first: 51fafed, 58c143d), with the brief's recommended answers; every spec correction on the branch before its code (f0baf4a, 810f767, 51fafed); `area/sections` merged into `main` with `--no-ff` (67fd3c4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | in progress | Started 2026-12-08 on `area/end-actions`, from `main` after Area 26's merge, plan approved with Adam's answers (the end action an early clear, started at the out-point less the offset, the media playing out under it; its sound by the channel's audio transition; "fade to black" what shows under the channel; the Transport tab naming and changing the clear and marking its start); stop 1 answered the same day: the corrections, the drawing and all twelve readings as written (G-120 to G-131), committed first on the branch (1c93719); core (3d5d0ce, 48b605b, e18b58a) and the engine (8caf301) built with their tests, the full suite and the branch's hosted run green; stop 2 answered the same day: no soak for this area, and `play` past the start clears on its own frame (c37a501, G-168); **paused on Adam's word** partway through stage 4, the app, its work uncommitted in the worktree. |
+| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | brief waiting for approval | 2026-12-08: the app built on `area/end-actions` after the pause (fdefac0): the inspector's end action and clear rows, the Transport tab's clear line and form, the strip's check; `scripts/ci-local.sh` and the branch's full hosted run green; no soak, on Adam's word; the brief is the final message of the area's session. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | in progress | Started 2026-12-08 on `area/command-log`, from `main` beside Area 27, plan approved with Adam's answers (every recommendation: a panel above the bar, 500 lines, the fire record tying a cue's lines to the line that fired it, notes behind a filter item, the `commands` query, every source's refusals live, a fader's burst folded, the topic made the log's lines); stop 1 answered the same day: the corrections, the drawing and all nineteen readings as written (G-140 to G-158), committed first on the branch (f493bd9), and the crash commands he added to the area (`system crash engine`, `system crash app`, `system hang engine`, the engine opening the app again; G-159 to G-167) in their own commit (286c40a); now core, then the engine. |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; app only, its mockup stops for his look. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
@@ -50,8 +50,8 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 27, end actions with an offset, in progress** (2026-12-08) on `area/end-actions`, in
-its worktree `.claude/worktrees/area-end-actions`, branched from `main` after Area 26's
+**Area 27, end actions with an offset, brief waiting for approval** (2026-12-08) on
+`area/end-actions`, in its worktree `.claude/worktrees/area-end-actions`, branched from `main` after Area 26's
 merge (which the plan's "from `area/in-out`, then `main` merged in" comes to). The plan
 (`nimbalyst-local/plans/implement-tracker-item-build-17962336802-serene-fern.md`) is
 approved with Adam's answers in his form of 2026-12-08: the end action is Loop, Hold or
@@ -85,19 +85,26 @@ word, so the definition of done's soak line is waived for it); `play` past the s
 on its own frame, as Spec 4 §6 says (he first chose to correct the sentence, then "go for
 the same frame"): after the queued groups the engine starts the paused media playing, then
 clears it in the same build, logged after the `play` (c37a501, pushed; Spec 11 §14's
-G-168). **Paused on Adam's word** (2026-12-08) partway through stage 4, the app. Written,
-not yet built or tested, and uncommitted in the worktree (the branch on GitHub stops at
-c37a501): the inspector's end action as a value (`InOutInspector`, with
-`InOutInspectorEndTests`) and its view (the At the end pop-up, the Clear with and Starts
-rows, the ramp on its scrubber), both Saves and Defaults…'s `defaults.end`, the
-`channels` topic's clear settings read by the app, the strip's "loops" from the end action
-in force and End Behavior ▸'s check, Clear sending the clear's settings, the Transport
-tab's clear line and its form (`ClearForm`, `ClearFormPanel`), the plain names of the new
-command forms, and the strings with the catalog regenerated. Still to write: the clear
-form's last wiring and the window hanging it from the line, the view tests and renders,
-the spacing measured, then stage 5. One new reading for the brief: on a cue whose item's
-Clear names a transition, Channel's Transition is disabled, since a write's `end` with no
-transition falls back to the item's (G-169).
+G-168). Paused on Adam's word partway through stage 4 and resumed on his "Continue" the
+same day: **the app is built** (fdefac0, pushed). The media inspector's Loop checkbox is an
+At the end pop-up (Item's Default naming the item's, then Loop, Hold and Clear on a cue;
+Loop, Hold and Clear in Defaults…), with Clear with and Starts rows always there, disabled
+unless Clear is in force, and the clear's ramp on its scrubber; both Saves send the end (a
+cue's write, Defaults…'s `defaults.end` in its group). The Transport tab has the clear's
+line under the end action, naming the clear and its start, a long name cut short, and its
+form (Set sends `channel N end clear transition R DURATION offset DURATION`), with the ramp
+on its scrubber; Clear there and in the strip's End Behavior ▸ (which checks the one in
+force) keeps the clear's settings; the strip's "loops" follows the end action in force. The
+new command forms have plain names. Testing found and fixed three things: the end action,
+applying at once, wiped a time typed and not yet applied in In (a field now keeps what is
+typed unless its own value changes); the content popover's labels and the Transport tab's
+time left clipped under the long pseudolanguage, the time left for an hour's media in
+English too (both now measured). `scripts/ci-local.sh` (every test, the app's build) and
+the branch's full hosted run are green on fdefac0; no soak, on his word. The branch's
+Release build is in the worktree's `.build/xcode`, listed by the Desktop's chooser. The
+brief, the final message of the area's session, asks for his word on six readings (Needs
+Adam). Nothing of Area 27's code is on `main`. Whichever of Areas 27 and 28 merges second
+takes `main` into its branch first.
 
 **Area 28, the command log, in progress** (2026-12-08) on `area/command-log`, in its
 worktree `.claude/worktrees/area-command-log`, branched from `main` beside Area 27. The
@@ -252,7 +259,16 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None.
+- **Area 27, end actions with an offset** (the final message of its session, 2026-12-08;
+  code on `area/end-actions` at fdefac0). It asks for his word on the six readings that
+  are the first rows of the table below, each recommended as built: G-169, Channel's
+  Transition disabled on a cue whose item's Clear names a transition (the format can't say
+  "the channel's" on a write); the strip's Clear keeping the clear's settings, as the
+  Transport tab's does; the form's refusal of an offset past the media's length, worded as
+  starting before In; a field keeping what is typed across another control's change; the
+  Transport tab's times measured by the media's length and the language; the clear line's
+  words in its VoiceOver label. Then his try of the branch's Release build, if he wants one,
+  and `approved`.
 
 Area 26's revised brief (the final message of its session, 2026-12-08) was answered after
 his try of its build, approved once the cue thumbnails that went stale after a thumbnail
@@ -605,8 +621,11 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Those made by Area 26's fix of the stale thumbnails, after Adam's `approved` of
-2026-12-08, wait for his word; they are the first rows below. Area 26's others, made while
+Area 27's, made while building the app after its stop 2, wait for his word with its brief;
+they are the first rows below. Its earlier ones were answered at its stops and are in the
+specs on its branch (Spec 11 §14's G-120 to G-131 and G-168). Those made by Area 26's fix
+of the stale thumbnails, after Adam's `approved` of 2026-12-08, also wait for his word;
+they follow. Area 26's others, made while
 building after his answers to its plan, at stop 1, at the thumbnail stop and after his try
 of 2026-12-08, were answered with that `approved`, as built, with the brief's recommended
 answers; they follow. His answers are in the specs as merged (Spec 11 §14's G-87 to
@@ -649,6 +668,12 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 11 §4 as corrected 2026-12-08, Clear with on a cue whose item's own Clear names a transition (G-169) | Whether "Channel's Transition" can be chosen there, when Spec 1 §2's write `end` with no transition falls back to the item's, so the format can't say "the channel's" over the item's | Shown and disabled, saying "The item's clear names a transition: a cue can choose another, not the channel's"; any other transition can be chosen (Area 27, waits for Adam) | A value in the write's `end` meaning the channel's transition (a Spec 1 §2 and Spec 3 §4 correction and a core change), so a cue can choose it |
+| Spec 10 §7 as corrected 2026-12-08, the strip's End Behavior ▸ Clear | Whether it sends the clear's settings, as the Transport tab's Clear does, or a bare `end clear` | The same as the Transport tab's: `channel N end clear` with the transition and offset the `channels` topic reports, so Hold then Clear from either place brings back the write's fade (Area 27, waits for Adam) | A bare `end clear`, which would drop the clear's own transition and offset |
+| Spec 10 §7 and Spec 11 §4, the clear's form, "An offset longer than Out less In is refused in place" | What the form measures and says, the tab's clock starting at 0:00 at In | An offset past the media's length as the topic reports it is refused under the form's rows as "It would start before In (0:00.00)", the inspector's words; nothing is sent (Area 27, waits for Adam) | Words naming the length ("It is longer than the media (2:00)") |
+| Spec 11 §4, the end action applying at once | What a redraw from another control does to a time typed in a field and not yet applied | Each field keeps what is typed unless its own value changes (Set In, a drag of In), so Save or Return applies it; Escape still puts the field back (Area 27, waits for Adam) | Every field redrawn from the value at each change, losing what was typed, as Set Out and the scrubber did before |
+| Spec 10 §7 and §18, the Transport tab's times, "the same rows at the same places" | Their width, 52 points fixed, which clipped "−1:01:40" in English and the time left under the long pseudolanguage | Measured from the media's length in the language shown, never under 52, kept with several channels and with nothing to play so the rows stand still; measured again only when the length changes (Area 27, waits for Adam) | A width fixed for the longest time in every language, wider than most media need |
+| Spec 10 §7 and §15, the clear's line to VoiceOver | What it hears, the line having no label on the screen | "The clear's transition and start:" then the line's words whole, even when the name is cut short on the screen (Area 27, waits for Adam) | The line's words alone, as its title |
 | Spec 4 §10, a cue's library version, once thumbnails draw grades (8b0ac2e) | What makes the thumbnails drawn before the fix go, since the documents they hash are unchanged | A drawing revision fed first into every version (`LibraryVersion.drawingRevision`, now 2), so every cached thumbnail is drawn once more, at the job's pace, the first time it is asked for after the update (Area 26's fix, waits for Adam) | A mark only in the versions from a graded cue on, so only those are drawn again; or nothing, a graded cue keeping its ungraded picture until something it hashes changes |
 | Spec 4 §10 as corrected 2026-12-08, "every list the app has asked for" | Which form of a list is drawn again: the one asked for, or the library's now | The library's list of that uuid as it stands when the job runs, a local copy's likewise, one gone passed over; remembered while the engine runs (Area 26's fix, waits for Adam) | The list as it was when asked, which could write an old version's picture and remove the current one's |
 | Spec 4 §10 as corrected 2026-12-08, a grade's blur in a thumbnail | Its radius, given in pixels of the channel | Scaled to the width the picture takes in its channel, so it looks as on air at the thumbnail's size; the grade drawn at the picture's size, no larger than the thumbnail (Area 26's fix, waits for Adam) | The channel's pixels unscaled, several times blurrier at 480 wide |
@@ -892,13 +917,11 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 ## Next
 
-**Area 27, end actions with an offset** (branch `area/end-actions`), in its own Nimbalyst
-worktree session: the next area in `docs/build-order.md` that can start, now that Area 26
-has merged. Its first stage is the spec correction alone, which stops for review, and
-nothing in `core/` or `engine/` runs unattended. Adam's note of 2026-12-07 for its plan
-(Areas, row 27): the inspector's Loop checkbox replaced by an end-action menu, Loop among
-its choices, or at least the transition-out choices in that window. Its prompt, verbatim
-from `docs/build-order.md`:
+**Area 29, every command in the command browser** (branch `area/command-browser`), in its
+own Nimbalyst worktree session: the next area in `docs/build-order.md` that can start, with
+Area 27's brief waiting for approval and Area 28 in progress. App only; its plan asks Adam
+the open points its block names, and its mockup stops for his look before any correction
+or code. Its prompt, verbatim from `docs/build-order.md`:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
@@ -916,32 +939,44 @@ message under the four headings in CLAUDE.md. Then stop. Merge only when I write
 ```
 
 ```
-Area: 27, end actions with an offset. Spec: docs/specs/4-render-pipeline.md §6 ("End of
-media"), docs/specs/3-channel-state-and-projection.md §3 and §4 (endBehavior, the clear
-and its transition), Spec 2 §3 (channel N end), Spec 1 §2 and §6 (the media write), Spec
-8 §2 (an item's defaults), Spec 10 §7 and Spec 11 §4. Starts after Area 26 is merged,
-whose inspector it adds to. From Adam's tries of 2026-11-30: "ability to set video
-transitions on end (fade to black etc)", and "we need to be able to add an offset for
-cases like a 5 second dissolve; needs to start 5 seconds before the media ends". On main:
-a media instance's endBehavior is loop, hold or clear, starting as loop when the write
-says loop and as hold otherwise; a cue's media write can say only loop; channel N end sets
-it live from the Transport tab; at the out-point, clear issues channel N clear from
-source engine, which dissolves with the channel's tracked transition, so the dissolve
-fades a held last frame. The first stage is the spec correction alone: the end action
-set in a cue's media write, in an item's defaults and live; a transition for the clear;
-an offset before the out-point that defaults to that transition's duration, so the end
-finishes on the last frame, and can be set; the engine starting the end action at the
-out-point less the offset; what a pause, a seek or a scrub into or past that point does;
-what "fade to black" means when there is content below. Stop for review; on Adam's OK the
-correction goes on the branch before any code. Then core (the format, the commands, the
-projection) and the engine, tests first, with harness tests that the end starts on the
-frame at the out-point less the offset; stop for review; then the Transport tab and the
-inspector. Nothing in core/ or engine/ runs unattended.
+Area: 29, every command in the command browser. Spec: docs/specs/11-edit-mode.md §4 (the
+palette's command browser) and §9 (the macro editor), docs/specs/10-show-mode-ui.md §11
+(Key bindings: a binding's command is picked in the browser), Spec 2 §3 and §4 (the v1
+vocabulary and its text forms) and Spec 5 §3 and §4 (the edit commands). Starts after
+Area 22 is merged. Adam's word of 2026-12-07: "the full list of commands being in the gui
+selection for features like macros and key bindings". On main: the browser offers
+Playback (next, previous, cue N, a list's or an item's cue, an item's section, playlist
+load, disarm), Channels in a macro and a binding (write media or text, clear, reset,
+play, pause and stop, seek, end behavior, lock, freeze, grade, transition, audio
+transition, gain), Stacks and outputs, Audio, Macros, Timers, Popups and System
+(clearall, preflight, snapshot, undo, redo); anything else only typed in canonical text
+at the browser's foot; no edits (Spec 11 §4). Not offered as a form: a cue's state (cue N
+state, and an item's or a list's), stack all and audio all, a write's in, out and loop
+and its riders (transition, audio transition, grade, gain, once or track), system
+restore list and system restore snapshot, media import, rebuild, replace and delete, and
+every edit. His answer of 2026-12-07: every Spec 2 §3 command and every edit, each with
+a form, in a macro's browser and a key binding's. Propose the Spec 11 §4 and §9 and Spec
+10 §11 corrections in the plan: how the edits are laid out (for example by object, then
+the address from what exists, then the field or verb with a form for its type, as edit
+machine operatorLock.enabled true locks the station); what is left out or marked (the
+inverses media undelete and unreplace; what v1 refuses with notInV1, as history jump;
+freeze, offered today though live sources are v1.5); and whether a cue's palette takes
+the same list (Spec 11 §4: it offers no edits; Spec 5 §2: an edit in a cue is
+permanent): ask Adam. Draw the browser with its new groups as a Nimbalyst mockup in
+~/Developer/project-o/nimbalyst-local/mockups/ on Spec 10 §4's reference and stop for
+Adam's look; on his OK the corrections go on the branch before the code. Tests first,
+with one that fails when a command or an edit in OCore's vocabulary has no form in the
+browser, and every form's command round-tripping through the printer and the parser
+(parse(print(x)) == x). App only: the engine already takes every command and every edit
+from every source (Spec 5 §2).
 ```
 
-**Beside it:** Areas 22 to 26 have merged. Area 28 (the command log, `area/command-log`)
-is in progress in its own session (Now); Area 29 (every command in the command browser,
-`area/command-browser`, app only) can start now, in its own session, beside them. Area 21, output performance and quality
+**Beside it:** Areas 22 to 26 have merged. Area 27 (end actions, `area/end-actions`)
+waits for Adam's `approved` on its brief; Area 28 (the command log, `area/command-log`) is
+in progress in its own session (Now); whichever of the two merges second takes `main` into
+its branch first. Area 29 adds to the command browser, which Area 27 gave new command
+forms (`channel N end clear transition R DURATION offset DURATION`, `channel N clear
+transition R`), so it takes them in once Area 27 merges. Area 21, output performance and quality
 (`area/output-performance`, engine only), whenever Adam sets the bench Mac aside; its
 first measuring run is the soak Area 17 owes, and nothing in it runs unattended. Besides the areas, each on Adam's word:
 
