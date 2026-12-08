@@ -41,8 +41,8 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 23 | Tracking lanes per channel (edit mode): a toggle on each channel, every tracked attribute with its default, values set from the lane | `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-06 ("consider this overall approved"), given with one last change built first (G-72: the default's words alone, with no line), after his tries of the Release build at each round: the brief's (G-55 to G-61), round two (G-62 to G-66) and round three (G-67 to G-71); every Spec 11 correction went on the branch before its code (35aa591, 02aa1dd, 688b5ea, 1f3b5a3); `area/lanes` merged into `main` with `--no-ff` (cdbb662), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-12-07, after his try of the branch's Release build ("Ok looks good"), given once one change was made, View ▸ Section Names (G-86, built on the branch first: 51fafed, 58c143d), with the brief's recommended answers; every spec correction on the branch before its code (f0baf4a, 810f767, 51fafed); `area/sections` merged into `main` with `--no-ff` (67fd3c4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | brief waiting for approval | Built on `area/in-out` on Adam's plan answers, his answers at stop 1 and, after his try, a thumbnail frame for an item (Spec 11 §14's G-87 to G-113, renumbered after Area 25's); `main` merged into the branch (0ba945e). After his try of 2026-12-08, the thumbnail frame set from a cue's content popover too (G-114: 8316283, 701467a, 1ee89ae); `scripts/ci-local.sh` and the full hosted run green on 1ee89ae; the revised brief is the final message of its session. |
-| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Waits for Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. Adam's note of 2026-12-07 for its plan: the inspector's Loop checkbox replaced by an end-action menu, Loop among its choices, or at least the transition-out choices in that window. |
+| 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
+| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Can start since Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. Adam's note of 2026-12-07 for its plan: the inspector's Loop checkbox replaced by an end-action menu, Loop among its choices, or at least the transition-out choices in that window. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; the query that fills the log in at connect stops for review before its code. |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; app only, its mockup stops for his look. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
@@ -50,39 +50,35 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 
 ## Now
 
-**Area 26, seek step and the in/out inspector, brief waiting for approval**
-(2026-12-07) on `area/in-out`, in its worktree `.claude/worktrees/area-in-out`; the brief
-is the final message of its session. It was built on Adam's plan answers, his answers at
-stop 1 (the mockup approved as drawn and kept as
-`docs/mockups/in-out-inspector.mockup.html`, both engine changes, every reading as
-recommended) and, after his try, a thumbnail frame for an item, answered in his forms and
-at its stop. The branch has: Back and Ahead stepping by the station's seek step, 5, 10,
-15, 30 or 60 seconds, ten at first, chosen from a menu by a right-click on either button
-(a ⌃-click, ⌃Return or VoiceOver's menu action too), each button drawing the step in its
-symbol, kept in `view.json`; one media inspector, in the content popover for a cue's media
-write and in Defaults… for an item, the frame at the head from the engine's `render`
-query, a scrubber with In and Out handles, the In and Out fields with Set In and Set Out,
-I, O, ⌥I, ⌥O and the arrow keys, frame-exact on any file; `render`'s answer naming the
-frame it drew (`frameMs` and `nextFrameMs`, or `poster: true`) and its reader starting a
-quarter of a second before the time instead of playback's three seconds (two frames on a
-slow video); Defaults… sending `trimOutMs` first when both points move later; and an
-item's thumbnail frame (`defaults.thumbnailMs`, any frame of a video), set by Defaults…'s
-Thumbnail row, Set Thumbnail, T and ⌥T, extracted beside the poster and drawing the
-item's pool tile, cue thumbnails and `render`'s pictures, never what goes on air. Every
-spec correction went on the branch before its code (2bcaf3e, 2c3ec7c, 962f681); its Spec
-11 §14 choices were renumbered G-87 to G-113 after Area 25's (efe94b6), and `main`, with
-Area 25, was merged into the branch with both areas' words side by side (0ba945e), so the
-merge on his `approved` has nothing left to resolve. Then, on 2026-12-08, his try found
-no way to set the thumbnail frame from a cue, and he chose the content popover too: the
-same Thumbnail row, Set Thumbnail, T and ⌥T in a cue's content popover, still setting the
-item's thumbnail frame for every cue that uses it, its Save sending the write's edit and
-then the item's `defaults.thumbnailMs` as an edit of its own (G-114; the spec first,
-8316283, then the code, 701467a and 1ee89ae). `scripts/ci-local.sh` (3,003 tests) and the
-branch's full hosted run are green on 1ee89ae. The branch's Release build of 1ee89ae,
-Area 25 included, is in the worktree's `.build/xcode`, and the Desktop's chooser lists it
-for his try. The area's renders, timings and logs are kept, uncommitted, in the worktree's
-`.build/area-in-out-scratch/`, to be copied to the main checkout's before the worktree
-goes.
+**Area 26, seek step and the in/out inspector, merged** (9df2984, 2026-12-08) on Adam's
+`approved`, given after his try of the revised brief's build: "Looks good menu wise,
+although some of the cue thumbnails fail to update when changing media thumbnail in the
+edit view or applying a grade. If that can be fixed consider this approved." He chose the
+fix's plan in a question, and it was built on the branch first, the spec before the code:
+Spec 4 §10 corrected (8b0ac2e), then the engine with its tests (c6f9f37). A cue's
+thumbnail, and `render`'s picture of a cue, now draw a pixel box's media through its
+channel's grade, as on air (they never had, since Area 5), every thumbnail cached before
+being drawn once more; and a thumbnail frame's picture counts the moment the media worker
+writes it, the engine then drawing again the lists the app has asked for, each cue with
+its `thumbnails` event, so the app needn't ask. `scripts/ci-local.sh` and the branch's full
+hosted run went green on c6f9f37, and `scripts/ci-local.sh` on the merged tree. The
+brief's recommended answers stand (its readings as built; the finding about a write's in
+and out left for a session that may touch `core/`). `main` now has: Back and Ahead
+stepping by the station's seek step, 5, 10, 15, 30 or 60 seconds, ten at first, chosen
+from a menu by a right-click on either button (a ⌃-click, ⌃Return or VoiceOver's menu
+action too), each button drawing the step in its symbol, kept in `view.json`; one media
+inspector, in the content popover for a cue's media write and in Defaults… for an item,
+the frame at the head from the engine's `render` query, a scrubber with In and Out
+handles, the In and Out fields with Set In and Set Out, I, O, ⌥I, ⌥O and the arrow keys,
+frame-exact on any file; `render`'s answer naming the frame it drew and its reader
+starting a quarter of a second before the time (two frames on a slow video); Defaults…
+sending `trimOutMs` first when both points move later; and an item's thumbnail frame
+(`defaults.thumbnailMs`, any frame of a video), set by the Thumbnail row, Set Thumbnail,
+T and ⌥T in Defaults… and in a cue's content popover, drawing the item's pool tile, cue
+thumbnails and `render`'s pictures, never what goes on air. The approved mockup is
+`docs/mockups/in-out-inspector.mockup.html`. `main`'s Release build is rebuilt with the
+merge, and the Desktop's chooser lists it. The area's renders, timings and logs are kept,
+uncommitted, in the main checkout's `.build/area-in-out-scratch/`.
 
 **Area 25, sections, merged** (67fd3c4, 2026-12-07) on Adam's `approved`, given after his
 try of the branch's Release build: "Ok looks good, would be nice if the section text in the
@@ -105,7 +101,7 @@ with the merge, and the Desktop's chooser lists it. The area's renders, benchmar
 records and logs are kept, uncommitted, in the main checkout's
 `.build/area-sections-scratch/`. Area 26, merging second, renumbered its Spec 11 §14
 choices after G-86 (efe94b6) and took `main` into its branch (0ba945e), so the
-overlaps in the specs are resolved there.
+overlaps in the specs were resolved there.
 
 
 **A tooling session, 2026-12-07: the Desktop's test build became a chooser**, on Adam's
@@ -182,13 +178,14 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-- **Area 26, seek step and the in/out inspector** (the final message of its session,
-  2026-12-07). It asks for: the readings made while building, Area 26's rows in the table
-  below, recommended as built; the finding about a write's in and out in core (Spec
-  corrections proposed), recommended for a later session that may touch `core/`, not
-  this area; and his try of the branch's Release build, which the Desktop's chooser lists
-  as `area/in-out`, before `approved` merges it.
+None.
 
+Area 26's revised brief (the final message of its session, 2026-12-08) was answered after
+his try of its build, approved once the cue thumbnails that went stale after a thumbnail
+frame or a grade were fixed (8b0ac2e, c6f9f37), with every recommended answer; Area 26
+merged (9df2984). The fix made readings of its own after that approval, which he hasn't seen:
+they wait for his word as the first rows of the table below, and the drawing revision
+among them, which departs from Spec 4 §10's letter, is under Spec corrections proposed.
 Area 25's brief (the final message of its session, 2026-12-07) was answered after his
 try of the branch's Release build, approved once View ▸ Section Names was built (G-86),
 with every recommended answer; Area 25 merged (67fd3c4). The CI speed report (the final message of the tooling session of 2026-12-06) was
@@ -375,7 +372,7 @@ fix's on 2026-11-30.
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (Area 25's on 2026-12-07); its engine reads and writes the real
+  rebuilt after each merge (Area 26's on 2026-12-08); its engine reads and writes the real
   login keychain. The app carries the release engine either way, and no performance
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
@@ -534,9 +531,12 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 26's, made while building after Adam's answers to its plan, at stop 1, at the
-thumbnail stop and after his try of 2026-12-08 (Spec 11 §14's G-87 to G-114), wait with
-its brief; they are the first rows below. Area 25's were answered with its `approved` on 2026-12-07, as built, with the brief's
+Those made by Area 26's fix of the stale thumbnails, after Adam's `approved` of
+2026-12-08, wait for his word; they are the first rows below. Area 26's others, made while
+building after his answers to its plan, at stop 1, at the thumbnail stop and after his try
+of 2026-12-08, were answered with that `approved`, as built, with the brief's recommended
+answers; they follow. His answers are in the specs as merged (Spec 11 §14's G-87 to
+G-114). Area 25's were answered with its `approved` on 2026-12-07, as built, with the brief's
 recommended answers; they follow. His answers to its plan, at its two
 stops and at its approval are in the specs as merged (f0baf4a, 810f767, 51fafed): Spec 7
 §11's Q-13 to Q-17 and Spec 11 §14's G-73 to G-86. Area 24's
@@ -575,11 +575,14 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
-| Spec 11 §3 as corrected 2026-12-07, `render`'s reader | A quarter of a second before the time, on a video whose frames are longer than that | Two of the video's frames where they are longer, since the reader stamps the first frame it decodes with the time it started at (2c3ec7c, the spec first) (Area 26) | A quarter of a second always, which on a video under eight frames a second could name the wrong frame |
-| Spec 8 §5 as corrected 2026-12-07, an item's last thumbnail picture | Kept or removed when another thumbnail frame is set | Removed once the new one is written, the poster's own file always kept, so `.posters/` holds one thumbnail picture per item beside its poster (Area 26) | Kept until a cleanup, each one synced to every campus |
-| Spec 11 §4 as corrected 2026-12-08 (G-114), the content popover's Save when the item's defaults can't be edited (a library item while masters are read-only) and its Thumbnail row changed | Send the write alone, or refuse | Refused before anything is sent, the popover saying why as its other refusals do, so the write never goes without the frame asked with it (Area 26) | The write sent and the thumbnail frame's refusal said at the Browser's foot |
-| Spec 11 §4 as corrected 2026-12-08 (G-114), a thumbnail frame set in the content popover and not yet saved when the popover is drawn again (its kind switched to Text and back, or the media chooser closed) | Kept or lost | Kept while the item is the same, dropped when another item is picked (Area 26) | Lost at every redraw, as nothing else in the row is kept |
-| Spec 11 §4 as corrected 2026-12-07, Defaults…'s Thumbnail row on a still or an audio item | Shown or not | Shown disabled, its tooltip and VoiceOver saying "Only a video has a thumbnail frame", as the inspector's other disabled controls do (Area 26) | Hidden |
+| Spec 4 §10, a cue's library version, once thumbnails draw grades (8b0ac2e) | What makes the thumbnails drawn before the fix go, since the documents they hash are unchanged | A drawing revision fed first into every version (`LibraryVersion.drawingRevision`, now 2), so every cached thumbnail is drawn once more, at the job's pace, the first time it is asked for after the update (Area 26's fix, waits for Adam) | A mark only in the versions from a graded cue on, so only those are drawn again; or nothing, a graded cue keeping its ungraded picture until something it hashes changes |
+| Spec 4 §10 as corrected 2026-12-08, "every list the app has asked for" | Which form of a list is drawn again: the one asked for, or the library's now | The library's list of that uuid as it stands when the job runs, a local copy's likewise, one gone passed over; remembered while the engine runs (Area 26's fix, waits for Adam) | The list as it was when asked, which could write an old version's picture and remove the current one's |
+| Spec 4 §10 as corrected 2026-12-08, a grade's blur in a thumbnail | Its radius, given in pixels of the channel | Scaled to the width the picture takes in its channel, so it looks as on air at the thumbnail's size; the grade drawn at the picture's size, no larger than the thumbnail (Area 26's fix, waits for Adam) | The channel's pixels unscaled, several times blurrier at 480 wide |
+| Spec 11 §3 as corrected 2026-12-07, `render`'s reader | A quarter of a second before the time, on a video whose frames are longer than that | Two of the video's frames where they are longer, since the reader stamps the first frame it decodes with the time it started at (2c3ec7c, the spec first) (Area 26, approved 2026-12-08) | A quarter of a second always, which on a video under eight frames a second could name the wrong frame |
+| Spec 8 §5 as corrected 2026-12-07, an item's last thumbnail picture | Kept or removed when another thumbnail frame is set | Removed once the new one is written, the poster's own file always kept, so `.posters/` holds one thumbnail picture per item beside its poster (Area 26, approved 2026-12-08) | Kept until a cleanup, each one synced to every campus |
+| Spec 11 §4 as corrected 2026-12-08 (G-114), the content popover's Save when the item's defaults can't be edited (a library item while masters are read-only) and its Thumbnail row changed | Send the write alone, or refuse | Refused before anything is sent, the popover saying why as its other refusals do, so the write never goes without the frame asked with it (Area 26, approved 2026-12-08) | The write sent and the thumbnail frame's refusal said at the Browser's foot |
+| Spec 11 §4 as corrected 2026-12-08 (G-114), a thumbnail frame set in the content popover and not yet saved when the popover is drawn again (its kind switched to Text and back, or the media chooser closed) | Kept or lost | Kept while the item is the same, dropped when another item is picked (Area 26, approved 2026-12-08) | Lost at every redraw, as nothing else in the row is kept |
+| Spec 11 §4 as corrected 2026-12-07, Defaults…'s Thumbnail row on a still or an audio item | Shown or not | Shown disabled, its tooltip and VoiceOver saying "Only a video has a thumbnail frame", as the inspector's other disabled controls do (Area 26, approved 2026-12-08) | Hidden |
 | Spec 11 §4 as corrected 2026-12-07, the section field's carry forward | A name given to a cue in no section | It runs on to the cues after it that are in no section, as before identities, so naming a new list's first cue names the rest; in a section, to the section's end (Area 25) | That cue alone |
 | Spec 11 §5 as corrected 2026-12-07, a repeat mark inside a section | Where the lines after the mark go | On in the repeat's last copy (Area 25) | A section of their own after the copies |
 | Spec 5 §4 as corrected 2026-12-07, the section verbs at the edges | `start` at a section's first cue; `start`, `join` and `hue` on a cue in no section; `duplicate`, `move` and `remove` on one | `start` at a first cue changes nothing (a `noop`; the app disables Start Section Here there, "starts a section"); `start`, `join` and `hue` on a cue in no section refused `badValue`; `duplicate`, `move` and `remove` take that cue alone, as before, a duplicate given no identity (Area 25) | `start` at a first cue refused; a lone cue's duplicate given an identity |
@@ -778,7 +781,17 @@ on a slow video (2c3ec7c, Spec 11 §3). On his answers after his try, the thumbn
 to §4, §13 and §14. Its Spec 11 §14 choices were renumbered G-87 to G-113 after Area 25's
 (efe94b6). On his answer after his try of 2026-12-08, the thumbnail frame set from the
 content popover too (8316283): Spec 8 §5, Spec 10 §9, Spec 11 §2, §4, §13 and §14's G-114.
-They reach `main` with its merge.
+At his approval, the fix's (8b0ac2e): Spec 4 §10, a thumbnail's pixel box at offset 0
+drawn through its channel's grade, and a picture written after thumbnails drawing again
+the lists the app asked for. They are on `main` with its merge (9df2984).
+
+Found while fixing Area 26's thumbnails, for Adam's word (the table above):
+
+- Spec 4 §10 lists what a cue's library version hashes; the code also feeds it a drawing
+  revision (`LibraryVersion.drawingRevision`, 2 since c6f9f37), raised when a change to
+  how the job draws makes the thumbnails on disk wrong under the same documents. The fix:
+  "and the revision of the job's drawing, raised when the drawing changes" added to that
+  list, if he keeps the reading.
 
 Found while building Area 26, not fixed there:
 
@@ -805,10 +818,13 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 ## Next
 
-**Area 28, the command log** (branch `area/command-log`), in its own Nimbalyst worktree
-session: the next area in `docs/build-order.md` that can start, since Area 25 has merged,
-Area 26's brief waits for Adam's approval and Area 27 waits for Area 26's merge. Its mockup stops for Adam's look, and its new query for review before its code. Its
-prompt, verbatim from `docs/build-order.md`:
+**Area 27, end actions with an offset** (branch `area/end-actions`), in its own Nimbalyst
+worktree session: the next area in `docs/build-order.md` that can start, now that Area 26
+has merged. Its first stage is the spec correction alone, which stops for review, and
+nothing in `core/` or `engine/` runs unattended. Adam's note of 2026-12-07 for its plan
+(Areas, row 27): the inspector's Loop checkbox replaced by an end-action menu, Loop among
+its choices, or at least the transition-out choices in that window. Its prompt, verbatim
+from `docs/build-order.md`:
 
 ```
 Read docs/STATUS.md, then CLAUDE.md. Work on exactly one area from
@@ -826,46 +842,34 @@ message under the four headings in CLAUDE.md. Then stop. Merge only when I write
 ```
 
 ```
-Area: 28, the command log. Spec: docs/specs/10-show-mode-ui.md §9 (the command bar), §3
-(topics and queries), §4 (view.json and the design reference) and §15; Spec 2 §5 (the
-sources) and §9 (the commands topic); Spec 9 §2 (the command log's lines). Starts after
-Area 22 is merged. Adam's word of 2026-12-07: "a way to view recently run commands when
-the command bar is enabled, some kind of scrolling log presumably above it", and "a log
-of all commands run not just by direct user input". On main: the command bar, off by
-default (commandBar), is a field across the top of the center; Return sends the command
-with source commandbar and shows the result beside it; up and down arrows recall the
-last fifty commands typed in the run. The engine already streams every command it runs,
-from every source, on the commands topic, each as its log line (time, seq, group,
-source, result, the command and its canonical text); the app subscribes to it and shows
-none of it. His answers of 2026-12-07: while the bar is on, a scrolling log of every
-command the engine runs, whatever its source (a cue, a macro, a key, OSC, the API, the
-command bar, the app, the engine itself); each line its time, its source, the command in
-canonical text and its result (ok, blocked, stepped on, noop, or refused with the
-reason), with a cue's or a macro's commands indented under it; when the app connects,
-the run's recent lines filled in from the engine, so an app restart doesn't empty it; a
-filter by source; a search of the text; a click on a line puts its command in the bar,
-unsent; lines can be copied; the log resizes and collapses, kept in view.json. Propose
-the Spec 10 §9, §3 and §4 corrections in the plan: where the log sits (his "presumably
-above it"), how many lines it keeps, how a line is tied to the cue or macro that ran it
-(its group, the fire record, or a new field), whether notes (Spec 9 §2) show, and the
-query that fills it in (its name, how many lines, whether a LAN client may ask), merged
-with the live events by seq as Spec 10 §3 merges answers. Draw it as a Nimbalyst mockup
-in ~/Developer/project-o/nimbalyst-local/mockups/ on Spec 10 §4's reference and stop for
-Adam's look; on his OK the corrections go on the branch before the code. The new query
-stops for review before its code; nothing in engine/ runs unattended. Tests first: the
-lines made from topic events, the fill-in merged without a line lost or shown twice, the
-indenting, the filter, the search, the click into the bar, and a burst (an OSC fader
-sending gain thirty times a second) measured with Area 20's benchmark
-(tests/OAppViewTests/Bench), the grid and the strip keeping their targets.
+Area: 27, end actions with an offset. Spec: docs/specs/4-render-pipeline.md §6 ("End of
+media"), docs/specs/3-channel-state-and-projection.md §3 and §4 (endBehavior, the clear
+and its transition), Spec 2 §3 (channel N end), Spec 1 §2 and §6 (the media write), Spec
+8 §2 (an item's defaults), Spec 10 §7 and Spec 11 §4. Starts after Area 26 is merged,
+whose inspector it adds to. From Adam's tries of 2026-11-30: "ability to set video
+transitions on end (fade to black etc)", and "we need to be able to add an offset for
+cases like a 5 second dissolve; needs to start 5 seconds before the media ends". On main:
+a media instance's endBehavior is loop, hold or clear, starting as loop when the write
+says loop and as hold otherwise; a cue's media write can say only loop; channel N end sets
+it live from the Transport tab; at the out-point, clear issues channel N clear from
+source engine, which dissolves with the channel's tracked transition, so the dissolve
+fades a held last frame. The first stage is the spec correction alone: the end action
+set in a cue's media write, in an item's defaults and live; a transition for the clear;
+an offset before the out-point that defaults to that transition's duration, so the end
+finishes on the last frame, and can be set; the engine starting the end action at the
+out-point less the offset; what a pause, a seek or a scrub into or past that point does;
+what "fade to black" means when there is content below. Stop for review; on Adam's OK the
+correction goes on the branch before any code. Then core (the format, the commands, the
+projection) and the engine, tests first, with harness tests that the end starts on the
+frame at the out-point less the offset; stop for review; then the Transport tab and the
+inspector. Nothing in core/ or engine/ runs unattended.
 ```
 
-**Beside it:** Areas 22 to 25 have merged. Area 26's brief waits for Adam's approval; Area
-27 waits for its merge, and its plan starts from his note on the end action (Areas,
-row 27). Area 29 (every
-command in the command browser, `area/command-browser`, app only) can start now in its own
-session, beside 28. Area 21, output performance and quality (`area/output-performance`,
-engine only), whenever Adam sets the bench Mac aside; its first measuring run is the soak
-Area 17 owes, and nothing in it runs unattended. Besides the areas, each on Adam's word:
+**Beside it:** Areas 22 to 26 have merged. Area 28 (the command log, `area/command-log`)
+and Area 29 (every command in the command browser, `area/command-browser`, app only) can
+start now, each in its own session, beside 27. Area 21, output performance and quality
+(`area/output-performance`, engine only), whenever Adam sets the bench Mac aside; its
+first measuring run is the soak Area 17 owes, and nothing in it runs unattended. Besides the areas, each on Adam's word:
 
 - **The screen sessions Areas 13, 17 and 18 owe** (Decisions): the last stage by hand and
   the system's accessibility audit, with Area 17's panels and Area 18's Forgot Passcode….
