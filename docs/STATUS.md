@@ -42,13 +42,30 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-12-07, after his try of the branch's Release build ("Ok looks good"), given once one change was made, View ▸ Section Names (G-86, built on the branch first: 51fafed, 58c143d), with the brief's recommended answers; every spec correction on the branch before its code (f0baf4a, 810f767, 51fafed); `area/sections` merged into `main` with `--no-ff` (67fd3c4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | not started | Added 2026-12-02. Can start since Area 26's merge, whose inspector it adds to; stops for review on the correction alone before any code. Adam's note of 2026-12-07 for its plan: the inspector's Loop checkbox replaced by an end-action menu, Loop among its choices, or at least the transition-out choices in that window. |
+| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | in progress | Started 2026-12-08 on `area/end-actions`, from `main` after Area 26's merge, plan approved with Adam's answers (the end action an early clear, started at the out-point less the offset, the media playing out under it; its sound by the channel's audio transition; "fade to black" what shows under the channel; the Transport tab naming and changing the clear and marking its start); the corrections' exact text and the mockup first, then a stop for his review before any spec correction or code. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; the query that fills the log in at connect stops for review before its code. |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; app only, its mockup stops for his look. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
+
+**Area 27, end actions with an offset, in progress** (2026-12-08) on `area/end-actions`, in
+its worktree `.claude/worktrees/area-end-actions`, branched from `main` after Area 26's
+merge (which the plan's "from `area/in-out`, then `main` merged in" comes to). The plan
+(`nimbalyst-local/plans/implement-tracker-item-build-17962336802-serene-fern.md`) is
+approved with Adam's answers in his form of 2026-12-08: the end action is Loop, Hold or
+Clear, a Clear with a transition of its own (the channel's, or a chosen one) and an offset
+before the out-point that defaults to that transition's length; the clear starts at the
+out-point less the offset and the media plays out under it, so Pause, Back and Stop no
+longer apply from then; a seek past the start clears once the media plays, a scrub while
+paused never; the sound follows the channel's audio transition, as any clear's does (not
+the recommendation); "fade to black" is what shows under the channel, black over
+everything staying Blackout's; the Transport tab names the clear's transition and start,
+can change them, and marks the start on its scrubber. First the corrections' exact text
+(`nimbalyst-local/mockups/end-actions-corrections.md`) and the mockup
+(`nimbalyst-local/mockups/end-actions.mockup.html`), then a stop for his review before any
+spec correction or code; the branch has no commits of its own yet.
 
 **Area 26, seek step and the in/out inspector, merged** (9df2984, 2026-12-08) on Adam's
 `approved`, given after his try of the revised brief's build: "Looks good menu wise,
