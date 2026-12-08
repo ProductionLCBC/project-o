@@ -47,6 +47,56 @@ final class MediaDefaultsEditTests: XCTestCase {
         XCTAssertNil(edits.library.mediaIndex.entry(F.dawn)?.defaults.trimInMs)
     }
 
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — "`defaults.thumbnailMs` is a whole number from 0 to the item's
+    /// `durationMs`, or null, and only a video has one: on another kind, or past the end, the edit is refused with
+    /// `badValue`"; "It doesn't follow the in-point"; the poster stays the in-point's.
+    func test_aThumbnailFrameIsAVideosAnyFrameAndLeavesThePoster() throws {
+        var edits = Edits()
+        let outcome = try XCTUnwrap(edits.apply("edit media \(F.dawn) defaults.thumbnailMs 1250").first)
+        XCTAssertEqual(edits.library.mediaIndex.entry(F.dawn)?.defaults.thumbnailMs, 1250)
+        XCTAssertEqual(outcome.inverse, EditCommand(.media(F.dawn), .set(path: "defaults.thumbnailMs", value: .null)))
+        XCTAssertEqual(outcome.changes.first?.paths, ["defaults.thumbnailMs"], "the poster's name is the in-point's still")
+        XCTAssertEqual(edits.library.mediaIndex.entry(F.dawn)?.poster, ".posters/\(dawnHex)-0.png")
+        edits.apply("edit media \(F.dawn) defaults.trimInMs 1500")
+        XCTAssertEqual(edits.library.mediaIndex.entry(F.dawn)?.defaults.thumbnailMs, 1250, "In moving leaves it, outside the trim too")
+        edits.apply("edit media \(F.dawn) defaults.thumbnailMs 2000")
+        XCTAssertEqual(edits.library.mediaIndex.entry(F.dawn)?.defaults.thumbnailMs, 2000, "the very end")
+        edits.apply("edit media \(F.dawn) unset defaults.thumbnailMs")
+        XCTAssertNil(edits.library.mediaIndex.entry(F.dawn)?.defaults.thumbnailMs, "the poster's frame again")
+        XCTAssertEqual(edits.refuse("edit media \(F.dawn) defaults.thumbnailMs 2001")?.reason, .badValue, "past dawn's 2000 ms")
+        XCTAssertEqual(edits.refuse("edit media \(F.dawn) defaults.thumbnailMs -1")?.reason, .badValue)
+        XCTAssertEqual(edits.refuse("edit media \(F.dawn) defaults.thumbnailMs 12.5")?.reason, .badValue)
+        XCTAssertEqual(edits.refuse("edit media \(F.announcement) defaults.thumbnailMs 0")?.reason, .badValue, "an image is its own picture")
+    }
+
+    /// Spec 1 §7 — the field is written only where it is set, so every index written before it reads, and writes, as it was.
+    func test_aThumbnailFrameIsWrittenOnlyWhereItIsSet() throws {
+        let plain = try JSONCoding.encode(MediaDefaults())
+        XCTAssertNil(plain.objectValue?["thumbnailMs"])
+        var set = MediaDefaults()
+        set.thumbnailMs = 4200
+        let written = try JSONCoding.encode(set)
+        XCTAssertEqual(written.objectValue?["thumbnailMs"], .number(4200))
+        XCTAssertEqual(try JSONCoding.decode(MediaDefaults.self, from: written), set)
+        XCTAssertEqual(try JSONCoding.decode(MediaDefaults.self, from: plain), MediaDefaults())
+    }
+
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — "The item's picture is its thumbnail frame when it has one, else its
+    /// poster"; its PNG "at `.posters/<hex>-<ms>.png`"; tiles "at `machine/thumbnails/pool/<hex>-<frame>.png`".
+    func test_theItemsPictureAndTileFollowItsThumbnailFrame() throws {
+        var entry = try XCTUnwrap(FixtureLibrary.load().library.mediaIndex.entry(F.dawn))
+        XCTAssertEqual(MediaPosters.picturePath(of: entry), ".posters/\(dawnHex)-0.png", "the poster, with none set")
+        XCTAssertEqual(MediaPosters.tileName(of: entry), "\(dawnHex)-0.png")
+        entry.defaults.trimInMs = 500
+        entry.defaults.thumbnailMs = 1250
+        XCTAssertEqual(MediaPosters.posterPath(of: entry), ".posters/\(dawnHex)-500.png", "the poster stays the in-point's")
+        XCTAssertEqual(MediaPosters.picturePath(of: entry), ".posters/\(dawnHex)-1250.png")
+        XCTAssertEqual(MediaPosters.tileName(of: entry), "\(dawnHex)-1250.png")
+        XCTAssertTrue(MediaPosters.keeps("\(dawnHex)-500.png", of: entry), "the poster's file is kept")
+        XCTAssertTrue(MediaPosters.keeps("\(dawnHex)-1250.png", of: entry))
+        XCTAssertFalse(MediaPosters.keeps("\(dawnHex)-0.png", of: entry), "an old one goes")
+    }
+
     /// Spec 5 §6 — the path, the value's type and range, the references,
     /// and library mode.
     func test_whatTheDefaultsEditRefuses() {
