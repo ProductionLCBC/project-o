@@ -1,6 +1,6 @@
 # Spec 2: Commands
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 28 (§8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 28 (§3 and §6, `system crash` and `system hang`; §8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
 
 ## 1. Purpose and scope
 
@@ -138,6 +138,9 @@ Also in the channel family: `channel N build K` (`channel.build`), which changes
 | `system clearall` | `system.clearAll` | Clear content and reset attributes on every channel; the panic button, no confirmation | passes | runtime |
 | `system preflight` | `system.preflight` | Runs the pre-flight report on the live playlist | passes | none |
 | `system snapshot` | `system.snapshot` | Writes a snapshot of both roots' documents now (Spec 9 §3) | passes | none |
+| `system crash engine` | `system.crash` `{target: "engine"}` | Ends the engine with a crash, to test the app's starting it again (Spec 10 §2): it answers `ok`, writes its line and sends it on the `commands` topic, and half a second later aborts on its control thread, never the render thread, so macOS writes a crash report and the run doesn't end clean (G-165). Added 2026-12-08 for Area 28, on Adam's answers: no setting guards it | passes | none |
+| `system crash app` | `system.crash` `{target: "app"}` | Has the operator app crash, to test the engine's opening it again (Spec 10 §2): the engine sends `crash` to each connection that named the app, and the app aborts at once; `noop` when no app is connected (G-167). Added 2026-12-08 for Area 28 | passes | none |
+| `system hang engine` | `system.hang` | Stops the engine answering, to test "The engine isn't responding" (Spec 10 §2): it answers `ok`, writes its line and sends it, then its control loop and its API stop for good, `ping` included, while the outputs keep running on what was live (Spec 4 §12), until the engine is ended (G-166). Added 2026-12-08 for Area 28 | passes | none |
 | `system restore list N version V` | `system.restoreList` `{list, version}` | Replaces list N with one of its kept versions (Spec 9 §6) | passes | edit |
 | `system restore snapshot "ID"` | `system.restoreSnapshot` `{id}` | Replaces the documents a snapshot covers with its copies (Spec 9 §6) | passes | edit |
 | `media import "PATH"` | `media.import` `{path}` | Imports a file or a folder (Spec 8 §3). The result is `ok` with a `job` id once PATH is readable; the files' outcomes follow on the `media` topic (Spec 8 §7) | passes | none |
@@ -226,6 +229,8 @@ The OSC address is the text form with slashes: `/o/TARGET/NUMBER/VERB`, and the 
 | `popup 3 set "text" clearafter 30` | `/o/popup/3/set` `s:"text"` `i:30` |
 | `macro 12` | `/o/macro/12` |
 | `system clearall` | `/o/system/clearall` |
+| `system crash engine` | `/o/system/crash` `s:"engine"`; `s:"app"` for the app |
+| `system hang engine` | `/o/system/hang` `s:"engine"` |
 | `system restore list 42 version 16` | `/o/system/restore` `s:"list 42 version 16"` |
 | `media rebuild` | `/o/media/rebuild` |
 
