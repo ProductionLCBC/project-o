@@ -652,7 +652,10 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
               let key = PosterKey.of(resolved) else { return nil }
         let entry = resolved.entry
         // Spec 4 §10 — on the thumbnail queue: loaded now if it must be, so no thumbnail draws without a poster that is there.
-        let poster = posters.load(key)
+        // As corrected 2026-12-07 (Area 26): the item's picture, its thumbnail frame, "until it is there ... the poster
+        // stands in".
+        let picture = PosterKey.picture(of: resolved).map { posters.load($0) } ?? .none
+        let poster = picture.isNone ? posters.load(key) : picture
         guard !poster.isNone else { return nil }
         return SlotResolver.PixelSource(texture: poster, content: .full, contentPixels: PixelSize(width: entry.width ?? 16, height: entry.height ?? 9))
     }

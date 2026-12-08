@@ -88,8 +88,10 @@ public enum LibraryVersion {
                 let chain = MediaResolver.chain(from: ref, library: library.mediaIndex, machine: machine?.mediaLocal)
                 let found = MediaResolver.entry(for: chain.reached, library: library.mediaIndex, machine: machine?.mediaLocal)
                 let entry = found?.entry
-                let poster = found.flatMap { f in f.entry.poster.flatMap { MediaLocation(MediaPosters.folder(of: f.tier), $0) } }
-                return MediaState(ref: ref, id: chain.reached, poster: entry?.poster,
+                // Spec 4 §10 as corrected 2026-12-07 (Area 26) — "picture path (its thumbnail frame's, else its poster's)".
+                let picture = entry.flatMap { e in e.defaults.thumbnailMs == nil ? nil : MediaPosters.picturePath(of: e) } ?? entry?.poster
+                let poster = found.flatMap { f in picture.flatMap { MediaLocation(MediaPosters.folder(of: f.tier), $0) } }
+                return MediaState(ref: ref, id: chain.reached, poster: picture,
                                   present: entry != nil && entry?.isDeleted == false && !missing.contains(chain.reached),
                                   posterFound: poster.map(posters.contains) ?? false)
             })

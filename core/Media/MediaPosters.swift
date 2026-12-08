@@ -177,6 +177,30 @@ public enum MediaPosters {
         return tasks
     }
 
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — the thumbnail frames' PNGs to make: "Its PNG is made as the poster
+    /// is ... by the machine that writes the entry's index, after an edit of `defaults.thumbnailMs` and by the walk when
+    /// one is missing". Only for a video whose thumbnail frame isn't its poster's; only a present file is read; one that
+    /// failed this run waits for its file to change. They name nothing in the entry: the picture's path is the frame's.
+    public static func pictures(library: MediaIndex, machine: MediaLocalIndex, libraryWritable: Bool,
+                                state: (MediaLocation) -> MediaFileState, posterExists: (MediaLocation) -> Bool,
+                                failed: Set<MediaLocation> = []) -> [PosterTask] {
+        var tasks: [PosterTask] = []
+        func visit(_ entry: MediaEntry, tier: MediaTier) {
+            guard entry.kind == .video, !entry.isDeleted, let frame = entry.defaults.thumbnailMs, let path = picturePath(of: entry),
+                  path != posterPath(of: entry), let picture = MediaLocation(folder(of: tier), path),
+                  !posterExists(picture), !failed.contains(picture) else { return }
+            let (location, _) = MediaResolver.location(of: entry, tier: tier, overrides: machine.overrides)
+            guard let location, MediaResolver.presence(of: entry, at: location, state: state(location)) == .ok else { return }
+            tasks.append(PosterTask(id: entry.id, tier: tier, source: location, poster: picture, inMs: max(0, frame), alpha: entry.hasAlpha,
+                                    extract: true))
+        }
+        if libraryWritable {
+            for entry in library.entries { visit(entry, tier: .library) }
+        }
+        for entry in machine.entries { visit(entry, tier: .machine) }
+        return tasks
+    }
+
     /// Spec 8 §5 — the tiles to draw: "Tiles are a machine cache, never
     /// synced, and made again when missing", on every machine, for both
     /// indexes. A video's tile is drawn from the poster its in-point names,
@@ -190,8 +214,10 @@ public enum MediaPosters {
             guard let name = tileName(of: entry), !tileExists(name) else { return }
             switch entry.kind {
             case .video:
-                guard let path = posterPath(of: entry), let poster = MediaLocation(folder(of: tier), path), posterExists(poster) else { return }
-                tasks.append(TileTask(id: entry.id, name: name, source: poster))
+                // As corrected 2026-12-07 (Area 26): "made from the item's picture", its thumbnail frame's PNG or the poster,
+                // once that file is there.
+                guard let path = picturePath(of: entry), let picture = MediaLocation(folder(of: tier), path), posterExists(picture) else { return }
+                tasks.append(TileTask(id: entry.id, name: name, source: picture))
             case .image:
                 let (location, _) = MediaResolver.location(of: entry, tier: tier, overrides: machine.overrides)
                 guard let location, MediaResolver.presence(of: entry, at: location, state: state(location)) == .ok else { return }

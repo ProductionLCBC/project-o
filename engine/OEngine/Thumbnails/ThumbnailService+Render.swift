@@ -247,7 +247,9 @@ extension ThumbnailService {
             poster = frame
         } else {
             guard let key = PosterKey.of(resolved) else { return (black, drawn) }
-            poster = posters.load(key)
+            // Spec 11 §3 as corrected 2026-12-07 (Area 26) — "The item's picture (its thumbnail frame, else its poster)".
+            let picture = PosterKey.picture(of: resolved).map { posters.load($0) } ?? .none
+            poster = picture.isNone ? posters.load(key) : picture
         }
         guard !poster.isNone else { return (black, drawn) }
 

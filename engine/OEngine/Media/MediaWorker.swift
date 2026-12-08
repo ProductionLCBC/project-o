@@ -865,10 +865,55 @@ public final class MediaWorker: @unchecked Sendable {
                 continue
             }
             made.append(MediaPosters.Made(id: task.id, tier: task.tier, inMs: task.inMs, path: task.poster.path))
-            removed += removeOldPosters(of: task.id, keeping: task.poster)
+            removed += removeOldPosters(of: task.id, keeping: kept(task.id, tier: task.tier, in: snap, besides: task.poster))
         }
-        if !made.isEmpty { report(.posters(made: made, removed: removed)) }
+        // Spec 8 §5 as corrected 2026-12-07 (Area 26) — the thumbnail frames' PNGs, made as posters are; they name
+        // nothing in the entry, so there is nothing to apply.
+        let pictures = MediaPosters.pictures(library: snap.library, machine: snap.machine, libraryWritable: snap.libraryWritable,
+                                             state: { snap.files[$0] ?? .absent }, posterExists: exists, failed: failed)
+        for task in pictures {
+            waitWhileBlocked()
+            guard writePoster(of: task.source, at: task.poster, inMs: task.inMs, alpha: task.alpha) else {
+                failedPosters[task.poster] = (task.source, folders.url(for: task.source).flatMap(LocalFiles.mediaStat))
+                log.warning("media: no thumbnail frame for \(task.id): its frame at \(task.inMs) ms couldn't be extracted from \(task.source.folder.rawValue) \(task.source.path)")
+                continue
+            }
+            removed += removeOldPosters(of: task.id, keeping: kept(task.id, tier: task.tier, in: snap, besides: task.poster))
+        }
+        removed += removeStalePictures(snap)
+        if !made.isEmpty || !pictures.isEmpty || !removed.isEmpty { report(.posters(made: made, removed: removed)) }
         makeTiles(snap)
+    }
+
+    /// What of an item's stays in `.posters/`: "the poster's own file always kept", and its thumbnail frame's.
+    private func kept(_ id: String, tier: MediaTier, in snap: Snapshot, besides written: MediaLocation) -> Set<MediaLocation> {
+        let entry = tier == .library ? snap.library.entry(id) : snap.machine.entry(id)
+        let paths = [entry.flatMap(MediaPosters.posterPath(of:)), entry.flatMap(MediaPosters.picturePath(of:))].compactMap { $0 }
+        return Set(paths.compactMap { MediaLocation(written.folder, $0) } + [written])
+    }
+
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — a thumbnail frame let go, or moved, leaves its last PNG: on the
+    /// indexes this machine writes, a video's files in `.posters/` that are neither its poster nor its picture go, once
+    /// both of those are there (so nothing goes while a new one is still to be made).
+    private func removeStalePictures(_ snap: Snapshot) -> [MediaLocation] {
+        var removed: [MediaLocation] = []
+        var listed: [MediaFolder: Set<MediaLocation>] = [:]
+        func sweep(_ entry: MediaEntry, tier: MediaTier) {
+            guard entry.kind == .video, !entry.isDeleted, let poster = MediaPosters.posterPath(of: entry), let picture = MediaPosters.picturePath(of: entry) else { return }
+            let folder = MediaPosters.folder(of: tier)
+            guard let posterAt = MediaLocation(folder, poster), let pictureAt = MediaLocation(folder, picture), exists(posterAt), exists(pictureAt) else { return }
+            let files = listed[folder] ?? posterFiles(in: folder)
+            listed[folder] = files
+            for other in files where other != posterAt && other != pictureAt && MediaPosters.belongs(other.name, to: entry.id) {
+                guard let url = folders.url(for: other), (try? FileManager.default.removeItem(at: url)) != nil else { continue }
+                removed.append(other)
+            }
+        }
+        if snap.libraryWritable {
+            for entry in snap.library.entries { sweep(entry, tier: .library) }
+        }
+        for entry in snap.machine.entries { sweep(entry, tier: .machine) }
+        return removed
     }
 
     /// Spec 8 §5 — the frame at the in-point, "a PNG fitted within 1920 ×
@@ -882,9 +927,10 @@ public final class MediaWorker: @unchecked Sendable {
 
     /// Spec 8 §5 — "The old file goes once the new one is written": the
     /// other posters of the same id beside it.
-    private func removeOldPosters(of id: String, keeping poster: MediaLocation) -> [MediaLocation] {
+    private func removeOldPosters(of id: String, keeping kept: Set<MediaLocation>) -> [MediaLocation] {
+        guard let folder = kept.first?.folder else { return [] }
         var removed: [MediaLocation] = []
-        for other in posterFiles(in: poster.folder) where other != poster && MediaPosters.belongs(other.name, to: id) {
+        for other in posterFiles(in: folder) where !kept.contains(other) && MediaPosters.belongs(other.name, to: id) {
             guard let url = folders.url(for: other) else { continue }
             if (try? FileManager.default.removeItem(at: url)) != nil { removed.append(other) }
         }

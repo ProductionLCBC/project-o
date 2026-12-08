@@ -418,6 +418,48 @@ final class RenderPictureTests: XCTestCase {
         XCTAssertNil(stood.frame)
     }
 
+    /// Spec 8 §5 and Spec 11 §3 as corrected 2026-12-07 (Area 26) — "The item's picture is its thumbnail frame when it has
+    /// one, else its poster ... what draws the item in a cue's thumbnail and in `render`'s pictures"; "until it is there
+    /// ... the poster stands in". Dawn with a thumbnail frame at 1250 ms whose PNG is solid red; a cue's thumbnail too.
+    func test_theItemsPictureIsItsThumbnailFrameOnceItIsThere() throws {
+        let hex = String(E.dawn.dropFirst(7))
+        let media = folder.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: E.mediaRoot, to: media)
+        let folders = MediaFolders(mediaRoot: media, machineMedia: E.machineMediaRoot)
+        let i = try XCTUnwrap(library.mediaIndex.position(of: E.dawn))
+        library.mediaIndex.entries[i].defaults.thumbnailMs = 1250
+        let log = EngineLog(category: "test-render")
+        func service() throws -> ThumbnailService {
+            try ThumbnailService(library: library, machine: machine, media: folders, backend: metal,
+                                 posters: ImagePosterProvider(backend: metal, media: folders, log: log),
+                                 variables: VariableProvider(settings: machine.settings, wallClock: HeadlessEngine.fixedWallClock),
+                                 cacheFolder: folder.appendingPathComponent("cache-\(UUID().uuidString)"), log: log)
+        }
+        func redness(_ drawn: RenderDrawn) throws -> Double {
+            let picture = try Picture(drawn.png)
+            var red = 0
+            for p in stride(from: 0, to: picture.bytes.count, by: 4) where picture.bytes[p] > 200 && picture.bytes[p + 1] < 60 && picture.bytes[p + 2] < 60 { red += 1 }
+            return Double(red) / Double(picture.width * picture.height)
+        }
+        // Not there yet: the poster stands in.
+        let before = try redness(try draw(try service(), .grade(nil, media: E.dawn), width: 320))
+        XCTAssertLessThan(before, 0.1, "the poster, not a red picture")
+        // There: the picture.
+        let width = 64, height = 36
+        let red = Data((0..<(width * height)).flatMap { _ in [UInt8(0), 0, 255, 255] })
+        try ThumbnailCache.png(bgra8: red, width: width, height: height).write(to: media.appendingPathComponent(".posters/\(hex)-1250.png"))
+        let after = try service()
+        XCTAssertGreaterThan(try redness(try draw(after, .grade(nil, media: E.dawn), width: 320)), 0.9, "the thumbnail frame")
+        // The fixture list's first cue writes dawn on the background: its thumbnail draws the item's picture.
+        let list = try XCTUnwrap(library.list(number: 42))
+        let thumbnail = try after.render(cue: 1, of: list)
+        let picture = try Picture(try Data(contentsOf: thumbnail.url))
+        var reds = 0
+        for p in stride(from: 0, to: picture.bytes.count, by: 4) where picture.bytes[p] > 200 && picture.bytes[p + 1] < 60 && picture.bytes[p + 2] < 60 { reds += 1 }
+        XCTAssertGreaterThan(reds, picture.width * picture.height / 10, "the cue's thumbnail draws the item's picture")
+    }
+
     // MARK: - The thumbnail job after an edit
 
     /// Spec 11 §6 — the thumbnail stack is edited like any other: the job
