@@ -312,6 +312,8 @@ struct Checks {
         for entry in entries {
             if let grade = entry.defaults.grade { reference(.grade, grade, from: "media \(entry.id)") }
             if let channel = entry.defaults.defaultChannel { reference(.channel, channel, from: "media \(entry.id)") }
+            // Spec 1 §8 as corrected 2026-12-08 — "an end action naming a missing transition".
+            if let transition = entry.defaults.end?.transition?.ref { reference(.transition, transition, from: "media \(entry.id)") }
         }
     }
 
