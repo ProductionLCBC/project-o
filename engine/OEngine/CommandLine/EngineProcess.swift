@@ -399,21 +399,9 @@ public final class EngineProcess: @unchecked Sendable {
         }
         // Spec 10 §12 — a new token opens a listener that stayed closed because the old one couldn't be read.
         hub.tokenRenewed = { [weak self] in self?.lan?.tokenRenewed() }
-        // Spec 10 §2 as corrected 2026-12-08 (Area 28) — "the engine opens it again from the path it gave": through the
-        // system's workspace on the main thread, as the Finder opens an app; one that won't open is an engine log line.
+        // Spec 10 §2 as corrected 2026-12-08 (Area 28) — "the engine opens it again from the path it gave".
         let log = self.log
-        engine.openApp = { path, done in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    let configuration = NSWorkspace.OpenConfiguration()
-                    configuration.activates = true
-                    NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: configuration) { app, error in
-                        if let error { log.error("could not open the app again at \(path): \(error.localizedDescription)") }
-                        done(app != nil && error == nil)
-                    }
-                }
-            }
-        }
+        engine.openApp = { path, done in Self.openApp(at: path, log: log, done: done) }
         let socket = LocalSocket(url: LocalSocket.url(machineRoot: roots.machineRoot), log: log) { transport in
             let connection = hub.accept(transport, origin: .local)
             transport.read(onLine: { [weak connection] line in
@@ -427,6 +415,27 @@ public final class EngineProcess: @unchecked Sendable {
             self.socket = socket
         } catch {
             log.error("the local socket did not open: \(error)")
+        }
+    }
+
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "the engine opens it
+    /// again from the path it gave": through the system's workspace on the
+    /// main thread, as the Finder opens an app; one that won't open is an
+    /// engine log line. The system answers on a queue of its own, so the
+    /// answer is a `@Sendable` closure: one that took the main actor from
+    /// where it is written is checked for the main thread when it runs, and
+    /// that check ended the engine as it opened the app (Adam's try of
+    /// 2026-12-08), taking the outputs with it.
+    static func openApp(at path: String, log: EngineLog, done: @escaping @Sendable (Bool) -> Void) {
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.activates = true
+                NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: configuration) { @Sendable app, error in
+                    if let error { log.error("could not open the app again at \(path): \(error.localizedDescription)") }
+                    done(app != nil && error == nil)
+                }
+            }
         }
     }
 

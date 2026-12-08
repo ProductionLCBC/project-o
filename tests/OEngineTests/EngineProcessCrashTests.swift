@@ -158,4 +158,22 @@ final class EngineProcessCrashTests: XCTestCase {
         XCTAssertTrue(waitUntil(10) { opened.values == ["/Applications/Project O.app"] }, "\(opened.values)")
         XCTAssertTrue(waitUntil(10) { process.engine.control.commandLog.lines.contains { $0.note?.event == "appReopened" } }, "with its note")
     }
+
+    /// Spec 10 §2 as corrected 2026-12-08 — the system's own opener, the one
+    /// the process wires, on an app that isn't there, so nothing opens: the
+    /// system answers on a queue of its own, and the answer says the app
+    /// didn't open. Until Adam's try of 2026-12-08 found it, that answer was
+    /// checked for the main thread and ended the process, here the tests.
+    @MainActor
+    func test_theSystemsOpenerAnswersOffTheMainThreadAndTheProcessLivesOn() {
+        let answered = expectation(description: "the opener answered")
+        let got = LockedList()
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("No Such App \(UUID().uuidString).app").path
+        EngineProcess.openApp(at: path, log: EngineLog(category: "test-open")) { opened in
+            got.append("opened \(opened), on the main thread \(Thread.isMainThread)")
+            answered.fulfill()
+        }
+        wait(for: [answered], timeout: 30)
+        XCTAssertEqual(got.values, ["opened false, on the main thread false"])
+    }
 }
