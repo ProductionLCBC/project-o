@@ -106,6 +106,16 @@ extracts that frame beside the poster and makes the tile from it, and the thumbn
 for his review of core and the engine** before the app's Thumbnail row (T and ⌥T). Both areas correct Spec 10 §6 and §18 and Spec 11 §4, §10, §13 and §14: whichever merges
 second renumbers its choices and resolves the overlaps at its merge.
 
+**A docs session, 2026-12-07: the README and the GitHub page brought up to date**
+(e532b2e, pushed on Adam's word). The README had stood since 2026-11-08 ("no UI yet", Area
+15 next); it now gives the status as of that day, what works today, where it is going by
+area number, the app's `xcodebuild` line and the layout as it stands. `ARCHITECTURE.md` lost
+its ".pro importer" mention, left over from the README's cleanup of 2026-11-08 (4c28960), and spells
+"color" the American way. `/wrap-up` step 7 now brings the README level with
+`docs/build-order.md` whenever an area's status changes, and CLAUDE.md names the README's
+progress among the status documents. On GitHub, the repository's description and topics are
+the ones Adam chose in his form. No spec or code changed.
+
 **A docs session, 2026-12-07: Areas 28 and 29 added.** Adam asked whether every setting is changed through a command, and it is: each
 control of the Settings window sends an `edit …` command, logged with its source and
 inverse and refused under the lock. The exceptions are the ones Spec 10 makes on purpose:
@@ -424,6 +434,12 @@ fix's on 2026-11-30.
   open issues and pull requests or comment on the public repository. Renew it before that
   date (Settings, Moderation options, Interaction limits: collaborators only, six months),
   or anyone with a GitHub account can open them.
+- **The README and the repository page** (since 2026-12-07, e532b2e). The README's Status
+  line, "What works today" and "Where it is going" follow `docs/build-order.md`, brought
+  level by `/wrap-up` step 7 whenever an area's status changes; the rest of it changes only
+  in a docs session. The description and topics were set with `gh repo edit`. The social
+  preview, the picture shown when the link is shared, is GitHub's generated card: a picture
+  of our own can be uploaded only in the repository's web settings.
 - **Licence:** LCBC to choose before contributions open; set up a contributor agreement
   first.
 - **The DeckLink loop on the bench Mac** (since 2026-11-22): a DeckLink SDI 4K
