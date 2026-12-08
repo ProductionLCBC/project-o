@@ -412,10 +412,14 @@ final class KeysViewTests: XCTestCase {
         XCTAssertTrue(hasKeys(rig) || !(rig.window.window.firstResponder is NSText), "off, ⌘K has nothing to focus")
         try turnOnTheCommandBar(rig)
         XCTAssertFalse(bar.isHidden)
-        XCTAssertEqual(bar.frame.minY, gridTop)
+        // Spec 10 §9 as corrected 2026-12-08 (Area 28) — "a panel across the center when on, under the command log ...
+        // and over the grid".
+        XCTAssertEqual(rig.view.commandLog.frame.minY, gridTop)
+        XCTAssertEqual(bar.frame.minY, rig.view.commandLog.frame.maxY + 4)
         XCTAssertEqual(bar.frame.minX, rig.view.grid.frame.minX)
         XCTAssertEqual(bar.frame.width, rig.view.grid.frame.width)
-        XCTAssertEqual(rig.view.grid.frame.minY, gridTop + CommandBarView.height + 4, "the grid starts under it, a gap apart (Spec 10 §4)")
+        XCTAssertEqual(bar.frame.height, 76)
+        XCTAssertEqual(rig.view.grid.frame.minY, bar.frame.maxY + 4, "the grid starts under it, a gap apart (Spec 10 §4)")
         XCTAssertEqual(Audit.unlabeled(in: bar), [])
         rig.view.focusCommandBar()
         XCTAssertEqual(rig.window.keyTap.context().field, .commandBar)

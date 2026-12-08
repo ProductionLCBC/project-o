@@ -161,6 +161,66 @@ final class LookRenderTests: XCTestCase {
         try shoot(view, "right-column-collapsed", rect: right)
     }
 
+    /// Spec 10 §9 as corrected 2026-12-08 (Area 28) — the command log over the bar, as `docs/mockups/command-log.mockup.html`
+    /// draws it: a key's `next` with its cue's lines and a macro's under it, a fader's burst folded, a refusal, a line
+    /// stepped on and one blocked, a note, a new run's mark; selected; collapsed; and the bar with its line.
+    func test_theCommandLogAndTheBarDraw() throws {
+        let rig = try Rig()
+        let view = rig.view
+        var catalog = try ShowWindowTests.Rig.load("catalog")
+        var machine = try XCTUnwrap(catalog["machine"]?.objectValue)
+        var settings = try XCTUnwrap(machine["settings"]?.objectValue)
+        settings["commandBar"] = .bool(true)
+        machine["settings"] = .object(settings)
+        catalog["machine"] = .object(machine)
+        rig.store.apply(catalog: catalog)
+        rig.store.apply(commands: ["run": .string("51e2"), "lines": .array([])])
+        rig.model.setCommandLogFilter { $0.notes = true }
+        func add(_ fields: [String: JSONValue]) { rig.store.apply(event: "commands", fields, now: rig.clock.now) }
+        let hash = "sha256:" + String(repeating: "5e1f0a9c", count: 8)
+        add(LogLines.note(1, "Engine started", source: "engine", at: 840_000))
+        add(LogLines.line(2, "next", source: "key", at: 843_000, group: "g1"))
+        add(LogLines.line(3, "channel 2 text \"Holy, holy, holy! Lord God Almighty!\"", source: "cue", at: 843_001, group: "g1", fire: (2, 3, "Verse 1")))
+        add(LogLines.line(4, "channel 1 media \(hash)", source: "cue", at: 843_002, group: "g1", fire: (2, 3, "Verse 1")))
+        add(LogLines.line(5, "macro 4", source: "cue", at: 843_003, group: "g1", fire: (2, 3, "Verse 1"), macro: 4))
+        add(LogLines.line(6, "stack 1 blackout off", source: "macro", at: 843_004, group: "g1", result: "noop", inMacro: 4))
+        for (index, db) in (-96 ... -12).enumerated() {
+            add(LogLines.line(7 + index, "channel 1 gain \(db)", source: "osc", at: 850_000 + index * 33))
+        }
+        add(LogLines.refusal(after: 91, "/o/chanel/2/clear", at: 856_000, reason: "badAddress: no such address /o/chanel/2/clear"))
+        add(LogLines.line(92, "channel 3 clear", source: "commandbar", at: 858_000, result: "stepped"))
+        add(LogLines.line(93, "cue 5", source: "api", at: 859_000, result: "blocked"))
+        add(LogLines.note(94, "Screen released: Main", at: 860_000))
+        // The bar sends while the engine's state is in hand; a new run's hello waits on its state again.
+        rig.view.commandBar.enter("channel 2 clear")
+        rig.answers.last?(.result(CommandOutcome(kind: .ok)))
+        rig.store.connected(Hello(api: Hello.api, engine: OCore.appVersion, pid: 2, machine: "7a7a", run: "9c0d", mach: "org.lcbc.projecto.engine.9c0d"))
+        var first = LogLines.line(1, "stack 1 blackout on", source: "startup", at: 1_211_000)
+        first["type"] = nil
+        first["topic"] = nil
+        rig.store.apply(commands: ["run": .string("9c0d"), "lines": .array([.object(first)])])
+        rig.view.keys.typeInBar("stack 1 blackout toggle")
+        refreshed(rig)
+        // Dragged from its five lines to thirteen, so the render holds every line.
+        rig.view.logDivider.drag(by: 8 * 26)
+        refreshed(rig)
+        try shoot(view, "command-log-window-1440x900")
+        try region(view, view.commandLog, "command-log")
+        try region(view, view.commandBar, "command-bar")
+        let log = view.commandLog
+        log.click(row: 3, modifiers: .command)
+        log.click(row: 5, modifiers: .command)
+        try region(view, view.commandLog, "command-log-selected")
+        rig.model.setCommandLogOpen(false)
+        refreshed(rig)
+        try shoot(view, "command-log-window-collapsed")
+        try region(view, view.commandLog, "command-log-collapsed")
+        rig.model.setCommandLogOpen(true)
+        rig.view.keys.typeInBar("nonsense")
+        refreshed(rig)
+        try region(view, view.commandBar, "command-bar-error")
+    }
+
     func test_theTopBarsStatesDraw() throws {
         let rig = try Rig()
         let bar = rig.view.topBar

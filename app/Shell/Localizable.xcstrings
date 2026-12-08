@@ -1957,6 +1957,18 @@
         }
       }
     },
+    "divider.log" : {
+      "comment" : "VoiceOver: the divider under the command log, over the command bar (Spec 10 §9, Area 28).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Height of the command log"
+          }
+        }
+      }
+    },
     "divider.pool" : {
       "comment" : "VoiceOver: the divider between the grid and the media panel.",
       "extractionState" : "manual",

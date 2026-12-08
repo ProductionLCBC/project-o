@@ -405,6 +405,7 @@ ENTRIES = [
     ("divider.right", "Width of the right column", "VoiceOver: the divider between the grid and the right column."),
     ("divider.tabs", "Height of the tabbed panel", "VoiceOver: the divider between the tabbed panel and the channel strip (Spec 10 §7, Area 22)."),
     ("divider.pool", "Height of the media panel", "VoiceOver: the divider between the grid and the media panel."),
+    ("divider.log", "Height of the command log", "VoiceOver: the divider under the command log, over the command bar (Spec 10 §9, Area 28)."),
     ("divider.split", "Split between the playlists and the library", "VoiceOver: the divider in the left column."),
 
     # The first window (Spec 10 §13)

@@ -131,6 +131,7 @@ public enum StringKey: String, CaseIterable, Sendable {
     case dividerRight = "divider.right"
     case dividerTabs = "divider.tabs"
     case dividerPool = "divider.pool"
+    case dividerLog = "divider.log"
     case dividerSplit = "divider.split"
 
     // The window's regions (Spec 10 §4-§8, §13)

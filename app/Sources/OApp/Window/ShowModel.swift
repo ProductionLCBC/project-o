@@ -31,6 +31,9 @@ public final class ShowModel {
         case cueSize
         /// Only the Transport tab's seek step (Spec 10 §7 as corrected 2026-12-07, G-88): Back and Ahead take it in place.
         case seekStep
+        /// Only the command log (Spec 10 §9 as corrected 2026-12-08, Area 28): its lines, its filter, its search or
+        /// whether it is open. Nothing else is drawn again for a line that comes.
+        case commandLog
     }
 
     /// Spec 10 §4, the Mode menu — "Show ⌘1; Edit ⌘2". Edit mode's own model
@@ -237,6 +240,8 @@ public final class ShowModel {
             announcer.outputs(outputDots).forEach { onAnnounce?($0) }
         }
         if !changes.isDisjoint(with: [.outputs, .audio, .popups, .timers, .engine, .saving, .history, .devices]) { out.formUnion([.right, .top]) }
+        // Spec 10 §9 as corrected 2026-12-08 (Area 28) — the log's lines, kept whether the bar is on or not.
+        if changes.contains(.commandLog) { out.insert(.commandLog) }
         // The lock comes on or off: the buttons that edit show enabled or disabled with the reason (Spec 10 §10); and
         // the engine says what became of the last state, which the banner over the grid shows (§14).
         if changes.contains(.engine) { out.formUnion([.left, .pool, .grid]) }
@@ -829,8 +834,43 @@ public final class ShowModel {
         settings.leftColumnWidth = ViewSettings.clampedLeft(settings.leftColumnWidth)
         settings.rightColumnWidth = ViewSettings.clampedRight(settings.rightColumnWidth)
         settings.leftSplit = min(0.8, max(0.2, settings.leftSplit))
+        settings.commandLogHeight = CommandLogLayout.clamped(settings.commandLogHeight)
         settings.clampEditSizes()
         changed([.layout])
+    }
+
+    // MARK: - The command log (Spec 10 §9 as corrected 2026-12-08, Area 28)
+
+    /// "The search field keeps the lines whose words hold what is typed, case and accents aside ... Escape clears it
+    /// (G-145)." Not a view setting: `view.json` keeps the height, whether the log is open and the source filter.
+    public private(set) var commandLogSearch = ""
+
+    /// The log's rows as they show now: through the source filter and the search, with the lines they sit under.
+    public var commandLogRows: [CommandLogModel.Row] {
+        store.commandLog.rows(filter: settings.commandLogFilter, search: commandLogSearch, words: CommandLogWording.searchWords)
+    }
+
+    /// "The – button collapses the log to its first row and + opens it again"; "View ▸ Command Log opens and
+    /// collapses it (§4)".
+    public func setCommandLogOpen(_ open: Bool) {
+        guard open != settings.commandLogOpen else { return }
+        settings.commandLogOpen = open
+        changed([.layout, .commandLog])
+    }
+
+    /// "Sources opens a menu of checkable items: Show All, then [the sources], then Notes".
+    public func setCommandLogFilter(_ edit: (inout CommandLogFilter) -> Void) {
+        var filter = settings.commandLogFilter
+        edit(&filter)
+        guard filter != settings.commandLogFilter else { return }
+        settings.commandLogFilter = filter
+        changed([.commandLog])
+    }
+
+    public func searchCommandLog(_ text: String) {
+        guard text != commandLogSearch else { return }
+        commandLogSearch = text
+        changed([.commandLog])
     }
 
     /// Spec 10 §5 and §6, "Show in Library" — the list is shown in the
@@ -876,7 +916,7 @@ public final class ShowModel {
         poolFilter.folder = settings.poolFolder
         selection.keep(only: stripChannels)
         rebuildGrid()
-        changed([.grid, .left, .right, .strip, .top, .pool])
+        changed([.grid, .left, .right, .strip, .top, .pool, .layout, .commandLog])
     }
 
     /// Spec 10 §4 — the settings `view.json` held at launch take the place
@@ -892,7 +932,7 @@ public final class ShowModel {
         if store.hasState { browse.connected(live: store.live, lastBrowsed: knownLastBrowsed) }
         holdLists()
         rebuildGrid()
-        changed([.grid, .left, .right, .strip, .top, .pool, .layout])
+        changed([.grid, .left, .right, .strip, .top, .pool, .layout, .commandLog])
     }
 
     /// "the window's frame": the window was moved or sized. Nothing is drawn again for it.
