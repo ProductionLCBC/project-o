@@ -48,6 +48,33 @@ final class LastStateFileTests: XCTestCase {
         XCTAssertEqual(last.state.popups, [3: "Nursery 12"])
     }
 
+    /// Spec 9 §4 as corrected 2026-12-08 (Area 28, G-170) — "`playheads`
+    /// gives, by channel, where its timed media stood when the file was
+    /// written, in milliseconds within its in and out points". The example's
+    /// `{ "3": 81234 }`; a file from before the correction has none.
+    func test_thePlayheadsAreReadByChannel() throws {
+        let machine = machine(lastJSON: """
+        { "schema": 1, "app": "0.1.0", "kind": "state", "writtenAt": "2026-11-08T09:41:07.002-05:00",
+          "run": "\(Self.run.uuidString.lowercased())", "clean": false, "restored": false, "pendingClears": [3],
+          "playheads": { "3": 81234, "1": 0 }, "state": \(Self.stateJSON) }
+        """)
+        XCTAssertEqual(try XCTUnwrap(machine.last).playheads, [3: 81234, 1: 0])
+        let before = self.machine(lastJSON: "{ \"schema\": 1, \"app\": \"0.1.0\", \"kind\": \"state\", \"state\": \(Self.stateJSON) }")
+        XCTAssertEqual(try XCTUnwrap(before.last).playheads, [:], "a file written before the correction")
+    }
+
+    /// CLAUDE.md — a playhead of the wrong shape, or under a key that isn't a
+    /// channel's number, reads as absent; the others are kept.
+    func test_aPlayheadOfTheWrongShapeReadsAsAbsent() throws {
+        let machine = machine(lastJSON: """
+        { "schema": 1, "app": "0.1.0", "kind": "state", "playheads": { "3": 81234, "4": "soon", "five": 10, "6": -20, "7": 1.5 },
+          "state": \(Self.stateJSON) }
+        """)
+        XCTAssertEqual(try XCTUnwrap(machine.last).playheads, [3: 81234])
+        let wrong = self.machine(lastJSON: "{ \"schema\": 1, \"app\": \"0.1.0\", \"kind\": \"state\", \"playheads\": [3], \"state\": \(Self.stateJSON) }")
+        XCTAssertEqual(try XCTUnwrap(wrong.last).playheads, [:])
+    }
+
     func test_noFileIsNoLastState() {
         XCTAssertNil(machine(lastJSON: nil).last)
     }
@@ -75,9 +102,10 @@ final class LastStateFileTests: XCTestCase {
         state.popups = [3: "Nursery 12", 1: "Welcome"]
         state.outputs = [1: 1]
         let written = LastState(writtenAt: "2026-11-08T09:41:07.002-05:00", run: Self.run, clean: false, restored: true,
-                                pendingClears: [3, 1], state: state)
+                                pendingClears: [3, 1], playheads: [3: 81234, 12: 0], state: state)
         let data = written.data
         let tree = try JSONValue.parse(data)
+        XCTAssertEqual(tree["playheads"], .object(["3": .number(81234), "12": .number(0)]), "by channel, keyed by its number")
         XCTAssertEqual(tree["schema"], .number(1))
         XCTAssertEqual(tree["app"], .string(OCore.appVersion))
         XCTAssertEqual(tree["kind"], .string("state"))
@@ -101,13 +129,15 @@ final class LastStateFileTests: XCTestCase {
         let schemaURL = F.schemasRoot.appendingPathComponent("state.schema.json")
         let schema = try JSONValue.parse(try XCTUnwrap(FileManager.default.contents(atPath: schemaURL.path)))
         let written = LastState(writtenAt: "2026-11-08T09:41:07.002-05:00", run: Self.run, clean: true, restored: false,
-                                pendingClears: [], state: F.load().machine.lastState ?? ShowState())
+                                pendingClears: [], playheads: [2: 4000], state: F.load().machine.lastState ?? ShowState())
         XCTAssertEqual(MiniSchema.validate(try JSONValue.parse(written.data), against: schema), [])
-        for key in ["writtenAt", "run", "clean", "restored", "pendingClears"] {
+        for key in ["writtenAt", "run", "clean", "restored", "pendingClears", "playheads"] {
             XCTAssertNotNil(schema["properties"]?[key], "\(key) is described")
         }
         // A wrong shape is caught.
         let wrong = try JSONValue.parse(written.data).setting("clean", to: .string("yes"))
         XCTAssertEqual(MiniSchema.validate(wrong, against: schema).count, 1)
+        let wrongPlayhead = try JSONValue.parse(written.data).setting("playheads", to: .object(["2": .string("soon")]))
+        XCTAssertEqual(MiniSchema.validate(wrongPlayhead, against: schema).count, 1)
     }
 }

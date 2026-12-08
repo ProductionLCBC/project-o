@@ -147,6 +147,84 @@ final class LastStateEngineTests: XCTestCase {
         XCTAssertEqual(try file(disk).clean, false)
     }
 
+    // MARK: - The playheads (Spec 9 §4 as corrected 2026-12-08, Area 28, G-170)
+
+    /// Channel 1's position now, as the `channels` topic counts it.
+    func position(_ disk: DiskFixture, channel: Int = 1) -> Int? {
+        disk.control.mediaTimings(at: disk.control.model.frame)[channel]?.positionMs
+    }
+
+    /// The milliseconds from `kept` forward to `now` on dawn's two-second loop.
+    func behind(_ kept: Int, _ now: Int) -> Int {
+        (now - kept + 2_000) % 2_000
+    }
+
+    /// "While media plays, once a second, so the playheads it keeps are never
+    /// more than a second behind" — and "not while it is only paused". The
+    /// fixture's dawn plays on channel 1: a two-second loop.
+    func test_whileMediaPlaysItIsWrittenOnceASecondWithItsPlayhead() throws {
+        let disk = try fixture()
+        disk.send("playlist \"Sunday\"", source: .ui)
+        disk.send("next", source: .key)
+        disk.engine.tick(count: 2 * Self.second)
+        disk.disk.clear()
+
+        for _ in 0..<3 {
+            disk.engine.tick(count: Self.second)
+            let kept = try XCTUnwrap(try file(disk).playheads[1], "the playhead is kept")
+            let now = try XCTUnwrap(position(disk))
+            XCTAssertLessThanOrEqual(behind(kept, now), 1_000 + 17, "never more than a second behind: kept \(kept), now \(now)")
+        }
+        let playing = writes(disk).count
+        XCTAssertGreaterThanOrEqual(playing, 2, "written as it plays, though nothing was sent")
+        XCTAssertLessThanOrEqual(playing, 3, "and at most once a second")
+
+        disk.send("channel 1 pause", source: .ui)
+        disk.engine.tick(count: Self.second + 1)
+        let paused = try XCTUnwrap(position(disk))
+        XCTAssertEqual(try file(disk).playheads[1], paused, "the pause is written with where it stands")
+        disk.disk.clear()
+        disk.engine.tick(count: 5 * Self.second)
+        XCTAssertEqual(writes(disk).count, 0, "not while it is only paused")
+    }
+
+    /// "Video and audio pick up at the playhead `playheads` keeps for their
+    /// channel, at most a second before the engine stopped, as a seek puts
+    /// them there (Spec 4 §6) ... the transport is as it was."
+    func test_aRelaunchPicksUpPlayingMediaAtItsKeptPlayhead() throws {
+        let before = try fixture()
+        before.send("playlist \"Sunday\"", source: .ui)
+        before.send("next", source: .key)
+        before.engine.tick(count: 3 * Self.second + 25)
+        let kept = try XCTUnwrap(try file(before).playheads[1])
+        let atTheKill = try XCTUnwrap(position(before))
+        XCTAssertLessThanOrEqual(behind(kept, atTheKill), 1_000 + 17)
+        XCTAssertGreaterThan(kept, 0, "the test means something only away from the in-point")
+
+        let disk = try next(after: before, relaunch: true)
+        let opened = try XCTUnwrap(disk.engine.fakeSources?.opened.filter { $0.request.entry.id == E.dawn }.last)
+        XCTAssertEqual(opened.request.startMs, Double(kept), "the reader opens at the kept playhead, dawn's in-point being 0")
+        XCTAssertEqual(position(disk), kept, "before its first frame, where it will pick up")
+        disk.engine.tick(count: 2)
+        XCTAssertEqual(disk.control.model.channels[1]?.live.media?.clock.playing, true, "playing when it stopped, playing now")
+        disk.engine.tick(count: 30)
+        let after = try XCTUnwrap(position(disk))
+        XCTAssertEqual(Double(behind(kept, after)), 32 * 1_000 / 60, accuracy: 40, "it plays on from there: 32 ticks")
+    }
+
+    /// "Media with no kept playhead, from a file written before this
+    /// correction, starts again from its in-point."
+    func test_aFileWithNoPlayheadsStartsMediaFromItsInPoint() throws {
+        var saved = ShowState.fresh(library: try E.library(), machine: try E.fixtureMachine())
+        saved.channels[1]?.content = .media(MediaInstance(ref: E.dawn, loop: true, startedAtFrame: 9_000, endBehavior: .loop))
+        let last = LastState(writtenAt: stamp(minutesAgo: 5), run: UUID(), clean: false, restored: false, state: saved)
+        let disk = try fixture(prepare: plant(last))
+        XCTAssertEqual(disk.engine.state.channels[1]?.content.media?.ref, E.dawn, "it came back")
+        let opened = try XCTUnwrap(disk.engine.fakeSources?.opened.filter { $0.request.entry.id == E.dawn }.last)
+        XCTAssertNil(opened.request.startMs, "from its in-point")
+        XCTAssertEqual(position(disk), 0)
+    }
+
     /// "Edits never change ShowState (Spec 5 §2), so they don't write it."
     func test_anEditNeverWritesIt() throws {
         let disk = try fixture()
@@ -234,12 +312,16 @@ final class LastStateEngineTests: XCTestCase {
     /// Spec 9 §10 — "With the setting on, an unclean end and a state written
     /// under two hours ago, launch restores content, attributes with origins,
     /// outputs, blackout, mutes, popups without a pending clear, locks and
-    /// the pointer ...; media restarts from its in-point and plays though the
-    /// walk hasn't hashed it; changes are cuts with provenance `restored`;
-    /// `armed` and outgoing instances don't come back and timers are unset;
-    /// ... the startup macro doesn't run; `lastStateRestored` carries the state."
+    /// the pointer ...; media picks up at its kept playhead, playing, paused
+    /// or held as it was, and plays though the walk hasn't hashed it (as
+    /// corrected 2026-12-08, G-170); changes are cuts with provenance
+    /// `restored`; `armed` and outgoing instances don't come back and timers
+    /// are unset; ... the startup macro doesn't run; `lastStateRestored`
+    /// carries the state."
     func test_launchPutsTheLastStateBack() throws {
         let (before, saved) = try killedAfterAService()
+        let kept = try XCTUnwrap(try file(before).playheads[1], "channel 1 was paused where it stood")
+        XCTAssertGreaterThan(kept, 0)
         before.clock.now = Self.start.addingTimeInterval(20 * 60)
         let disk = try next(after: before, startupMacro: 2)
         let state = disk.engine.state
@@ -262,10 +344,13 @@ final class LastStateEngineTests: XCTestCase {
         // The pointer, and where `next` goes from it (Spec 7 §4: the kept copies are taken at the restore).
         XCTAssertEqual(state.pointer, saved.pointer)
         XCTAssertEqual(state.pointer?.cueUuid, E.list42Cues[0])
-        // Media from its in-point at the restore's frame, its transport as it was.
+        // Media at its kept playhead from the restore's frame, its transport as it was.
         XCTAssertEqual(dawn.startedAtFrame, 0)
         XCTAssertEqual(dawn.transport, .paused)
         XCTAssertFalse(dawn.missing, "its file is at its location: present without waiting for a walk")
+        XCTAssertEqual(disk.engine.fakeSources?.opened.filter { $0.request.entry.id == E.dawn }.last?.request.startMs, Double(kept))
+        XCTAssertEqual(position(disk), kept, "paused where it stood")
+        XCTAssertEqual(try file(disk).playheads[1], kept, "the launch's own write keeps where it put it")
         // Provenance restored, keeping cue and list; nothing armed; no outgoing.
         XCTAssertEqual(state.channels[1]?.provenance, .restored(cue: E.list42Cues[0], list: E.list42))
         XCTAssertNil(state.armed)
@@ -278,6 +363,8 @@ final class LastStateEngineTests: XCTestCase {
         XCTAssertEqual(disk.engine.sources(onChannel: 1).count, 1)
         XCTAssertNil(disk.control.model.channels[1]?.outgoing)
         XCTAssertEqual(disk.control.model.channels[1]?.live.media?.clock.playing, false, "paused when it stopped, paused now")
+        disk.engine.tick(count: 30)
+        XCTAssertEqual(position(disk), kept, "and it stays there")
         XCTAssertEqual(disk.control.model.outputs[1]?.blackoutMix ?? 0, 0, "output 1 shows stack 2, which isn't blacked out")
         // The startup macro doesn't run (choice G-2).
         XCTAssertFalse(entries(disk).contains { $0.source.kind == .startup || $0.source.macro != nil })

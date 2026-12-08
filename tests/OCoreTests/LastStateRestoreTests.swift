@@ -29,9 +29,10 @@ final class LastStateRestoreTests: XCTestCase {
 
     func text(_ body: String) -> ContentInstance { .text(TextInstance(fields: ["body": body])) }
 
-    func restore(_ state: ShowState, pendingClears: [Int] = [], frame: Int = 0, missing: Set<String> = [],
+    func restore(_ state: ShowState, pendingClears: [Int] = [], playheads: [Int: Int] = [:], frame: Int = 0, missing: Set<String> = [],
                  library: Library = LastStateRestoreTests.library, machine: Machine = LastStateRestoreTests.machine) -> LastState.Restored {
-        LastState(writtenAt: "2026-11-08T09:41:07.002-05:00", run: UUID(), clean: false, restored: false, pendingClears: pendingClears, state: state)
+        LastState(writtenAt: "2026-11-08T09:41:07.002-05:00", run: UUID(), clean: false, restored: false, pendingClears: pendingClears,
+                  playheads: playheads, state: state)
             .restored(library: library, machine: machine, frame: frame, missing: missing)
     }
 
@@ -67,18 +68,48 @@ final class LastStateRestoreTests: XCTestCase {
         XCTAssertEqual(back.state.stacks[2], StackState(blackout: false, muted: [3]))
     }
 
-    /// "Video and audio start again from their in-points: `startedAtFrame` is
-    /// the frame of the restore, and the transport is as it was."
-    func test_mediaStartsAgainFromItsInPointWithItsTransportAsItWas() throws {
+    /// Spec 9 §4 as corrected 2026-12-08 (Area 28, G-170) — "Video and audio
+    /// pick up at the playhead `playheads` keeps for their channel ...:
+    /// `startedAtFrame` is the frame of the restore, and the transport is as
+    /// it was." The instance is the saved one; where it picks up is the
+    /// engine's, from the playhead the restore hands it.
+    func test_mediaPicksUpAtItsKeptPlayheadWithItsTransportAsItWas() throws {
         var saved = fresh()
         saved.channels[1]?.content = media(F.dawn, startedAt: 54_000, transport: .paused)
-        let back = restore(saved, frame: 3)
+        let back = restore(saved, playheads: [1: 81_234], frame: 3)
         let instance = try XCTUnwrap(back.state.channels[1]?.content.media)
         XCTAssertEqual(instance.startedAtFrame, 3)
         XCTAssertEqual(instance.transport, .paused)
-        XCTAssertEqual(instance.inMs, 500, "from its in-point: the playhead isn't saved")
+        XCTAssertEqual(instance.inMs, 500, "its in-point as it was; the playhead counts from it")
         XCTAssertEqual(instance.endBehavior, .loop)
         XCTAssertFalse(instance.missing)
+        XCTAssertEqual(back.playheads, [1: 81_234])
+    }
+
+    /// "Media with no kept playhead, from a file written before this
+    /// correction, starts again from its in-point": none is handed on.
+    func test_mediaWithNoKeptPlayheadStartsAgainFromItsInPoint() throws {
+        var saved = fresh()
+        saved.channels[1]?.content = media(F.dawn, startedAt: 54_000)
+        let back = restore(saved, frame: 3)
+        XCTAssertEqual(back.state.channels[1]?.content.media?.startedAtFrame, 3)
+        XCTAssertEqual(back.playheads, [:])
+    }
+
+    /// A playhead is handed on only for media that came back to be played:
+    /// not for media that came back missing, a channel left out, or a
+    /// channel whose content isn't media.
+    func test_onlyMediaThatCameBackPresentKeepsItsPlayhead() throws {
+        var saved = fresh()
+        saved.channels[1]?.content = media(F.dawn)
+        saved.channels[2]?.content = media(F.dawn)
+        saved.channels[3]?.content = text("Great is Thy faithfulness")
+        saved.channels[9] = saved.channels[1]
+        let back = restore(saved, playheads: [1: 4_000, 2: 5_000, 3: 6_000, 9: 7_000], missing: [F.dawn])
+        XCTAssertNil(back.state.channels[9], "a channel the library no longer has")
+        XCTAssertEqual(back.playheads, [:], "the dawn file isn't there: both come back missing")
+        let present = restore(saved, playheads: [1: 4_000, 2: 5_000, 3: 6_000, 9: 7_000])
+        XCTAssertEqual(present.playheads, [1: 4_000, 2: 5_000])
     }
 
     /// "Every change is a cut, every restored channel's provenance is

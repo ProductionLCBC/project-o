@@ -1719,8 +1719,8 @@ final class FirstLineView: Surface {
     }
 }
 
-/// Spec 10 §14, "The last state" — "a banner says "Picked up where the
-/// engine stopped, at 09:41. Video started again from the top." It names
+/// Spec 10 §14, "The last state", as corrected 2026-12-08 (G-170) — "a
+/// banner says "Picked up where the engine stopped, at 09:41." It names
 /// what didn't come back, and says that timers came back unset ..., with Set
 /// Timers Again"; or it says why nothing was put back, and offers "Fire 3
 /// Verse 2 again". "Dismissed, it stays away for that run".

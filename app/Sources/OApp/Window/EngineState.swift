@@ -68,7 +68,7 @@ public struct RestoreBanner: Equatable, Sendable {
     }
 
     public enum Kind: Equatable, Sendable {
-        /// "Picked up where the engine stopped, at 09:41. Video started again from the top." With what didn't come back.
+        /// "Picked up where the engine stopped, at 09:41." (Spec 10 §14 as corrected 2026-12-08), with what didn't come back.
         case restored(writtenAt: String?, left: [Left])
         /// It wasn't put back, with Spec 9 §2's reason: `clean`, `old` or `restoredBefore`.
         case skipped(reason: String)

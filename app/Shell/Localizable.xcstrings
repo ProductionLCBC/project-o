@@ -16196,7 +16196,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Picked up where the engine stopped. Video started again from the top."
+            "value" : "Picked up where the engine stopped."
           }
         }
       }
@@ -16208,7 +16208,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Picked up where the engine stopped, at %@. Video started again from the top."
+            "value" : "Picked up where the engine stopped, at %@."
           }
         }
       }

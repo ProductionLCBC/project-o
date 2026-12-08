@@ -317,6 +317,9 @@ public final class ControlLoop: @unchecked Sendable {
     /// mirrors a command's effects. Reset every build.
     public private(set) var lastReplaced: [Effect] = []
     private var pendingReplacement: [Effect] = []
+    /// Spec 9 §4 as corrected 2026-12-08 (G-170) — while a restore makes its
+    /// runtimes, the playhead each channel's media picks up at; empty otherwise.
+    private var restoreStarts: [Int: Int] = [:]
     /// Spec 5 §8 — "One linear stack per run": the applied edit groups of
     /// this run and the undone ones, which the runner changes as groups run.
     public internal(set) var history = UndoHistory()
@@ -656,7 +659,7 @@ public final class ControlLoop: @unchecked Sendable {
         updateSaving(now: now)
         // Spec 9 §4 — the last state: "After a runtime group, within a second ... At least once a minute".
         lastStateKeeper?.keep(state: model.state, pendingClears: pendingClears.keys.sorted(),
-                              changed: !lastExecuted.isEmpty || !lastReplaced.isEmpty, now: now)
+                              changed: !lastExecuted.isEmpty || !lastReplaced.isEmpty, now: now, playheads: { playheads(at: frame) })
         // Spec 8 §2 — missing state, worked out again when the indexes or what is known of the files changed.
         refreshMedia()
         updateLive(frame: frame)
@@ -1166,7 +1169,7 @@ public final class ControlLoop: @unchecked Sendable {
     /// are, on disk when this returns. Nothing to do for an engine that
     /// never launched on roots on disk. On the control side, the loop stopped.
     func endLastState(now: MonotonicTime) {
-        lastStateKeeper?.end(state: model.state, pendingClears: pendingClears.keys.sorted(), now: now)
+        lastStateKeeper?.end(state: model.state, pendingClears: pendingClears.keys.sorted(), playheads: playheads(at: model.frame), now: now)
     }
 
     // MARK: - Restores (Spec 3 §8)
@@ -1180,16 +1183,20 @@ public final class ControlLoop: @unchecked Sendable {
     ///
     /// `new` is the state to hold from `frame` on, already made for this
     /// library and machine (`LastState.restored`). Each channel whose
-    /// content differs gets a new runtime from its in-point, the old one
-    /// released; each output lands on its stack with no switch or blackout
-    /// running; pending popup clears go, since the state that set them is
-    /// gone; and the kept copies are taken for the pointer (Spec 7 §4: "at a
-    /// launch or a state restore"). Timers aren't in ShowState and are left
-    /// as they are. On the control side, between builds.
-    public func replaceState(_ new: ShowState, frame: Int64) {
+    /// content differs gets a new runtime, the old one released: from its
+    /// in-point, or as corrected 2026-12-08 (Spec 9 §4, Area 28, G-170) at
+    /// the playhead `playheads` gives for its channel, "as a seek puts them
+    /// there (Spec 4 §6)". Each output lands on its stack with no switch or
+    /// blackout running; pending popup clears go, since the state that set
+    /// them is gone; and the kept copies are taken for the pointer (Spec 7
+    /// §4: "at a launch or a state restore"). Timers aren't in ShowState and
+    /// are left as they are. On the control side, between builds.
+    public func replaceState(_ new: ShowState, frame: Int64, playheads: [Int: Int] = [:]) {
         let effects = StateReplacement.effects(from: model.state, to: new)
         model.state = new
+        restoreStarts = playheads
         for effect in effects { apply(effect, frame: frame) }
+        restoreStarts = [:]
         for output in runningOutputs {
             var runtime = model.outputs[output.number] ?? OutputRuntime()
             runtime.switchRun = nil
@@ -1532,6 +1539,14 @@ public final class ControlLoop: @unchecked Sendable {
             let inMs = Double(m.inMs ?? 0)
             let duration = entry?.durationMs.map(Double.init) ?? .infinity
             let outMs = m.outMs.map(Double.init) ?? duration
+            // Spec 9 §4 as corrected 2026-12-08 (G-170) — a restore's media picks up at its kept playhead, "as a seek
+            // puts them there (Spec 4 §6)": "A position past the end is held a millisecond short of the out-point".
+            // Stopped media shows its poster, and a still has no playhead.
+            let start: Double? = restoreStarts[channel].flatMap { kept in
+                guard m.transport != .stopped, entry?.kind != .image else { return nil }
+                let offset = outMs.isFinite ? min(max(0, Double(kept)), max(0, outMs - inMs - 1)) : max(0, Double(kept))
+                return inMs + offset
+            }
             // Spec 8 §9 — the poster is looked up, never waited for: one not yet loaded is asked for now.
             let posterKey = PosterKey.of(resolved)
             var runtime = MediaRuntime(
@@ -1539,9 +1554,12 @@ public final class ControlLoop: @unchecked Sendable {
                 poster: posterKey.map(posters.poster) ?? .none, entry: entry,
                 layout: .nv12, size: PixelSize(width: entry?.width ?? 0, height: entry?.height ?? 0), matrix: .bt709, range: .limited,
                 // Spec 9 §4 — a restored instance's "transport is as it was": one that was paused or stopped doesn't play.
-                inMs: inMs, outMs: outMs, clock: MediaClock(anchorFrame: frame, anchorMs: inMs, playing: m.transport == .playing),
+                inMs: inMs, outMs: outMs, clock: MediaClock(anchorFrame: frame, anchorMs: start ?? inMs, playing: m.transport == .playing),
                 ready: false, missing: m.missing || url == nil, clearIssued: false,
                 transport: m.transport, endBehavior: m.endBehavior, posterKey: posterKey)
+            // Spec 4 §6 as corrected 2026-11-30, Seeking — "where the source's first pass starts, its media clock
+            // anchored there at its first frame".
+            runtime.startMs = start
             guard !runtime.missing, let entry, let url else { return .media(runtime) }
             // Spec 8 §6 (plan) — "A write of a parked item lands, but its file opens only when the park ends."
             if mediaPark?.ids.contains(entry.id) == true {
@@ -1554,8 +1572,9 @@ public final class ControlLoop: @unchecked Sendable {
                 return .media(runtime)
             }
             let request = SourceRequest(url: url, entry: entry, inMs: inMs,
-                                        outMs: outMs.isFinite ? outMs : nil, loop: m.endBehavior == .loop, handle: handle)
-            let source = sourceFactory.adoptPrefetched(request) ?? sourceFactory.open(request)
+                                        outMs: outMs.isFinite ? outMs : nil, loop: m.endBehavior == .loop, handle: handle, startMs: start)
+            // A prefetched reader starts at the in-point: one opened at a kept playhead is the restore's own.
+            let source = (start == nil ? sourceFactory.adoptPrefetched(request) : nil) ?? sourceFactory.open(request)
             // A reader prefetched under another end action takes this write's (Spec 4 §6, Loops).
             source.setLoop(request.loop)
             sources.install(source, at: handle)
@@ -1568,7 +1587,12 @@ public final class ControlLoop: @unchecked Sendable {
             runtime.ready = source.isReady
             runtime.syncOffsetMs = m.syncOffsetMs ?? 0
             runtime.gainOverride = m.gainOverride
-            attachAudio(to: &runtime, channel: channel, instance: m, url: url)
+            if let start {
+                // Its sound from the same playhead, "ramped in as a moved sound is" (Spec 4 §6, Seeking).
+                attachAudio(to: &runtime, channel: channel, atMs: start)
+            } else {
+                attachAudio(to: &runtime, channel: channel, instance: m, url: url)
+            }
             return .media(runtime)
         }
     }
@@ -1732,7 +1756,9 @@ public final class ControlLoop: @unchecked Sendable {
     /// the tick the seek lands."
     func mediaTime(_ m: MediaRuntime, at frame: Int64) -> Double {
         if let pending = m.pendingSeek { return pending.targetMs }
-        guard m.ready, m.transport != .stopped, !m.isStill else { return m.inMs }
+        guard m.transport != .stopped, !m.isStill else { return m.inMs }
+        // Before its first frame, where its first pass starts: the in-point, or a restore's kept playhead (Spec 9 §4).
+        guard m.ready else { return m.startMs ?? m.inMs }
         let raw = rawMediaTime(m, at: frame)
         guard m.outMs.isFinite else { return raw }
         if m.loops {
@@ -2075,7 +2101,7 @@ public final class ControlLoop: @unchecked Sendable {
         for (channel, runtime) in model.channels {
             guard case .media(let m) = runtime.live, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
             let duration = max(0, Int((m.outMs - m.inMs).rounded()))
-            let position = min(duration, max(0, Int((mediaTime(m, at: frame) - m.inMs).rounded())))
+            let position = self.position(m, at: frame)
             // Spec 10 §3 as corrected 2026-12-08 — where its clear starts, or would start, past the in-point.
             let endStart = model.state.channels[channel]?.content.media.flatMap { instance in
                 instance.ref == m.ref ? EndClear.wouldBe(instance, channel: channel, in: model.state, library: library, machine: machine) : nil
@@ -2084,6 +2110,29 @@ public final class ControlLoop: @unchecked Sendable {
                                            soundFailed: m.soundFailed, endStartMs: endStart)
         }
         return timings
+    }
+
+    /// Spec 10 §3 — "Timed media's duration and position count within its in
+    /// and out points": where timed media stands, in whole milliseconds past
+    /// its in-point.
+    private func position(_ m: MediaRuntime, at frame: Int64) -> Int {
+        let duration = max(0, Int((m.outMs - m.inMs).rounded()))
+        return min(duration, max(0, Int((mediaTime(m, at: frame) - m.inMs).rounded())))
+    }
+
+    /// Spec 9 §4 as corrected 2026-12-08 (Area 28, G-170) — "`playheads`
+    /// gives, by channel, where its timed media stood when the file was
+    /// written, in milliseconds within its in and out points as the
+    /// `channels` topic counts them (Spec 10 §3), whether playing, paused or
+    /// held at its end. A still has none." The channels `mediaTimings` gives a
+    /// position, with the same position. Control side.
+    func playheads(at frame: Int64) -> [Int: Int] {
+        var out: [Int: Int] = [:]
+        for (channel, runtime) in model.channels {
+            guard case .media(let m) = runtime.live, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
+            out[channel] = position(m, at: frame)
+        }
+        return out
     }
 
     /// Spec 6 §5 — a text box's variables resolved in the state being drawn,
