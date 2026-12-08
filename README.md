@@ -20,11 +20,11 @@ A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church fo
 | Stage | Areas | State |
 | --- | --- | --- |
 | v1: run a Sunday at one campus from a linked playlist | 1–19 | shipped |
-| Before the pilot: changes from hands-on tries | 20–29 | 20, 22, 23, 24 and 25 shipped; 26 in progress; 21, 27, 28 and 29 not started |
+| Before the pilot: changes from hands-on tries | 20–29 | 20, 22, 23, 24 and 25 shipped; 26 in review; 21, 27, 28 and 29 not started |
 | v1.5: after the pilot | — | specs to write |
 | v2 | — | deferred |
 
-- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (in progress); end actions with an offset; a command log beside the command bar; every command in the command browser.
+- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (in review); end actions with an offset; a command log beside the command bar; every command in the command browser.
 - **v1.5:** runtime undo, library mode and local copies, NDI output, live inputs, audio transitions, a pre-flight report, optimize on import, macro guards and a scheduler, lookahead polish, distribution between campuses, and export and import.
 - **v2:** a slide designer, timelines and clocks (LTC, MTC, Art-Net), custom transitions, CCLI reporting.
 
