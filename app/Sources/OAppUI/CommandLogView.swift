@@ -52,6 +52,8 @@ final class CommandLogView: Surface, NSTableViewDataSource, NSTableViewDelegate 
     private var shownFilter: CommandLogFilter?
     private var shownSearch: String?
     private var shownOpen: Bool?
+    /// The numbers the count's words were made from.
+    private var countFor: (shown: Int, total: Int)?
     private(set) var columns = CommandLogLineView.Columns()
     /// A change came while the panel was hidden: it is drawn when it shows again.
     private(set) var isStale = false
@@ -159,9 +161,11 @@ final class CommandLogView: Surface, NSTableViewDataSource, NSTableViewDelegate 
         let fresh = model.commandLogRows
         // ""312 lines", or "12 of 312 lines" while the filter or the search hides some".
         let shown = fresh.reduce(0) { $0 + ($1.entry.isMark ? 0 : 1) }
-        let words = CommandLogWording.count(shown: shown, total: model.store.commandLog.count)
-        if count.stringValue != words {
-            count.stringValue = words
+        let total = model.store.commandLog.count
+        // A fold counting on changes neither number: the words aren't made again.
+        if countFor?.shown != shown || countFor?.total != total {
+            countFor = (shown, total)
+            count.stringValue = CommandLogWording.count(shown: shown, total: total)
             needsLayout = true
         }
         if reset { isPinned = true }
@@ -183,9 +187,12 @@ final class CommandLogView: Surface, NSTableViewDataSource, NSTableViewDelegate 
         rows = fresh
         isReloading = true
         if sameLines, measured == columns {
-            // A fold counting on, a cue's label: only the rows that changed are drawn again.
-            let changed = IndexSet(fresh.indices.filter { fresh[$0] != before[$0] })
-            if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0)) }
+            // A fold counting on, a cue's label: only the rows that changed are drawn again, their views told the new
+            // words where the table has made them (a fader's thirty a second remake nothing); a row not made yet is
+            // made from them when it shows.
+            for index in fresh.indices where fresh[index] != before[index] {
+                if let line = table.view(atColumn: 0, row: index, makeIfNecessary: false) as? CommandLogLineView { dress(line, row: index) }
+            }
         } else {
             columns = measured
             table.reloadData()
@@ -400,12 +407,17 @@ final class CommandLogView: Surface, NSTableViewDataSource, NSTableViewDelegate 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard rows.indices.contains(row) else { return nil }
         let line = (tableView.makeView(withIdentifier: CommandLogLineView.identifier, owner: nil) as? CommandLogLineView) ?? CommandLogLineView()
+        dress(line, row: row)
+        line.isSelected = tableView.isRowSelected(row)
+        return line
+    }
+
+    /// A row's view given its words and its VoiceOver sentence.
+    private func dress(_ line: CommandLogLineView, row: Int) {
         let item = rows[row]
         line.show(words(item), columns: columns)
-        line.isSelected = tableView.isRowSelected(row)
         let parent = item.entry.parent.flatMap { model.store.commandLog.entry($0) }
         line.setAccessibilityLabel(CommandLogWording.voice(item, parent: parent))
-        return line
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
