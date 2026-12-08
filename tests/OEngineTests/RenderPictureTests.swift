@@ -460,6 +460,31 @@ final class RenderPictureTests: XCTestCase {
         XCTAssertGreaterThan(reds, picture.width * picture.height / 10, "the cue's thumbnail draws the item's picture")
     }
 
+    /// Spec 4 §10 as corrected 2026-12-08 (Area 26) — "A pixel box at offset 0 draws that picture through its channel's
+    /// grade, as its channel pass would on air (§7, stage 2) ... so a grade on a cue shows in its thumbnail"; Spec 11 §3 —
+    /// `render`'s picture of a cue is "as the thumbnail job draws it". List 42's first cue writes dawn on channel 1;
+    /// with a dark grade on that write, its thumbnail is darker than without, and `render`'s picture of it the same.
+    func test_aCuesThumbnailDrawsItsChannelsGrade() throws {
+        var dark = try XCTUnwrap(library.grades.first)
+        dark.number = 40
+        dark.uuid = UUID()
+        dark.brightness = -0.8
+        library.grades.append(dark)
+        let service = try service()
+        let plainList = try XCTUnwrap(library.list(number: 42))
+        let plain = try Picture(try Data(contentsOf: service.render(cue: 1, of: plainList).url))
+        var list = plainList
+        guard case .channelWrite(var write) = list.cues[0].commands[0].command else { return XCTFail("cue 1 writes dawn") }
+        write.riders.grade = GradeRider(ref: 40, scope: .once)
+        list.cues[0].commands[0].command = .channelWrite(write)
+        let graded = try Picture(try Data(contentsOf: service.render(cue: 1, of: list).url))
+        XCTAssertGreaterThan(graded.differs(from: plain), 1000, "the grade changes the thumbnail")
+        XCTAssertLessThan(graded.lit(0, 1), plain.lit(0, 1), "darker")
+        let stack = try XCTUnwrap(machine.stack(machine.settings.thumbnailStack))
+        let drawn = try Picture(try draw(service, .cue(list: list, index: 0, stack: stack)).png)
+        XCTAssertEqual(drawn.differs(from: graded), 0, "render's picture of the cue is its thumbnail, grade and all")
+    }
+
     // MARK: - The thumbnail job after an edit
 
     /// Spec 11 §6 — the thumbnail stack is edited like any other: the job

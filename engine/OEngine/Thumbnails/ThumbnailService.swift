@@ -120,6 +120,14 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
     var canvasClock: UInt64 = 0
     /// Spec 11 §3 — the channel texture of the last grade picture, kept while the next is the same size.
     var gradeTexture: (size: PixelSize, texture: TextureHandle)?
+    /// Spec 4 §10 as corrected 2026-12-08 (Area 26) — the textures a picture's graded channels are drawn into, by
+    /// channel number, kept for the next picture; on the job's queue alone.
+    var gradedChannels: [Int: (size: PixelSize, texture: TextureHandle)] = [:]
+    /// Spec 4 §10 as corrected 2026-12-08 (Area 26) — "every list the app has asked for with the `thumbnails` query since
+    /// the engine started", by uuid in the order first asked, with the kinds asked for; and whether a pass drawing them
+    /// again waits on the queue.
+    private var asked: [(uuid: UUID, kinds: [ThumbnailKind])] = []
+    private var redrawQueued = false
     /// Spec 11 §3 as corrected 2026-11-26 (G-43) — "one reader the job keeps open, reading forward", and the texture
     /// its last frame was drawn into at the picture's size.
     let gradeFrames = GradeFrameReader()
@@ -236,16 +244,65 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
     /// its slots, its presets or its number shows in the next thumbnail
     /// (Spec 11 §6); when its shape changes, the thumbnails' size follows,
     /// and their textures are made again before the next one is drawn.
+    ///
+    /// Spec 4 §10 as corrected 2026-12-08 (Area 26) — "A picture written or
+    /// arriving after thumbnails were drawn without it ... changes the
+    /// versions of the cues that use it; the job then draws those cues again
+    /// in every list the app has asked for": a change to the poster files
+    /// draws the lists asked for again.
     public func update(library: Library, machine: Machine, missing: Set<String>? = nil, posters: Set<MediaLocation>? = nil) {
         let size = ThumbnailService.thumbnailSize(library: library, machine: machine)
         lock.lock()
         roots = (library, machine)
         if let size { sized = size }
         if let missing { self.missing = missing }
+        let postersChanged = posters.map { $0 != posterFiles } ?? false
         if let posters { posterFiles = posters }
         generation += 1
         remembered = nil
         lock.unlock()
+        if postersChanged { redrawAsked() }
+    }
+
+    /// Spec 4 §10 as corrected 2026-12-08 (Area 26) — a list the app asked
+    /// for with the `thumbnails` query, and the kind: remembered while the
+    /// engine runs, so a picture written after its thumbnails draws them again.
+    public func noteAsked(_ list: List, kind: ThumbnailKind) {
+        lock.lock()
+        defer { lock.unlock() }
+        if let index = asked.firstIndex(where: { $0.uuid == list.uuid }) {
+            if !asked[index].kinds.contains(kind) { asked[index].kinds.append(kind) }
+        } else {
+            asked.append((list.uuid, [kind]))
+        }
+    }
+
+    /// Spec 4 §10 as corrected 2026-12-08 (Area 26) — "the job then draws
+    /// those cues again in every list the app has asked for ..., each with its
+    /// `thumbnails` event (Spec 10 §3), so the app need not ask again": on the
+    /// job's queue, each list as the roots hold it then (one gone is passed
+    /// over), the cues whose version is new drawn at the job's pace and the
+    /// rest found in the cache. One pass waits on the queue at a time; a change
+    /// meanwhile is read when it runs.
+    private func redrawAsked() {
+        lock.lock()
+        guard !asked.isEmpty, !redrawQueued else {
+            lock.unlock()
+            return
+        }
+        redrawQueued = true
+        stats.queued += 1
+        lock.unlock()
+        queue.async { [self] in
+            lock.lock()
+            redrawQueued = false
+            let (asked, roots) = (self.asked, self.roots)
+            lock.unlock()
+            for entry in asked {
+                guard let list = roots.library.list(uuid: entry.uuid) ?? roots.machine.localList(uuid: entry.uuid) else { continue }
+                for kind in entry.kinds { drawMissing(of: list, kind: kind) }
+            }
+        }
     }
 
     /// The missing set as last handed over.
@@ -415,31 +472,35 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         lock.lock()
         stats.queued += 1
         lock.unlock()
-        queue.async { [self] in
-            for position in 1...max(1, list.cues.count) where position <= list.cues.count {
-                let cue = list.cues[position - 1]
-                // Spec 11 §3 — the `render` query's pictures are drawn "ahead of thumbnails".
-                runAhead()
-                if let version = version(ofCue: cue.uuid, in: list),
-                   cache.lookup(ThumbnailKey(cue: cue.uuid, stack: stack, version: version, kind: kind)) != nil {
-                    continue
-                }
-                // Spec 4 §4 — "skipped first under pressure".
-                while auxBlocked() { Thread.sleep(forTimeInterval: 0.05) }
-                // Spec 4 §3 — "rate-limited to 30 Hz".
-                let since = MonotonicClock.now().nanoseconds - lastRenderNs
-                if since < ThumbnailService.minimumIntervalNs {
-                    Thread.sleep(forTimeInterval: Double(ThumbnailService.minimumIntervalNs - since) / 1e9)
-                }
-                autoreleasepool {
-                    do {
-                        _ = try render(cue: position, of: list, kind: kind)
-                    } catch {
-                        log.error("\(kind == .changes ? "changes-only thumbnail" : "thumbnail") of cue \(position) of list \(list.number): \(error)")
-                    }
-                }
-                lastRenderNs = MonotonicClock.now().nanoseconds
+        queue.async { [self] in drawMissing(of: list, kind: kind) }
+    }
+
+    /// On the job's queue: every cue of `list` whose thumbnail of `kind` isn't
+    /// cached at its version now, in order, at the job's pace.
+    private func drawMissing(of list: List, kind: ThumbnailKind) {
+        for position in 1...max(1, list.cues.count) where position <= list.cues.count {
+            let cue = list.cues[position - 1]
+            // Spec 11 §3 — the `render` query's pictures are drawn "ahead of thumbnails".
+            runAhead()
+            if let version = version(ofCue: cue.uuid, in: list),
+               cache.lookup(ThumbnailKey(cue: cue.uuid, stack: stack, version: version, kind: kind)) != nil {
+                continue
             }
+            // Spec 4 §4 — "skipped first under pressure".
+            while auxBlocked() { Thread.sleep(forTimeInterval: 0.05) }
+            // Spec 4 §3 — "rate-limited to 30 Hz".
+            let since = MonotonicClock.now().nanoseconds - lastRenderNs
+            if since < ThumbnailService.minimumIntervalNs {
+                Thread.sleep(forTimeInterval: Double(ThumbnailService.minimumIntervalNs - since) / 1e9)
+            }
+            autoreleasepool {
+                do {
+                    _ = try render(cue: position, of: list, kind: kind)
+                } catch {
+                    log.error("\(kind == .changes ? "changes-only thumbnail" : "thumbnail") of cue \(position) of list \(list.number): \(error)")
+                }
+            }
+            lastRenderNs = MonotonicClock.now().nanoseconds
         }
     }
 
@@ -608,13 +669,25 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
         let variableRoots = VariableRoots(library: library, machine: roots.machine, kept: KeptCopies(list: list))
         let clock = variables.publishedClock()
         var boxes: [ResolvedBox] = []
+        // Spec 4 §10 as corrected 2026-12-08 (Area 26) — each channel graded once a picture, whichever slots show it.
+        var graded: [Int: SlotResolver.PixelSource] = [:]
         for slot in stackObject.effectiveSlots(library: library) {
             let results = SlotResolver.resolve(inputs, slot: slot,
                                                state: { offset in
                                                    guard offset >= 0, index + offset < states.count else { return nil }
                                                    return states[index + offset]
                                                },
-                                               pixels: { _, _, content in self.posterSource(for: content, roots: roots) },
+                                               pixels: { slot, offset, content in
+                                                   guard let source = self.posterSource(for: content, roots: roots) else { return nil }
+                                                   // "A pixel box at offset 0 draws that picture through its channel's grade, as its
+                                                   // channel pass would on air (§7, stage 2), and an offset box draws it as it is, as on
+                                                   // air (Spec 6 §3)"; a muted or hidden slot draws nothing, so it isn't graded.
+                                                   guard offset == 0, !inputs.muted.contains(slot.channel) else { return source }
+                                                   if let done = graded[slot.channel] { return done }
+                                                   let made = self.graded(source, channel: slot.channel, state: state, roots: roots, size: size) ?? source
+                                                   graded[slot.channel] = made
+                                                   return made
+                                               },
                                                text: { key, _, template, shown in
                                                    let resolved = self.variables.resolve(template.raw, state: shown, scope: template.scope,
                                                                                          roots: variableRoots, clock: clock)
@@ -625,6 +698,45 @@ public final class ThumbnailService: ShrinkableCache, @unchecked Sendable {
             boxes.append(contentsOf: results.compactMap(\.resolved))
         }
         return StackPass(stack: stack, target: scratch, size: size, base: stackObject.base, gammaBlend: stackObject.gammaBlend, boxes: boxes)
+    }
+
+    /// Spec 4 §10 as corrected 2026-12-08 (Area 26) — "A pixel box at offset
+    /// 0 draws that picture through its channel's grade, as its channel pass
+    /// would on air (§7, stage 2)": the grade the channel holds in `state`
+    /// (Spec 3 §3), the live plan's parameters for it, run in one channel
+    /// pass with the picture as its source into a texture of the picture's
+    /// shape, no larger than the picture being drawn (`size`). A blur is in
+    /// pixels of the channel, so it is scaled to the width the picture takes
+    /// there. Nil when the channel has no grade, or the grade changes nothing,
+    /// so an ungraded thumbnail draws as before; nil too when the pass can't
+    /// be drawn, and the picture is drawn as it is.
+    func graded(_ source: SlotResolver.PixelSource, channel: Int, state: ShowState, roots: (library: Library, machine: Machine),
+                size: PixelSize) -> SlotResolver.PixelSource? {
+        guard let ref = state.channels[channel]?.attributes.grade.value, ref != 0, let grade = roots.library.grade(ref) else { return nil }
+        var parameters = GradeParameters(grade)
+        guard !parameters.isIdentity else { return nil }
+        let picture = backend.resources.descriptor(source.texture)?.size ?? source.contentPixels
+        guard picture.width > 0, picture.height > 0 else { return nil }
+        let scale = min(1, Double(size.width) / Double(picture.width), Double(size.height) / Double(picture.height))
+        let drawn = PixelSize(width: max(1, Int((Double(picture.width) * scale).rounded())), height: max(1, Int((Double(picture.height) * scale).rounded())))
+        if parameters.blur > 0 {
+            let channelSize = MachineGeometry(library: roots.library, machine: roots.machine).channelSize(channel)
+            let across = Double(ControlLoop.contentRect(source: source.contentPixels, channel: channelSize).width) * Double(channelSize.width)
+            parameters.blur *= Float(Double(drawn.width) / max(1, across))
+        }
+        if gradedChannels[channel]?.size != drawn {
+            if let old = gradedChannels[channel] { backend.resources.release(old.texture) }
+            gradedChannels[channel] = nil
+            let made = backend.makeTexture(TextureDescriptor(role: .channel, size: drawn, label: "thumbnail channel \(channel)"))
+            guard !made.isNone else { return nil }
+            gradedChannels[channel] = (drawn, made)
+        }
+        guard let target = gradedChannels[channel]?.texture else { return nil }
+        let pass = ChannelPass(channel: ThumbnailService.offlineChannel, target: target, size: drawn,
+                               incoming: SourceBinding(source: .texture(source.texture), layout: .bgra8sRGB, matrix: .bt709, range: .full, size: picture),
+                               grade: parameters)
+        guard backend.renderOfflineChannel(pass) else { return nil }
+        return SlotResolver.PixelSource(texture: target, content: .full, contentPixels: source.contentPixels)
     }
 
     /// Spec 4 §5 — "Poster frame ... For offset boxes and thumbnails".

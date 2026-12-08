@@ -64,7 +64,7 @@ extension ControlLoop {
             case .copied(let job, let file, let copied): applyCopied(copied, job: job, file: file, worker: worker, now: now)
             case .decided(let job, let file, let outcome): done(job: job, file: file, outcome)
             case .inPlace(let job, let file, let location): waitingInPlace.append((job, file, location))
-            case .posters(let made, let removed): applyPosters(made, removed: removed, now: now)
+            case .posters(let made, let removed, let pictures): applyPosters(made, removed: removed, pictures: pictures, now: now)
             case .tiles(let names): mediaTiles = names
             }
         }
@@ -196,7 +196,7 @@ extension ControlLoop {
     /// `poster` holds that path ...; it's null until extracted, and when
     /// extraction fails, which is reported"), as index changes with cause
     /// `media`; the poster files follow.
-    func applyPosters(_ made: [MediaPosters.Made], removed: [MediaLocation], now: MonotonicTime) {
+    func applyPosters(_ made: [MediaPosters.Made], removed: [MediaLocation], pictures: [MediaLocation] = [], now: MonotonicTime) {
         let before = (library: library, machine: machine)
         var index = library.mediaIndex
         var local = machine.mediaLocal
@@ -208,6 +208,9 @@ extension ControlLoop {
         for m in made {
             if let path = m.path, let location = MediaLocation(MediaPosters.folder(of: m.tier), path) { posters.insert(location) }
         }
+        // Spec 4 §10 as corrected 2026-12-08 (Area 26) — a thumbnail frame's PNG counts from the moment it is written, so
+        // the cues that use its item change version and the thumbnail job draws them again.
+        posters.formUnion(pictures)
         if posters != posterFiles {
             posterFiles = posters
             posterFilesChanged = true

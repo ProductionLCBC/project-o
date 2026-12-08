@@ -263,6 +263,9 @@ enum ApiQueries {
                 if url == nil { missing = true }
                 return .object(["cue": .string(cue.uuid.uuidString.lowercased()), "file": url.map { .string(relative($0, to: machineRoot)) } ?? .null])
             }
+            // Spec 4 §10 as corrected 2026-12-08 (Area 26) — "every list the app has asked for with the `thumbnails`
+            // query since the engine started" is drawn again when a picture arrives after its thumbnails.
+            service?.noteAsked(found.list, kind: kind)
             if missing { service?.warm(list: found.list, kind: kind) }
             var answer: [String: JSONValue] = ["stack": .number(Double(wanted)), "thumbnails": .array(files)]
             if kind == .changes { answer["changes"] = .bool(true) }

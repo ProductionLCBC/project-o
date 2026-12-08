@@ -182,6 +182,24 @@ final class MediaPosterEngineTests: XCTestCase {
         XCTAssertTrue(media.exists(.mediaRoot, ".posters/\(hex)-500.png"))
     }
 
+    /// Spec 4 §10 and Spec 8 §5 as corrected 2026-12-08 (Area 26) — "A picture written or arriving after thumbnails were
+    /// drawn without it, such as a thumbnail frame's PNG made after its edit (Spec 8 §5), changes the versions of the cues
+    /// that use it": the PNG the worker writes after `edit media … defaults.thumbnailMs` is among the poster files the
+    /// thumbnails are drawn against as soon as it is written, with no walk; another frame's replaces it there.
+    func test_aThumbnailFramesPictureCountsAsSoonAsItIsWritten() throws {
+        let hex = Self.hex(E.dawn)
+        let first = try XCTUnwrap(MediaLocation(.mediaRoot, ".posters/\(hex)-1250.png"))
+        let second = try XCTUnwrap(MediaLocation(.mediaRoot, ".posters/\(hex)-1750.png"))
+        XCTAssertFalse(media.control.posterFiles.contains(first))
+        XCTAssertNil(media.run("edit media \(E.dawn) defaults.thumbnailMs 1250"))
+        XCTAssertTrue(media.exists(.mediaRoot, first.path), "written after the edit")
+        XCTAssertTrue(media.control.posterFiles.contains(first), "and counted at once")
+        XCTAssertNil(media.run("edit media \(E.dawn) defaults.thumbnailMs 1750"))
+        XCTAssertTrue(media.control.posterFiles.contains(second), "another frame's counts")
+        XCTAssertFalse(media.exists(.mediaRoot, first.path))
+        XCTAssertFalse(media.control.posterFiles.contains(first), "and the one it replaced, gone, doesn't")
+    }
+
     /// "it's null until extracted, and when extraction fails, which is
     /// reported"; a failure isn't tried again until its file changes.
     func test_aFailedExtractionLeavesThePosterNullAndIsReported() throws {

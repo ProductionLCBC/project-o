@@ -183,8 +183,11 @@ public final class MediaWorker: @unchecked Sendable {
         /// Spec 8 §3 — a file already in a folder, which the walk indexes where it is.
         case inPlace(job: String, file: String, MediaLocation)
         /// Spec 8 §5 — posters made (or that failed), and the old files that
-        /// went once the new ones were written.
-        case posters(made: [MediaPosters.Made], removed: [MediaLocation])
+        /// went once the new ones were written. Spec 4 §10 as corrected
+        /// 2026-12-08 (Area 26) — `pictures`, the thumbnail frames' PNGs
+        /// written, which name nothing in an entry but are poster files the
+        /// thumbnails are drawn against from the moment they are written.
+        case posters(made: [MediaPosters.Made], removed: [MediaLocation], pictures: [MediaLocation])
         /// Spec 8 §5 — the pool tiles there now, by name, after a pass drew some.
         case tiles(Set<String>)
         /// Spec 8 §6 — a park's files moved, by id: where each came from and
@@ -868,9 +871,11 @@ public final class MediaWorker: @unchecked Sendable {
             removed += removeOldPosters(of: task.id, keeping: kept(task.id, tier: task.tier, in: snap, besides: task.poster))
         }
         // Spec 8 §5 as corrected 2026-12-07 (Area 26) — the thumbnail frames' PNGs, made as posters are; they name
-        // nothing in the entry, so there is nothing to apply.
+        // nothing in the entry, so there is nothing to apply. Spec 4 §10 as corrected 2026-12-08 — each one written is
+        // reported, so the thumbnails that went without it are drawn again.
         let pictures = MediaPosters.pictures(library: snap.library, machine: snap.machine, libraryWritable: snap.libraryWritable,
                                              state: { snap.files[$0] ?? .absent }, posterExists: exists, failed: failed)
+        var written: [MediaLocation] = []
         for task in pictures {
             waitWhileBlocked()
             guard writePoster(of: task.source, at: task.poster, inMs: task.inMs, alpha: task.alpha) else {
@@ -878,10 +883,11 @@ public final class MediaWorker: @unchecked Sendable {
                 log.warning("media: no thumbnail frame for \(task.id): its frame at \(task.inMs) ms couldn't be extracted from \(task.source.folder.rawValue) \(task.source.path)")
                 continue
             }
+            written.append(task.poster)
             removed += removeOldPosters(of: task.id, keeping: kept(task.id, tier: task.tier, in: snap, besides: task.poster))
         }
         removed += removeStalePictures(snap)
-        if !made.isEmpty || !pictures.isEmpty || !removed.isEmpty { report(.posters(made: made, removed: removed)) }
+        if !made.isEmpty || !written.isEmpty || !removed.isEmpty { report(.posters(made: made, removed: removed, pictures: written)) }
         makeTiles(snap)
     }
 
