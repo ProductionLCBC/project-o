@@ -109,7 +109,9 @@ the Desktop is now a small app, not a Finder alias to repoint after every merge:
 every `Project O.app` built in the main checkout and each worktree, with its branch, when
 it was built and the commits to the code since, and opens the one he picks (Housekeeping,
 "Adam's try-out of the app"). Its source is in the main checkout's untracked
-`.build/desktop-icon/`; nothing tracked changed but the status documents.
+`.build/desktop-icon/`. On his answer of 2026-12-08, `/wrap-up` step 9 now ends a session
+that isn't an area with a few lines (the commit, what changed, what waits for him) instead
+of printing this whole page; area sessions print it as before.
 
 **A docs session, 2026-12-07: the README and the GitHub page brought up to date**
 (e532b2e, pushed on Adam's word). The README had stood since 2026-11-08 ("no UI yet", Area

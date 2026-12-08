@@ -115,9 +115,13 @@ if the session changed it. Never
 session uses. A docs-only session then fast-forwards `main` (step 4). Do not push `main`
 unless Adam asked for it this session.
 
-### 9. Print `docs/STATUS.md`, then the brief
+### 9. End the session: the status page and the brief, or a short summary
 
-Print the whole of `docs/STATUS.md`, after one line naming the commit and the branch the
-code is on. If this session brought an area to review, the brief follows as the final
-message, under the four headings in `CLAUDE.md` ("Working in Nimbalyst"); otherwise the
-status page is the last thing you say.
+**An area session** (it brought an area to review or shipped one): print the whole of
+`docs/STATUS.md`, after one line naming the commit and the branch the code is on. If the
+area reached review, the brief follows as the final message, under the four headings in
+`CLAUDE.md` ("Working in Nimbalyst"); otherwise the status page is the last thing you say.
+
+**Any other session** (docs, tooling, a small ask): don't print the page (Adam,
+2026-12-08). End with a few plain lines, kept apart from the answer to what he asked:
+the commit, what changed in the status documents, and whether anything now waits for him.
