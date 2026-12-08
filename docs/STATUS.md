@@ -452,7 +452,7 @@ fix's on 2026-11-30.
   whose area has a block holds the common preamble and that block verbatim, with its
   dependencies from the block's "Starts after" line. Areas 14 and 10 are `shipped` since
   2026-11-28, Areas 17 and 18 since 2026-11-29, Area 7 since 2026-12-01, Area 20 since
-  2026-12-05, Areas 22, 23 and 24 since 2026-12-06 and Area 25 since 2026-12-07, each with its merge commit linked. The decoder fix, the transport rework and the A/V clock fix
+  2026-12-05, Areas 22, 23 and 24 since 2026-12-06, Area 25 since 2026-12-07 and Area 26 since 2026-12-08, each with its merge commit linked. The decoder fix, the transport rework and the A/V clock fix
   are not areas and have no task. Areas 20 to 27 have tasks since 2026-12-02 (`not
   started`, release v1), their prompts proved verbatim by the read-only script in the main
   checkout's `.build/tracker-check/` (`python3 -I check.py <build-order.md> <the Nimbalyst
