@@ -123,6 +123,29 @@ final class EngineLinkTests: XCTestCase {
         XCTAssertNotNil(engine.waitForRequest { $0.objectValue?["type"]?.stringValue == "ping" })
         XCTAssertEqual(engine.requests.count, 1, "Spec 10 §1: nothing is queued to send later")
     }
+
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "before it quits on its own it says `bye` (§3), so the engine can
+    /// tell the app crashing from the app quitting": the lines sent before the close reach the engine, `bye` the last.
+    func test_closingAfterSendingLetsWhatWasSentReachTheEngineFirst() throws {
+        try engine.start()
+        let (link, recorder) = try connect()
+        XCTAssertTrue(engine.waitForConnections(1))
+        for _ in 0..<200 { link.send(.ping) }
+        link.send(.bye)
+        link.closeAfterSending(within: EngineSupervisor.byeWait)
+        XCTAssertNotNil(recorder.wait { $0.last == .closed })
+        XCTAssertNotNil(engine.waitForRequest { $0.objectValue?["type"]?.stringValue == "bye" }, "bye came before the close")
+        XCTAssertEqual(engine.requests.count, 201, "and everything before it")
+        XCTAssertEqual(engine.requests.last?.objectValue?["type"], .string("bye"))
+    }
+
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "On `crash` from the engine (`system crash app`, Spec 2 §3)".
+    func test_crashFromTheEngineIsReadAsCrash() throws {
+        XCTAssertEqual(Incoming.read(Data(#"{"type":"crash"}"#.utf8)), .crash)
+        XCTAssertEqual(try JSONValue.parse(EngineRequest.app(path: "/Applications/Project O.app").line(id: 3)),
+                       .object(["id": .number(3), "path": .string("/Applications/Project O.app"), "type": .string("app")]))
+        XCTAssertEqual(try JSONValue.parse(EngineRequest.bye.line(id: 4)), .object(["id": .number(4), "type": .string("bye")]))
+    }
 }
 
 /// What a callback on another thread was given, in order, with a wait on a condition over it.

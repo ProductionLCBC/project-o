@@ -22,6 +22,18 @@ public protocol EngineTransport: AnyObject, Sendable {
 
     /// Ends the connection from this side.
     func close()
+
+    /// Ends the connection once every line queued before has been written, waiting no longer than `limit`: Spec 10 §2
+    /// as corrected 2026-12-08 (Area 28), "before it quits on its own it says `bye`", which must reach the engine before
+    /// the close does.
+    func closeAfterSending(within limit: TimeInterval)
+}
+
+extension EngineTransport {
+    /// A transport that writes as it is asked has nothing queued.
+    public func closeAfterSending(within limit: TimeInterval) {
+        close()
+    }
 }
 
 /// Spec 10 §2, "Starting" — why a connection to `engine.sock` wasn't made.
@@ -170,5 +182,14 @@ public final class UnixEngineSocket: EngineTransport, @unchecked Sendable {
     public func close() {
         guard !shut.exchange(true, ordering: .acquiringAndReleasing) else { return }
         shutdown(descriptor, SHUT_RDWR)
+    }
+
+    /// The writes go in order on their own queue: once a block queued after them has run, they have been written. Only
+    /// a quitting app waits here, and no longer than `limit`, so an engine that reads nothing never holds the quit.
+    public func closeAfterSending(within limit: TimeInterval) {
+        let flushed = DispatchSemaphore(value: 0)
+        writes.async { flushed.signal() }
+        _ = flushed.wait(timeout: .now() + limit)
+        close()
     }
 }

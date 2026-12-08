@@ -110,10 +110,25 @@ final class LiveAnnouncerTests: XCTestCase {
     func test_everySourceHasItsWords() {
         func words(_ source: String?) -> String { AnnounceWording.text(.live(number: 1, label: "Chorus", source: source)) }
         XCTAssertEqual(["key", "commandbar", nil].map(words), ["Chorus", "Chorus", "Chorus"], "the app's own keys and its command bar are the app")
-        XCTAssertEqual(["cue", "timeline", "engine"].map(words), ["Auto: Chorus", "Auto: Chorus", "Auto: Chorus"])
-        XCTAssertEqual(["api", "midi", "streamdeck", "macro", "startup", "restore", "telepathy"].map(words),
-                       ["From the network: Chorus", "From MIDI: Chorus", "From Stream Deck: Chorus", "From a macro: Chorus", "From a macro: Chorus",
-                        "Put back: Chorus", "From elsewhere: Chorus"])
+        XCTAssertEqual(["cue", "scheduler", "timeline", "engine"].map(words), ["Auto: Chorus", "Auto: Chorus", "Auto: Chorus", "Auto: Chorus"])
+        // Spec 10 §15 as corrected 2026-12-08 (Area 28) — "Announced", from the one table: the API's are "From the API".
+        XCTAssertEqual(["osc", "api", "midi", "streamdeck", "macro", "startup", "shutdown", "restore", "telepathy"].map(words),
+                       ["From OSC: Chorus", "From the API: Chorus", "From MIDI: Chorus", "From Stream Deck: Chorus", "From a macro: Chorus",
+                        "From a macro: Chorus", "From a macro: Chorus", "Put back: Chorus", "From elsewhere: Chorus"])
+    }
+
+    /// Spec 2 §9 as corrected 2026-12-08 — the `commands` topic sends refusals too: a refused `next` from the bar, sent
+    /// between an OSC fire and its `live` event, never takes the fire's source.
+    func test_aRefusalBetweenAFireAndItsLiveReportNeverTakesItsSource() {
+        var announcer = LiveAnnouncer()
+        _ = announcer.live(LiveStatus())
+        announcer.command(["command": .object(["cmd": .string("playlist.next")]), "source": .object(["kind": .string("osc")]), "result": .string("ok")])
+        announcer.command(["command": .object(["cmd": .string("playlist.next")]), "source": .object(["kind": .string("commandbar")]),
+                           "result": .string("rejected"), "reason": .string("noSuchTarget: nothing is loaded")])
+        var live = LiveStatus()
+        live.cue = "22bb0000-0000-4000-8000-000000000002"
+        live.label = "Chorus"
+        XCTAssertEqual(announcer.live(live), [.live(number: live.cuePosition, label: "Chorus", source: "osc")])
     }
 
     /// "a trigger arming ("Auto in 8 seconds")".

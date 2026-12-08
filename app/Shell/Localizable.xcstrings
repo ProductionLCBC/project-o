@@ -26,13 +26,13 @@
       }
     },
     "announce.api" : {
-      "comment" : "VoiceOver: a cue went live from another app on the network. %@ is the cue's label.",
+      "comment" : "VoiceOver: a cue went live from another program over the network API. %@ is the cue's label.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "From the network: %@"
+            "value" : "From the API: %@"
           }
         }
       }
@@ -12805,6 +12805,570 @@
         }
       }
     },
+    "log.collapse" : {
+      "comment" : "The command log's – button's tooltip: folds it to its first row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collapse the command log"
+          }
+        }
+      }
+    },
+    "log.count" : {
+      "comment" : "The command log's count of the lines it keeps. %lld is the count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld line"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld lines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "log.countOf" : {
+      "comment" : "The command log's count while a filter or a search hides some lines. %2$lld is how many show, %1$lld how many it keeps.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$lld of %1$lld line"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$lld of %1$lld lines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "log.fired" : {
+      "comment" : "After a command log line that fired a cue: the cue's number and label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "→ cue %1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "log.firedUnlabeled" : {
+      "comment" : "As above, for a cue with no label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "→ cue %lld"
+          }
+        }
+      }
+    },
+    "log.fold" : {
+      "comment" : "After a command log line that stands for a burst of the same command: how many came.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "×%lld"
+          }
+        }
+      }
+    },
+    "log.fold.times" : {
+      "comment" : "The tooltip of a burst's count: its first and last times.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "log.mark" : {
+      "comment" : "A mark in the command log between one run of the engine and the next. %@ is the time it started.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine started again · %@"
+          }
+        }
+      }
+    },
+    "log.menu.copy" : {
+      "comment" : "A command log line's menu: copies the selected lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
+    "log.menu.putInBar" : {
+      "comment" : "A command log line's menu: puts its command in the command bar, unsent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put in Command Bar"
+          }
+        }
+      }
+    },
+    "log.open" : {
+      "comment" : "The command log's + button's tooltip, while it is folded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the command log"
+          }
+        }
+      }
+    },
+    "log.result.blocked" : {
+      "comment" : "A command log line's result: a lock or a rule stopped it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "blocked"
+          }
+        }
+      }
+    },
+    "log.result.noop" : {
+      "comment" : "A command log line's result: it changed nothing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no change"
+          }
+        }
+      }
+    },
+    "log.result.ok" : {
+      "comment" : "A command log line's result: the engine ran it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "done"
+          }
+        }
+      }
+    },
+    "log.result.refused" : {
+      "comment" : "A command log line's result: the engine refused it, with its reason after it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "refused"
+          }
+        }
+      }
+    },
+    "log.result.refusedBecause" : {
+      "comment" : "A command log line's result with the engine's reason. %@ is the reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "refused: %@"
+          }
+        }
+      }
+    },
+    "log.result.stepped" : {
+      "comment" : "A command log line's result: it ran and cut a running transition short.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stepped on"
+          }
+        }
+      }
+    },
+    "log.search.placeholder" : {
+      "comment" : "The command log's search field's placeholder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the log"
+          }
+        }
+      }
+    },
+    "log.source.api" : {
+      "comment" : "A command's source: another program over the network API.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API"
+          }
+        }
+      }
+    },
+    "log.source.app" : {
+      "comment" : "A command's source: this app's buttons and menus.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App"
+          }
+        }
+      }
+    },
+    "log.source.auto" : {
+      "comment" : "A command's source: a trigger that fired by itself.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto"
+          }
+        }
+      }
+    },
+    "log.source.commandBar" : {
+      "comment" : "A command's source: the command bar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command Bar"
+          }
+        }
+      }
+    },
+    "log.source.cue" : {
+      "comment" : "A command's source: a cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue"
+          }
+        }
+      }
+    },
+    "log.source.engine" : {
+      "comment" : "A command's source: the engine itself.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engine"
+          }
+        }
+      }
+    },
+    "log.source.key" : {
+      "comment" : "A command's source: a bound key.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key"
+          }
+        }
+      }
+    },
+    "log.source.macro" : {
+      "comment" : "A command's source: a macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macro"
+          }
+        }
+      }
+    },
+    "log.source.osc" : {
+      "comment" : "A command's source: an OSC message.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSC"
+          }
+        }
+      }
+    },
+    "log.source.restore" : {
+      "comment" : "A command's source: the last state put back at a restart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        }
+      }
+    },
+    "log.source.shutdown" : {
+      "comment" : "A command's source: the shutdown macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shutdown"
+          }
+        }
+      }
+    },
+    "log.source.startup" : {
+      "comment" : "A command's source: the startup macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startup"
+          }
+        }
+      }
+    },
+    "log.source.startupShutdown" : {
+      "comment" : "The command log's Sources menu: the startup and shutdown macros, one item.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startup and Shutdown"
+          }
+        }
+      }
+    },
+    "log.sources.all" : {
+      "comment" : "The command log's Sources button while every source is shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Sources"
+          }
+        }
+      }
+    },
+    "log.sources.count" : {
+      "comment" : "The command log's Sources button while only some sources are shown. %lld is how many.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Source"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sources"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "log.sources.label" : {
+      "comment" : "VoiceOver: the command log's button that picks which sources' lines show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sources"
+          }
+        }
+      }
+    },
+    "log.sources.notes" : {
+      "comment" : "The command log's Sources menu: shows the notes, such as Engine started or a screen released, among the lines.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes"
+          }
+        }
+      }
+    },
+    "log.sources.showAll" : {
+      "comment" : "The command log's Sources menu: shows every source's lines again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show All"
+          }
+        }
+      }
+    },
+    "log.title" : {
+      "comment" : "The title of the panel over the command bar that lists every command the engine runs, from any source.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command Log"
+          }
+        }
+      }
+    },
+    "log.voice.inCue" : {
+      "comment" : "VoiceOver: added to a line that a cue ran. %1$lld is the cue's number, %2$@ its label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in cue %1$lld, %2$@"
+          }
+        }
+      }
+    },
+    "log.voice.inCueUnlabeled" : {
+      "comment" : "As above, for a cue with no label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in cue %lld"
+          }
+        }
+      }
+    },
+    "log.voice.inMacro" : {
+      "comment" : "VoiceOver: added to a line that a macro ran. %lld is the macro's number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in macro %lld"
+          }
+        }
+      }
+    },
+    "log.voice.note" : {
+      "comment" : "VoiceOver: a note in the command log. %1$@ is its time, %2$@ its source, %3$@ its words.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, note: %3$@"
+          }
+        }
+      }
+    },
+    "log.voice.row" : {
+      "comment" : "VoiceOver: one command log line. %1$@ is its time, %2$@ its source, %3$@ its command, %4$@ its result.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, %3$@, %4$@"
+          }
+        }
+      }
+    },
+    "log.voice.times" : {
+      "comment" : "VoiceOver: added to a line that stands for a burst. %lld is how many came.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld time"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld times"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "macros.none" : {
       "comment" : "In the Macros tab of a library with none.",
       "extractionState" : "manual",
@@ -12933,6 +13497,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Command Bar"
+          }
+        }
+      }
+    },
+    "menu.commandLog" : {
+      "comment" : "View menu, checked while the command log over the command bar is open: opens or folds it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command Log"
           }
         }
       }
@@ -17929,6 +18505,30 @@
         }
       }
     },
+    "strip.from.auto" : {
+      "comment" : "Written by a trigger that fired by itself.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "automatically"
+          }
+        }
+      }
+    },
+    "strip.from.commandBar" : {
+      "comment" : "Written from the command bar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from the command bar"
+          }
+        }
+      }
+    },
     "strip.from.cue" : {
       "comment" : "What put a channel's content there: a cue's label and its list's title.",
       "extractionState" : "manual",
@@ -17937,6 +18537,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "from %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "strip.from.engine" : {
+      "comment" : "Written by the engine itself.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from the engine"
           }
         }
       }
@@ -18013,6 +18625,30 @@
         }
       }
     },
+    "strip.from.shutdown" : {
+      "comment" : "Written by the shutdown macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from the shutdown macro"
+          }
+        }
+      }
+    },
+    "strip.from.startup" : {
+      "comment" : "Written by the startup macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from the startup macro"
+          }
+        }
+      }
+    },
     "strip.from.ui" : {
       "comment" : "A channel's content was written from this app's buttons.",
       "extractionState" : "manual",
@@ -18020,7 +18656,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "from the UI"
+            "value" : "from the app"
           }
         }
       }

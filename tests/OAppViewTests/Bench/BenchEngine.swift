@@ -133,6 +133,7 @@ final class BenchEngine {
         case .hello: return "hello"
         case .unknown: return "unknown"
         case .closed: return "closed"
+        case .crash: return "crash"
         }
     }
 

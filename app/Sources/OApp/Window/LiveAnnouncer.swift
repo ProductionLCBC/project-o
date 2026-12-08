@@ -43,9 +43,12 @@ public struct LiveAnnouncer: Equatable, Sendable {
         self = LiveAnnouncer()
     }
 
-    /// An executed command, from the `commands` topic.
+    /// An executed command, from the `commands` topic. Since Area 28 the
+    /// topic also sends refusals and notes (Spec 2 §9 as corrected
+    /// 2026-12-08): only a command that ran moved the pointer, so a refusal
+    /// sent between a fire and its `live` event never takes the fire's source.
     public mutating func command(_ event: [String: JSONValue]) {
-        guard let cmd = event.members("command")?.text("cmd"), Self.pointerCommands.contains(cmd) else { return }
+        guard event.text("result") == "ok", let cmd = event.members("command")?.text("cmd"), Self.pointerCommands.contains(cmd) else { return }
         source = event.members("source")?.text("kind")
     }
 
@@ -96,19 +99,8 @@ public enum AnnounceWording {
         switch announcement {
         case .live(let number, let label, let source):
             let cue = label.isEmpty ? Strings.text(.gridCueUnlabeled, number) : label
-            switch source {
-            // The app's own: the cue, and no more.
-            case nil, "ui"?, "key"?, "commandbar"?: return cue
-            // An armed trigger fires as the engine's own `next` (Spec 7 §6); a cue or the timeline holding one is automatic too.
-            case "scheduler"?, "cue"?, "timeline"?, "engine"?: return Strings.text(.announceAuto, cue)
-            case "osc"?: return Strings.text(.announceOsc, cue)
-            case "api"?: return Strings.text(.announceApi, cue)
-            case "midi"?: return Strings.text(.announceMidi, cue)
-            case "streamdeck"?: return Strings.text(.announceStreamDeck, cue)
-            case "macro"?, "startup"?, "shutdown"?: return Strings.text(.announceMacro, cue)
-            case "restore"?: return Strings.text(.announceRestore, cue)
-            default: return Strings.text(.announceElsewhere, cue)
-            }
+            // Spec 10 §15 as corrected 2026-12-08 (Area 28) — "Announced", from the one table of source words.
+            return SourceWords.announced(source, cue: cue)
         case .armed(let seconds): return Strings.counted(.announceArmed, seconds)
         case .outputStopped(let dot): return Strings.text(.announceOutput, ShowWording.output(dot))
         case .blocked(let channel): return Strings.text(.announceBlocked, channel)

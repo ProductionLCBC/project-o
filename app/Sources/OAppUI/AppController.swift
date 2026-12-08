@@ -134,7 +134,7 @@ final class AppController {
 
     private func startEngine(_ roots: EngineRoots) {
         let supervisor = EngineSupervisor(roots: roots, store: store, launcher: launcher, connector: connector, clock: clock,
-                                          settings: .init(executable: executable))
+                                          settings: .init(executable: executable, appPath: EngineSupervisor.Settings.appBundle(of: executable)))
         supervisor.operatorScreen = { [weak self] in (self?.windowController.window.screen ?? NSScreen.main)?.deviceName }
         supervisor.releasedScreens = { [weak self] in self?.releasedScreens ?? [] }
         supervisor.campus = { [weak self] in self?.rootsStore.campus }

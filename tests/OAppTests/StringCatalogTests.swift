@@ -52,6 +52,7 @@ final class StringCatalogTests: XCTestCase {
                 let after = rest[rest.index(after: percent)...]
                 if after.hasPrefix("lld") { found.append("%lld") } else if after.hasPrefix("@") { found.append("%@") }
                 else if after.hasPrefix("1$@") { found.append("%1$@") } else if after.hasPrefix("2$@") { found.append("%2$@") }
+                else if after.hasPrefix("1$lld") { found.append("%1$lld") } else if after.hasPrefix("2$lld") { found.append("%2$lld") }
                 rest = after
             }
             return found
@@ -61,7 +62,8 @@ final class StringCatalogTests: XCTestCase {
             if let one = entry.one {
                 plurals += 1
                 XCTAssertEqual(placeholders(one), placeholders(entry.value), "\(key): one and other take the same placeholders")
-                XCTAssertEqual(placeholders(one).first, "%lld", "\(key): a count comes first")
+                // The count is the first argument (`Strings.counted`): the first placeholder, or `%1$lld` wherever the sentence puts it.
+                XCTAssert(placeholders(one).first == "%lld" || placeholders(one).contains("%1$lld"), "\(key): a count comes first")
             } else {
                 // A sentence that counts something must say one thing right: it needs the variants.
                 XCTAssertFalse(placeholders(entry.value).contains("%lld") && entry.value.contains(" changes"), "\(key) counts changes without plural variants")

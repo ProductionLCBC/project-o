@@ -46,6 +46,9 @@ public final class EngineSession {
 
     /// Called once, when the connection has gone.
     public var onClosed: (() -> Void)?
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "On `crash` from the engine ... the app aborts at once on its
+    /// main thread". The supervisor's seam, so a test sees the abort asked for without the test ending.
+    public var onCrash: (() -> Void)?
     /// Called with each line that couldn't be read, for the log.
     public var onUnknown: ((String) -> Void)?
 
@@ -109,6 +112,8 @@ public final class EngineSession {
             store.apply(event: topic, fields, now: clock.now)
         case .unknown(let what):
             onUnknown?(what)
+        case .crash:
+            onCrash?()
         case .closed:
             guard open else { return }
             open = false

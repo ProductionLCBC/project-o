@@ -304,7 +304,7 @@ public struct StripCell: Equatable, Sendable {
         case cue(label: String?, list: String?)
         /// "restored".
         case restored
-        /// "the source ("from the UI", "from OSC", "from a macro")", by Spec 2's source name.
+        /// "the source (the source's words, §15: "from the app", "from OSC", "from a macro")", by Spec 2's source name.
         case source(String)
     }
 

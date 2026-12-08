@@ -22,12 +22,34 @@ public final class EngineSupervisor {
         public var executable: URL
         /// The app's version, for the `appStarted` note and to tell another build's engine (Spec 10 §2, "Versions").
         public var appVersion: String
+        /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "Once connected, the app names itself with `app`, giving its
+        /// bundle's path". Nil when the app isn't running from its bundle (`swift test`, `swift run`): nothing then
+        /// asks an engine to open it again.
+        public var appPath: String?
 
-        public init(executable: URL, appVersion: String = OCore.appVersion) {
+        public init(executable: URL, appVersion: String = OCore.appVersion, appPath: String? = nil) {
             self.executable = executable
             self.appVersion = appVersion
+            self.appPath = appPath
+        }
+
+        /// Spec 10 §2 — "The app is `Project O.app`; the engine is `oengine`, inside it at `Contents/Helpers/oengine`":
+        /// the bundle an engine at that place sits in, or nil when it sits in none.
+        public static func appBundle(of executable: URL) -> String? {
+            let components = executable.standardizedFileURL.pathComponents
+            guard components.count > 4, components.suffix(3) == ["Contents", "Helpers", "oengine"] else { return nil }
+            let bundle = executable.standardizedFileURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            return bundle.pathExtension == "app" ? bundle.path : nil
         }
     }
+
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — how long a quitting app waits for its `bye` to be written before
+    /// it closes the connection anyway.
+    nonisolated public static let byeWait: TimeInterval = 0.5
+
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "On `crash` from the engine (`system crash app`, Spec 2 §3) the
+    /// app aborts at once on its main thread, so macOS writes its crash report". A seam: a test puts a recorder here.
+    public var crashApp: () -> Void = { abort() }
 
     /// Where the app stands with the engine; the window shows each as Spec 10 §2 words it.
     public enum Phase: Equatable, Sendable {
@@ -314,9 +336,12 @@ public final class EngineSupervisor {
         let session = EngineSession(link: link, hello: hello, store: store, clock: clock)
         let generation = self.generation
         session.onClosed = { [weak self] in self?.connectionClosed(generation) }
+        session.onCrash = { [weak self] in self?.crashApp() }
         self.session = session
         session.start()
         phase = .connected
+        // Spec 10 §2 as corrected 2026-12-08 (Area 28) — "Once connected, the app names itself with `app`".
+        if let path = settings.appPath { session.send(.app(path: path)) }
 
         // Spec 10 §3, "Notes" — `appStarted`: "The app connects to an engine", with "`launched`, whether it started the engine".
         let launched = launchedThisEngine && startedByApp
@@ -546,8 +571,12 @@ public final class EngineSupervisor {
         stopTask = clock.after(Self.stopWait) { end(nil) }
     }
 
-    /// Spec 10 §2 — "Keep outputs running quits the app alone, and the next
-    /// launch of the app finds the engine and connects."
+    /// Spec 10 §2 — "Keep outputs running says `bye` and quits the app
+    /// alone, and the next launch of the app finds the engine and connects"
+    /// (`bye` added 2026-12-08 for Area 28: "before it quits on its own it
+    /// says `bye` (§3), so the engine can tell the app crashing from the app
+    /// quitting"). A logout, a restart or a shutdown says it too, so an
+    /// engine waiting on the system's stop never opens the app again.
     public func leaveEngineRunning() {
         phase = .quitting
         connectTask?.cancel()
@@ -556,6 +585,7 @@ public final class EngineSupervisor {
         pingTask?.cancel()
         watch?.cancel()
         session?.onClosed = nil
-        link?.close()
+        session?.send(.bye)
+        link?.closeAfterSending(within: Self.byeWait)
     }
 }
