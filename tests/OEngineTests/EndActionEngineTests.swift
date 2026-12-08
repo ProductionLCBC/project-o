@@ -217,7 +217,8 @@ final class EndActionEngineTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(outgoingMs(engine)), 1800, accuracy: 0.01, "from the position sought")
     }
 
-    /// Paused past the start, the clear comes with play, on the next frame.
+    /// "`play` ... starts the clear on that frame" (G-168): paused past the start, the clear comes in `play`'s own
+    /// build, logged after it, and the outgoing instance plays on from where it was paused under the transition.
     func test_pausedPastTheStartTheClearComesWithPlay() throws {
         let (engine, _) = try makeEngine()
         land(engine, "channel 1 write media \(E.dawn) end clear transition 2")
@@ -226,8 +227,18 @@ final class EndActionEngineTests: XCTestCase {
         land(engine, "channel 1 seek 1.8")
         engine.tick(count: 60)
         XCTAssertEqual(engine.state.channels[1]?.content.media?.transport, .paused)
-        let play = land(engine, "channel 1 play")
-        XCTAssertEqual(try XCTUnwrap(tickUntilEndClear(engine)).frame, play + 1)
+        XCTAssertNil(endClear(engine))
+        land(engine, "channel 1 play")
+        XCTAssertNotNil(endClear(engine), "the clear lands in play's own build")
+        XCTAssertEqual(engine.lastExecuted.map(\.source.kind), [.osc, .engine])
+        XCTAssertEqual(engine.lastExecuted.map(\.result), [.ok, .ok])
+        XCTAssertNil(engine.state.channels[1]?.content.media)
+        let first = try XCTUnwrap(outgoingMs(engine))
+        engine.tick(count: 6)
+        let later = try XCTUnwrap(outgoingMs(engine))
+        XCTAssertEqual(later - first, 100, accuracy: 1, "the outgoing plays, not held where it was paused")
+        // No second clear.
+        XCTAssertNil(tickUntilEndClear(engine, limit: 60))
     }
 
     /// "While a seek's reader pre-rolls the check waits for its first frame": the old picture passing the start while
