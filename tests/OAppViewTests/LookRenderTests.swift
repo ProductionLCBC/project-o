@@ -356,6 +356,11 @@ final class LookRenderTests: XCTestCase {
         try XCTUnwrap(try sheets.tile("cross.png").menuNow?.entry("Defaults…")).choose()
         if let made = sheets.view.defaultsPanel { try alone(made.panel, "popover-media-defaults-still") }
         sheets.view.closePrompt()
+        // G-114 — a cue's content popover on a video: the same Thumbnail row.
+        let mountains = try sheets.tile("mountains.mp4").tile.id
+        try alone(EditPopovers.content(model: sheets.model, machineRoot: sheets.view.machineRoot,
+                                       draft: ContentDraft(kind: .media, fields: [("body", "")], media: MediaContent(ref: mountains, inMs: 5_005))),
+                  "popover-media-write-video")
         XCTAssertTrue(try sheets.cell("Verse 1").accept(.media(try sheets.tile("dawn.mp4").tile.id)))
         if let picker = sheets.view.picker { try alone(picker, "popover-channel-picker") }
         sheets.view.closePrompt()
