@@ -126,17 +126,18 @@ public struct InOutInspector: Equatable, Sendable {
     public private(set) var frame: Span?
     /// "Where the poster stood in for a frame that couldn't be decoded".
     public private(set) var posterStoodIn = false
-    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — the item's thumbnail frame, in Defaults… alone; nil for the
-    /// poster's frame.
+    /// Spec 11 §4 as corrected 2026-12-08 (G-108 to G-114) — "the item's thumbnail frame wherever it is set", in
+    /// Defaults… and in a cue's content popover alike; nil for the poster's frame.
     public private(set) var thumbnailMs: Int?
 
-    /// A cue's media write on `entry`'s item.
+    /// A cue's media write on `entry`'s item, with the item's own thumbnail frame (G-114).
     public init(write media: MediaContent, entry: MediaEntry) {
         purpose = .write
         original = media
         inMs = media.inMs
         outMs = media.outMs
         loop = media.loop
+        thumbnailMs = entry.defaults.thumbnailMs
         (kind, lengthMs, grid, itemDefaults, headMs) = Self.item(entry)
         headMs = startHead()
     }
@@ -365,16 +366,19 @@ public struct InOutInspector: Equatable, Sendable {
         return nil
     }
 
-    // MARK: - The thumbnail frame (Spec 11 §4 as corrected 2026-12-07, G-108 to G-113)
+    // MARK: - The thumbnail frame (Spec 11 §4 as corrected 2026-12-07 and 2026-12-08, G-108 to G-114)
 
-    /// "Thumbnail, in Defaults… alone": shown for any item there, disabled where it can't be set.
-    public var showsThumbnail: Bool { purpose == .defaults }
+    /// "Thumbnail, in Defaults… and in the content popover": shown for any item in both, disabled where it can't be set;
     /// Spec 8 §5 — "only a video has one".
-    public var takesThumbnail: Bool { purpose == .defaults && kind == .video && hasLength }
-    /// "empty for the poster's frame with that time as its placeholder": the In this panel holds.
-    public var thumbnailPlaceholder: String { TrimClock.text(ms: inMs ?? 0) }
+    public var takesThumbnail: Bool { kind == .video && hasLength }
+    /// "empty for the poster's frame with that time as its placeholder (the item's own in-point, whatever a write's
+    /// In)": in Defaults… the In the panel holds, on a write the item's default In.
+    public var thumbnailPlaceholder: String { TrimClock.text(ms: (purpose == .defaults ? inMs : itemDefaults.trimInMs) ?? 0) }
     /// Where its mark stands on the scrubber, when it has one.
     public var scrubberThumbnailMs: Int? { takesThumbnail ? thumbnailMs : nil }
+    /// Whether the row holds another frame than the item has: what the content popover's Save sends "when the
+    /// inspector's Thumbnail row changed" (G-114).
+    public var thumbnailChanged: Bool { takesThumbnail && thumbnailMs != itemDefaults.thumbnailMs }
 
     /// "Set Thumbnail, which makes the frame at the head the item's thumbnail frame ..., stored as that frame's start
     /// rounded down to the millisecond, any frame of the item".
@@ -391,6 +395,13 @@ public struct InOutInspector: Equatable, Sendable {
     /// "⌥T puts the poster's back".
     public mutating func clearThumbnail() {
         thumbnailMs = nil
+    }
+
+    /// A frame the row held before the content popover was drawn again (its kind switched, or the chooser closed on the
+    /// same item): already a frame's start, so kept as it is.
+    public mutating func keep(thumbnail ms: Int?) {
+        guard takesThumbnail else { return }
+        thumbnailMs = ms.map { min($0, lengthMs ?? $0) }
     }
 
     /// The field: a typed time goes to the nearest frame, a time typed back unchanged is kept, empty is the poster's.
@@ -426,6 +437,13 @@ public struct InOutInspector: Equatable, Sendable {
         made.trimInMs = inMs
         made.trimOutMs = outMs
         made.loop = loop
+        return thumbnail(on: made)
+    }
+
+    /// Spec 11 §4 as corrected 2026-12-08 (G-114) — an item's defaults with the row's thumbnail frame, everything else
+    /// as `old` has it: what the content popover's Save sends "as an edit of the item of its own".
+    public func thumbnail(on old: MediaDefaults) -> MediaDefaults {
+        var made = old
         if takesThumbnail { made.thumbnailMs = thumbnailMs }
         return made
     }

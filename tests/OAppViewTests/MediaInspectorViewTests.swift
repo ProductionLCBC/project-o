@@ -96,9 +96,9 @@ final class MediaInspectorViewTests: XCTestCase {
         XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.count, 1, "Escape sent nothing")
     }
 
-    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail, in Defaults… alone, between Out and At the end ...
-    /// Set Thumbnail ...; a small mark ... on the scrubber"; T and ⌥T; "Save sends it as `defaults.thumbnailMs` in the
-    /// panel's one group".
+    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail, in Defaults… and in the content popover, between
+    /// Out and At the end ... Set Thumbnail ...; a small mark ... on the scrubber"; T and ⌥T; "Defaults…'s Save sends it
+    /// as `defaults.thumbnailMs` in the panel's one group".
     func test_theThumbnailRowInDefaultsSetsTheItemsThumbnailFrame() throws {
         let rig = try Rig()
         let made = try mountains(rig)
@@ -123,17 +123,63 @@ final class MediaInspectorViewTests: XCTestCase {
         XCTAssertEqual(inspector.session.inspector.thumbnailMs, set)
         made.panel.commit()
         XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.last, ["edit media \(id) defaults.thumbnailMs \(set)"])
-        // Not in a cue's content popover: there the frame is the write's, not the item's.
-        let write = InOutSession(inspector: InOutInspector(write: MediaContent(ref: id), entry: try XCTUnwrap(rig.store.media.first { $0.id == id }?.entry)),
-                                 model: rig.model, pixels: 960)
-        let popover = MediaInspectorView(session: write, model: rig.model, machineRoot: nil)
-        XCTAssertNil(popover.thumbnailField.superview)
-        XCTAssertEqual(popover.wantedHeight, MediaInspectorView.height)
         // An image: shown, disabled, saying why.
         try XCTUnwrap(try rig.tile("cross.png").menuNow?.entry("Defaults…")).choose()
         let image = try XCTUnwrap(rig.view.defaultsPanel).inspector
         XCTAssertFalse(image.setThumbnail.isEnabled)
         XCTAssertEqual(image.setThumbnail.toolTip, "Only a video has a thumbnail frame")
+    }
+
+    /// Spec 11 §4 as corrected 2026-12-08 (G-114) — the same Thumbnail row in a cue's content popover: "the content
+    /// popover's Save sends it after the write's edit, as an edit of the item of its own, which changes the picture of
+    /// every cue that uses the item"; "Save sends ... then, when the inspector's Thumbnail row changed, the item's
+    /// `defaults.thumbnailMs`"; nothing more when it is unchanged.
+    func test_theContentPopoverSetsTheItemsThumbnailFrameAfterTheWrite() throws {
+        let rig = try Rig()
+        rig.view.enterEdit()
+        rig.view.layoutSubtreeIfNeeded()
+        let cue = "22bb0000-0000-4000-8000-000000000002"
+        let id = try XCTUnwrap(rig.store.media.first { $0.entry.path.hasSuffix("mountains.mp4") }?.id)
+        func popover() throws -> (PromptView, MediaInspectorView) {
+            rig.model.editing.click(cue: 1, row: .channel(1))
+            let panel = EditPopovers.content(model: rig.model, machineRoot: nil,
+                                             draft: ContentDraft(kind: .media, fields: [("body", "")], media: MediaContent(ref: id)))
+            panel.layoutSubtreeIfNeeded()
+            return (panel, try XCTUnwrap(panel.subviews.compactMap { $0 as? MediaInspectorView }.first, "the media inspector"))
+        }
+        let (panel, inspector) = try popover()
+        inspector.layoutSubtreeIfNeeded()
+        XCTAssertTrue(inspector.thumbnailField.superview === inspector, "in the content popover too")
+        XCTAssertGreaterThan(inspector.thumbnailField.frame.minY, inspector.outField.frame.maxY, "under Out")
+        XCTAssertLessThan(inspector.thumbnailField.frame.maxY, inspector.loop.frame.minY, "above At the end")
+        XCTAssertEqual(inspector.frame.height, MediaInspectorView.height)
+        XCTAssertTrue(inspector.setThumbnail.isEnabled)
+        XCTAssertEqual(inspector.thumbnailField.placeholderString, "0:01.50", "the poster's frame: the item's own In")
+        let scrubber = inspector.scrubber
+        for _ in 0..<5 { scrubber.keyDown(with: try key("", 124, .shift)) }
+        scrubber.keyDown(with: try key("t", 17))
+        let set = try XCTUnwrap(inspector.session.inspector.thumbnailMs)
+        XCTAssertEqual(scrubber.thumbnailMs, set)
+        let before = rig.commands.filter { !$0.isEmpty }.count
+        panel.commit()
+        let sent = rig.commands.filter { !$0.isEmpty }
+        XCTAssertEqual(sent.count, before + 2, "the write's edit, then the item's of its own: \(sent.suffix(2))")
+        XCTAssertEqual(sent.dropLast().last, ["edit list 42 cue \(cue) channel 1 write media \(id) grade 1 once"], "the write as it was")
+        XCTAssertEqual(sent.last, ["edit media \(id) defaults.thumbnailMs \(set)"])
+        // Unchanged, Save sends the write alone.
+        let (again, _) = try popover()
+        again.commit()
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.count, before + 3)
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.last?.first?.hasPrefix("edit list 42 cue \(cue) channel 1 write media \(id)"), true)
+        // A frame set and not yet saved outlasts the popover drawn again on the same item (its kind switched, the
+        // chooser closed), and not another item.
+        let held = ContentDraft(kind: .media, fields: [("body", "")], media: MediaContent(ref: id))
+        held.thumbnail = (id, set)
+        let redrawn = EditPopovers.content(model: rig.model, machineRoot: nil, draft: held)
+        XCTAssertEqual(redrawn.subviews.compactMap { $0 as? MediaInspectorView }.first?.session.inspector.thumbnailMs, set)
+        held.thumbnail = ("sha256:another", set)
+        let other = EditPopovers.content(model: rig.model, machineRoot: nil, draft: held)
+        XCTAssertNil(other.subviews.compactMap { $0 as? MediaInspectorView }.first?.session.inspector.thumbnailMs)
     }
 
     /// Spec 10 §9 as corrected 2026-12-07, item 6 — the inspector's keys while the focus is in it but not in its fields.

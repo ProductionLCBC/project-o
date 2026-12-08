@@ -196,11 +196,11 @@ public enum KeyRouter {
                 if name.isPlain && (name.key == "delete" || name.key == "forwarddelete") { return .passed }
                 if isReturn(name) && !context.digitsWaiting { return .passed }
             }
-            // 6. Spec 10 §9 as corrected 2026-12-07 (Area 26) — "The media inspector ... takes I, O, ⌥I and ⌥O, and the
-            //    arrows alone or with ⇧ or ⌥ ... It takes nothing else".
+            // 6. Spec 10 §9 as corrected 2026-12-07 and 2026-12-08 (Area 26) — "The media inspector (Spec 11 §4), in
+            //    Defaults… in either mode and in edit mode's content popover, takes I, O, ⌥I and ⌥O, T and ⌥T (the item's
+            //    thumbnail frame; G-114), and the arrows alone or with ⇧ or ⌥ ... It takes nothing else".
             if context.inspector, !name.ctrl {
                 if name.isArrow, !(name.alt && name.shift) { return .passed }
-                // And, as corrected 2026-12-07 (G-113), "in Defaults… T and ⌥T".
                 if name.key == "i" || name.key == "o" || name.key == "t", !name.shift { return .passed }
             }
             // 7. "A sheet or popover takes Return and plain Escape."

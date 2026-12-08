@@ -214,6 +214,8 @@ final class ContentDraft {
     /// The text's fields: the body first, then the others.
     var fields: [(name: String, value: String)]
     var media: MediaContent?
+    /// The item's thumbnail frame as the media inspector's row held it, changed and not yet saved (G-114).
+    var thumbnail: (ref: String, ms: Int?)?
 
     init(kind: Kind, fields: [(name: String, value: String)], media: MediaContent?) {
         self.kind = kind
@@ -511,10 +513,14 @@ enum EditPopovers {
                 return panel
             }
             let scale = NSScreen.main?.backingScaleFactor ?? 2
-            let session = InOutSession(inspector: InOutInspector(write: media, entry: item.entry), model: model,
-                                       pixels: Int(MediaInspectorView.width * scale))
+            var start = InOutInspector(write: media, entry: item.entry)
+            if let held = draft.thumbnail, held.ref == media.ref { start.keep(thumbnail: held.ms) }
+            let session = InOutSession(inspector: start, model: model, pixels: Int(MediaInspectorView.width * scale))
             let inspector = MediaInspectorView(session: session, model: model, machineRoot: machineRoot)
-            func keep() { draft.media = session.inspector.media }
+            func keep() {
+                draft.media = session.inspector.media
+                draft.thumbnail = session.inspector.thumbnailChanged ? (media.ref, session.inspector.thumbnailMs) : nil
+            }
             let pick = FlatButton(Self.itemWords(item))
             pick.leading = true
             pick.drawsChevron = true
@@ -532,7 +538,7 @@ enum EditPopovers {
                 represent?(chooser)
             }
             panel.addRow("", pick)
-            panel.addRow("", inspector, height: inspector.wantedHeight)
+            panel.addRow("", inspector, height: MediaInspectorView.height)
             inspector.onSave = { [weak panel] in panel?.commit() }
             inspector.onCancel = { [weak panel] in panel?.onClose?() }
             if session.inspector.isTimed { panel.focus = inspector.scrubber }
@@ -544,19 +550,35 @@ enum EditPopovers {
                 again()
             }
             panel.onSave = { [weak model, weak inspector] in
-                guard let inspector else { return nil }
+                guard let model, let inspector else { return nil }
                 // Loop as the checkbox shows it, read before a change draws the inspector again.
-            let looped = inspector.loop.state == .on
-            // What is typed in In or Out and not yet applied is applied first, refused in place as Return would be.
+                let looped = inspector.loop.state == .on
+                // What is typed in In or Out and not yet applied is applied first, refused in place as Return would be.
                 for (field, point) in [(inspector.inField, InOutInspector.Point.in), (inspector.outField, .out)]
                 where field.stringValue != (point == .in ? session.inspector.inMs : session.inspector.outMs).map({ TrimClock.text(ms: $0) }) ?? "" {
                     if let refused = session.change({ $0.type(point, field.stringValue) }) { return .invalid(MediaInspectorView.words(refused)) }
                 }
                 if !session.inspector.loopsByDefault { session.change { $0.loop = looped; return nil } }
+                // The Thumbnail field's time, typed and not yet applied (G-114, as Defaults…'s).
+                if inspector.thumbnailField.stringValue != (session.inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? ""),
+                   let refused = session.change({ $0.type(thumbnail: inspector.thumbnailField.stringValue) }) {
+                    return .invalid(MediaInspectorView.words(refused))
+                }
                 if let refused = session.inspector.saveRefusal { return .invalid(MediaInspectorView.words(refused)) }
+                let ref = session.inspector.media.ref
+                let thumbnail = session.inspector.thumbnailChanged
+                // An item whose defaults can't be edited refuses the Save before anything is sent, so the write never
+                // goes without the thumbnail frame asked with it.
+                if thumbnail, let cannot = model.cannotEdit(media: ref) { return .cannot(cannot) }
                 // "Save sends one `edit.cueChannel` with the item and its `in`, `out` and `loop`". "Loop only turns
                 // looping on, since a write can't refuse an item's own loop".
-                model?.editing.pick(session.inspector.media)
+                model.editing.pick(session.inspector.media)
+                // "then, when the inspector's Thumbnail row changed, the item's `defaults.thumbnailMs` as an edit of its
+                // own" (G-114): every cue that uses the item shows the new frame, and Undo takes it back as a step of
+                // its own.
+                if thumbnail, let old = model.store.media.first(where: { $0.id == ref })?.entry.defaults {
+                    _ = model.setDefaults(session.inspector.thumbnail(on: old), of: ref)
+                }
                 return nil
             }
         }

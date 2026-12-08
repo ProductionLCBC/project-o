@@ -324,7 +324,7 @@ extension Prompts {
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let session = InOutSession(inspector: InOutInspector(defaults: item.entry), model: model, pixels: Int(MediaInspectorView.width * scale))
         let inspector = MediaInspectorView(session: session, model: model, machineRoot: machineRoot)
-        panel.addRow("", inspector, height: inspector.wantedHeight)
+        panel.addRow("", inspector, height: MediaInspectorView.height)
         inspector.onSave = { [weak panel] in panel?.commit() }
         inspector.onCancel = { [weak panel] in panel?.onClose?() }
         if session.inspector.isTimed { panel.focus = inspector.scrubber }

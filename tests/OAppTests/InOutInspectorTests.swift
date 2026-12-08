@@ -256,13 +256,11 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertFalse(inspector.media.loop, "the checkbox is disabled: the write is left as it was")
     }
 
-    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail, in Defaults… alone ...: the field, as In's and
-    /// Out's, empty for the poster's frame with that time as its placeholder, then Set Thumbnail, which makes the frame at
-    /// the head the item's thumbnail frame ..., stored as that frame's start rounded down to the millisecond, any frame of
-    /// the item"; T and ⌥T.
-    func test_theThumbnailFrameIsSetFromTheHeadAnyFrameInDefaultsAlone() {
+    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail ...: the field, as In's and Out's, empty for the
+    /// poster's frame with that time as its placeholder, then Set Thumbnail, which makes the frame at the head the item's
+    /// thumbnail frame ..., stored as that frame's start rounded down to the millisecond, any frame of the item"; T and ⌥T.
+    func test_theThumbnailFrameIsSetFromTheHeadAnyFrame() {
         var defaults = InOutInspector(defaults: entry(defaults: MediaDefaults(trimInMs: 2_002, trimOutMs: 10_010)))
-        XCTAssertTrue(defaults.showsThumbnail)
         XCTAssertNil(defaults.thumbnailMs)
         XCTAssertEqual(defaults.thumbnailPlaceholder, "0:02.00", "the poster's frame, the In's")
         defaults.moveHead(to: 30_000)
@@ -279,9 +277,7 @@ final class InOutInspectorTests: XCTestCase {
         defaults.moveHead(to: 1_000)
         XCTAssertNil(defaults.setThumbnail())
         XCTAssertEqual(defaults.defaults(from: MediaDefaults(trimInMs: 2_002, trimOutMs: 10_010)).thumbnailMs, 967, "frame 29's start, sent with the rest")
-        // Not on a write, not on a still or audio.
-        XCTAssertFalse(write().showsThumbnail)
-        XCTAssertEqual(InOutInspector(defaults: entry(.image, lengthMs: nil, fps: nil)).showsThumbnail, true, "shown, disabled")
+        // Not on a still or audio.
         var still = InOutInspector(defaults: entry(.image, lengthMs: nil, fps: nil))
         XCTAssertFalse(still.takesThumbnail)
         XCTAssertEqual(still.setThumbnail(), .notVideo)
@@ -292,6 +288,39 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertEqual(own.thumbnailMs, 4_250)
         XCTAssertNil(own.type(thumbnail: TrimClock.text(ms: 4_250)))
         XCTAssertEqual(own.thumbnailMs, 4_250)
+    }
+
+    /// Spec 11 §4 as corrected 2026-12-08 (G-114) — the Thumbnail row "in Defaults… and in the content popover ...
+    /// empty for the poster's frame with that time as its placeholder (the item's own in-point, whatever a write's In)
+    /// ... It is the item's thumbnail frame wherever it is set".
+    func test_aWritesInspectorSetsItsItemsThumbnailFrameAndLeavesTheWrite() {
+        let item = entry(defaults: MediaDefaults(trimInMs: 2_002, thumbnailMs: 4_250))
+        var inspector = write(MediaContent(ref: "sha256:aa", inMs: 5_005), item)
+        XCTAssertTrue(inspector.takesThumbnail)
+        XCTAssertEqual(inspector.thumbnailMs, 4_250, "the item's own, not the write's")
+        XCTAssertEqual(inspector.scrubberThumbnailMs, 4_250)
+        XCTAssertEqual(inspector.thumbnailPlaceholder, "0:02.00", "the poster's frame, the item's In, not the write's 0:05.00")
+        XCTAssertFalse(inspector.thumbnailChanged)
+        inspector.moveHead(to: 30_000)
+        XCTAssertNil(inspector.setThumbnail())
+        XCTAssertEqual(inspector.thumbnailMs, 29_996)
+        XCTAssertTrue(inspector.thumbnailChanged)
+        XCTAssertEqual(inspector.media, MediaContent(ref: "sha256:aa", inMs: 5_005), "the write is left as it was")
+        XCTAssertEqual(inspector.thumbnail(on: MediaDefaults(trimInMs: 2_002, loop: true, thumbnailMs: 4_250)),
+                       MediaDefaults(trimInMs: 2_002, loop: true, thumbnailMs: 29_996), "the item's defaults, the thumbnail frame alone changed")
+        inspector.clearThumbnail()
+        XCTAssertNil(inspector.thumbnailMs)
+        XCTAssertTrue(inspector.thumbnailChanged, "the poster's back")
+        // The item's own time typed back unchanged is no change.
+        var typedBack = write(MediaContent(ref: "sha256:aa"), item)
+        XCTAssertNil(typedBack.type(thumbnail: "0:04.25"))
+        XCTAssertFalse(typedBack.thumbnailChanged)
+        // An item with no thumbnail frame of its own, and a still.
+        XCTAssertNil(write().thumbnailMs)
+        XCTAssertEqual(write().thumbnailPlaceholder, "0:00.00")
+        var still = write(MediaContent(ref: "sha256:aa"), entry(.image, lengthMs: nil, fps: nil))
+        XCTAssertEqual(still.setThumbnail(), .notVideo)
+        XCTAssertFalse(still.thumbnailChanged)
     }
 
     /// Defaults…'s points are the item's defaults, the rest kept.

@@ -225,9 +225,8 @@ final class MediaInspectorView: Surface {
     static let labelWidth: CGFloat = 84
     static let fieldWidth: CGFloat = 96
     static let timeWidth: CGFloat = 52
-    static let height: CGFloat = pictureHeight + 4 * (Kit.rowGap + Kit.Height.regular)
-    /// Its height: and in Defaults… the Thumbnail row (G-108).
-    var wantedHeight: CGFloat { Self.height + (session.inspector.showsThumbnail ? Kit.rowGap + Kit.Height.regular : 0) }
+    /// The picture, then the scrubber, In, Out, Thumbnail (G-108, in both places since G-114) and At the end.
+    static let height: CGFloat = pictureHeight + 5 * (Kit.rowGap + Kit.Height.regular)
     /// "its reason in red where the length stands for three seconds" (G-97).
     static let refusalSeconds: TimeInterval = 3
 
@@ -263,8 +262,8 @@ final class MediaInspectorView: Surface {
     let setOut = FlatButton(Strings.text(.inspectorSetOut))
     let length = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
     let loop = KitToggle(Strings.text(.editContentFormLoop))
-    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail, in Defaults… alone ...: the field ..., then Set
-    /// Thumbnail".
+    /// Spec 11 §4 as corrected 2026-12-08 (G-108 to G-114) — "Thumbnail, in Defaults… and in the content popover ...: the
+    /// field ..., then Set Thumbnail".
     let thumbnailLabel = Kit.label(Strings.text(.inspectorThumbnail), .secondary, color: Palette.dimText)
     let thumbnailField = TrimField(kind: .edit)
     let setThumbnail = FlatButton(Strings.text(.inspectorSetThumbnail))
@@ -300,11 +299,8 @@ final class MediaInspectorView: Surface {
         Kit.dressField(thumbnailField, digits: .tabular)
         thumbnailField.alignment = .right
         thumbnailField.setAccessibilityLabel(Strings.text(.inspectorThumbnail))
-        if session.inspector.showsThumbnail {
-            for view in [thumbnailLabel, thumbnailField, setThumbnail] as [NSView] { addSubview(view) }
-        }
         for view in [picture, glyph, posterTag, missing, headTime, scrubber, lengthTime, inLabel, inField, setIn, outLabel, outField, setOut, length,
-                     endLabel, loop] as [NSView] { addSubview(view) }
+                     thumbnailLabel, thumbnailField, setThumbnail, endLabel, loop] as [NSView] { addSubview(view) }
         wire()
         session.onChange = { [weak self] in self?.refresh() }
         refresh()
@@ -421,8 +417,8 @@ final class MediaInspectorView: Surface {
         default:
             break
         }
-        // "in Defaults… T sets the thumbnail frame and ⌥T puts the poster's back" (G-113).
-        if letter == "t", flags.isEmpty || flags == [.option], inspector.showsThumbnail {
+        // "T sets the item's thumbnail frame and ⌥T puts the poster's back" (G-113, in both places since G-114).
+        if letter == "t", flags.isEmpty || flags == [.option] {
             if flags == [.option] { session.change { $0.clearThumbnail(); return nil } } else { say(session.change { $0.setThumbnail() }) }
             return true
         }
@@ -582,12 +578,10 @@ final class MediaInspectorView: Surface {
             }
             y += row + Kit.rowGap
         }
-        if inspector.showsThumbnail {
-            thumbnailLabel.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)
-            thumbnailField.frame = NSRect(x: labelColumn, y: y, width: Self.fieldWidth, height: row)
-            setThumbnail.frame = NSRect(x: buttonX, y: y, width: max(72, setThumbnail.fitting.width), height: row)
-            y += row + Kit.rowGap
-        }
+        thumbnailLabel.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)
+        thumbnailField.frame = NSRect(x: labelColumn, y: y, width: Self.fieldWidth, height: row)
+        setThumbnail.frame = NSRect(x: buttonX, y: y, width: max(72, setThumbnail.fitting.width), height: row)
+        y += row + Kit.rowGap
         endLabel.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)
         loop.frame = NSRect(x: labelColumn, y: y + (row - 18) / 2, width: max(60, loop.fittingSize.width), height: 18)
     }
