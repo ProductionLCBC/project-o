@@ -17,14 +17,7 @@ extension Fold {
     /// the cue asked for when nothing does.
     func selectTransition(rider: TransitionRider?, attribute: Tracked<TransitionSetting>, channel number: Int) -> (ref: Int, ms: Int) {
         let setting = rider.map { TransitionSetting(ref: $0.ref, ms: $0.ms) } ?? attribute.value
-        if let object = context.library.transition(setting.ref) {
-            return (setting.ref, max(0, setting.ms ?? object.ms))
-        }
-        let fallback = defaults(for: number).transition
-        if let object = context.library.transition(fallback) {
-            return (fallback, max(0, object.ms))
-        }
-        return (setting.ref, 0)
+        return TransitionChoice.picture(setting, channel: number, library: context.library)
     }
 
     /// Spec 3 §4 — "The same order applies to the audio transition." A missing
@@ -32,25 +25,13 @@ extension Fold {
     /// transition as defined, else a zero-second cut with no offset.
     func selectAudioTransition(rider: TransitionRider?, attribute: Tracked<TransitionSetting>, channel number: Int) -> (ref: Int, ms: Int, offsetMs: Int) {
         let setting = rider.map { TransitionSetting(ref: $0.ref, ms: $0.ms) } ?? attribute.value
-        if let object = context.library.audioTransition(setting.ref) {
-            return (setting.ref, max(0, setting.ms ?? object.ms), object.offsetMs)
-        }
-        let fallback = defaults(for: number).audioTransition
-        if let object = context.library.audioTransition(fallback) {
-            return (fallback, max(0, object.ms), object.offsetMs)
-        }
-        return (setting.ref, 0, 0)
+        return TransitionChoice.audio(setting, channel: number, library: context.library)
     }
 
     /// Spec 4 §11 as corrected 2026-11-27 — "The offset applies only when the channel's outgoing or incoming content
     /// has sound": the delay a J cut puts before the picture's transition, from the pool entries the two resolve to.
     func pictureDelayMs(audioOffsetMs: Int, from: ContentInstance, to: ContentInstance) -> Int {
-        guard audioOffsetMs < 0 else { return 0 }
-        func hasSound(_ instance: ContentInstance) -> Bool {
-            guard let ref = instance.media?.ref else { return false }
-            return MediaResolver.resolve(ref, library: context.library, machine: context.machine)?.entry.hasAudio ?? false
-        }
-        return hasSound(from) || hasSound(to) ? -audioOffsetMs : 0
+        TransitionChoice.pictureDelayMs(audioOffsetMs: audioOffsetMs, from: from, to: to, library: context.library, machine: context.machine)
     }
 
     // MARK: - Decoder budget
@@ -259,10 +240,8 @@ extension Fold {
         }
         let current = channel.content
         guard !current.isEmpty else { return false }
-        let rider = own.flatMap { t in
-            context.library.transition(t.ref) == nil ? nil : TransitionRider(ref: t.ref, ms: t.ms, scope: .once)
-        }
-        let transition = selectTransition(rider: rider, attribute: channel.attributes.transition, channel: number)
+        let setting = TransitionChoice.clearSetting(own: own, attribute: channel.attributes.transition.value, library: context.library)
+        let transition = TransitionChoice.picture(setting, channel: number, library: context.library)
         let audio = selectAudioTransition(rider: nil, attribute: channel.attributes.audioTransition, channel: number)
         let delay = pictureDelayMs(audioOffsetMs: audio.offsetMs, from: current, to: .empty)
         _ = replaceContent(of: &channel, number: number, with: .empty, transitionMs: transition.ms + delay, restart: false)
