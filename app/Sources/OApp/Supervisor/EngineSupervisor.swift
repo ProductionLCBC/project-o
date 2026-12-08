@@ -48,7 +48,8 @@ public final class EngineSupervisor {
     nonisolated public static let byeWait: TimeInterval = 0.5
 
     /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "On `crash` from the engine (`system crash app`, Spec 2 §3) the
-    /// app aborts at once on its main thread, so macOS writes its crash report". A seam: a test puts a recorder here.
+    /// app aborts at once on its main thread and ends as that crash": quietly, through `QuietCrash` (G-182). A seam: a
+    /// test puts a recorder here.
     public var crashApp: () -> Void = { abort() }
 
     /// Where the app stands with the engine; the window shows each as Spec 10 §2 words it.

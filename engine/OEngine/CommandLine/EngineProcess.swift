@@ -400,8 +400,9 @@ public final class EngineProcess: @unchecked Sendable {
         // Spec 10 §12 — a new token opens a listener that stayed closed because the old one couldn't be read.
         hub.tokenRenewed = { [weak self] in self?.lan?.tokenRenewed() }
         // Spec 10 §2 as corrected 2026-12-08 (Area 28) — "the engine opens it again from the path it gave".
-        let log = self.log
-        engine.openApp = { path, done in Self.openApp(at: path, log: log, done: done) }
+        engine.openApp = { path, done in Self.openApp(at: path, done: done) }
+        // Spec 10 §2 as corrected 2026-12-08 after Adam's try — "as soon as macOS has let the ended app go".
+        engine.reopener.running = { path, answer in Self.stillRunning(path, answer: answer) }
         let socket = LocalSocket(url: LocalSocket.url(machineRoot: roots.machineRoot), log: log) { transport in
             let connection = hub.accept(transport, origin: .local)
             transport.read(onLine: { [weak connection] line in
@@ -419,22 +420,39 @@ public final class EngineProcess: @unchecked Sendable {
     }
 
     /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "the engine opens it
-    /// again from the path it gave": through the system's workspace on the
-    /// main thread, as the Finder opens an app; one that won't open is an
-    /// engine log line. The system answers on a queue of its own, so the
-    /// answer is a `@Sendable` closure: one that took the main actor from
-    /// where it is written is checked for the main thread when it runs, and
-    /// that check ended the engine as it opened the app (Adam's try of
-    /// 2026-12-08), taking the outputs with it.
-    static func openApp(at path: String, log: EngineLog, done: @escaping @Sendable (Bool) -> Void) {
+    /// again from the path it gave": once, through the system's workspace on
+    /// the main thread, as the Finder opens an app; the reopener tries again
+    /// while macOS refuses, and logs the failure. The system answers on a
+    /// queue of its own, so the answer is a `@Sendable` closure: one that took
+    /// the main actor from where it is written is checked for the main thread
+    /// when it runs, and that check ended the engine as it opened the app
+    /// (Adam's try of 2026-12-08), taking the outputs with it.
+    static func openApp(at path: String, done: @escaping @Sendable (_ refused: String?) -> Void) {
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.activates = true
                 NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: configuration) { @Sendable app, error in
-                    if let error { log.error("could not open the app again at \(path): \(error.localizedDescription)") }
-                    done(app != nil && error == nil)
+                    if let error { done(error.localizedDescription) } else if app == nil { done("macOS opened nothing") } else { done(nil) }
                 }
+            }
+        }
+    }
+
+    /// Spec 10 §2 as corrected 2026-12-08 after Adam's try — "as soon as
+    /// macOS has let the ended app go, since it won't open an app it still
+    /// counts as running": whether an app macOS hasn't seen end runs from the
+    /// bundle at `path`, as its workspace lists them on the main thread. In
+    /// that try the engine asked to open the app five milliseconds after its
+    /// connection closed, and macOS, still holding the crashed one, refused.
+    static func stillRunning(_ path: String, answer: @escaping @Sendable (Bool) -> Void) {
+        let bundle = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let running = NSWorkspace.shared.runningApplications.contains { app in
+                    !app.isTerminated && app.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == bundle
+                }
+                answer(running)
             }
         }
     }

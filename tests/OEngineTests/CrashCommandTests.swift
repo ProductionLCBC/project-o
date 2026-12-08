@@ -200,7 +200,32 @@ final class CrashCommandTests: XCTestCase {
         }
         api.engine.engine.openApp = { path, done in
             opened.append(path)
-            done(true)
+            done(nil)
+        }
+    }
+
+    /// A reopener whose waits move the clock by their seconds and run at once,
+    /// whose look at macOS answers from `running` and whose opener from
+    /// `refusal`, and whose failures land in `failures`.
+    private func reopeningOverTime(_ api: ApiFixture, clock: Seconds, opened: LockedList, waits: LockedList,
+                                   failures: LockedList, running: (@Sendable () -> Bool)?,
+                                   refusal: @escaping @Sendable () -> String?) {
+        let reopener = api.engine.engine.reopener
+        reopener.now = { clock.now }
+        reopener.after = { seconds, work in
+            waits.append("\(seconds)")
+            clock.now += seconds
+            work()
+        }
+        if let running {
+            reopener.running = { _, answer in answer(running()) }
+        } else {
+            reopener.running = nil
+        }
+        reopener.failed = { failures.append($0) }
+        api.engine.engine.openApp = { path, done in
+            opened.append(path)
+            done(refusal())
         }
     }
 
@@ -297,11 +322,94 @@ final class CrashCommandTests: XCTestCase {
         XCTAssertTrue(reopenNotes(api).isEmpty)
     }
 
-    func test_anAppThatCouldNotBeOpenedWritesNoNote() throws {
+    /// Spec 10 §2 as corrected 2026-12-08 after Adam's try — "while it
+    /// refuses, the engine tries again every half second for ten seconds, then
+    /// writes the failure in its log".
+    func test_anAppMacOSWontOpenIsTriedEveryHalfSecondForTenSecondsThenLoggedWithNoNote() throws {
         let api = try ApiFixture()
-        api.engine.engine.openApp = { _, done in done(false) }
+        let clock = Seconds(), opened = LockedList(), waits = LockedList(), failures = LockedList()
+        reopeningOverTime(api, clock: clock, opened: opened, waits: waits, failures: failures, running: nil,
+                          refusal: { "a miscellaneous error occurred" })
         app(api).connection.close()
+        XCTAssertEqual(opened.values.count, 21, "at once, then every half second to the tenth: \(waits.values)")
+        XCTAssertEqual(Set(waits.values), ["0.5"])
+        XCTAssertEqual(failures.values, ["could not open the app again at \(Self.appPath) in 21 tries over ten seconds: a miscellaneous error occurred"])
         api.tick()
         XCTAssertTrue(reopenNotes(api).isEmpty, "the note says it opened; it didn't")
+    }
+
+    /// Spec 10 §2 as corrected 2026-12-08 after Adam's try — an open macOS
+    /// refuses, then takes, is one opening, with its one note and no failure.
+    func test_anOpenMacOSRefusesAtFirstIsTriedAgainUntilItOpens() throws {
+        let api = try ApiFixture()
+        let clock = Seconds(), opened = LockedList(), waits = LockedList(), failures = LockedList()
+        let refusals = LockedList()
+        reopeningOverTime(api, clock: clock, opened: opened, waits: waits, failures: failures, running: nil, refusal: {
+            refusals.append("refused")
+            return refusals.values.count <= 2 ? "a miscellaneous error occurred" : nil
+        })
+        app(api).connection.close()
+        XCTAssertEqual(opened.values.count, 3)
+        XCTAssertEqual(waits.values, ["0.5", "0.5"])
+        XCTAssertTrue(failures.values.isEmpty, "\(failures.values)")
+        api.tick()
+        XCTAssertEqual(reopenNotes(api).count, 1)
+    }
+
+    /// Spec 10 §2 as corrected 2026-12-08 after Adam's try — "'At once' is as
+    /// soon as macOS has let the ended app go, since it won't open an app it
+    /// still counts as running". In that try it let go some fifteen
+    /// milliseconds after the connection closed; the engine looks every fifty.
+    func test_theEngineOpensTheAppOnceMacOSHasLetTheEndedOneGo() throws {
+        let api = try ApiFixture()
+        let clock = Seconds(), opened = LockedList(), waits = LockedList(), failures = LockedList()
+        let looks = LockedList()
+        reopeningOverTime(api, clock: clock, opened: opened, waits: waits, failures: failures, running: {
+            looks.append("look")
+            // Opening before macOS has let it go is what failed in Adam's try: here it would be on record.
+            XCTAssertTrue(opened.values.isEmpty, "opened while macOS still counted the app as running")
+            return looks.values.count <= 3
+        }, refusal: { nil })
+        app(api).connection.close()
+        XCTAssertEqual(looks.values.count, 4)
+        XCTAssertEqual(waits.values, ["0.05", "0.05", "0.05"])
+        XCTAssertEqual(opened.values, [Self.appPath])
+        XCTAssertTrue(failures.values.isEmpty, "\(failures.values)")
+        api.tick()
+        XCTAssertEqual(reopenNotes(api).count, 1)
+    }
+
+    /// Area 28 reading — the ten seconds count from the first look; an app
+    /// macOS still counts as running at their end hasn't ended (its connection
+    /// closed and it lives on), so it is left as it is, a line in the log.
+    func test_anAppMacOSStillCountsAsRunningTenSecondsLaterIsLeftAsItIs() throws {
+        let api = try ApiFixture()
+        let clock = Seconds(), opened = LockedList(), waits = LockedList(), failures = LockedList()
+        let start = clock.now
+        reopeningOverTime(api, clock: clock, opened: opened, waits: waits, failures: failures, running: { true },
+                          refusal: { nil })
+        app(api).connection.close()
+        XCTAssertTrue(opened.values.isEmpty, "\(opened.values)")
+        XCTAssertGreaterThanOrEqual(clock.now - start, AppReopener.tryingFor, "it looked for ten seconds")
+        XCTAssertEqual(failures.values, ["the app at \(Self.appPath) closed its connection, and macOS still counted it as running ten seconds later: it was left as it is"])
+        api.tick()
+        XCTAssertTrue(reopenNotes(api).isEmpty)
+    }
+
+    /// Spec 10 §2 — the cadence's five seconds come first; the ten seconds of
+    /// looking and trying start when they end.
+    func test_theFiveSecondWaitComesBeforeTheLookAtMacOS() throws {
+        let api = try ApiFixture()
+        let clock = Seconds(), opened = LockedList(), waits = LockedList(), failures = LockedList()
+        let looks = LockedList()
+        reopeningOverTime(api, clock: clock, opened: opened, waits: waits, failures: failures, running: {
+            looks.append("\(clock.now)")
+            return false
+        }, refusal: { nil })
+        let start = clock.now
+        for _ in 0..<4 { app(api).connection.close() }
+        XCTAssertEqual(waits.values, ["5.0"], "the fourth end in two minutes waits five seconds")
+        XCTAssertEqual(looks.values.last, "\(start + 5)", "then looks")
+        XCTAssertEqual(opened.values.count, 4)
     }
 }

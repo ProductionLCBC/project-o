@@ -112,8 +112,8 @@ public final class Engine: @unchecked Sendable {
     /// the render thread reuses the last plan (Spec 4 §12). A test's own returns.
     public var hangControl: @Sendable () -> Void = { while true { sleep(3600) } }
     /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "When the app ends ...
-    /// the engine opens it again from the path it gave": what opens it. The
-    /// process sets the system's; nil opens nothing (the harness).
+    /// the engine opens it again from the path it gave": what opens it, once.
+    /// The process sets the system's; nil opens nothing (the harness).
     public var openApp: AppReopener.Open? {
         get { reopener.open }
         set { reopener.open = newValue }
@@ -228,6 +228,8 @@ public final class Engine: @unchecked Sendable {
         reopener.note = { path in
             control.note("appReopened", ["path": .string(path)], text: "Opened the app again after it ended")
         }
+        // Spec 10 §2 as corrected 2026-12-08 after Adam's try — "then writes the failure in its log".
+        reopener.failed = { line in log.error(line) }
         api.appEnded = { [weak self] path in
             guard let self, !self.isStopping else { return }
             self.reopener.appEnded(path: path)

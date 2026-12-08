@@ -139,11 +139,13 @@ final class EngineProcessCrashTests: XCTestCase {
         process.start()
         defer { process.stop() }
         XCTAssertNotNil(process.engine.openApp, "the process opens the app through the system")
+        XCTAssertNotNil(process.engine.reopener.running, "and looks at the system's running apps first")
         let opened = LockedList()
         process.engine.openApp = { path, done in
             opened.append(path)
-            done(true)
+            done(nil)
         }
+        process.engine.reopener.running = { _, answer in answer(false) }
 
         let socketPath = folder.appendingPathComponent("machine/engine.sock").path
         let named = expectation(description: "the app named itself, then went")
@@ -169,11 +171,42 @@ final class EngineProcessCrashTests: XCTestCase {
         let answered = expectation(description: "the opener answered")
         let got = LockedList()
         let path = FileManager.default.temporaryDirectory.appendingPathComponent("No Such App \(UUID().uuidString).app").path
-        EngineProcess.openApp(at: path, log: EngineLog(category: "test-open")) { opened in
-            got.append("opened \(opened), on the main thread \(Thread.isMainThread)")
+        EngineProcess.openApp(at: path) { refused in
+            got.append("opened \(refused == nil), on the main thread \(Thread.isMainThread)")
             answered.fulfill()
         }
         wait(for: [answered], timeout: 30)
         XCTAssertEqual(got.values, ["opened false, on the main thread false"])
+    }
+
+    /// Spec 10 §2 as corrected 2026-12-08 after Adam's try — "as soon as
+    /// macOS has let the ended app go": the system's look at its running apps,
+    /// by the bundle's path. An app that isn't there isn't running.
+    @MainActor
+    func test_theSystemsLookFindsNoRunningAppAtAPathWithNone() {
+        let answered = expectation(description: "the look answered")
+        let got = LockedList()
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("No Such App \(UUID().uuidString).app").path
+        EngineProcess.stillRunning(path) { running in
+            got.append("running \(running)")
+            answered.fulfill()
+        }
+        wait(for: [answered], timeout: 30)
+        XCTAssertEqual(got.values, ["running false"])
+    }
+
+    /// Spec 10 §2 as corrected 2026-12-08 after Adam's try — the same look
+    /// finds an app that runs, here the Finder, by its bundle's path.
+    @MainActor
+    func test_theSystemsLookFindsARunningAppByItsBundlesPath() throws {
+        try MetalHarness.skipOnHostedRunner("a desktop's Finder")
+        let answered = expectation(description: "the look answered")
+        let got = LockedList()
+        EngineProcess.stillRunning("/System/Library/CoreServices/Finder.app") { running in
+            got.append("running \(running)")
+            answered.fulfill()
+        }
+        wait(for: [answered], timeout: 30)
+        XCTAssertEqual(got.values, ["running true"])
     }
 }
