@@ -515,8 +515,9 @@ public enum LogClock {
         return nil
     }
 
-    /// Milliseconds since 1970, for the fold's second.
+    /// Milliseconds since 1970, for the fold's second: read as the saving schedule reads a stamp (`CivilTime`), with
+    /// no formatter and no lock, as a fader's thirty lines a second each ask it twice.
     public static func milliseconds(_ ts: String) -> Int64? {
-        date(ts).map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) }
+        CivilTime.milliseconds(ts)
     }
 }

@@ -49,11 +49,23 @@ public enum CommandLogWording {
 
     private static func format(_ ts: String, template: String, locale: Locale, timeZone: TimeZone) -> String {
         guard let date = LogClock.date(ts) else { return ts }
+        return formatter(template: template, locale: locale, timeZone: timeZone).string(from: date)
+    }
+
+    /// One formatter for each pattern, locale and zone, kept: making one is what costs, and a fader's fold asks for
+    /// three each burst (its time, and its tooltip's first and last). A change of the Mac's region, clock or zone
+    /// makes another.
+    private static var formatters: [String: DateFormatter] = [:]
+
+    private static func formatter(template: String, locale: Locale, timeZone: TimeZone) -> DateFormatter {
+        let key = [template, locale.identifier, "\(locale.hourCycle)", timeZone.identifier].joined(separator: "\u{1}")
+        if let kept = formatters[key] { return kept }
         let formatter = DateFormatter()
         formatter.locale = locale
         formatter.timeZone = timeZone
         formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date)
+        formatters[key] = formatter
+        return formatter
     }
 
     // MARK: - The source (G-143)

@@ -222,6 +222,16 @@ final class CommandLogModelTests: XCTestCase {
         XCTAssertEqual(everything(cue).count, 3)
     }
 
+    /// The fold's second reads a line's `ts` (Spec 2 §9) as the time words read it, its offset and milliseconds kept.
+    func test_theFoldsClockReadsAStampAsTheTimeWordsDo() {
+        for ts in ["2026-10-26T09:14:03.482-04:00", "2026-10-26T13:14:03.482Z", "2026-12-31T23:59:59.999+05:30", "2026-10-26T09:14:03-04:00"] {
+            let date = LogClock.date(ts)
+            XCTAssertNotNil(date, ts)
+            XCTAssertEqual(LogClock.milliseconds(ts), date.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) }, ts)
+        }
+        XCTAssertNil(LogClock.milliseconds("yesterday"))
+    }
+
     /// A line folded as it came that turns out to have lines under it, a `next` whose cue's lines follow it, leaves
     /// the fold, which goes back to what it was.
     func test_aFoldedLineThatTurnsOutToHaveLinesUnderItStandsOnItsOwn() {

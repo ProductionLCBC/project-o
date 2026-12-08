@@ -401,12 +401,18 @@ final class CommandLogViewTests: XCTestCase {
         XCTAssertTrue(log.scroll.isHidden)
         XCTAssertTrue(rig.view.logDivider.isHidden, "collapsed, the log has no height of its own to set")
         XCTAssertEqual(rig.view.commandBar.frame.minY, log.frame.maxY + 4)
+        // Lines that come while it is collapsed count on in its first row, and show as it opens.
+        let counted = log.count.stringValue
+        rig.addLines(2, from: 50)
+        XCTAssertNotEqual(log.count.stringValue, counted, "the count goes on")
         log.collapse.press()
         rig.view.layoutSubtreeIfNeeded()
         XCTAssertEqual(log.frame.height, 194, "the height set comes back")
         XCTAssertTrue(log.sources.isEnabled)
         XCTAssertTrue(log.search.isEnabled)
         XCTAssertFalse(log.scroll.isHidden)
+        XCTAssertEqual(rig.commands.suffix(2), ["channel 50 clear", "channel 51 clear"], "what came while collapsed")
+        XCTAssertEqual(try rig.line(log.rows.count - 1).words.command, "channel 51 clear")
     }
 
     /// Spec 10 §4 as corrected 2026-12-08 — "Command Log, checked while the command log is open, which opens or collapses

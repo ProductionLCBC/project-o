@@ -169,6 +169,8 @@ final class CommandLogView: Surface, NSTableViewDataSource, NSTableViewDelegate 
             needsLayout = true
         }
         if reset { isPinned = true }
+        // Collapsed, the lines don't show: the count alone is kept, and they are drawn again as the log opens.
+        guard open else { return }
         show(fresh, force: reset)
     }
 
