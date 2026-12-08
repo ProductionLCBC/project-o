@@ -42,6 +42,8 @@ final class ViewSettingsFileTests: XCTestCase {
         // Spec 10 §6 as corrected 2026-12-06 (Area 24) — the cells' size and Changes Only.
         settings.cueWidth = 320
         settings.changesOnly = true
+        // Spec 10 §6 as corrected at Area 25's approval (G-86) — Section Names.
+        settings.showsSectionNames = false
         settings.poolFolder = "backgrounds"
         settings.poolSort = .dateAdded
         settings.poolKind = .video
@@ -159,6 +161,18 @@ final class ViewSettingsFileTests: XCTestCase {
         compact.showsThumbnails = false
         XCTAssertFalse(compact.showsChangesOnly)
         XCTAssertTrue(compact.changesOnly)
+    }
+
+    /// Spec 10 §6 as corrected at Area 25's approval (2026-12-07, G-86) — the show grid's section names show "while
+    /// Section Names is on, as it is at first"; `view.json` keeps it, and a value that doesn't read gives the default.
+    func test_sectionNamesAreOnAtFirstAndKept() throws {
+        XCTAssertTrue(ViewSettings().showsSectionNames)
+        XCTAssertFalse(ViewSettingsFile.settings(from: Data(#"{ "showsSectionNames": false }"#.utf8)).showsSectionNames)
+        XCTAssertTrue(ViewSettingsFile.settings(from: Data(#"{ "showsSectionNames": "no" }"#.utf8)).showsSectionNames)
+        XCTAssertTrue(ViewSettingsFile.settings(from: Data(#"{}"#.utf8)).showsSectionNames, "an older file shows them")
+        var off = ViewSettings()
+        off.showsSectionNames = false
+        XCTAssertEqual(ViewSettingsFile.settings(from: try ViewSettingsFile.data(off)), off)
     }
 
     /// Spec 11 §4 as corrected 2026-12-06 — "The toggles are off at first, and `view.json` keeps them by channel number

@@ -395,7 +395,11 @@ extension Editor {
 
         case .unset(let path):
             try checkCuePath(path)
-            throw reject(.badValue, "a cue writes every field; set \(path) instead of removing it")
+            // Spec 1 §2 as corrected 2026-12-07 — `sectionUuid` and `sectionHue` are optional; the rest are written always.
+            guard path == "sectionUuid" || path == "sectionHue" else {
+                throw reject(.badValue, "a cue writes every field; set \(path) instead of removing it")
+            }
+            return unsetCueSection(listIndex, list, cueIndex, path)
 
         case .insert(let path, let at, let value):
             guard path == "commands" else {
@@ -484,13 +488,14 @@ extension Editor {
         }
     }
 
-    /// Spec 7 §2 — cues "set `label`, `section`, `note`, `trigger` and
-    /// `advanceAfterMs`"; Spec 5 §4 — "The raw command view can also set a
-    /// cue's whole `commands` array as one value", and one command is set at
-    /// `commands.N`. A path inside one command is not (Area 9's reading).
+    /// Spec 7 §2 — cues "set `label`, `section`, `sectionUuid`, `sectionHue`,
+    /// `note`, `trigger` and `advanceAfterMs`" (as corrected 2026-12-07);
+    /// Spec 5 §4 — "The raw command view can also set a cue's whole `commands`
+    /// array as one value", and one command is set at `commands.N`. A path
+    /// inside one command is not (Area 9's reading).
     func checkCuePath(_ path: String) throws {
         switch path {
-        case "label", "section", "note", "trigger", "advanceAfterMs", "commands":
+        case "label", "section", "sectionUuid", "sectionHue", "note", "trigger", "advanceAfterMs", "commands":
             return
         case "uuid":
             throw reject(.readOnlyField, "a cue's uuid is never edited")
@@ -528,6 +533,31 @@ extension Editor {
         case "section":
             previous = cue.section.map(JSONValue.string) ?? .null
             updated.section = try optionalString(value, path)
+        case "sectionUuid", "sectionHue":
+            // Spec 5 §6 as corrected 2026-12-07 — "A section hue is one of Spec 7 §2's eight names, a section
+            // identity a UUID". Both are optional: where there was none, the inverse is an unset.
+            let old = path == "sectionUuid" ? cue.sectionUuid.map { JSONValue.string($0.uuidString.lowercased()) } : cue.sectionHue.map(JSONValue.string)
+            if path == "sectionUuid" {
+                guard let text = value.stringValue, let identity = UUID(uuidString: text) else {
+                    throw reject(.badValue, "sectionUuid is a section's identity, a uuid, not \(CommandPrinter.valueText(value))")
+                }
+                updated.sectionUuid = identity
+            } else {
+                // An undo puts back exactly what was there (Spec 5 §6, check 5): a newer app's hue, kept as written.
+                guard let name = value.stringValue, SectionHue(name: name) != nil || context.restoring else {
+                    throw reject(.badValue, "sectionHue is one of " + SectionHue.allCases.map(\.rawValue).joined(separator: ", ")
+                                 + ", not \(CommandPrinter.valueText(value))")
+                }
+                updated.sectionHue = name
+            }
+            let address = EditAddress.cue(list: list.number, cue: cue.uuid)
+            let logged = EditCommand(address, .set(path: path, value: value))
+            guard updated != cue else { return (logged, nil) }
+            var list = list
+            list.cues[cueIndex] = updated
+            library.lists[listIndex] = list
+            changes.append(.cue(list, cue.uuid, paths: [path]))
+            return (logged, EditCommand(address, old.map { .set(path: path, value: $0) } ?? .unset(path: path)))
         case "trigger":
             previous = encode(cue.trigger)
             do {
@@ -568,45 +598,143 @@ extension Editor {
 
     // MARK: - Spec 5 §4, `edit.section`
 
-    /// Spec 5 §4 — "Acts on the cue's section block, the run of consecutive
-    /// cues that share its section label ... The engine runs it as one group
-    /// of cue edits": `duplicate` inserts copies with new uuids after the
-    /// block, `move` moves its cues one by one so the block's first cue ends at
-    /// the position given, `remove` removes them. A cue without a section is a
-    /// block of its own, and labels compare without regard to case, as section
-    /// jumps do (Spec 3 §5). No edits for a move to where the block is.
+    /// Spec 5 §4 as corrected 2026-12-07 (Area 25) — "Acts on the cue's
+    /// section (Spec 7 §2) ... The engine runs each as one group of cue
+    /// edits". The section is `Sections.run(around:)`'s; a cue in no section
+    /// is moved, removed and duplicated alone, as before, and has nothing to
+    /// start, join or color. `duplicate` inserts copies after the section with
+    /// new uuids (picked first) and one new identity (picked last); `move`
+    /// moves its cues one by one so its first cue ends at the position given,
+    /// and `remove` removes them; `start`, `join` and `hue` set the cues'
+    /// `sectionUuid` and `sectionHue`. No edits for what is already so.
     func expandSection(list number: Int, cue uuid: UUID, _ action: SectionAction,
                        makeUUID: () -> UUID) throws -> [EditCommand] {
         let (_, list) = try self.list(number)
         guard let index = list.cues.firstIndex(where: { $0.uuid == uuid }) else {
             throw reject(.unknownObject, "list \(number) has no cue \(uuid.uuidString.lowercased())")
         }
-        let block = Editor.sectionBlock(list.cues, around: index)
+        let run = Sections.run(around: index, in: list.cues)
+        let block = run?.range ?? index..<(index + 1)
         let uuids = block.map { list.cues[$0].uuid }
+        func edit(_ cue: UUID, _ action: EditAction) -> EditCommand { EditCommand(.cue(list: number, cue: cue), action) }
+        func inSection() throws -> SectionRun {
+            guard let run else { throw reject(.badValue, "cue \(index + 1) of list \(number) is in no section") }
+            return run
+        }
         switch action {
         case .duplicate:
+            // "copies it to just after itself with new uuids and a new section identity, keeping its name and its own hue".
+            let copies = block.map { _ in makeUUID() }
+            let identity = run == nil ? nil : makeUUID()
             return block.enumerated().map { k, i in
                 var copy = list.cues[i]
-                copy.uuid = makeUUID()
+                copy.uuid = copies[k]
+                if let identity { copy.sectionUuid = identity }
                 return EditCommand(.list(number), .insert(path: "cues", at: block.upperBound + k, value: encode(copy)))
             }
         case .move(let at):
             try position(at, upTo: list.cues.count - block.count, "the section's")
             if at == block.lowerBound { return [] }
-            let moves = uuids.enumerated().map { k, u in EditCommand(.cue(list: number, cue: u), .move(path: nil, from: nil, at: at + k)) }
-            return at > block.lowerBound ? moves.reversed() : moves
+            let moves = uuids.enumerated().map { k, u in edit(u, .move(path: nil, from: nil, at: at + k)) }
+            var after = list.cues
+            let moved = Array(after[block])
+            after.removeSubrange(block)
+            after.insert(contentsOf: moved, at: at)
+            return (at > block.lowerBound ? moves.reversed() : moves) + keepApart(list.cues, after, list: number, makeUUID: makeUUID)
         case .remove:
-            return uuids.map { EditCommand(.cue(list: number, cue: $0), .remove(path: nil, at: nil)) }
+            var after = list.cues
+            after.removeSubrange(block)
+            return uuids.map { edit($0, .remove(path: nil, at: nil)) } + keepApart(list.cues, after, list: number, makeUUID: makeUUID)
+        case .start:
+            // "makes this cue and the rest of its section a section of its own, with a new identity".
+            let run = try inSection()
+            guard index > run.start else { return [] }
+            let identity = JSONValue.string(makeUUID().uuidString.lowercased())
+            return (index..<run.range.upperBound).map { edit(list.cues[$0].uuid, .set(path: "sectionUuid", value: identity)) }
+        case .join:
+            // "merges the cue's section into the one just before it, which must have its name (`badValue` otherwise),
+            // its cues taking that section's identity and hue".
+            let run = try inSection()
+            let runs = Sections.runs(of: list.cues)
+            guard let k = runs.firstIndex(where: { $0.start == run.start }), k > 0, runs[k - 1].range.upperBound == run.start,
+                  runs[k - 1].name.lowercased() == run.name.lowercased() else {
+                throw reject(.badValue, "the section just before cue \(run.start + 1) isn't a \(run.name) to join")
+            }
+            let before = runs[k - 1]
+            let hue = list.cues[before.start].sectionHue
+            var edits: [EditCommand] = []
+            for i in run.range {
+                let cue = list.cues[i]
+                if cue.sectionUuid != before.identity {
+                    edits.append(edit(cue.uuid, before.identity.map { .set(path: "sectionUuid", value: .string($0.uuidString.lowercased())) }
+                                      ?? .unset(path: "sectionUuid")))
+                }
+                if cue.sectionHue != hue {
+                    edits.append(edit(cue.uuid, hue.map { .set(path: "sectionHue", value: .string($0)) } ?? .unset(path: "sectionHue")))
+                }
+            }
+            return edits
+        case .hue(let name):
+            // "sets the section's own hue on each of its cues, one of Spec 7 §2's eight, or with `null` removes it".
+            let run = try inSection()
+            if let name, SectionHue(name: name) == nil {
+                throw reject(.badValue, "a section's hue is one of " + SectionHue.allCases.map(\.rawValue).joined(separator: ", ") + ", not \(name)")
+            }
+            return run.range.compactMap { i in
+                let cue = list.cues[i]
+                guard cue.sectionHue != name else { return nil }
+                return edit(cue.uuid, name.map { .set(path: "sectionHue", value: .string($0)) } ?? .unset(path: "sectionHue"))
+            }
         }
     }
 
-    static func sectionBlock(_ cues: [Cue], around index: Int) -> Range<Int> {
-        guard let label = cues[index].section?.lowercased() else { return index..<(index + 1) }
-        var low = index
-        var high = index + 1
-        while low > 0, cues[low - 1].section?.lowercased() == label { low -= 1 }
-        while high < cues.count, cues[high].section?.lowercased() == label { high += 1 }
-        return low..<high
+    /// Spec 7 §2 as corrected 2026-12-07 at Area 25's second stop (G-84) — "A
+    /// section moved whole stays whole, and apart from a section of its name
+    /// beside it until `section join` merges them; so do the sections either
+    /// side of one removed whole ...: a section with no identity that `section
+    /// move` or `remove` would leave running on from one of its name just
+    /// before it is given an identity of its own, its cues staying where and
+    /// what they were."
+    func keepApart(_ before: [Cue], _ after: [Cue], list number: Int, makeUUID: () -> UUID) -> [EditCommand] {
+        var owner: [UUID: Int] = [:]
+        for (s, run) in Sections.runs(of: before).enumerated() {
+            for i in run.range { owner[before[i].uuid] = s }
+        }
+        var edits: [EditCommand] = []
+        for run in Sections.runs(of: after) {
+            var met: [Int] = []
+            for i in run.range { if let s = owner[after[i].uuid], !met.contains(s) { met.append(s) } }
+            for s in met.dropFirst() {
+                let identity = JSONValue.string(makeUUID().uuidString.lowercased())
+                for i in run.range where owner[after[i].uuid] == s {
+                    edits.append(EditCommand(.cue(list: number, cue: after[i].uuid), .set(path: "sectionUuid", value: identity)))
+                }
+            }
+        }
+        return edits
+    }
+
+    /// Spec 1 §2 as corrected 2026-12-07 — `sectionUuid` and `sectionHue` are
+    /// optional, so `unset` removes them; nothing to remove is a `noop`.
+    mutating func unsetCueSection(_ listIndex: Int, _ list: List, _ cueIndex: Int, _ path: String) -> (EditCommand, EditCommand?) {
+        let cue = list.cues[cueIndex]
+        let address = EditAddress.cue(list: list.number, cue: cue.uuid)
+        let logged = EditCommand(address, .unset(path: path))
+        var updated = cue
+        let old: JSONValue?
+        if path == "sectionUuid" {
+            old = cue.sectionUuid.map { .string($0.uuidString.lowercased()) }
+            updated.sectionUuid = nil
+        } else {
+            old = cue.sectionHue.map(JSONValue.string)
+            updated.sectionHue = nil
+        }
+        guard let old else { return (logged, nil) }
+        var list = list
+        list.cues[cueIndex] = updated
+        library.lists[listIndex] = list
+        changes.append(.cue(list, cue.uuid, paths: [path]))
+        return (logged, EditCommand(address, .set(path: path, value: old)))
     }
 
     // MARK: - Spec 5 §4, `edit.cueChannel`

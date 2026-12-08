@@ -28,6 +28,9 @@ public enum EditAddress: Hashable, Sendable {
     case keys
     /// `machine`: the machine settings.
     case machine
+    /// Spec 5 §3 as corrected 2026-12-07 (Area 25) — "`library` for
+    /// `library.json`, whose one editable part is a section name's hue by its key".
+    case library
     /// `media sha256:…`: "Media index entries are named by id".
     case media(String)
 
@@ -44,6 +47,7 @@ public enum EditAddress: Hashable, Sendable {
         case .key: return "key"
         case .keys: return "keys"
         case .machine: return "machine"
+        case .library: return "library"
         case .media: return "media"
         }
     }
@@ -105,20 +109,32 @@ public struct CueChannelEdit: Equatable, Sendable {
     }
 }
 
-/// Spec 5 §4 — `edit.section`: "Acts on the cue's section block ...
-/// `duplicate` copies the block to just after itself with new uuids, `move`
-/// moves it, `remove` removes it."
+/// Spec 5 §4 as corrected 2026-12-07 (Area 25) — `edit.section`: "Acts on
+/// the cue's section (Spec 7 §2): `duplicate` copies it to just after itself
+/// with new uuids and a new section identity ...; `move` moves it; `remove`
+/// removes it; `start` makes this cue and the rest of its section a section of
+/// its own ...; `join` merges the cue's section into the one just before it
+/// ...; `hue` sets the section's own hue on each of its cues ... or with
+/// `null` removes it."
 public enum SectionAction: Equatable, Sendable {
     case duplicate
-    /// The block's first cue ends at position `at`, counted from 0.
+    /// The section's first cue ends at position `at`, counted from 0.
     case move(at: Int)
     case remove
+    case start
+    case join
+    /// The hue's name as sent, so one that isn't one of the eight is refused
+    /// with `badValue` (Spec 5 §6) rather than dropped; nil for none.
+    case hue(String?)
 
     public var name: String {
         switch self {
         case .duplicate: return "duplicate"
         case .move: return "move"
         case .remove: return "remove"
+        case .start: return "start"
+        case .join: return "join"
+        case .hue: return "hue"
         }
     }
 }
@@ -273,6 +289,7 @@ extension EditCommand {
         case "key": return .key(device: try string(fields, "device"), key: try string(fields, "key"))
         case "keys": return .keys
         case "machine": return .machine
+        case "library": return .library
         case "media": return .media(try string(fields, "media"))
         default:
             guard let type = NumberedType(editWord: object), type != .list else { throw corrupt("\(object) is not something an edit names") }
@@ -326,6 +343,16 @@ extension EditCommand {
             case "duplicate": action = .section(.duplicate)
             case "move": action = .section(.move(at: try EditCommand.int(f, "at")))
             case "remove": action = .section(.remove)
+            case "start": action = .section(.start)
+            case "join": action = .section(.join)
+            case "hue":
+                guard let hue = f["hue"] else { throw EditCommand.corrupt("section hue needs a hue, or null") }
+                if hue.isNull {
+                    action = .section(.hue(nil))
+                } else {
+                    guard let name = hue.stringValue else { throw EditCommand.corrupt("a section hue is a name, or null") }
+                    action = .section(.hue(name))
+                }
             case let other: throw EditCommand.corrupt("\(other) is not a section action")
             }
         case "edit.folder":
@@ -394,7 +421,7 @@ extension EditCommand {
         case .key(let device, let key):
             put("device", device)
             put("key", key)
-        case .keys, .machine: break
+        case .keys, .machine, .library: break
         case .media(let id): put("media", id)
         }
         func putPicks(_ picks: EditPicks) {
@@ -439,6 +466,7 @@ extension EditCommand {
         case .section(let section):
             f["action"] = .string(section.name)
             if case .move(let at) = section { put("at", at) }
+            if case .hue(let hue) = section { f["hue"] = hue.map(JSONValue.string) ?? .null }
         case .folder(let path):
             put("folder", path)
         case .rename(let to):

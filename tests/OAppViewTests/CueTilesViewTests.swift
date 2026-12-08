@@ -22,7 +22,7 @@ final class CueTilesViewTests: XCTestCase {
         let rig = try Rig()
         let grid = rig.view.grid
         var menu = grid.viewMenu()
-        XCTAssertEqual(menu.items.map(\.title), ["Chips", "Triggers", "Notes", "", "Compact", "Changes Only"])
+        XCTAssertEqual(menu.items.map(\.title), ["Chips", "Triggers", "Notes", "Section Names", "", "Compact", "Changes Only"])
         let changes = try XCTUnwrap(menu.items.last)
         XCTAssertTrue(changes.isEnabled)
         XCTAssertEqual(changes.state, .off)

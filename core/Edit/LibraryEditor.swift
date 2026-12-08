@@ -274,6 +274,8 @@ struct Editor {
         case .key(let device, let key): return try editKey(device: device, key: key, edit.action)
         case .keys: return try editKeys(edit.action)
         case .machine: return try editMachine(edit.action)
+        // Spec 5 §3 as corrected 2026-12-07 (Area 25) — "`library` for `library.json`".
+        case .library: return try editLibrary(edit.action)
         case .media(let id): return try editMedia(id, edit.action)
         }
     }
@@ -284,8 +286,9 @@ struct Editor {
     /// ... with code `operatorLock`"; "On a `readOnlyMasters` machine it
     /// refuses edits of library objects with code `readOnlyLibrary`: lists and
     /// their cues, library folders, channels, presets, text styles, grades,
-    /// transitions, audio transitions, portable macros and the defaults of
-    /// library media ... Machine-level edits pass".
+    /// transitions, audio transitions, portable macros, the defaults of
+    /// library media, and `library.json`'s section hues ... Machine-level edits
+    /// pass" (as corrected 2026-12-07, Area 25).
     func checkLockAndMode(_ edit: EditCommand) throws {
         guard !context.dryRun else { return }
         if machine.settings.operatorLock.enabled {
@@ -309,7 +312,7 @@ struct Editor {
 
     func isLibraryObject(_ address: EditAddress) -> Bool {
         switch address {
-        case .list, .cue, .folder: return true
+        case .list, .cue, .folder, .library: return true
         case .numbered(let type, let number):
             switch type {
             case .channel, .preset, .textStyle, .grade, .transition, .audioTransition, .list: return true

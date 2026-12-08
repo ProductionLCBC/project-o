@@ -3,41 +3,6 @@
 import Foundation
 import OCore
 
-/// Spec 10 §6, "The edge and the tags" — "the section's color as the left
-/// edge, from a fixed palette of eight hues that are neither the live red
-/// nor the browse amber, common section names (Verse, Chorus, Bridge,
-/// Pre-chorus, Tag, Intro, Outro) always taking the same hue and other names
-/// a hue by a hash of the name".
-public enum SectionHue {
-    /// "a fixed palette of eight hues".
-    public static let count = 8
-
-    private static let common: [String: Int] = ["verse": 0, "chorus": 1, "bridge": 2, "prechorus": 3, "tag": 4, "intro": 5, "outro": 6]
-
-    /// Area 13 reading — a section's name is compared without its case, its
-    /// spaces and hyphens, or a number after it: "Verse 2", "VERSE" and
-    /// "verse" are one section, and so are "Pre-Chorus" and "prechorus".
-    public static func key(_ name: String) -> String {
-        var letters = name.lowercased().filter { !$0.isWhitespace && $0 != "-" && $0 != "_" }
-        while let last = letters.last, last.isNumber { letters.removeLast() }
-        return letters
-    }
-
-    /// The hue's place in the palette. A name that isn't one of the common
-    /// seven takes its hue from a hash that is the same on every Mac and at
-    /// every launch (FNV-1a over the key's UTF-8), which Swift's own hash is not.
-    public static func index(for name: String) -> Int {
-        let key = key(name)
-        if let fixed = common[key] { return fixed }
-        var hash: UInt32 = 2_166_136_261
-        for byte in key.utf8 {
-            hash ^= UInt32(byte)
-            hash = hash &* 16_777_619
-        }
-        return Int(hash % UInt32(count))
-    }
-}
-
 /// Spec 10 §15 — times as the window shows them. Numbers use the system's
 /// formatter, so a decimal comma comes where the Mac's language has one.
 public enum TimeText {
@@ -113,8 +78,10 @@ public struct CueCell: Equatable, Sendable {
     public var label: String
     /// "a note glyph, with the note on hover"; empty for none.
     public var note: String
+    /// Spec 7 §2 — the section the cue is in, as its first cue spells it; nil for a cue in no section.
     public var section: String?
-    /// The section's place in the palette of eight; nil for a cue with no section, which has a plain edge.
+    /// The section's place in the palette of eight, its own, its name's or the automatic one (Spec 10 §6 as corrected
+    /// 2026-12-07); nil for a cue in no section, which has a plain edge.
     public var hue: Int?
     public var trigger: CueTrigger.Kind
     public var advanceAfterMs: Int?
@@ -137,6 +104,9 @@ public struct CueCell: Equatable, Sendable {
     public var keptUnknown: Bool
     /// The search field "highlights the cues whose label or text matches".
     public var matchesSearch: Bool
+    /// Spec 10 §6 as corrected 2026-12-07 (Area 25) — "at a section's first cue ..., the edge 5 points wide and 2 in,
+    /// and the section's name in a tag of its color".
+    public var startsSection = false
 
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "A channel the cue only holds has no chip, unless the cue writes
     /// its attributes, when its chip is outlined gray": the chips of the fold that say the cue changed something.
@@ -312,7 +282,10 @@ extension GridModel {
             let files = inputs.thumbnails[document.uuid] ?? [:]
             let changesFiles = inputs.changesThumbnails[document.uuid] ?? [:]
             let needle = inputs.search.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Spec 7 §2 — the sections, and Spec 10 §6, their colors with the library's by name.
+            let spans = SectionSpan.of(document.list.cues, names: catalog.info?.sectionHues ?? [:])
             return document.list.cues.enumerated().map { index, cue in
+                let span = SectionSpan.at(index, in: spans)
                 let uuid = cue.uuid.uuidString.lowercased()
                 let commands = cue.commands.map(\.command)
                 let texts = Self.texts(written: commands)
@@ -320,15 +293,15 @@ extension GridModel {
                     && (section.itemUuid == nil || inputs.live.item == section.itemUuid)
                 let isArmed = inputs.live.armed?.cue == uuid && (section.itemUuid == nil || inputs.live.armed?.item == section.itemUuid)
                     && (section.itemUuid != nil || inputs.live.listUuid == section.listUuid)
-                return CueCell(uuid: uuid, number: index + 1, label: cue.label, note: cue.note, section: cue.section,
-                               hue: cue.section.flatMap { $0.isEmpty ? nil : SectionHue.index(for: $0) },
+                return CueCell(uuid: uuid, number: index + 1, label: cue.label, note: cue.note, section: span?.name, hue: span?.hue,
                                trigger: cue.trigger.kind, advanceAfterMs: cue.advanceAfterMs,
                                chips: index < steps.count ? CueCell.changed(steps[index].chips) : [],
                                text: texts.first { $0.channel == textChannel }?.text ?? texts.first?.text,
                                thumbnail: files[uuid], changesThumbnail: changesFiles[uuid], isLive: isLive, isArmed: isArmed,
                                missingMedia: Self.refs(written: commands).contains { missing.contains($0) },
                                keptUnknown: commands.contains { $0.isUnknown },
-                               matchesSearch: !needle.isEmpty && ([cue.label] + texts.map(\.text)).contains { Self.matches($0, needle) })
+                               matchesSearch: !needle.isEmpty && ([cue.label] + texts.map(\.text)).contains { Self.matches($0, needle) },
+                               startsSection: span?.first == index)
             }
         }
 

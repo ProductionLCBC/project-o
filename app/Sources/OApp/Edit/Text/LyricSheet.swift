@@ -58,14 +58,21 @@ public struct LyricSheet: Equatable, Sendable {
     public struct Chunk: Equatable, Sendable {
         public var text: String
         public var section: String?
+        /// Spec 11 §5 as corrected 2026-12-07 (Area 25) — which section the paste makes the chunk's cue part of,
+        /// counted from 0: a section line "starts a section of its own with the chunks after it", and each copy a
+        /// repeat makes has "a section identity of its own". Nil for text no section line has named.
+        public var run: Int?
 
-        public init(_ text: String, section: String? = nil) {
+        public init(_ text: String, section: String? = nil, run: Int? = nil) {
             self.text = text
             self.section = section
+            self.run = run
         }
     }
 
     public var chunks: [Chunk] = []
+    /// How many sections the paste makes, each a `run` of its chunks, and so how many identities it needs.
+    public var sections = 0
     /// The text opens with a break, a section line or a blank line, so even its first chunk is a cue of its own:
     /// "as if typed with a split at each break".
     public var leadingBreak = false
@@ -207,6 +214,7 @@ public struct LyricSheet: Equatable, Sendable {
 
         var paragraph: [String] = []
         var section: String?
+        var run: Int?
         var sectionRepeats = 1
         var sectionStart = 0
         var repeatFrom = 0
@@ -219,12 +227,12 @@ public struct LyricSheet: Equatable, Sendable {
             guard !paragraph.isEmpty else { return }
             switch breaking {
             case .paragraphs:
-                sheet.chunks.append(Chunk(paragraph.joined(separator: "\n"), section: section))
+                sheet.chunks.append(Chunk(paragraph.joined(separator: "\n"), section: section, run: run))
             case .everyLine:
-                sheet.chunks += paragraph.map { Chunk($0, section: section) }
+                sheet.chunks += paragraph.map { Chunk($0, section: section, run: run) }
             case .twoLines:
                 sheet.chunks += stride(from: 0, to: paragraph.count, by: 2).map {
-                    Chunk(paragraph[$0..<min($0 + 2, paragraph.count)].joined(separator: "\n"), section: section)
+                    Chunk(paragraph[$0..<min($0 + 2, paragraph.count)].joined(separator: "\n"), section: section, run: run)
                 }
             }
             paragraph = []
@@ -232,14 +240,30 @@ public struct LyricSheet: Equatable, Sendable {
 
         /// "A section line with no text before the next section line or the end ... makes one empty cue in that section".
         func bare() {
-            if let section, sheet.chunks.count == sectionStart { sheet.chunks.append(Chunk("", section: section)) }
+            if let section, sheet.chunks.count == sectionStart { sheet.chunks.append(Chunk("", section: section, run: run)) }
         }
 
-        /// "repeats that section's cues so it runs that many times in a row".
+        /// "repeats that section's cues so it runs that many times in a row", "each copy with new uuids and a section
+        /// identity of its own" (as corrected 2026-12-07): each copy's sections are numbered anew. Area 25 reading: lines
+        /// after a repeat mark inside a section go on in the last copy.
         func repeatSince(_ count: Int) {
             guard count > 1, repeatFrom < sheet.chunks.count else { return }
-            let run = Array(sheet.chunks[repeatFrom...])
-            for _ in 1..<count { sheet.chunks += run }
+            let stretch = Array(sheet.chunks[repeatFrom...])
+            for _ in 1..<count {
+                var renumbered: [Int: Int] = [:]
+                for chunk in stretch {
+                    var copy = chunk
+                    if let old = chunk.run {
+                        if renumbered[old] == nil {
+                            renumbered[old] = sheet.sections
+                            sheet.sections += 1
+                        }
+                        copy.run = renumbered[old]
+                    }
+                    sheet.chunks.append(copy)
+                }
+                if let current = run, let last = renumbered[current] { run = last }
+            }
             repeatFrom = sheet.chunks.count
         }
 
@@ -264,6 +288,8 @@ public struct LyricSheet: Equatable, Sendable {
                 closeSection()
                 sheet.hasBreaks = true
                 section = named.section
+                run = sheet.sections
+                sheet.sections += 1
                 sectionRepeats = named.repeats
                 sectionStart = sheet.chunks.count
                 repeatFrom = sectionStart

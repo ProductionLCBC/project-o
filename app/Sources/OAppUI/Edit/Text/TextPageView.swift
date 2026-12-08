@@ -90,6 +90,15 @@ final class ChunkView: NSView {
     let thumbnail = NSImageView()
     /// Drawn as part of the whole document's selection.
     var isHighlighted = false { didSet { if isHighlighted != oldValue { needsDisplay = true } } }
+    /// Spec 11 §5 as corrected 2026-12-07 (Area 25) — the chunk's part of its section's mark: the name's tag at the
+    /// section's first chunk, and the bar of its color beside every chunk of it, ending at its last.
+    struct Mark: Equatable {
+        var name: String
+        var hue: Int
+        var starts: Bool
+        var ends: Bool
+    }
+    var mark: Mark? { didSet { if mark != oldValue { needsDisplay = true } } }
     private var shownThumbnail: String?
 
     static let ruleHeight: CGFloat = 22
@@ -121,6 +130,23 @@ final class ChunkView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override func draw(_ dirtyRect: NSRect) {
+        // "In the left margin, at each section's first chunk (Spec 7 §2), its name in a tag of its color (Spec 10 §6), 8
+        // points in and 4 under the rule, and a 3-point bar of that color running down from 4 under the tag, beside the
+        // section's chunks and through the rules between them, to 10 points short of its last chunk's end."
+        if let mark, let hue = SectionMark.color(mark.hue) {
+            var barTop: CGFloat = 0
+            if mark.starts {
+                let tag = SectionMark.rect(for: mark.name, at: NSPoint(x: SectionMark.marginX, y: Self.ruleHeight + SectionMark.marginY),
+                                           maxWidth: Self.marginWidth - SectionMark.marginX * 2)
+                SectionMark.draw(mark.name, hue: hue, in: tag)
+                barTop = tag.maxY + SectionMark.barGap
+            }
+            let barBottom = bounds.height - (mark.ends ? SectionMark.barEndGap : 0)
+            if barBottom > barTop {
+                hue.setFill()
+                NSRect(x: SectionMark.marginX, y: barTop, width: SectionMark.barWidth, height: barBottom - barTop).fill()
+            }
+        }
         guard isHighlighted else { return }
         Palette.selectionTint.setFill()
         NSRect(x: textX - 4, y: Self.ruleHeight, width: max(0, textWidth + 8), height: max(0, bounds.height - Self.ruleHeight - 4)).fill()
@@ -318,9 +344,12 @@ final class TextDocumentView: NSView {
         view.placeholder.isHidden = placeholder == nil || !shown.isEmpty
         view.rule.number.stringValue = String(chunk.number)
         view.rule.dot.isHidden = !chunk.isLive
-        view.margin.stringValue = chunk.startsRun ? (chunk.section ?? "") : ""
-        view.margin.textColor = Palette.section(chunk.hue) ?? Palette.dimText
-        view.margin.isHidden = !chunk.startsRun
+        // Spec 11 §5 as corrected 2026-12-07 — the section's tag and bar are drawn (`ChunkView.mark`); its name is in
+        // what VoiceOver says of the chunk.
+        view.margin.isHidden = true
+        view.mark = chunk.section.flatMap { name in
+            chunk.hue.map { ChunkView.Mark(name: name, hue: $0, starts: chunk.startsRun, ends: chunk.endsRun) }
+        }
         let tags = TextWording.tags(chunk, editor: editor)
         view.tags.stringValue = tags.joined(separator: " · ")
         view.tags.isHidden = tags.isEmpty
@@ -343,6 +372,7 @@ final class TextDocumentView: NSView {
         view.rule.number.stringValue = ""
         view.rule.dot.isHidden = true
         view.margin.isHidden = true
+        view.mark = nil
         view.tags.stringValue = Strings.text(.textCueRemoved)
         view.tags.textColor = Palette.live
         view.tags.isHidden = false
@@ -363,6 +393,7 @@ final class TextDocumentView: NSView {
         view.rule.number.stringValue = ""
         view.rule.dot.isHidden = true
         view.margin.isHidden = true
+        view.mark = nil
         view.tags.isHidden = true
         view.add.isHidden = true
         view.copy.isHidden = true
@@ -615,6 +646,8 @@ final class TextWorkspaceView: NSView {
     let labelField = EditField()
     let sectionField = EditField()
     let sectionMenu = FlatButton("▾", style: .bare)
+    /// Spec 11 §5 as corrected 2026-12-07 (Area 25) — "the color button §4 gives the Cue column".
+    let sectionColor = SectionColorButton()
     let hold = FlatButton(Strings.text(.textHold), style: .plain)
     /// The names over the list's fields and over the cue's.
     private var names: [NSTextField] = []
@@ -674,7 +707,7 @@ final class TextWorkspaceView: NSView {
         column.wide(trackThrough, height: 20)
         column.wide(cueHeading, height: 16)
         cueNames = [labeled(Strings.text(.editFieldLabel), [labelField]),
-                    labeled(Strings.text(.editFieldSection), [sectionField, sectionMenu], widths: [nil, 20])]
+                    labeled(Strings.text(.editFieldSection), [sectionField, sectionMenu, sectionColor], widths: [nil, 20, SectionMark.buttonSize])]
         column.wide(hold, height: 24)
         for (field, kind) in [(titleField, TextListField.title), (authorField, .author), (copyrightField, .copyright), (ccliField, .ccli)] {
             field.onCommit = { [weak model] text in model?.editing.text.set(kind, .string(text)) }
@@ -686,6 +719,10 @@ final class TextWorkspaceView: NSView {
         sectionField.onCommit = { [weak model] text in model?.editing.text.setSection(text) }
         sectionMenu.setAccessibilityLabel(Strings.text(.editFieldSection))
         sectionMenu.onPress = { [weak self] in self?.showSections() }
+        sectionColor.makeMenu = { [weak model] in
+            guard let editor = model?.editing.text else { return NSMenu() }
+            return MenuBuilder.menu(editor.colorMenu) { [weak editor] entry in editor?.performColor(entry) }
+        }
         hold.onPress = { [weak model] in model?.editing.text.hold() }
         addSubview(scroll)
         addSubview(sheetScroll)
@@ -737,9 +774,12 @@ final class TextWorkspaceView: NSView {
             field.toolTip = reason
         }
         sectionMenu.isEnabled = cannot == nil && cue != nil
+        let span = editor.columnSpan
+        sectionColor.hue = span?.hue
+        sectionColor.isEnabled = cannot == nil && span != nil
         hold.isEnabled = cannot == nil && cue != nil
         hold.reason = reason
-        for view in [cueHeading, labelField, sectionField, sectionMenu, hold] + cueNames as [NSView] { view.isHidden = cue == nil }
+        for view in [cueHeading, labelField, sectionField, sectionMenu, sectionColor, hold] + cueNames as [NSView] { view.isHidden = cue == nil }
         needsLayout = true
     }
 

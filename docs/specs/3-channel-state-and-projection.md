@@ -1,6 +1,6 @@
 # Spec 3: Channel state and projection
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§2, §4, §6); corrected 2026-10-28 from the Area 2 review (§4 pool defaults); corrected 2026-11-11 from the Area 6 review (§6, the `applied` effect); corrected 2026-11-30 on Adam's word (§4, §6 and §9, `seek`, Spec 10 choice U-5) · Builds on Spec 1 (objects) and Spec 2 (commands); Spec 4 (render pipeline) consumes the state this spec defines
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§2, §4, §6); corrected 2026-10-28 from the Area 2 review (§4 pool defaults); corrected 2026-11-11 from the Area 6 review (§6, the `applied` effect); corrected 2026-11-30 on Adam's word (§4, §6 and §9, `seek`, Spec 10 choice U-5); corrected 2026-12-07 on Adam's answers for Area 25 (§5, the nearest section) · Builds on Spec 1 (objects) and Spec 2 (commands); Spec 4 (render pipeline) consumes the state this spec defines
 
 ## 1. Purpose and scope
 
@@ -105,7 +105,7 @@ A manual fire of any cue disarms whatever is armed. When the clock reaches `at`,
 
 **Armed state is in ShowState** (`armed`) so lookahead can show what will fire and when, while that cue is still the next one (Spec 7 §4), and so a restored state after undo carries no stale timer: restores always land with `armed` cleared.
 
-**Section jumps** (`item N section "chorus"`) fire the first cue whose `section` matches, case-insensitive; no match is `rejected`.
+**Section jumps** (`item N section "chorus"`) fire the first cue of the nearest section of that name in item N, the name matched ignoring case (Spec 7 §2). In the item the pointer is in, found by the item's uuid so a song linked twice uses its own copy, that is the section the pointer's place is in, else the first after its place, else the last before it (Spec 7 §4); in any other item, the first. A name no section has is `rejected`.
 
 ## 6. The projection function
 

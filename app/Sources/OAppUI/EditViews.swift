@@ -21,6 +21,8 @@ enum MenuBuilder {
             item.isEnabled = entry.isEnabled
             item.toolTip = entry.reason.map(EditWording.reason)
             item.state = entry.isOn ? .on : .off
+            // Spec 10 §6 as corrected 2026-12-07 — a section color's entry "with its swatch".
+            if let swatch = entry.swatch { item.image = SectionMark.swatch(swatch) }
             if !entry.children.isEmpty { item.submenu = self.menu(entry.children, perform: perform) }
             menu.addItem(item)
         }

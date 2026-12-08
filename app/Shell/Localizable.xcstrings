@@ -421,6 +421,30 @@
         }
       }
     },
+    "cannot.noSection" : {
+      "comment" : "The reason a section's actions are disabled on a cue with no section name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This cue is in no section."
+          }
+        }
+      }
+    },
+    "cannot.nothingToJoin" : {
+      "comment" : "The reason Join with Section Before is disabled.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The section just before has another name, or there is none."
+          }
+        }
+      }
+    },
     "cannot.removed" : {
       "comment" : "The reason an action on a list that was removed while live is disabled.",
       "extractionState" : "manual",
@@ -441,6 +465,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renumber to edit"
+          }
+        }
+      }
+    },
+    "cannot.startsSection" : {
+      "comment" : "The reason Start Section Here is disabled on a section's first cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A section already starts here."
           }
         }
       }
@@ -2133,6 +2169,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fade through silence"
+          }
+        }
+      }
+    },
+    "edit.band.section" : {
+      "comment" : "VoiceOver: one section of the cue grid's band. %1$@ is its name, %2$lld and %3$lld its first and last cue numbers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, section, cues %2$lld to %3$lld"
           }
         }
       }
@@ -8413,6 +8461,18 @@
         }
       }
     },
+    "edit.sectionColor" : {
+      "comment" : "VoiceOver: the button beside the section field that shows the section's color and opens its color menu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section color"
+          }
+        }
+      }
+    },
     "edit.stack" : {
       "comment" : "An item of the monitors' stack picker: the stack's number and label.",
       "extractionState" : "manual",
@@ -10333,6 +10393,18 @@
         }
       }
     },
+    "grid.cue.startsSection" : {
+      "comment" : "VoiceOver, in a cue's description, after its section: the cue is the section's first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "starts a section"
+          }
+        }
+      }
+    },
     "grid.cue.unlabeled" : {
       "comment" : "VoiceOver: a cue with no label.",
       "extractionState" : "manual",
@@ -10561,6 +10633,18 @@
         }
       }
     },
+    "grid.view.sectionNames" : {
+      "comment" : "Grid view option: the cue that starts a section shows the section's name in a tag of its color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section Names"
+          }
+        }
+      }
+    },
     "grid.view.triggers" : {
       "comment" : "Grid view option.",
       "extractionState" : "manual",
@@ -10693,6 +10777,18 @@
         }
       }
     },
+    "history.kind.joinSections" : {
+      "comment" : "After Undo or Redo in the Edit menu: what the step did.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join Sections"
+          }
+        }
+      }
+    },
     "history.kind.move" : {
       "comment" : "After Undo or Redo in the Edit menu: what the step did.",
       "extractionState" : "manual",
@@ -10737,6 +10833,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restore"
+          }
+        }
+      }
+    },
+    "history.kind.sectionColor" : {
+      "comment" : "After Undo or Redo in the Edit menu: what the step did.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section Color"
+          }
+        }
+      }
+    },
+    "history.kind.startSection" : {
+      "comment" : "After Undo or Redo in the Edit menu: what the step did.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Section"
           }
         }
       }
@@ -11065,6 +11185,18 @@
         }
       }
     },
+    "history.redid.joinSections" : {
+      "comment" : "Shown for three seconds after Redo. %@ names what was changed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redid the joining of sections at %@"
+          }
+        }
+      }
+    },
     "history.redid.move" : {
       "comment" : "Shown for three seconds after Redo. %@ names what was changed.",
       "extractionState" : "manual",
@@ -11109,6 +11241,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Redid the restore of %@"
+          }
+        }
+      }
+    },
+    "history.redid.sectionColor" : {
+      "comment" : "Shown for three seconds after Redo. %@ names what was changed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redid the section color at %@"
+          }
+        }
+      }
+    },
+    "history.redid.startSection" : {
+      "comment" : "Shown for three seconds after Redo. %@ names what was changed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redid the section start at %@"
           }
         }
       }
@@ -11209,6 +11365,18 @@
         }
       }
     },
+    "history.undid.joinSections" : {
+      "comment" : "Shown for three seconds after Undo. %@ names what was changed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undid the joining of sections at %@"
+          }
+        }
+      }
+    },
     "history.undid.move" : {
       "comment" : "Shown for three seconds after Undo. %@ names what was changed.",
       "extractionState" : "manual",
@@ -11253,6 +11421,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undid the restore of %@"
+          }
+        }
+      }
+    },
+    "history.undid.sectionColor" : {
+      "comment" : "Shown for three seconds after Undo. %@ names what was changed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undid the section color at %@"
+          }
+        }
+      }
+    },
+    "history.undid.startSection" : {
+      "comment" : "Shown for three seconds after Undo. %@ names what was changed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undid the section start at %@"
           }
         }
       }
@@ -12853,6 +13045,18 @@
         }
       }
     },
+    "menu.joinSection" : {
+      "comment" : "Edit mode's menus: the section joins the section just before it, which has the same name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join with Section Before"
+          }
+        }
+      }
+    },
     "menu.keys" : {
       "comment" : "Help menu, and the label of the top bar's ? button: shows what each key does.",
       "extractionState" : "manual",
@@ -12945,6 +13149,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Multiviewer"
+          }
+        }
+      }
+    },
+    "menu.nameColor" : {
+      "comment" : "The section menu's submenu of colors for every section of a name in the library. %@ is the name without a number at its end, such as Verse.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color for Every “%@”"
+          }
+        }
+      }
+    },
+    "menu.nameColor.none" : {
+      "comment" : "The same submenu, disabled, on a cue in no section, which has no name to color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color for Every Section of This Name"
           }
         }
       }
@@ -13177,6 +13405,42 @@
         }
       }
     },
+    "menu.section" : {
+      "comment" : "A cue's menu: the submenu of what can be done to the cue's section (Spec 10 §6).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section"
+          }
+        }
+      }
+    },
+    "menu.sectionColor" : {
+      "comment" : "The section menu's submenu of colors for this one section.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        }
+      }
+    },
+    "menu.sectionNames" : {
+      "comment" : "View menu: in the show grid, the cue that starts a section shows the section's name in a tag of its color. Off, its wider colored edge alone marks the start.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section Names"
+          }
+        }
+      }
+    },
     "menu.selectAll" : {
       "comment" : "Edit menu.",
       "extractionState" : "manual",
@@ -13257,6 +13521,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Split Cue"
+          }
+        }
+      }
+    },
+    "menu.startSection" : {
+      "comment" : "Edit mode's cue menu: this cue and the rest of its section become a section of their own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Section Here"
           }
         }
       }
@@ -15081,6 +15357,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every change is written."
+          }
+        }
+      }
+    },
+    "section.hue.automatic" : {
+      "comment" : "A section color choice: no color of its own; it takes its name's color, or the one the app picks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic"
+          }
+        }
+      }
+    },
+    "section.hue.indigo" : {
+      "comment" : "One of the eight section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indigo"
+          }
+        }
+      }
+    },
+    "section.hue.lilac" : {
+      "comment" : "One of the eight section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lilac"
+          }
+        }
+      }
+    },
+    "section.hue.lime" : {
+      "comment" : "One of the eight section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lime"
+          }
+        }
+      }
+    },
+    "section.hue.magenta" : {
+      "comment" : "One of the eight section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magenta"
+          }
+        }
+      }
+    },
+    "section.hue.sky" : {
+      "comment" : "One of the eight section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sky"
+          }
+        }
+      }
+    },
+    "section.hue.slate" : {
+      "comment" : "One of the eight section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slate"
+          }
+        }
+      }
+    },
+    "section.hue.teal" : {
+      "comment" : "One of the eight section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teal"
+          }
+        }
+      }
+    },
+    "section.hue.violet" : {
+      "comment" : "One of the eight section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violet"
           }
         }
       }

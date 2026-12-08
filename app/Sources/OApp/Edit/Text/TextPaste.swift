@@ -57,16 +57,25 @@ public enum TextPaste {
     /// A cue a paste makes: its text in a write with `fields`, or a clear when
     /// it has none ("a bare "Instrumental", makes one empty cue in that
     /// section, which clears"); every other channel held.
-    static func cue(_ text: String, uuid: UUID, label: String, section: String?, fields: [String: String], channel: Int) -> Cue {
+    static func cue(_ text: String, uuid: UUID, label: String, section: String?, sectionUuid: UUID? = nil, sectionHue: String? = nil,
+                    fields: [String: String], channel: Int) -> Cue {
         guard !text.isEmpty else {
-            var cue = TextEdits.newCue(uuid: uuid, label: label, section: section, write: nil)
+            var cue = TextEdits.newCue(uuid: uuid, label: label, section: section, sectionUuid: sectionUuid, sectionHue: sectionHue, write: nil)
             cue.commands = [GuardedCommand(.channelClear(channel: .number(channel)))]
             return cue
         }
         var fields = fields
         fields["body"] = text
-        return TextEdits.newCue(uuid: uuid, label: label, section: section,
+        return TextEdits.newCue(uuid: uuid, label: label, section: section, sectionUuid: sectionUuid, sectionHue: sectionHue,
                                 write: ChannelWrite(channel: .number(channel), content: .text(fields: fields)))
+    }
+
+    /// Spec 7 §2 as corrected 2026-12-07 (Area 25) — "Edits that make a new section give it an identity no other
+    /// section in the list has: ... the cues a pasted section line names; and each copy a repeat makes": a chunk's
+    /// section's identity, from `identities`, one for each section the paste makes (`LyricSheet.sections`).
+    static func identity(of chunk: LyricSheet.Chunk, in identities: [UUID]) -> UUID? {
+        guard let run = chunk.run, identities.indices.contains(run) else { return nil }
+        return identities[run]
     }
 
     /// Spec 11 §5, "Into a list with no cues" — "one cue per chunk, all in
@@ -74,13 +83,13 @@ public enum TextPaste {
     /// start of its text (Adam, 2026-11-28, G-53 ...), or by its section's
     /// name when it has no text, and with its section. Pasting a lyric sheet
     /// into a new list makes the song in one step, and one undo takes it back."
-    /// `uuids` holds one for each chunk, in order.
-    public static func intoEmpty(_ sheet: LyricSheet, uuids: [UUID], list: List, channel: Int) -> Result? {
+    /// `uuids` holds one for each chunk, in order, and `identities` one for each section the paste makes.
+    public static func intoEmpty(_ sheet: LyricSheet, uuids: [UUID], identities: [UUID] = [], list: List, channel: Int) -> Result? {
         guard !sheet.chunks.isEmpty, uuids.count >= sheet.chunks.count else { return nil }
         var commands: [Command] = []
         for (index, chunk) in sheet.chunks.enumerated() {
-            let made = cue(chunk.text, uuid: uuids[index], label: label(chunk.text, section: chunk.section), section: chunk.section, fields: [:],
-                           channel: channel)
+            let made = cue(chunk.text, uuid: uuids[index], label: label(chunk.text, section: chunk.section), section: chunk.section,
+                           sectionUuid: identity(of: chunk, in: identities), fields: [:], channel: channel)
             commands.append(TextEdits.insert(made, at: index, list: list.number))
         }
         commands += footer(sheet, list: list)
@@ -94,17 +103,19 @@ public enum TextPaste {
     /// caret and the first paragraph; each later paragraph becomes a new cue
     /// after it, in a write with the other fields of the chunk's, the last one
     /// also taking the text that followed the caret, each labeled by the start
-    /// of its text as above (G-53), with the section a section line gave it or
-    /// the chunk's. One group, with the chunk's own edit."
+    /// of its text as above (G-53), with the section a section line gave it, or
+    /// the chunk's with its identity and hue (Spec 7 §2). One group, with the
+    /// chunk's own edit." (As corrected 2026-12-07, Area 25.)
     ///
     /// `side` is the caret's chunk as typed, `before` and `after` its text on
-    /// either side of the selection, `index` its cue's place in the list, and
-    /// `uuids` one for each new cue. Area 10 readings: a paste that opens with
-    /// a section line breaks at the caret, so its first paragraph is a new cue
-    /// too; a paste that ends with a line end puts what followed the caret on
-    /// a line of its own.
+    /// either side of the selection, `index` its cue's place in the list,
+    /// `uuids` one for each new cue, and `identities` one for each section the
+    /// paste makes. Area 10 readings: a paste that opens with a section line
+    /// breaks at the caret, so its first paragraph is a new cue too; a paste
+    /// that ends with a line end puts what followed the caret on a line of its
+    /// own.
     public static func intoChunk(_ sheet: LyricSheet, side: TextSide, before: String, after: String, index: Int, uuids: [UUID],
-                                 list: List, channel: Int) -> Result? {
+                                 identities: [UUID] = [], list: List, channel: Int) -> Result? {
         var rest = sheet.chunks
         var own = before
         if !sheet.leadingBreak, let first = rest.first {
@@ -141,8 +152,12 @@ public enum TextPaste {
                 caret = uuids[offset]
                 text = body
             }
-            let section = chunk.section ?? side.cue.section
-            let made = cue(body, uuid: uuids[offset], label: label(body, section: section), section: section, fields: fields, channel: channel)
+            // A section line's chunk is in the section it starts; any other goes on in the chunk's.
+            let named = chunk.section != nil
+            let section = named ? chunk.section : side.cue.section
+            let made = cue(body, uuid: uuids[offset], label: label(body, section: section), section: section,
+                           sectionUuid: named ? identity(of: chunk, in: identities) : side.cue.sectionUuid,
+                           sectionHue: named ? nil : side.cue.sectionHue, fields: fields, channel: channel)
             commands.append(TextEdits.insert(made, at: index + 1 + offset, list: list.number))
         }
         commands += footer(sheet, list: list)

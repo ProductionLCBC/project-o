@@ -323,7 +323,14 @@ final class EditsViewTests: XCTestCase {
         let cell = try rig.cell("Verse 1", at: 1)
         let c = cell.cell.uuid
         let menu = rig.view.grid.cueMenu(for: cell)
-        XCTAssertEqual(menu.titles, ["Fire", "Edit Text", "Edit Cue", "Note…", "Trigger", "  Go", "  Time after Previous…", "  Advance After…", "Duplicate Section"])
+        // Spec 10 §6 as corrected 2026-12-07 (Area 25) — "Section ▸ Duplicate Section ..., Color ▸ and Color for Every
+        // "NAME" ▸", each color menu "Automatic, then the eight hues".
+        let colors = ["Automatic", "Teal", "Violet", "Magenta", "Indigo", "Lime", "Sky", "Slate", "Lilac"].map { "    " + $0 }
+        XCTAssertEqual(menu.titles, ["Fire", "Edit Text", "Edit Cue", "Note…", "Trigger", "  Go", "  Time after Previous…", "  Advance After…",
+                                     "Section", "  Duplicate Section", "  Color"] + colors + ["  Color for Every “Verse”"] + colors)
+        let section = try XCTUnwrap(menu.items.first { $0.title == "Section" }?.submenu)
+        XCTAssertEqual(section.items.first { $0.title == "Color" }?.submenu?.items.first?.state, .on, "Automatic, as it has no color of its own")
+        XCTAssertNotNil(section.items.first { $0.title == "Color" }?.submenu?.items.last?.image, "each with its swatch")
         XCTAssertEqual(menu.items.first { $0.title == "Edit Cue" }?.isEnabled, true, "it opens edit mode's Cues page on the cue (Spec 11 §2)")
         XCTAssertEqual(menu.items.first { $0.title == "Trigger" }?.submenu?.items.first?.state, .on, "its trigger, Go, is ticked")
         try XCTUnwrap(menu.entry("Note…")).choose()
@@ -349,9 +356,10 @@ final class EditsViewTests: XCTestCase {
         (advance.panel.firstField as? ShowField)?.stringValue = "12"
         advance.panel.commit()
         try XCTUnwrap(menu.entry("Duplicate Section")).choose()
+        try XCTUnwrap(menu.entry("Sky")).choose()
         XCTAssertEqual(rig.commands, [
             ["edit list 42 cue \(c) note \"Wait for the pastor\""], ["edit list 42 cue \(c) trigger { \"ms\": 2500, \"type\": \"time\" }"],
-            ["edit list 42 cue \(c) advanceAfterMs 12000"], ["edit list 42 cue \(c) section duplicate"],
+            ["edit list 42 cue \(c) advanceAfterMs 12000"], ["edit list 42 cue \(c) section duplicate"], ["edit list 42 cue \(c) section hue sky"],
         ])
         // The menu's first entry fires the cue, as a click does.
         try XCTUnwrap(menu.entry("Fire")).choose()

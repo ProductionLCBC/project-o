@@ -1,6 +1,6 @@
 # Spec 1: Objects and format
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§6 command names); corrected 2026-10-28 from the Area 2 review (§2 macro scope, §3 scheduler entries, §5 JSON rules, §7 index documents, §8 degrades and hard failures); corrected 2026-11-28 on Adam's answers to the Area 17 plan (§3, what `decoderCapDefault` means, `timeFormat`'s set, and other devices' key bindings as v1.5 data), and 2026-11-29 on his answer at Area 17's review (§3, labeled timer and popup slots), and 2026-12-06 on Adam's answers for Area 24 (§5, the changes-only thumbnails' folder) · Source: the UX and system design spec, the Decisions tab and the Spec review tab of the planning doc
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§6 command names); corrected 2026-10-28 from the Area 2 review (§2 macro scope, §3 scheduler entries, §5 JSON rules, §7 index documents, §8 degrades and hard failures); corrected 2026-11-28 on Adam's answers to the Area 17 plan (§3, what `decoderCapDefault` means, `timeFormat`'s set, and other devices' key bindings as v1.5 data), and 2026-11-29 on his answer at Area 17's review (§3, labeled timer and popup slots), and 2026-12-06 on Adam's answers for Area 24 (§5, the changes-only thumbnails' folder), and 2026-12-07 on his answers for Area 25 (§2 and §5, a section's identity and hue) · Source: the UX and system design spec, the Decisions tab and the Spec review tab of the planning doc
 
 ## 1. Purpose and scope
 
@@ -66,7 +66,7 @@ Portable objects live in the library and travel between campuses. Every one has 
 
 **List** (a master): `title`, `author`, `copyright`, `ccli`, `trackThrough` (bool), `version` (integer, incremented on every save), `cues` (ordered array), `timeline` (*reserved*). Its folder in the library is the folder under `lists/` that its file is in (section 5, Spec 7 §2). A local copy is the same document with `provenance` `{masterUuid, masterVersion, detachedAt}` and lives in the machine root.
 
-**Cue** (child of List): `uuid`, `label`, `section` (string label or null), `note`, `trigger` (`{type: "go"}`, `{type: "time", ms}`, or `{type: "timecode", tc}`), `advanceAfterMs` (or null), `commands` (array). Cue numbers are positions, not stored; see section 4.
+**Cue** (child of List): `uuid`, `label`, `section` (string label or null), `sectionUuid` and `sectionHue` (each optional: the section's identity, and its own hue, one of Spec 7 §2's eight names; Spec 7 §2), `note`, `trigger` (`{type: "go"}`, `{type: "time", ms}`, or `{type: "timecode", tc}`), `advanceAfterMs` (or null), `commands` (array). Cue numbers are positions, not stored; see section 4.
 
 ## 3. Machine-level objects
 
@@ -121,7 +121,7 @@ Two roots, both plain folders the user can see: the **library root** (portable, 
 
 ```
 library/
-  library.json              schema, library uuid, name
+  library.json              schema, library uuid, name, and sectionHues, a section name's hue by its key (Spec 7 §2)
   channels.json             all channels
   text-styles.json          all text styles
   grades.json               all grades
@@ -163,7 +163,7 @@ File names carry the number and a slug of the label for human reading only; the 
 **JSON rules**
 
 - UTF-8, LF line endings, two-space indentation, keys sorted by UTF-8 byte order. A container whose members are all scalars or empty containers prints on one line; any other container prints one member per line, so an array of small objects is one object per line. UUIDs are lowercase. The point is diffs that read.
-- Catalog objects write every known key, nullable ones as `null`. Command objects (section 6) omit absent optionals and write `loop`, and a timer's `up`, only when true, as the examples show.
+- Catalog objects write every known key, nullable ones as `null`. A cue's `sectionUuid` and `sectionHue`, and `library.json`'s `sectionHues`, are written only when set (Spec 7 §2), so a list or a library that uses none of them saves as it did. Command objects (section 6) omit absent optionals and write `loop`, and a timer's `up`, only when true, as the examples show.
 - Keys are camelCase. Enums are lowercase strings. Booleans are real booleans, never 0 and 1.
 - Times on disk are integer milliseconds (`ms` suffix), timecode is `"HH:MM:SS:FF"`, frame rates are `{num, den}` (so 59.94 is `{60000, 1001}`), dates are ISO 8601. Internally the engine uses nanoseconds; conversion happens at the file boundary.
 - Colors are `{r, g, b, a}` floats 0–1 in sRGB. Normalized geometry is 0–1 of the containing size.

@@ -116,11 +116,13 @@ final class MenusTests: XCTestCase {
 
     /// "A cue's menu: Fire; Edit Text (for a text cue, without firing it);
     /// Edit Cue ...; Note… ...; Trigger ▸ Go, Time after Previous…
-    /// (seconds), Advance After… (seconds or none); Duplicate Section ...;
-    /// and Hold, on the armed cue".
+    /// (seconds), Advance After… (seconds or none); Section ▸ Duplicate
+    /// Section ..., Color ▸ and Color for Every "NAME" ▸ (as corrected
+    /// 2026-12-07, Area 25); and Hold, on the armed cue".
     func test_aCuesMenu() throws {
         let text = Menus.cue(.init(hasText: true))
-        XCTAssertEqual(kinds(text), [.fire, .editText, .editCue, .note, .triggerMenu, .duplicateSection])
+        XCTAssertEqual(kinds(text), [.fire, .editText, .editCue, .note, .triggerMenu, .sectionMenu])
+        XCTAssertEqual(kinds(try entry(.sectionMenu, in: text).children), [.duplicateSection, .sectionColorMenu, .nameColorMenu])
         // Spec 11 §2 — Edit Cue "opens the Cues page on that cue", and under the lock is "disabled with the reason".
         XCTAssertNil(try entry(.editCue, in: text).reason)
         let locked = Menus.cue(Menus.CueContext(hasText: true, editCue: .unavailable(.locked)))
@@ -129,12 +131,13 @@ final class MenusTests: XCTestCase {
         XCTAssertEqual(kinds(trigger), [.triggerGo, .triggerTime, .advanceAfter])
         XCTAssertEqual(trigger.filter(\.isOn).map(\.kind), [.triggerGo], "the cue's trigger is ticked")
         let timed = Menus.cue(.init(hasText: false, trigger: .time(ms: 8000), advanceAfterMs: 12_000, isArmed: true))
-        XCTAssertEqual(kinds(timed), [.fire, .editCue, .note, .triggerMenu, .duplicateSection, .hold], "no Edit Text on a cue with no text; Hold on the armed cue")
+        XCTAssertEqual(kinds(timed), [.fire, .editCue, .note, .triggerMenu, .sectionMenu, .hold], "no Edit Text on a cue with no text; Hold on the armed cue")
         XCTAssertEqual(try entry(.triggerMenu, in: timed).children.filter(\.isOn).map(\.kind), [.triggerTime, .advanceAfter])
         // A cue of a local copy fires and isn't edited.
         let local = Menus.cue(.init(edit: .localCopy, hasText: true))
         XCTAssertTrue(try entry(.fire, in: local).isEnabled)
-        for kind in [MenuEntry.Kind.editText, .note, .duplicateSection] { XCTAssertEqual(try entry(kind, in: local).reason, .localCopy, "\(kind)") }
+        for kind in [MenuEntry.Kind.editText, .note] { XCTAssertEqual(try entry(kind, in: local).reason, .localCopy, "\(kind)") }
+        XCTAssertEqual(try entry(.duplicateSection, in: try entry(.sectionMenu, in: local).children).reason, .localCopy)
         XCTAssertEqual(try entry(.fire, in: Menus.cue(.init(fire: .fire(.renameToFire)))).reason, .fire(.renameToFire))
     }
 
@@ -279,7 +282,9 @@ final class EditWordingTests: XCTestCase {
                        ["Rename", "New Folder", "New List Here", "Delete Folder"])
         let cue = Menus.cue(.init(hasText: true, isArmed: true))
         XCTAssertEqual(cue.filter { $0.kind != .separator }.map(EditWording.title),
-                       ["Fire", "Edit Text", "Edit Cue", "Note…", "Trigger", "Duplicate Section", "Hold"])
+                       ["Fire", "Edit Text", "Edit Cue", "Note…", "Trigger", "Section", "Hold"])
+        XCTAssertEqual(cue.first { $0.kind == .sectionMenu }?.children.filter { $0.kind != .separator }.map(EditWording.title),
+                       ["Duplicate Section", "Color", "Color for Every Section of This Name"], "a cue in no section: its colors disabled, with no name")
         XCTAssertEqual(cue.first { $0.kind == .triggerMenu }?.children.filter { $0.kind != .separator }.map(EditWording.title),
                        ["Go", "Time after Previous…", "Advance After…"])
         let header = Menus.listHeader(inPlaylist: true, isLinked: true, removeItem: nil, edit: nil,
@@ -372,7 +377,8 @@ final class EditWordingTests: XCTestCase {
         XCTAssertEqual(EditWording.done(undo: true, kind: .deleteMedia, object: .media("dawn.mp4")), "Undid the delete of the media file dawn.mp4")
         XCTAssertEqual(EditWording.done(undo: false, kind: .restore, object: .library), "Redid the restore of the library")
         let all = HistoryKind.allCases.flatMap { kind in [true, false].map { EditWording.done(undo: $0, kind: kind, object: .library) } }
-        XCTAssertEqual(Set(all).count, 18, "a sentence for every kind, each way")
+        XCTAssertEqual(EditWording.done(undo: true, kind: .startSection, object: .cue(list: "Doxology")), "Undid the section start at a cue of Doxology")
+        XCTAssertEqual(Set(all).count, HistoryKind.allCases.count * 2, "a sentence for every kind, each way")
     }
 
     func test_theConfirmationsAskAsTheSpecWritesThem() {

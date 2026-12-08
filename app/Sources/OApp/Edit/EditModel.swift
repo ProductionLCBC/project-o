@@ -991,6 +991,54 @@ public final class EditModel {
         send(Edits.duplicateSection(list: list.number, cue: cue.uuid))
     }
 
+    // MARK: - Sections (Spec 11 §4 as corrected 2026-12-07, Area 25)
+
+    /// The cue at `index`'s section's menu, at a header or on the band: Duplicate Section, Start Section Here (a
+    /// header's only), Join with Section Before, and the two color menus.
+    public func sectionMenu(cue index: Int, place: Menus.SectionPlace) -> [MenuEntry] {
+        let span = SectionSpan.at(index, in: grid.runs)
+        return Menus.section(span, at: index, canJoin: span.map { SectionSpan.canJoin($0, in: grid.runs) } ?? false, edit: cannotEdit, place: place)
+    }
+
+    /// The color button's menu (Spec 11 §4): "Color's items, Automatic and the eight hues, then Color for Every
+    /// "NAME" ▸", on the lead cue's section; with several cues, the first's.
+    public var colorButtonMenu: [MenuEntry] {
+        let span = colorButtonSpan
+        let menus = Menus.colorMenus(span, edit: cannotEdit ?? (span == nil ? .noSection : nil))
+        return (menus.first?.children ?? []) + [.separator] + menus.dropFirst()
+    }
+
+    /// "shows the section's color ...; it is disabled for a cue in no section".
+    public var colorButtonSpan: SectionSpan? {
+        guard let uuid = selectedCues.first?.uuid.uuidString.lowercased(), let index = grid.cue(of: uuid) else { return nil }
+        return SectionSpan.at(index, in: grid.runs)
+    }
+
+    /// What an entry of a section's menu does, for the cue at `index`; with several cues selected the colors go to
+    /// "each section the selected cues are in" (Spec 11 §4, "Multi-cue editing").
+    public func performSection(_ entry: MenuEntry, cue index: Int) {
+        guard let list, grid.headers.indices.contains(index),
+              let cue = list.cues.first(where: { $0.uuid.uuidString.lowercased() == grid.headers[index].uuid }) else { return }
+        switch entry.kind {
+        case .duplicateSection:
+            send(Edits.duplicateSection(list: list.number, cue: cue.uuid))
+        case .startSection:
+            send(Edits.sectionStart(list: list.number, cue: cue.uuid))
+        case .joinSection:
+            send(Edits.sectionJoin(list: list.number, cue: cue.uuid))
+        case .sectionColor(let hue):
+            let cues = selectedCues.contains(where: { $0.uuid == cue.uuid }) ? selectedCues : [cue]
+            send(CueEdits.sectionHue(hue.flatMap(SectionHue.init(index:)), cues: cues, in: list))
+        case .nameColor(let hue):
+            guard let span = SectionSpan.at(index, in: grid.runs) else { return }
+            let chosen = hue.flatMap(SectionHue.init(index:))
+            guard span.named != chosen else { return }
+            send(Edits.nameHue(chosen, name: span.name))
+        default:
+            break
+        }
+    }
+
     /// Move Earlier and Move Later: the selected cues, one place.
     public func moveSelected(earlier: Bool) {
         guard let list, let first = selectedCues.first, let last = selectedCues.last,

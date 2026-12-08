@@ -1,6 +1,6 @@
 # Spec 9: Log and saving
 
-2026-11-07 · @Adam Granby · Status: accepted 2026-11-07, with Adam's answers in §11; corrected 2026-11-15 from the Area 12 review (§6 and §10, a snapshot with another channel list) and 2026-11-18 on Adam's answers to the Area 14 plan (§6 and §10, such a snapshot restores, and a channel sounding on an audio output is on air) · Builds on Spec 1 (§3 machine settings, §4 versions, §5 the layout and writing), Spec 2 (§3 the history and system rows, §5 sources, §9 the log entry and the API), Spec 3 (§2 ShowState, §3 lock, §8 restores), Spec 4 (§12 failure modes, §13 the black box), Spec 5 (§2 the write and the library event, §3 addressing, §6 validation, §8 undo and redo, §9 restores, §10 changes on disk), Spec 6 (§6 timers, §7 popups), Spec 7 (§2 versions, §4 the pointer and kept copies, §7 the edit path Area 9 builds) and Spec 8 (§2 and §6); written from the scope gaps doc's answers (G1–G6, C2) and its review (G6 with S13)
+2026-11-07 · @Adam Granby · Status: accepted 2026-11-07, with Adam's answers in §11; corrected 2026-11-15 from the Area 12 review (§6 and §10, a snapshot with another channel list) and 2026-11-18 on Adam's answers to the Area 14 plan (§6 and §10, such a snapshot restores, and a channel sounding on an audio output is on air), and 2026-12-07 on his answer at Area 25's first stop (§5, a section verb's step named by the verb) · Builds on Spec 1 (§3 machine settings, §4 versions, §5 the layout and writing), Spec 2 (§3 the history and system rows, §5 sources, §9 the log entry and the API), Spec 3 (§2 ShowState, §3 lock, §8 restores), Spec 4 (§12 failure modes, §13 the black box), Spec 5 (§2 the write and the library event, §3 addressing, §6 validation, §8 undo and redo, §9 restores, §10 changes on disk), Spec 6 (§6 timers, §7 popups), Spec 7 (§2 versions, §4 the pointer and kept copies, §7 the edit path Area 9 builds) and Spec 8 (§2 and §6); written from the scope gaps doc's answers (G1–G6, C2) and its review (G6 with S13)
 
 Area 12 builds it.
 
@@ -155,7 +155,7 @@ Spec 5 §8 defines them, and Area 12 builds them (C2, Spec 7 §7):
   "redo": null, "seq": 5230 }
 ```
 
-`text` is the group's first command in its canonical form, `commands` how many it has, and `source` where it came from (Spec 10 §10). Plain-language labels are the app's, and the history view is v1.5.
+`text` is the group's first command in its canonical form, or, for a group a `section` verb made (Spec 5 §4), that verb's, such as `edit list 42 cue 22bb… section duplicate`, so the step is named by what was done (corrected 2026-12-07 for Area 25, on Adam's answer at its first stop); `commands` is how many it has, and `source` where it came from (Spec 10 §10). Plain-language labels are the app's, and the history view is v1.5.
 
 ## 6. The restore commands
 

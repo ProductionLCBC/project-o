@@ -50,6 +50,34 @@ final class DocumentWriterTests: XCTestCase {
                        "the kept copy is younger than ten minutes on this clock: nothing new is kept")
     }
 
+    /// Spec 7 §2 and Spec 5 §4 as corrected 2026-12-07 (Area 25) — a section
+    /// duplicate through the engine's queue is one group, one `library` event,
+    /// and its copy's identity is written to the list's file; `edit library
+    /// sectionHues.chorus violet` writes `library.json`, the change named
+    /// `library` (Spec 5 §2).
+    func test_aSectionDuplicateWritesItsIdentityAndANamesHueWritesLibraryJson() throws {
+        let events = EventRecorder()
+        disk.engine.engine.publisher.subscribe(["library"]) { events.record($0) }
+        XCTAssertNil(disk.send("edit list 42 cue 22bb0000-0000-4000-8000-000000000002 section duplicate"))
+        disk.settle()
+        let written = try XCTUnwrap(disk.list(at: Self.hymn))
+        XCTAssertEqual(written.cues.count, 7)
+        let identity = try XCTUnwrap(written.cues[3].sectionUuid, "the copy's identity is in the file")
+        XCTAssertEqual(written.cues[3...5].map(\.sectionUuid), [identity, identity, identity])
+        XCTAssertEqual(written.cues[0...2].map(\.sectionUuid), [nil, nil, nil])
+        XCTAssertEqual(Sections.runs(of: written.cues).map(\.name), ["Verse 1", "Verse 1", "Chorus"])
+        XCTAssertEqual(events.all.count, 1, "one group, one library event")
+        let text = String(decoding: disk.data(.library, Self.hymn) ?? Data(), as: UTF8.self)
+        XCTAssertTrue(text.contains("\"sectionUuid\": \"\(identity.uuidString.lowercased())\""), text)
+
+        XCTAssertNil(disk.send("edit library sectionHues.chorus violet"))
+        disk.settle()
+        guard case .library(let info)? = disk.document(.library, "library.json") else { return XCTFail("library.json didn't read") }
+        XCTAssertEqual(info.sectionHues, ["chorus": "violet"])
+        XCTAssertEqual(events.all.count, 2)
+        XCTAssertEqual(events.all.last?["changed"], .array([.object(["object": .string("library"), "paths": .array([.string("sectionHues.chorus")])])]))
+    }
+
     /// "Typing therefore writes at most once a second, and the last
     /// keystroke always lands."
     func test_typingWritesAtMostOnceASecondAndTheLastKeystrokeLands() throws {

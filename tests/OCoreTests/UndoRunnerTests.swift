@@ -200,6 +200,30 @@ final class UndoRunnerTests: XCTestCase {
         XCTAssertEqual(library.list(number: 42)?.cues.count, (before?.cues.count ?? 0) + section.executed.count)
     }
 
+    /// Spec 9 §5 as corrected 2026-12-07 (Area 25) — "`text` is the group's
+    /// first command in its canonical form, or, for a group a `section` verb
+    /// made (Spec 5 §4), that verb's ... so the step is named by what was
+    /// done". The name stays with the step through undo and redo.
+    func test_aSectionVerbsStepIsNamedByTheVerb() throws {
+        let cue = F.list42Cues[1].uuidString.lowercased()
+        for verb in ["duplicate", "start", "hue sky", "remove"] {
+            setUp()
+            let text = "edit list 42 cue \(cue) section \(verb)"
+            _ = try send(text).get()
+            XCTAssertEqual(history.undo.count, 1, verb)
+            XCTAssertEqual(history.undoTop?.json["text"], .string(text), verb)
+            XCTAssertEqual(history.undoTop?.json["commands"], .number(verb == "start" ? 2 : 3), "how many cue edits it made")
+            send("undo")
+            XCTAssertEqual(history.redoTop?.json["text"], .string(text), verb)
+            send("redo")
+            XCTAssertEqual(history.undoTop?.json["text"], .string(text), verb)
+        }
+        // A group that starts with another edit is named by that edit, as before.
+        setUp()
+        _ = try send(["edit list 42 title \"Faithfulness\"", "edit list 42 cue \(cue) section start"]).get()
+        XCTAssertEqual(history.undoTop?.json["text"], .string("edit list 42 title \"Faithfulness\""))
+    }
+
     /// "A cue holding an edit changes the library when it fires, as one undo step per fire."
     func test_aCueHoldingEditsIsOneUndoStepPerFire() throws {
         library.lists[1].cues[0].commands += [

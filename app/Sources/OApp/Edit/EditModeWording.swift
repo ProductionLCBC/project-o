@@ -223,11 +223,13 @@ public enum EditModeWording {
     }
 
     /// "Its column headers are the cues, each saying its number, label,
-    /// section, trigger, and "live" on the live cue".
+    /// section, "starts a section" at a section's first cue, trigger, and
+    /// "live" on the live cue" (Spec 11 §10 as corrected 2026-12-07).
     public static func header(_ cell: CueCell, locale: Locale = .current) -> String {
         var parts: [String] = []
         if !cell.label.isEmpty { parts.append(cell.label) }
         if let section = cell.section, !section.isEmpty, section != cell.label { parts.append(section) }
+        if cell.startsSection { parts.append(SectionWording.startsSection) }
         parts.append(ShowWording.trigger(cell, locale: locale))
         if cell.isLive { parts.append(Strings.text(.editCuesLive)) }
         return Strings.text(.editCuesHeaderSpoken, cell.number, parts.joined(separator: ", "))
