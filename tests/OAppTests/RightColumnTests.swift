@@ -112,6 +112,22 @@ final class TransportPanelTests: XCTestCase {
         XCTAssertEqual(TransportPanel.jump(from: 55_000, by: 10_000, durationMs: 60_000), 59_999, "held inside the media, so it never ends it")
     }
 
+    /// Spec 10 §7 as corrected 2026-12-07 (G-87) — "Back and Ahead step by the station's seek step, 5, 10, 15, 30 or
+    /// 60 seconds, ten at first"; "a value not in the list reads as ten seconds". Each held at the start and a
+    /// millisecond short of the end.
+    func test_backAndAheadStepByEachSeekStepHeldInsideTheMedia() {
+        XCTAssertEqual(SeekStep.choices, [5_000, 10_000, 15_000, 30_000, 60_000])
+        XCTAssertEqual(SeekStep.standard, 10_000)
+        for step in SeekStep.choices {
+            XCTAssertEqual(SeekStep.valid(step), step)
+            XCTAssertEqual(TransportPanel.jump(from: 70_000, by: -step, durationMs: 200_000), 70_000 - step)
+            XCTAssertEqual(TransportPanel.jump(from: 70_000, by: step, durationMs: 200_000), 70_000 + step)
+            XCTAssertEqual(TransportPanel.jump(from: 2_000, by: -step, durationMs: 200_000), 0, "held at the start")
+            XCTAssertEqual(TransportPanel.jump(from: 199_000, by: step, durationMs: 200_000), 199_999, "held inside the media")
+        }
+        for odd in [0, -5_000, 7_000, 120_000] { XCTAssertEqual(SeekStep.valid(odd), 10_000, "\(odd) reads as ten seconds") }
+    }
+
     /// "A click on the scrubber moves the head there": a point's share of the bar is its share of the media.
     func test_aPointOnTheScrubberNamesItsShareOfTheMedia() {
         XCTAssertEqual(TransportPanel.position(atFraction: 0.25, durationMs: 60_000), 15_000)

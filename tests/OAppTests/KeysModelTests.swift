@@ -49,6 +49,29 @@ final class KeysRig {
 /// Space sends one `next`."
 @MainActor
 final class KeysModelTests: XCTestCase {
+    /// Spec 10 §9 as corrected 2026-12-07 (Area 26) — "6. The media inspector ... takes I, O, ⌥I and ⌥O, and the
+    /// arrows alone or with ⇧ or ⌥, while the focus is anywhere in it but its two time fields, which are text fields (4).
+    /// It takes nothing else: Space still sends `next` and ⇧⎋ still clears all while it is open"; Return and Escape go
+    /// to its popover (7).
+    func test_theMediaInspectorTakesItsKeysAndNothingElse() throws {
+        let rig = try KeysRig()
+        try rig.bind([("i", ["cmd": .string("macro.run"), "macro": .number(2)]), ("o", ["cmd": .string("macro.run"), "macro": .number(3)])])
+        let inspector = KeyContext(sheet: true, inspector: true)
+        for key in ["i", "o", "alt+i", "alt+o", "t", "alt+t", "left", "right", "up", "down", "alt+left", "alt+right", "shift+left", "shift+right"] {
+            XCTAssertEqual(rig.press(key, inspector), .passed, key)
+        }
+        XCTAssertEqual(rig.show.sent.count, 0, "neither I's binding nor →'s `next` fired")
+        rig.press("space", inspector)
+        rig.press("shift+escape", inspector)
+        XCTAssertEqual(rig.show.commands, [["next"], ["system clearall"]])
+        XCTAssertEqual(rig.press("return", inspector), .passed, "the popover's Save")
+        XCTAssertEqual(rig.press("escape", inspector), .passed, "the popover's Cancel")
+        // In one of its two fields, the field's rule: typing.
+        XCTAssertEqual(rig.press("i", KeyContext(field: .edit, sheet: true, inspector: true)), .passed)
+        // Without it, I fires its binding.
+        if case .fire = rig.press("i", KeyContext(sheet: true)) {} else { XCTFail("I's binding fires outside the inspector") }
+    }
+
     func test_theTableIsTheCatalogsAndFollowsIt() throws {
         let rig = try KeysRig(connected: false)
         XCTAssertEqual(rig.keys.table.rows, [], "no catalog, no bindings")

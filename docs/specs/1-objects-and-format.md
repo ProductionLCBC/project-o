@@ -1,6 +1,6 @@
 # Spec 1: Objects and format
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§6 command names); corrected 2026-10-28 from the Area 2 review (§2 macro scope, §3 scheduler entries, §5 JSON rules, §7 index documents, §8 degrades and hard failures); corrected 2026-11-28 on Adam's answers to the Area 17 plan (§3, what `decoderCapDefault` means, `timeFormat`'s set, and other devices' key bindings as v1.5 data), and 2026-11-29 on his answer at Area 17's review (§3, labeled timer and popup slots), and 2026-12-06 on Adam's answers for Area 24 (§5, the changes-only thumbnails' folder), and 2026-12-07 on his answers for Area 25 (§2 and §5, a section's identity and hue) · Source: the UX and system design spec, the Decisions tab and the Spec review tab of the planning doc
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-10-27 from the Area 1 review (§6 command names); corrected 2026-10-28 from the Area 2 review (§2 macro scope, §3 scheduler entries, §5 JSON rules, §7 index documents, §8 degrades and hard failures); corrected 2026-11-28 on Adam's answers to the Area 17 plan (§3, what `decoderCapDefault` means, `timeFormat`'s set, and other devices' key bindings as v1.5 data), and 2026-11-29 on his answer at Area 17's review (§3, labeled timer and popup slots), and 2026-12-06 on Adam's answers for Area 24 (§5, the changes-only thumbnails' folder), and 2026-12-07 on his answers for Area 25 (§2 and §5, a section's identity and hue), and for Area 26 (§7, an item's `defaults.thumbnailMs`) · Source: the UX and system design spec, the Decisions tab and the Spec review tab of the planning doc
 
 ## 1. Purpose and scope
 
@@ -219,7 +219,7 @@ The media root is a plain folder tree the user organizes freely. The index maps 
 | `durationMs`, `fps` `{num, den}`, `width`, `height` | Video and audio metadata read at import |
 | `hasAudio`, `hasAlpha`, `codec` | Drive decoder choice and the pre-flight report |
 | `poster` | For video, the frame at the default in-point as a PNG at `.posters/<hash>-<in>.png`, relative like `path`; null for images and audio, and until extracted (Spec 8 §5). Used by offset boxes and thumbnails |
-| `defaults` | `trimInMs`, `trimOutMs`, `loop`, `gain` (dB), `grade` (number or null), `syncOffsetMs` (±1000), `defaultChannel` (number or null) |
+| `defaults` | `trimInMs`, `trimOutMs`, `loop`, `gain` (dB), `grade` (number or null), `syncOffsetMs` (±1000), `defaultChannel` (number or null), `thumbnailMs` (a video's thumbnail frame in ms, or null for its poster's; Spec 8 §5; added 2026-12-07 for Area 26) |
 | `addedAt`, `folder` | For sort and the folder rail |
 | `deletedAt` | Set when `media delete` trashed the file; the entry stays, so references show missing (Spec 8 §6) |
 

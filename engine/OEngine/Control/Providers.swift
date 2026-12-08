@@ -94,6 +94,15 @@ public struct PosterKey: Hashable, Sendable {
     public static func of(_ resolution: MediaResolution?) -> PosterKey? {
         resolution.flatMap { of($0.entry, tier: $0.tier, location: $0.location) }
     }
+
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — "The item's picture is its thumbnail frame when it has one, else its
+    /// poster": the thumbnail frame's PNG for a video that has one; nil otherwise, where the poster is the picture.
+    public static func picture(of resolution: MediaResolution?) -> PosterKey? {
+        guard let resolution, resolution.entry.kind == .video, resolution.entry.defaults.thumbnailMs != nil,
+              let path = MediaPosters.picturePath(of: resolution.entry), path != MediaPosters.posterPath(of: resolution.entry),
+              let picture = MediaLocation(MediaPosters.folder(of: resolution.tier), path) else { return nil }
+        return PosterKey(location: picture, id: resolution.entry.id)
+    }
 }
 
 /// Spec 4 §5 — "Poster frame: BGRA8Unorm sRGB, Half the channel render

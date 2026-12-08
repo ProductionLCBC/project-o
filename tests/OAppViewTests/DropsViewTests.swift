@@ -517,7 +517,8 @@ final class DropsViewTests: XCTestCase {
         made.gain.stringValue = "loud"
         made.panel.commit()
         XCTAssertEqual(made.panel.shownProblem, "Type a number, or leave it empty.")
-        XCTAssertEqual(rig.sent.count, 0)
+        // Spec 10 §6 as corrected 2026-12-07 (Area 26): the panel's inspector asks `render` for its picture; no edit is sent.
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.count, 0)
         XCTAssertNotNil(rig.view.prompt)
         made.trimIn.stringValue = "1.5"
         made.loop.state = .off
@@ -526,7 +527,7 @@ final class DropsViewTests: XCTestCase {
         made.channel.selectItem(at: 0)
         made.panel.commit()
         let grade = try XCTUnwrap(rig.store.catalog?.grades.sorted { $0.number < $1.number }.first?.number)
-        XCTAssertEqual(rig.commands, [["edit media \(id) defaults.trimInMs 1500", "edit media \(id) defaults.loop false", "edit media \(id) defaults.gain -6",
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }, [["edit media \(id) defaults.trimInMs 1500", "edit media \(id) defaults.loop false", "edit media \(id) defaults.gain -6",
                                        "edit media \(id) defaults.grade \(grade)", "edit media \(id) defaults.defaultChannel null"]])
         XCTAssertNil(rig.view.prompt, "the panel closes")
         XCTAssertNil(rig.view.defaultsPanel)
@@ -534,7 +535,7 @@ final class DropsViewTests: XCTestCase {
         try XCTUnwrap(try rig.tile("announcement.png").menuNow?.entry("Defaults…")).choose()
         let own = try XCTUnwrap(rig.view.defaultsPanel)
         own.panel.commit()
-        XCTAssertEqual(rig.sent.count, 1, "saved unchanged: nothing is sent")
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.count, 1, "saved unchanged: nothing is sent")
     }
 
     /// "Single click selects and shows the item's size, duration, codec, sound and alpha, and its defaults, in the header."

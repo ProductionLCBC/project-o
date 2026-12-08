@@ -143,6 +143,63 @@ final class MediaPosterEngineTests: XCTestCase {
         XCTAssertFalse(media.tiles.contains("\(hex)-0.png"), "the new tile replaces the old")
     }
 
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — "Its PNG is made as the poster is ... at `.posters/<hex>-<ms>.png`
+    /// beside the media ... after an edit of `defaults.thumbnailMs` and by the walk when one is missing ... The old file
+    /// goes once the new one is written, the poster's own file always kept"; the tile "made from the item's picture" and
+    /// named by it; "an edit of `defaults.trimInMs` leaves it where it was"; null puts the poster's back.
+    func test_aThumbnailFrameGetsItsPictureAndTileAndThePosterStays() throws {
+        let hex = Self.hex(E.dawn)
+        func set(_ change: (inout MediaDefaults) -> Void) throws {
+            var index = media.control.library.mediaIndex
+            let i = try XCTUnwrap(index.position(of: E.dawn))
+            change(&index.entries[i].defaults)
+            try media.writeIndex(index)
+            media.engine.scanDisk()
+            media.settle()
+        }
+        try set { $0.thumbnailMs = 1250 }
+        XCTAssertEqual(media.frames.asked.last, FakeMediaFrames.Ask(file: "dawn.mp4", inMs: 1250, alpha: false), "the frame at its time")
+        XCTAssertTrue(media.exists(.mediaRoot, ".posters/\(hex)-1250.png"))
+        XCTAssertTrue(media.exists(.mediaRoot, ".posters/\(hex)-0.png"), "the poster's own file is kept")
+        XCTAssertEqual(media.control.library.mediaIndex.entry(E.dawn)?.poster, ".posters/\(hex)-0.png", "the poster is the in-point's still")
+        XCTAssertTrue(media.tiles.contains("\(hex)-1250.png"), "the tile from the picture")
+        XCTAssertFalse(media.tiles.contains("\(hex)-0.png"))
+        // Another frame: the last thumbnail's file goes; the poster stays.
+        try set { $0.thumbnailMs = 1750 }
+        XCTAssertTrue(media.exists(.mediaRoot, ".posters/\(hex)-1750.png"))
+        XCTAssertFalse(media.exists(.mediaRoot, ".posters/\(hex)-1250.png"))
+        XCTAssertTrue(media.exists(.mediaRoot, ".posters/\(hex)-0.png"))
+        // A new in-point: a new poster; the thumbnail frame where it was.
+        try set { $0.trimInMs = 500 }
+        XCTAssertTrue(media.exists(.mediaRoot, ".posters/\(hex)-500.png"))
+        XCTAssertTrue(media.exists(.mediaRoot, ".posters/\(hex)-1750.png"), "In moving leaves it")
+        XCTAssertFalse(media.exists(.mediaRoot, ".posters/\(hex)-0.png"))
+        XCTAssertTrue(media.tiles.contains("\(hex)-1750.png"))
+        // Null: the poster's frame again, and its tile.
+        try set { $0.thumbnailMs = nil }
+        XCTAssertTrue(media.tiles.contains("\(hex)-500.png"))
+        XCTAssertFalse(media.exists(.mediaRoot, ".posters/\(hex)-1750.png"), "the old thumbnail's file goes")
+        XCTAssertTrue(media.exists(.mediaRoot, ".posters/\(hex)-500.png"))
+    }
+
+    /// Spec 4 §10 and Spec 8 §5 as corrected 2026-12-08 (Area 26) — "A picture written or arriving after thumbnails were
+    /// drawn without it, such as a thumbnail frame's PNG made after its edit (Spec 8 §5), changes the versions of the cues
+    /// that use it": the PNG the worker writes after `edit media … defaults.thumbnailMs` is among the poster files the
+    /// thumbnails are drawn against as soon as it is written, with no walk; another frame's replaces it there.
+    func test_aThumbnailFramesPictureCountsAsSoonAsItIsWritten() throws {
+        let hex = Self.hex(E.dawn)
+        let first = try XCTUnwrap(MediaLocation(.mediaRoot, ".posters/\(hex)-1250.png"))
+        let second = try XCTUnwrap(MediaLocation(.mediaRoot, ".posters/\(hex)-1750.png"))
+        XCTAssertFalse(media.control.posterFiles.contains(first))
+        XCTAssertNil(media.run("edit media \(E.dawn) defaults.thumbnailMs 1250"))
+        XCTAssertTrue(media.exists(.mediaRoot, first.path), "written after the edit")
+        XCTAssertTrue(media.control.posterFiles.contains(first), "and counted at once")
+        XCTAssertNil(media.run("edit media \(E.dawn) defaults.thumbnailMs 1750"))
+        XCTAssertTrue(media.control.posterFiles.contains(second), "another frame's counts")
+        XCTAssertFalse(media.exists(.mediaRoot, first.path))
+        XCTAssertFalse(media.control.posterFiles.contains(first), "and the one it replaced, gone, doesn't")
+    }
+
     /// "it's null until extracted, and when extraction fails, which is
     /// reported"; a failure isn't tried again until its file changes.
     func test_aFailedExtractionLeavesThePosterNullAndIsReported() throws {

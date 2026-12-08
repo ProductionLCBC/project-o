@@ -349,6 +349,18 @@ final class LookRenderTests: XCTestCase {
         try XCTUnwrap(try sheets.tile("dawn.mp4").menuNow?.entry("Defaults…")).choose()
         if let made = sheets.view.defaultsPanel { try alone(made.panel, "popover-media-defaults") }
         sheets.view.closePrompt()
+        // Area 26 — Defaults… on the media inspector: a video with its own points, a still.
+        try XCTUnwrap(try sheets.tile("mountains.mp4").menuNow?.entry("Defaults…")).choose()
+        if let made = sheets.view.defaultsPanel { try alone(made.panel, "popover-media-defaults-video") }
+        sheets.view.closePrompt()
+        try XCTUnwrap(try sheets.tile("cross.png").menuNow?.entry("Defaults…")).choose()
+        if let made = sheets.view.defaultsPanel { try alone(made.panel, "popover-media-defaults-still") }
+        sheets.view.closePrompt()
+        // G-114 — a cue's content popover on a video: the same Thumbnail row.
+        let mountains = try sheets.tile("mountains.mp4").tile.id
+        try alone(EditPopovers.content(model: sheets.model, machineRoot: sheets.view.machineRoot,
+                                       draft: ContentDraft(kind: .media, fields: [("body", "")], media: MediaContent(ref: mountains, inMs: 5_005))),
+                  "popover-media-write-video")
         XCTAssertTrue(try sheets.cell("Verse 1").accept(.media(try sheets.tile("dawn.mp4").tile.id)))
         if let picker = sheets.view.picker { try alone(picker, "popover-channel-picker") }
         sheets.view.closePrompt()
@@ -469,6 +481,13 @@ final class LookRenderTests: XCTestCase {
         refreshed(rig)
         view.inspector.stateControl.segments[0].press()
         if let prompt = view.prompt { try alone(prompt, "popover-edit-content") }
+        // Area 26 — the chooser's Choose opens the content popover on the item, with the media inspector.
+        if let chooser = view.prompt, let picker = chooser.subviews.compactMap({ $0 as? MediaPickerView }).first,
+           let mountains = rig.model.store.media.first(where: { $0.entry.path.hasSuffix("mountains.mp4") })?.id {
+            picker.pick(mountains)
+            chooser.commit()
+            if let prompt = view.prompt { try alone(prompt, "popover-edit-content-media") }
+        }
         view.closePrompt()
         if view.inspector.chipButtons.count > 2 {
             view.inspector.chipButtons[2].press()

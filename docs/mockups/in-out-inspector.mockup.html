@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Seek step and the in/out inspector (Area 26)</title>
+<style>
+/* The mockup's own chrome: the switches over the drawing. Not part of the design. */
+html, body { margin: 0; background: #000; }
+body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; color: #ECEEF2; }
+.mk-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #2a2d33;
+          border-bottom: 1px solid #3a3e46; font-size: 13px; }
+.mk-bar b { font-weight: 600; }
+.mk-bar .mk-sw { display: inline-flex; background: #15171B; border-radius: 6px; padding: 2px; gap: 2px; }
+.mk-bar .mk-sw > span { padding: 4px 10px; border-radius: 4px; color: #9AA0AB; cursor: pointer; white-space: nowrap; }
+.mk-bar .mk-sw > span.on { background: #4a4f5a; color: #fff; font-weight: 600; }
+.mk-bar .mk-note { color: #9AA0AB; font-size: 12px; margin-left: auto; text-align: right; }
+body.mode-asis .proposed, body.mode-proposed .asis { display: none !important; }
+body.mode-asis .only-proposed { visibility: hidden; }
+.mk-page { padding: 16px; }
+.mk-h { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #ECEEF2; }
+.mk-h:first-child { margin-top: 0; }
+.mk-p { font-size: 13px; color: #b9bec7; margin: 0 0 12px; max-width: 980px; line-height: 1.45; }
+.mk-cap { font-size: 12px; color: #9AA0AB; margin: 6px 0 14px; }
+.fit { position: relative; width: 100%; overflow: hidden; }
+.fit > * { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.mk-shot { display: block; max-width: 100%; height: auto; border: 1px solid #2a2d33; }
+.mk-shots { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-shots figure { margin: 0; }
+.mk-shots figcaption { font-size: 12px; color: #9AA0AB; margin-top: 6px; max-width: 520px; }
+
+/* Area 22 — the proposed design reference (draft Spec 10 §4) as CSS, shared by the four look mockups. */
+:root {
+  --gut: #060708; --panel: #15171B; --raised: #1E2127; --raised-hover: #252830;
+  --strong: #282C34; --strong-hover: #2E323B; --strong-pressed: #343944;
+  --well: #08090B; --picture: #000000;
+  --hairline: rgba(255,255,255,0.07); --hairline-strong: rgba(255,255,255,0.13);
+  --text: #ECEEF2; --dim: #9AA0AB; --faint: #626975;
+  --red: #F2453D; --red-tint: rgba(242,69,61,0.14); --red-edge: rgba(242,69,61,0.5); --red-text: #FF8D87;
+  --green: #30C36B; --green-tint: rgba(48,195,107,0.14); --green-edge: rgba(48,195,107,0.5); --green-text: #5BD88E;
+  --amber: #F5A623; --amber-tint: rgba(245,166,35,0.18); --amber-edge: rgba(245,166,35,0.5); --amber-text: #F3C06B;
+  --blue: #4C8DFF; --blue-tint: rgba(76,141,255,0.16); --blue-wash: rgba(76,141,255,0.06); --blue-text: #8DB6FF;
+  --s-verse: #2CB5A9; --s-chorus: #8B6CF6; --s-bridge: #D45DB5; --s-pre: #5B74E8; --s-tag: #9BC53D; --s-intro: #3BB6DE; --s-outro: #7A8BA8; --s-other: #B07CC6;
+  --r-sm: 4px; --r: 6px;
+  --h-lg: 40px; --h: 28px; --h-sm: 24px; --h-pill: 20px; --h-tag: 16px;
+  /* The recommended scale: macOS's own, body 13. */
+  --fs-small: 11px; --fs-sec: 12px; --fs-body: 13px; --fs-title: 16px; --fs-mark: 11px;
+}
+/* Adam's cue-grid drawing's scale: body 12, with 10 for marks that are not words. */
+body.scale-b { --fs-small: 11px; --fs-sec: 11px; --fs-body: 12px; --fs-title: 15px; --fs-mark: 10px; }
+/* Increase Contrast. */
+body.more-contrast { --hairline: rgba(255,255,255,0.20); --hairline-strong: rgba(255,255,255,0.28); }
+
+.k { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; font-size: var(--fs-body); line-height: 1.35; color: var(--text); }
+.k * { box-sizing: border-box; }
+.tnum { font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); } .faint { color: var(--faint); } .sec { font-size: var(--fs-sec); } .small { font-size: var(--fs-small); }
+.spacer { flex: 1; }
+.is-focus, .k :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Panels */
+.k-panel { background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.k-phead { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--hairline); }
+.k-ptitle { font-weight: 600; white-space: nowrap; }
+.k-pbody { flex: 1; min-height: 0; overflow: auto; }
+.k-sect { font-size: var(--fs-small); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+
+/* Buttons */
+.k-btn { height: var(--h); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; flex: none;
+         font-family: inherit; font-size: var(--fs-body); font-weight: 500; color: var(--text); background: var(--raised);
+         border: 1px solid var(--hairline); border-radius: var(--r); white-space: nowrap; cursor: default; }
+.k-btn:hover, .k-btn.is-hover { background: var(--raised-hover); }
+.k-btn:active, .k-btn.is-pressed { background: var(--strong); }
+.k-btn.strong { background: var(--strong); font-weight: 600; }
+.k-btn.strong:hover, .k-btn.strong.is-hover { background: var(--strong-hover); }
+.k-btn.strong:active, .k-btn.strong.is-pressed { background: var(--strong-pressed); }
+.k-btn.danger { background: var(--red-tint); border-color: var(--red-edge); color: var(--red-text); font-weight: 600; }
+.k-btn.danger:hover, .k-btn.danger.is-hover { background: rgba(242,69,61,0.22); }
+.k-btn.danger:active, .k-btn.danger.is-pressed { background: rgba(242,69,61,0.30); }
+.k-btn.amber { background: var(--amber-tint); border-color: transparent; color: var(--amber-text); }
+.k-btn.amber:hover, .k-btn.amber.is-hover { background: rgba(245,166,35,0.26); }
+.k-btn.amber:active, .k-btn.amber.is-pressed { background: rgba(245,166,35,0.34); }
+.k-btn.bare { background: none; border-color: transparent; }
+.k-btn.bare:hover, .k-btn.bare.is-hover { background: var(--raised); }
+.k-btn.bare:active, .k-btn.bare.is-pressed { background: var(--raised-hover); }
+.k-btn.lit { background: var(--red); border-color: var(--red); color: var(--gut); font-weight: 600; } /* a lit Clears tile: a state; gut words, 5.5:1 */
+.k-btn.some { border-color: var(--red); border-width: 1.5px; }
+.k-btn.icon { width: var(--h); padding: 0; }
+.k-btn.sm { height: var(--h-sm); padding: 0 10px; } .k-btn.sm.icon { width: var(--h-sm); padding: 0; }
+.k-btn.lg { height: var(--h-lg); padding: 0 20px; font-size: var(--fs-title); font-weight: 600; }
+.k-btn.lg.icon { width: var(--h-lg); padding: 0; }
+.k-btn.wide { padding: 0 20px; }
+.k-btn:disabled, .k-btn.is-disabled { color: var(--faint); border-color: transparent; background: var(--raised); }
+.k-btn.bare:disabled, .k-btn.bare.is-disabled { background: none; }
+.k-btn svg { display: block; }
+
+/* Segmented control: the tab bar, Show and Edit, the three-way control, the end behavior */
+.k-seg { height: var(--h); display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border-radius: var(--r); flex: none; }
+.k-seg.sm { height: var(--h-sm); }
+.k-seg > span { display: grid; place-items: center; padding: 0 12px; border-radius: var(--r-sm); color: var(--dim); font-weight: 500; white-space: nowrap; cursor: default; }
+.k-seg > span:hover, .k-seg > span.is-hover { background: var(--raised); color: var(--text); }
+.k-seg > span.on { background: var(--strong); color: var(--text); font-weight: 600; }
+.k-seg > span.is-disabled { color: var(--faint); background: none; }
+.k-seg.fill { display: flex; width: 100%; } .k-seg.fill > span { flex: 1; padding: 0 6px; }
+
+/* Fields */
+.k-field { height: var(--h); display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; background: var(--well);
+           border: 1px solid var(--hairline-strong); border-radius: var(--r); white-space: nowrap; overflow: hidden; }
+.k-field.sm { height: var(--h-sm); }
+.k-field .ph { color: var(--faint); }
+.k-field.num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.k-field svg { color: var(--dim); flex: none; }
+.k-field.is-hover { border-color: rgba(255,255,255,0.22); }
+.k-field.is-disabled { color: var(--faint); border-color: var(--hairline); }
+.k-field.is-error { border-color: var(--red); }
+
+/* Picker button: the chosen value and a chevron */
+.k-picker { height: var(--h); display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; background: var(--raised); border: 1px solid var(--hairline);
+            border-radius: var(--r); color: var(--text); font-weight: 500; white-space: nowrap; flex: none; justify-content: space-between; }
+.k-picker.sm { height: var(--h-sm); }
+.k-picker:hover, .k-picker.is-hover { background: var(--raised-hover); }
+.k-picker.is-pressed { background: var(--strong); }
+.k-picker.is-disabled { color: var(--faint); border-color: transparent; }
+.k-picker svg { color: var(--dim); flex: none; }
+
+/* Checkbox */
+.k-check { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.k-check i { width: 14px; height: 14px; flex: none; border-radius: var(--r-sm); background: var(--well); border: 1px solid var(--hairline-strong); display: grid; place-items: center; }
+.k-check.on i { background: var(--blue); border-color: var(--blue); }
+.k-check.on i::after { content: ""; width: 7px; height: 4px; border-left: 1.8px solid #fff; border-bottom: 1.8px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.k-check.is-hover i { border-color: rgba(255,255,255,0.28); }
+.k-check.is-disabled { color: var(--faint); } .k-check.is-disabled i { border-color: var(--hairline); }
+.k-check.is-focus { outline: none; } .k-check.is-focus i { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* The scrubber, and every slider */
+.k-scrub { position: relative; height: 24px; flex: 1; min-width: 60px; cursor: pointer; touch-action: none; }
+.k-scrub .track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--strong-pressed); }
+.k-scrub .played { position: absolute; left: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--text); }
+.k-scrub .head { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text);
+                 box-shadow: 0 0 0 2px var(--panel); transition: width .08s, height .08s, margin .08s, top .08s; }
+.k-scrub:hover .head, .k-scrub.is-hover .head, .k-scrub.held .head { width: 18px; height: 18px; margin-left: -9px; top: 3px; }
+.k-scrub.is-focus { outline: none; } .k-scrub.is-focus .head { outline: 2px solid var(--blue); outline-offset: 2px; }
+.k-scrub.is-disabled .played, .k-scrub.is-disabled .head { background: var(--faint); }
+.k-scrubrow { display: flex; align-items: center; gap: 10px; }
+.k-scrubrow .t { font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; flex: none; min-width: 38px; }
+.k-scrubrow .t.r { text-align: right; }
+
+/* List rows */
+.k-row { height: 26px; padding: 0 12px; display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: default; }
+.k-row:hover, .k-row.is-hover { background: var(--raised); }
+.k-row.sel { background: var(--blue-tint); box-shadow: inset 2px 0 0 var(--blue); }
+.k-row .num { color: var(--dim); font-variant-numeric: tabular-nums; }
+.k-row .tri { width: 10px; color: var(--dim); font-size: var(--fs-mark); flex: none; }
+.k-row.is-disabled { color: var(--faint); }
+
+/* Chips (Spec 10 §6's legend), pills, tags, dots */
+.k-chip { position: relative; height: var(--h-tag); min-width: 18px; padding: 0 4px; border-radius: var(--r-sm); display: inline-grid; place-items: center;
+          font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.k-chip.new { background: var(--blue); color: var(--gut); }
+.k-chip.held { border: 1px solid var(--dim); color: var(--dim); }
+.k-chip.redundant { background: repeating-linear-gradient(135deg, rgba(245,166,35,0.42) 0 3px, rgba(245,166,35,0.16) 3px 6px); color: var(--amber-text); }
+.k-chip.clear { border: 1px solid var(--dim); color: var(--dim); text-decoration: line-through; }
+.k-chip .attr { position: absolute; top: -2px; right: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--raised); }
+.k-pill { height: var(--h-pill); display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; flex: none; border-radius: 999px; background: var(--raised);
+          color: var(--dim); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; }
+.k-pill.set { color: var(--text); } .k-pill.live { background: var(--red-tint); color: var(--red-text); } .k-pill.ok { background: var(--green-tint); color: var(--green-text); }
+.k-tag { height: var(--h-tag); display: inline-flex; align-items: center; padding: 0 5px; border-radius: var(--r-sm); font-size: var(--fs-small); font-weight: 500;
+         white-space: nowrap; flex: none; background: var(--strong); color: var(--dim); }
+.k-tag.red { background: var(--red-tint); color: var(--red-text); }
+.k-tag.amber { background: var(--amber-tint); color: var(--amber-text); }
+.k-tag.dashed { background: rgba(242,69,61,0.10); color: var(--red-text); outline: 1px dashed var(--red); outline-offset: -1px; }
+.k-tag.btn:hover, .k-tag.is-hover { filter: brightness(1.25); }
+.k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; display: inline-block; }
+.k-dot.ok { background: var(--green); } .k-dot.blue { background: var(--blue); }
+.k-dot.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--red); }
+.k-dot.hollow.amber { box-shadow: inset 0 0 0 1.5px var(--amber); } .k-dot.hollow.gray { box-shadow: inset 0 0 0 1.5px var(--faint); }
+
+/* Meter and the transition bar */
+.k-meter { width: 4px; height: 36px; border-radius: 2px; background: var(--strong); position: relative; overflow: hidden; flex: none; }
+.k-meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--green) 0 70%, var(--amber) 70% 90%, var(--red) 90%); }
+.k-tbar { position: absolute; left: 0; bottom: 0; height: 3px; background: rgba(236,238,242,0.6); border-radius: 0 2px 2px 0; }
+
+</style>
+</head>
+<body class="k">
+<div class="mk-bar"><b>Seek step and the in/out inspector (Area 26)</b><span class="mk-note">Spec 10 §7’s seek step and Spec 11 §4’s media inspector, as Adam approved them (Area 26).</span></div>
+<style>
+  /* A popover, as the app draws one (PromptView on Spec 10 §4's panel): the panel fill, a strong hairline, 10-point
+     corners, its arrow on the side of the anchor (the popovers open beside it, preferredEdge .maxX). */
+  .k .pop { box-sizing: content-box; }   /* its 504 points are the content's; the edge is the popover frame's, outside them */
+  .pop { position: relative; background: var(--panel); border: 1px solid var(--hairline-strong); border-radius: 10px;
+         box-shadow: 0 14px 40px rgba(0,0,0,0.6); flex: none; }
+  .pop::before { content: ""; position: absolute; left: -7px; top: 40px; width: 12px; height: 12px; background: var(--panel);
+                 border-left: 1px solid var(--hairline-strong); border-bottom: 1px solid var(--hairline-strong); transform: rotate(45deg); }
+  .pop.noarrow::before { display: none; }
+  .pop .abs, .tpanel .abs { position: absolute; }
+  .pop h3 { position: absolute; margin: 0; font-size: var(--fs-title); font-weight: 600; line-height: 20px; white-space: nowrap; }
+  .pop .lab { position: absolute; font-size: var(--fs-sec); color: var(--dim); line-height: 28px; white-space: nowrap; }
+  .pop .val { position: absolute; line-height: 28px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pop .val .dim { margin-right: 6px; }
+  .pop .err { position: absolute; line-height: 28px; white-space: nowrap; color: var(--red-text); text-align: right; }
+  .pop input.k-field { position: absolute; font: inherit; font-variant-numeric: tabular-nums; color: var(--text); outline: none; text-align: right; }
+  .pop input.k-field::placeholder { color: var(--faint); }
+  .pop input.k-field:focus { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--blue); }
+  .pop input.k-field:disabled { color: var(--faint); border-color: var(--hairline); }
+  .pop .unit { position: absolute; font-size: var(--fs-sec); color: var(--dim); line-height: 28px; }
+
+  /* The picture: the frame at the head, 16:9, fitted on the picture black (Spec 10 §4's Picture). */
+  .ipic { position: absolute; background: var(--picture); border-radius: var(--r-sm); overflow: hidden; }
+  .ipic canvas { display: block; width: 100%; height: 100%; }
+  .ipic .glyph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
+  .ipic .glyph span { display: block; text-align: center; font-size: var(--fs-sec); margin-top: 6px; }
+  .ipic .missing { position: absolute; inset: 0; border: 1.5px dashed var(--red); border-radius: var(--r-sm);
+                   background: repeating-linear-gradient(135deg, rgba(242,69,61,0.10) 0 8px, rgba(242,69,61,0.02) 8px 16px); display: grid; place-items: center; }
+
+  /* The trim scrubber: Spec 10 §4's scrubber and seek head, with an In and an Out handle; the part between them in the
+     text color. A 28-point row, the whole of which takes clicks. */
+  .tscrub { position: absolute; height: 28px; cursor: pointer; touch-action: none; outline: none; }
+  .tscrub .track { position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: var(--strong-pressed); }
+  .tscrub .range { position: absolute; top: 12px; height: 4px; background: var(--text); }
+  .tscrub .h { position: absolute; top: 3px; width: 8px; height: 22px; }
+  .tscrub .h::before { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; background: var(--text); border-radius: 1px; }
+  .tscrub .h::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px; border-top: 2.5px solid var(--text); border-bottom: 2.5px solid var(--text); box-sizing: border-box; }
+  .tscrub .h.in { margin-left: -1.5px; } .tscrub .h.in::before { left: 0; } .tscrub .h.in::after { left: 0; }
+  .tscrub .h.out { margin-left: -6.5px; } .tscrub .h.out::before { right: 0; } .tscrub .h.out::after { right: 0; }
+  .tscrub .h.fb::before { background: var(--dim); } .tscrub .h.fb::after { border-color: var(--dim); }
+  .tscrub .h.bad::before { background: var(--red); } .tscrub .h.bad::after { border-color: var(--red); }
+  .tscrub .h.held { top: 1px; height: 26px; } .tscrub .h.held::before { width: 4px; }
+  .tscrub .head { position: absolute; top: 7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text);
+                  box-shadow: 0 0 0 2px var(--panel); transition: width .08s, height .08s, margin .08s, top .08s; }
+  .tscrub:hover .head, .tscrub .head.held { width: 18px; height: 18px; margin-left: -9px; top: 5px; }
+  .tscrub:focus .head, .tscrub.is-focus .head { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .tscrub.off { cursor: default; } .tscrub.off .track { background: var(--raised-hover); }
+  .ttime { position: absolute; font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; line-height: 28px; white-space: nowrap; }
+  .ttime.r { text-align: right; }
+  .ttime.off { color: var(--faint); }
+
+  /* The picker button for the item (Spec 10 §4's picker button), with a small tile. */
+  .pick { position: absolute; height: var(--h); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; background: var(--raised);
+          border: 1px solid var(--hairline); border-radius: var(--r); white-space: nowrap; cursor: default; }
+  .pick:hover { background: var(--raised-hover); }
+  .pick .th { width: 36px; height: 20px; border-radius: 3px; flex: none; }
+  .pick .nm { font-weight: 500; } .pick .sp { flex: 1; }
+  .pick .ph { color: var(--dim); }
+
+  /* A tooltip, as macOS draws one in the dark appearance. */
+  .tip { position: absolute; z-index: 5; padding: 3px 7px; background: #2C2E33; border: 1px solid rgba(255,255,255,0.14); border-radius: 5px;
+         font-size: 11px; color: #ECEEF2; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none; }
+
+  /* Menus, drawn as macOS draws a dark menu (Area 24's). */
+  .menu { position: absolute; z-index: 6; min-width: 148px; padding: 5px; background: rgba(40,42,48,0.97); border: 1px solid rgba(255,255,255,0.12);
+          border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.55); font-size: 13px; color: #ECEEF2; box-sizing: border-box; }
+  .menu .mi { height: 22px; display: flex; align-items: center; padding: 0 10px 0 22px; border-radius: 4px; position: relative; white-space: nowrap; cursor: default; }
+  .menu .mi:hover { background: #3d6fd6; }
+  .menu .mi.checked::before { content: "✓"; position: absolute; left: 7px; font-size: 12px; }
+
+  /* The Transport tab, as TransportView lays it out (Area 22's rows: 12, the title 20, 12, the scrubber 28, 12, the
+     buttons 40, 12, the end behavior 28, 12, under the tab bar). */
+  .tpanel { position: relative; box-sizing: content-box !important; width: 374px; height: 216px; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); }
+  .tpanel .tt { position: absolute; left: 12px; top: 52px; font-weight: 600; line-height: 20px; }
+  .tpanel .k-scrub { position: absolute; }
+  .tpanel .tb { position: absolute; top: 124px; }
+  .tpanel .tb.k-btn.lg.icon svg { width: 20px; height: 20px; }
+  .tpanel .endrow { position: absolute; left: 12px; right: 12px; top: 176px; height: 28px; display: flex; align-items: center; gap: 12px; }
+  .tpanel .endrow .k-seg { flex: 1; } .tpanel .endrow .k-seg > span { flex: 1; }
+
+  /* The chooser (Spec 11 §2, G-42), drawn small. */
+  .ctile { position: absolute; background: var(--raised); border-radius: var(--r); overflow: hidden; }
+  .ctile .cp { position: absolute; left: 6px; right: 6px; top: 6px; border-radius: var(--r-sm); }
+  .ctile .cn { position: absolute; left: 6px; right: 6px; font-weight: 600; font-size: var(--fs-sec); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctile .ck { position: absolute; left: 6px; font-size: var(--fs-small); color: var(--dim); }
+  .ctile.sel { box-shadow: inset 0 0 0 2px var(--blue); }
+  .crail .k-row { padding-left: 8px; height: 24px; font-size: var(--fs-sec); border-radius: var(--r-sm); }
+
+  .say { min-height: 18px; font-size: 12px; color: #9AA0AB; margin-top: 8px; max-width: 504px; }
+  .say b { color: #ECEEF2; font-weight: 600; }
+  .ktab { border-collapse: collapse; font-size: 13px; color: #b9bec7; margin: 0 0 14px; }
+  .ktab td { padding: 4px 18px 4px 0; vertical-align: top; } .ktab td:first-child { color: #ECEEF2; white-space: nowrap; }
+  figure .lbl { font-size: 12px; color: #9AA0AB; margin-bottom: 8px; }
+</style>
+
+<div class="mk-page">
+
+<p class="mk-p">Adam’s tries of 2026-11-30 asked for two things: “ability to change seek jump amount by right clicking” and “a better way to set
+in/out points (some kind of inspector)”. The proposed
+drawings work: right-click Back or Ahead; drag the head or a handle; click inside an inspector and press I, O, ⌥I, ⌥O, ← →, ⇧← ⇧→; type a time
+into In or Out and press Return. The synthetic clip runs at 29.97 frames a second and carries its frame number, as the test clips do, so the
+frame each key lands on can be read off the picture.</p>
+
+<!-- 1. The Transport tab -->
+<h2 class="mk-h">1 · The Transport tab: the seek step (Spec 10 §7)</h2>
+
+<div class="proposed">
+  <p class="mk-p">A right-click or ⌃-click on Back or Ahead opens the step’s menu without pressing the button: 5, 10, 15, 30 and 60 seconds, the step
+  in force checked. ⌃Return on the focused button and VoiceOver’s menu action open it too, and it opens while the buttons are disabled, the step
+  being the station’s. Choosing one changes both buttons at once: their symbols carry the number, and VoiceOver and the tooltip say
+  “Back 30 seconds”. <code>view.json</code> keeps it (<code>seekStepMs</code>); Reset Layout leaves it. Nothing else on the tab moves.</p>
+  <div class="mk-shots">
+    <figure><div class="lbl">Right-click Ahead (or Back); choose a step</div><div id="transport"></div>
+      <div class="say" id="transport-say"></div></figure>
+  </div>
+</div>
+
+<!-- 2. The content popover -->
+<h2 class="mk-h">2 · The content popover: a cue’s media write (Spec 11 §4)</h2>
+
+<div class="proposed">
+  <p class="mk-p">504 points wide, one column, so it fits beside a cue cell at the default zoom at 1440 by 900. The item is a picker button that opens
+  the media chooser (Spec 11 §2, G-42); under it, the inspector. In and Out are overrides on this write: an empty field writes none, its
+  placeholder showing what the write falls back to (the item’s default, else the start or the end), and a handle drawn dim is such a fallback.
+  Save sends one <code>edit.cueChannel</code>, as today.</p>
+  <div class="mk-shots">
+    <figure><div class="lbl">A write with its own In and Out</div><div id="pop-override"></div><div class="say" id="say-override"></div></figure>
+    <figure><div class="lbl">A write that falls back to the item’s defaults (In 0:02.00, Out 0:57.99, Loop on)</div><div id="pop-fallback"></div><div class="say" id="say-fallback"></div></figure>
+  </div>
+  <div class="mk-shots" style="margin-top:16px">
+    <figure><div class="lbl">A cell with no media yet: Write opens the chooser first; Choose opens the popover above on the item</div><div id="pop-choose"></div></figure>
+  </div>
+</div>
+
+<!-- 3. Defaults… -->
+<h2 class="mk-h">3 · Defaults…, from a pool tile in show mode or the Browser’s Media tab in edit mode (Spec 10 §6)</h2>
+
+<div class="proposed">
+  <p class="mk-p">The same inspector, then the item’s other defaults under it. Here In and Out are the item’s defaults: an empty field is no default.
+  Save sends one group of what changed, the Out before the In whenever the new In is at or past the old Out; in edit mode a refusal shows at the
+  Browser’s Media tab foot, as show mode’s pool header shows it.</p>
+  <div class="mk-shots"><figure><div class="lbl">Defaults of “dawn.mp4”</div><div id="pop-defaults"></div><div class="say" id="say-defaults"></div></figure></div>
+</div>
+
+<!-- 4. States -->
+<div class="proposed">
+<h2 class="mk-h">4 · The inspector’s states</h2>
+  <p class="mk-p">Each is the inspector alone, as either popover holds it. A disabled control says why in its tooltip and to VoiceOver, never in words
+  drawn on the panel.</p>
+  <div class="mk-shots">
+    <figure><div class="lbl">The In handle held: the head follows it, so its frame shows</div><div id="st-held"></div></figure>
+    <figure><div class="lbl">Audio: its kind glyph; no frame rate, so the head stands on any hundredth</div><div id="st-audio"></div></figure>
+  </div>
+  <div class="mk-shots" style="margin-top:16px">
+    <figure><div class="lbl">A still: one frame, nothing to trim (tooltip shown)</div><div id="st-still"></div></figure>
+    <figure><div class="lbl">A missing item: the missing overlay; its times stay editable</div><div id="st-missing"></div></figure>
+  </div>
+  <div class="mk-shots" style="margin-top:16px">
+    <figure><div class="lbl">A broken pair: this write’s In 0:50.02, after a later edit made the item’s default Out 0:40.01</div><div id="st-broken"></div></figure>
+  </div>
+
+<h2 class="mk-h">5 · Keys, VoiceOver and what the engine is asked</h2>
+  <table class="ktab">
+    <tr><td>I, O</td><td>Set In: the frame at the head becomes the first shown. Set Out: it becomes the last shown, as an editor’s Mark Out does, so a cue that holds at its end holds this frame.</td></tr>
+    <tr><td>⌥I, ⌥O</td><td>Clear In or Out: a write falls back to the item’s default, an item’s default goes.</td></tr>
+    <tr><td>← →, ⌥← ⌥→</td><td>The head a frame back or on (a hundredth of a second with no frame rate).</td></tr>
+    <tr><td>⇧← ⇧→</td><td>The head a second back or on.</td></tr>
+    <tr><td>Space, ⇧⎋</td><td>Unchanged: Space sends <code>next</code>, ⇧⎋ clears all (Spec 10 §9).</td></tr>
+    <tr><td>Return, Escape</td><td>Save, Cancel (the popover’s). In a field, Return applies the time and saves; Tab applies it and moves on.</td></tr>
+    <tr><td>Where</td><td>Anywhere in the inspector but its two fields, in either mode; the popover opens with the focus on the scrubber.</td></tr>
+    <tr><td>VoiceOver</td><td>Three sliders, the head, In and Out, each stepping a second; Set In, Set Out and Loop are buttons and a checkbox.</td></tr>
+    <tr><td>The engine</td><td><code>render</code> with the grade subject, <code>grade</code> null and <code>atMs</code> at the head frame’s start rounded up, on canvas “trim”, at 960 pixels (480 points on a Retina screen); one request out at a time, the newest head position waiting for it. No new query.</td></tr>
+  </table>
+</div>
+
+</div>
+
+<script>
+// Area 26 mockup — the seek step's menu and the media inspector, working on the plan's frame arithmetic. Every place
+// is laid out with the app's numbers: 12 from every edge, rows 12 apart, controls 8 (Spec 10 §4, Spacing).
+(function () {
+  'use strict';
+  const NTSC = { num: 30000, den: 1001 };       // 29.97 frames a second
+  const W = 504, P = 12, INNER = 480, PIC_H = 270, ROW = 28, GAP = 12, CGAP = 8, LABEL = 84, FIELD = 96, TIMEW = 52;
+  const INSPECTOR_H = PIC_H + GAP + ROW + 3 * (GAP + ROW);   // the picture, the scrubber, In, Out, At the end: 430
+
+  // ---- The frame arithmetic (the plan: In and Out are frame boundaries; frame k starts at k × den/num seconds) ----
+  const F = {
+    start: (k, r) => k * 1000 * r.den / r.num,
+    at: (t, r) => Math.floor(t * r.num / (1000 * r.den) + 1e-9),          // the frame showing at t (render's "at or before")
+    stored: (k, r) => Math.floor(k * 1000 * r.den / r.num + 1e-9),         // a boundary as stored: rounded down to the ms
+    askAt: (k, r) => Math.ceil(k * 1000 * r.den / r.num - 1e-9),           // where the head asks render for frame k
+    nearest: (t, r) => Math.round(t * r.num / (1000 * r.den)),             // the boundary nearest a typed time
+    count: (len, r) => Math.round(len * r.num / (1000 * r.den)),
+  };
+
+  function clock(ms) {                       // "0:12.37": a clock to the hundredth, tabular digits
+    if (ms == null) return '';
+    const h = Math.round(ms / 10), m = Math.floor(h / 6000), cs = h % 6000;
+    return m + ':' + String(Math.floor(cs / 100)).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0');
+  }
+  function parse(text) {                     // seconds ("12.5") or m:ss.ss ("0:12.37"), the Mac's decimal mark; '' is empty
+    const t = text.trim().replace(',', '.');
+    if (!t) return '';
+    let m = /^(\d+):(\d{1,2}(?:\.\d*)?)$/.exec(t);
+    if (m) { const s = parseFloat(m[2]); return s >= 60 ? null : Math.round((parseInt(m[1], 10) * 60 + s) * 1000); }
+    if (/^\d+(?:\.\d*)?$/.test(t)) return Math.round(parseFloat(t) * 1000);
+    return null;
+  }
+  function el(tag, cls, style, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (style) Object.assign(e.style, style);
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  const px = n => n + 'px';
+
+  // ---- Synthetic pictures ----
+  function mix(a, b, f) { return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(',') + ')'; }
+  function drawClip(canvas, k, frames, ms) {
+    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, f = frames > 1 ? k / (frames - 1) : 0;
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, mix([46, 35, 80], [58, 112, 196], f));
+    g.addColorStop(0.5, mix([169, 74, 107], [126, 172, 222], f));
+    g.addColorStop(1, mix([232, 148, 90], [246, 222, 168], f));
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = mix([255, 214, 140], [255, 246, 214], f);
+    c.beginPath(); c.arc(w * (0.18 + 0.64 * f), h * (0.86 - 0.52 * f), h * 0.075, 0, Math.PI * 2); c.fill();
+    c.fillStyle = mix([28, 20, 40], [44, 66, 58], f);
+    c.beginPath(); c.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) c.lineTo(x, h * 0.78 - Math.sin(x / w * 5.2 + 0.6) * h * 0.06 - Math.sin(x / w * 13) * h * 0.018);
+    c.lineTo(w, h); c.fill();
+    // Burned in, as the test clips carry their frame number.
+    c.font = '600 ' + Math.round(h * 0.05) + 'px -apple-system, "SF Pro Text", sans-serif';
+    const words = 'frame ' + k + ' · ' + clock(ms);
+    const tw = c.measureText(words).width;
+    c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(h * 0.03, h * 0.03, tw + h * 0.04, h * 0.08);
+    c.fillStyle = '#fff'; c.fillText(words, h * 0.05, h * 0.095);
+  }
+  function drawStill(canvas) {
+    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+    const g = c.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#1d2b4a'); g.addColorStop(1, '#3e5d8a');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(255,255,255,0.88)';
+    c.fillRect(w * 0.485, h * 0.18, w * 0.03, h * 0.64); c.fillRect(w * 0.41, h * 0.34, w * 0.18, h * 0.05);
+  }
+  const AUDIO_GLYPH = '<svg width="44" height="34" viewBox="0 0 44 34" fill="currentColor">' +
+    [4, 10, 16, 22, 28, 34, 40].map((x, i) => { const hh = [10, 22, 30, 16, 26, 12, 18][i]; return '<rect x="' + (x - 1.5) + '" y="' + (17 - hh / 2) + '" width="3" height="' + hh + '" rx="1.5"/>'; }).join('') + '</svg>';
+
+  // ---- The inspector ----
+  // o: { kind: 'video' | 'audio' | 'still', missing, lengthMs, forWrite, inMs, outMs, fbIn, fbOut, loop, loopDefault, head (frame
+  //      or ms), held: 'in' | 'out' | null, say: element, tipOn: 'setIn' }
+  function Inspector(o) {
+    const s = Object.assign({ forWrite: true, inMs: null, outMs: null, fbIn: null, fbOut: null, loop: false, loopDefault: false, head: 0 }, o);
+    const rate = s.kind === 'video' ? NTSC : null;
+    const len = s.lengthMs;
+    const frames = rate ? F.count(len, rate) : null;
+    const timed = s.kind !== 'still';
+    let flash = null, flashTimer = null;
+
+    const root = el('div', 'abs', { left: px(0), top: px(0), width: px(INNER), height: px(INSPECTOR_H) });
+    const pic = el('div', 'ipic', { left: px(0), top: px(0), width: px(INNER), height: px(PIC_H) });
+    const canvas = el('canvas'); canvas.width = INNER * 2; canvas.height = PIC_H * 2;
+    pic.appendChild(canvas);
+    if (s.kind === 'audio') { canvas.style.display = 'none'; pic.appendChild(el('div', 'glyph', null, '<div>' + AUDIO_GLYPH + '<span>Audio · ' + clock(len) + '</span></div>')); }
+    if (s.missing) { canvas.style.display = 'none'; pic.appendChild(el('div', 'missing', null, '<span class="k-tag dashed">missing</span>')); }
+    if (s.kind === 'still') drawStill(canvas);
+    root.appendChild(pic);
+
+    const y1 = PIC_H + GAP, y2 = y1 + ROW + GAP, y3 = y2 + ROW + GAP, y4 = y3 + ROW + GAP;
+    const left = el('span', 'ttime', { left: px(0), top: px(y1), width: px(TIMEW) });
+    const right = el('span', 'ttime r', { left: px(INNER - TIMEW), top: px(y1), width: px(TIMEW) });
+    const trackX = TIMEW + CGAP, trackW = INNER - 2 * (TIMEW + CGAP);
+    const scrub = el('div', 'tscrub' + (timed ? '' : ' off'), { left: px(trackX), top: px(y1), width: px(trackW) });
+    scrub.tabIndex = timed ? 0 : -1;
+    scrub.setAttribute('role', 'slider');
+    const track = el('div', 'track'), range = el('div', 'range');
+    const hIn = el('div', 'h in'), hOut = el('div', 'h out'), head = el('div', 'head');
+    scrub.append(track, range, hIn, hOut, head);
+    root.append(left, scrub, right);
+
+    function rowLabel(text, y) { const l = el('span', 'lab', { left: px(0), top: px(y), width: px(LABEL) }); l.textContent = text; root.appendChild(l); return l; }
+    rowLabel('In', y2); rowLabel('Out', y3); rowLabel('At the end', y4);
+    const fIn = el('input', 'k-field', { left: px(LABEL), top: px(y2), width: px(FIELD) });
+    const fOut = el('input', 'k-field', { left: px(LABEL), top: px(y3), width: px(FIELD) });
+    const bIn = el('button', 'k-btn abs', { left: px(LABEL + FIELD + CGAP), top: px(y2) }); bIn.textContent = 'Set In';
+    const bOut = el('button', 'k-btn abs', { left: px(LABEL + FIELD + CGAP), top: px(y3) }); bOut.textContent = 'Set Out';
+    const tail = el('span', 'val', { right: px(0), top: px(y3) });
+    const loop = el('span', 'k-check abs', { left: px(LABEL), top: px(y4), height: px(ROW) }, '<i></i>Loop');
+    root.append(fIn, fOut, bIn, bOut, tail, loop);
+    if (!timed) {
+      for (const c of [fIn, fOut]) c.disabled = true;
+      for (const b of [bIn, bOut]) b.disabled = true;
+      loop.classList.add('is-disabled');
+    }
+
+    const headMs = () => rate ? F.start(s.head, rate) : s.head;
+    const inEff = () => s.inMs ?? s.fbIn ?? 0;
+    const outEff = () => s.outMs ?? s.fbOut ?? len;
+    const kOf = ms => rate ? F.nearest(ms, rate) : ms;
+    const toX = ms => Math.max(0, Math.min(trackW, ms / len * trackW));
+    const say = (words) => { if (s.say) s.say.innerHTML = words; };
+    const frameWords = () => rate ? ' (frame ' + s.head + ')' : '';
+    function refuse(words) {
+      flash = words;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => { flash = null; render(); }, 3000);
+      say('Refused in place: <b>' + words + '</b>');
+      render();
+    }
+
+    function render() {
+      const broken = timed && inEff() >= outEff();
+      left.textContent = timed ? clock(headMs()) : '–:––';
+      right.textContent = timed ? clock(len) : '–:––';
+      left.classList.toggle('off', !timed); right.classList.toggle('off', !timed);
+      if (timed && rate && !s.missing) drawClip(canvas, s.head, frames, F.start(s.head, rate));
+      const xi = toX(inEff()), xo = toX(outEff()), xh = toX(headMs());
+      for (const [h, x, own] of [[hIn, xi, s.inMs != null], [hOut, xo, s.outMs != null]]) {
+        h.style.left = px(x);
+        h.style.display = timed ? '' : 'none';
+        h.classList.toggle('fb', s.forWrite && !own);
+        h.classList.toggle('bad', broken);
+      }
+      hIn.classList.toggle('held', s.held === 'in'); hOut.classList.toggle('held', s.held === 'out');
+      head.classList.toggle('held', s.held != null);
+      range.style.display = timed && !broken ? '' : 'none';
+      range.style.left = px(xi); range.style.width = px(Math.max(0, xo - xi));
+      head.style.left = px(xh); head.style.display = timed ? '' : 'none';
+      // The fields: an override (or a default) as a clock, else empty with what the write falls back to as its placeholder.
+      if (document.activeElement !== fIn) fIn.value = s.inMs != null ? clock(s.inMs) : '';
+      if (document.activeElement !== fOut) fOut.value = s.outMs != null ? clock(s.outMs) : '';
+      fIn.placeholder = timed ? clock(s.forWrite ? (s.fbIn ?? 0) : 0) : '';
+      fOut.placeholder = timed ? clock(s.forWrite ? (s.fbOut ?? len) : len) : '';
+      fIn.classList.toggle('is-error', broken); fOut.classList.toggle('is-error', broken);
+      if (!timed) tail.innerHTML = '';
+      else if (flash || broken) tail.innerHTML = '<span style="color:var(--red-text)">' + (flash || 'In is after Out') + '</span>';
+      else tail.innerHTML = '<span class="dim sec">Length</span>' + clock(outEff() - inEff());
+      const looped = s.forWrite && s.loopDefault;
+      loop.classList.toggle('on', looped || s.loop);
+      loop.classList.toggle('is-disabled', !timed || looped);
+      loop.title = !timed ? 'A still has no in or out' : looped ? 'The item loops by default' : '';
+      for (const c of [fIn, fOut, bIn, bOut]) c.title = timed ? '' : 'A still has no in or out';
+      bIn.title = timed ? 'Set In (I)' : bIn.title; bOut.title = timed ? 'Set Out (O)' : bOut.title;
+      scrub.setAttribute('aria-valuetext', clock(headMs()));
+    }
+
+    // In at the start, or Out at the end, writes nothing when nothing else would be in force there.
+    function storeIn(ms) {
+      if (ms >= outEff()) return refuse('In would be at or after Out (' + clock(outEff()) + ')');
+      flash = null;
+      s.inMs = ms === 0 && (!s.forWrite || s.fbIn == null) ? null : ms;
+      render();
+      return true;
+    }
+    function storeOut(ms) {
+      if (ms > len) return refuse('Out would be past the end (' + clock(len) + ')');
+      if (ms <= inEff()) return refuse('Out would be at or before In (' + clock(inEff()) + ')');
+      flash = null;
+      const atEnd = rate ? ms >= F.stored(frames, rate) : ms >= len;
+      s.outMs = atEnd && (!s.forWrite || s.fbOut == null) ? null : ms;
+      render();
+      return true;
+    }
+    function setIn() {
+      const ms = rate ? F.stored(s.head, rate) : s.head;
+      if (storeIn(ms) === true) say('<b>I</b>: In is ' + (clock(inEff())) + frameWords() + ', the first frame shown' + (s.inMs == null ? ': the start, so no trim is written' : ''));
+    }
+    function setOut() {
+      const ms = rate ? Math.min(len, F.stored(s.head + 1, rate)) : s.head;
+      if (storeOut(ms) === true) say('<b>O</b>: Out is ' + clock(outEff()) + ', so the frame at the head' + frameWords() + ' is the last shown' + (s.outMs == null ? ': the end, so no trim is written' : ''));
+    }
+    function clear(which) {
+      if (which === 'in') s.inMs = null; else s.outMs = null;
+      render();
+      say('<b>⌥' + (which === 'in' ? 'I' : 'O') + '</b>: ' + (which === 'in' ? 'In' : 'Out') + (s.forWrite ? ' falls back to ' + clock(which === 'in' ? inEff() : outEff()) : ' has no default'));
+    }
+    function moveHead(ms) {
+      s.head = rate ? Math.max(0, Math.min(frames - 1, F.at(ms, rate))) : Math.max(0, Math.min(len, Math.round(ms)));
+      render();
+    }
+    function step(n, second) {
+      if (second) moveHead(headMs() + 1000 * n + (rate ? 0.001 : 0));
+      else if (rate) { s.head = Math.max(0, Math.min(frames - 1, s.head + n)); render(); }
+      else moveHead(s.head + 10 * n);
+      say((second ? (n < 0 ? '⇧←' : '⇧→') : (n < 0 ? '←' : '→')) + ': the head at ' + clock(headMs()) + frameWords() +
+          (rate ? '; render is asked at ' + F.askAt(s.head, rate) + ' ms' : ''));
+    }
+    function dragHandle(which, ms) {
+      if (rate) {
+        if (which === 'in') {
+          const k = Math.max(0, Math.min(kOf(outEff()) - 1, F.nearest(ms, rate)));
+          s.inMs = k === 0 && (!s.forWrite || s.fbIn == null) ? null : F.stored(k, rate); s.head = k;
+        } else {
+          const k = Math.max(kOf(inEff()) + 1, Math.min(frames, F.nearest(ms, rate)));
+          s.outMs = k >= frames && (!s.forWrite || s.fbOut == null) ? null : Math.min(len, F.stored(k, rate)); s.head = k - 1;
+        }
+      } else if (which === 'in') { s.inMs = Math.max(0, Math.min(outEff() - 10, Math.round(ms))); s.head = s.inMs; }
+      else { s.outMs = Math.max(inEff() + 10, Math.min(len, Math.round(ms))); s.head = s.outMs; }
+      render();
+    }
+
+    // The scrubber: a click or drag moves the head; a handle drags its point, the head following so its frame shows.
+    scrub.addEventListener('pointerdown', e => {
+      if (!timed) return;
+      e.preventDefault();
+      scrub.focus();
+      const box = scrub.getBoundingClientRect(), scale = box.width / trackW;
+      const x = (e.clientX - box.left) / scale;
+      const near = (hx) => Math.abs(x - hx) <= 7;
+      s.held = near(toX(outEff())) && x >= toX(outEff()) - 2 ? 'out' : near(toX(inEff())) ? 'in' : near(toX(outEff())) ? 'out' : 'head';
+      const at = cx => ((cx - box.left) / scale) / trackW * len;
+      const move = ev => { if (s.held === 'head') moveHead(at(ev.clientX)); else dragHandle(s.held, at(ev.clientX)); };
+      move(e);
+      scrub.setPointerCapture(e.pointerId);
+      const up = () => {
+        const was = s.held;
+        s.held = null; render();
+        scrub.removeEventListener('pointermove', move); scrub.removeEventListener('pointerup', up);
+        say(was === 'head' ? 'The head at ' + clock(headMs()) + frameWords() : (was === 'in' ? 'In' : 'Out') + ' dragged to ' + clock(was === 'in' ? inEff() : outEff()) +
+            '; the head shows its frame' + frameWords());
+      };
+      scrub.addEventListener('pointermove', move); scrub.addEventListener('pointerup', up);
+    });
+    root.addEventListener('pointerdown', e => { if (timed && e.target === root) scrub.focus(); });
+    pic.addEventListener('pointerdown', () => { if (timed) setTimeout(() => scrub.focus()); });
+    bIn.addEventListener('click', () => { setIn(); scrub.focus(); });
+    bOut.addEventListener('click', () => { setOut(); scrub.focus(); });
+    loop.addEventListener('click', () => {
+      if (loop.classList.contains('is-disabled')) return;
+      s.loop = !s.loop; render();
+    });
+    // Keys, anywhere in the inspector but its two fields (Spec 10 §9 as the plan corrects it).
+    root.addEventListener('keydown', e => {
+      if (e.target === fIn || e.target === fOut || !timed) return;
+      const k = e.code;
+      if (k === 'KeyI' && !e.metaKey) { e.preventDefault(); e.altKey ? clear('in') : setIn(); }
+      else if (k === 'KeyO' && !e.metaKey) { e.preventDefault(); e.altKey ? clear('out') : setOut(); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); step(k === 'ArrowLeft' ? -1 : 1, e.shiftKey); }
+      else if (k === 'Space') { e.preventDefault(); say('<b>Space</b>: sends <code>next</code>, as everywhere (the popover stays open)'); }
+      else if (k === 'Escape' && e.shiftKey) { e.preventDefault(); say('<b>⇧⎋</b>: sends <code>system clearall</code>, as everywhere'); }
+      else if (k === 'Enter') { e.preventDefault(); say('<b>Return</b>: Save'); }
+      else if (k === 'Escape') { e.preventDefault(); say('<b>Escape</b>: Cancel, nothing sent'); }
+    });
+    // The fields: seconds or m:ss.ss; a time snaps to the nearest frame boundary; Return applies and saves, Tab applies.
+    function apply(field, which, saving) {
+      const typed = parse(field.value);
+      const own = which === 'in' ? s.inMs : s.outMs;
+      if (typed === null) { refuse('Type a time, as 12.5 or 0:12.50'); field.value = own != null ? clock(own) : ''; return; }
+      if (typed === '') { clear(which); return; }
+      if (own != null && clock(own) === field.value.trim()) { if (saving) say('<b>Return</b>: Save; ' + clock(own) + ' unchanged, not rewritten'); return; }
+      if (typed > len) { refuse((which === 'in' ? 'In' : 'Out') + ' would be past the end (' + clock(len) + ')'); field.value = own != null ? clock(own) : ''; return; }
+      const ms = rate ? Math.min(len, F.stored(F.nearest(typed, rate), rate)) : typed;
+      const ok = which === 'in' ? storeIn(ms) : storeOut(ms);
+      if (ok === true) {
+        field.value = (which === 'in' ? s.inMs : s.outMs) != null ? clock(ms) : '';
+        say((saving ? '<b>Return</b>: ' : '<b>Tab</b>: ') + (which === 'in' ? 'In ' : 'Out ') + clock(ms) +
+            (rate ? ', the boundary nearest ' + clock(typed) + ' (frame ' + F.nearest(typed, rate) + ')' : '') + (saving ? '; Save' : ''));
+      } else field.value = own != null ? clock(own) : '';
+    }
+    for (const [f, w] of [[fIn, 'in'], [fOut, 'out']]) {
+      f.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); apply(f, w, true); }
+        else if (e.key === 'Escape') { e.preventDefault(); f.value = (w === 'in' ? s.inMs : s.outMs) != null ? clock(w === 'in' ? s.inMs : s.outMs) : ''; f.blur(); scrub.focus(); }
+      });
+      f.addEventListener('change', () => apply(f, w, false));
+    }
+    if (s.tipOn === 'setIn') {
+      const tip = el('div', 'tip', { left: px(LABEL + FIELD + CGAP + 10), top: px(y2 + ROW + 4) });
+      tip.textContent = 'A still has no in or out';
+      root.appendChild(tip);
+    }
+    render();
+    return { root, focus: () => scrub.focus({ preventScroll: true }), scrub };
+  }
+
+  // ---- The popovers ----
+  function popover(width, height, arrow) {
+    const p = el('div', 'pop', { width: px(width), height: px(height) });
+    if (!arrow) p.classList.add('noarrow');
+    return p;
+  }
+  function heading(p, words) { const h = el('h3', null, { left: px(P), top: px(P) }); h.textContent = words; p.appendChild(h); }
+  function buttons(p, y, words) {
+    const row = el('div', 'abs', { right: px(P), top: px(y), display: 'flex', gap: px(CGAP) });
+    for (const w of words) { const b = el('button', 'k-btn'); b.textContent = w; row.appendChild(b); }
+    p.appendChild(row);
+  }
+  function place(p, inspector, y) { inspector.root.style.left = px(P); inspector.root.style.top = px(y); p.appendChild(inspector.root); }
+
+  function contentPopover(host, o) {
+    const h = P + 20 + GAP + ROW + GAP + ROW + GAP + INSPECTOR_H + GAP + ROW + P;
+    const p = popover(W, h, true);
+    heading(p, 'Cue 2 · channel 1 Background');
+    p.appendChild(el('span', 'k-seg fill abs', { left: px(P), top: px(P + 20 + GAP), width: px(INNER) }, '<span>Text</span><span class="on">Media</span>'));
+    const pickY = P + 20 + GAP + ROW + GAP;
+    p.appendChild(el('div', 'pick', { left: px(P), top: px(pickY), width: px(INNER) },
+      '<span class="th" style="background:linear-gradient(165deg,#2e2350,#a94a6b 45%,#e8945a 75%,#f6d08f)"></span><span class="nm">dawn.mp4</span>' +
+      '<span class="dim sec">Video · 1:02.56 · 29.97 fps</span><span class="sp"></span>' +
+      '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--dim)"><path d="M2 3.5l3 3 3-3"/></svg>'));
+    const inspector = Inspector(Object.assign({ say: o.say }, o));
+    place(p, inspector, pickY + ROW + GAP);
+    buttons(p, pickY + ROW + GAP + INSPECTOR_H + GAP, ['Cancel', 'Save']);
+    host.appendChild(p);
+    return inspector;
+  }
+
+  function defaultsPopover(host, o) {
+    const rowsY = P + 20 + GAP + INSPECTOR_H + GAP;
+    const h = rowsY + 4 * (ROW + GAP) + ROW + P;
+    const p = popover(W, h, true);
+    heading(p, 'Defaults of “dawn.mp4”');
+    const inspector = Inspector(Object.assign({ forWrite: false, say: o.say }, o));
+    place(p, inspector, P + 20 + GAP);
+    const rows = [['Gain', 'field', '', 'dB'], ['Grade', 'picker', 'None'], ['Sound offset', 'field', '', 'ms'], ['Drop channel', 'picker', '1 Background']];
+    rows.forEach(([label, kind, value, unit], i) => {
+      const y = rowsY + i * (ROW + GAP);
+      const l = el('span', 'lab', { left: px(P), top: px(y), width: px(LABEL) }); l.textContent = label; p.appendChild(l);
+      if (kind === 'field') {
+        const f = el('input', 'k-field', { left: px(P + LABEL), top: px(y), width: px(FIELD) }); f.placeholder = '0'; f.value = value; p.appendChild(f);
+        const u = el('span', 'unit', { left: px(P + LABEL + FIELD + CGAP), top: px(y) }); u.textContent = unit; p.appendChild(u);
+      } else {
+        p.appendChild(el('span', 'k-picker abs', { left: px(P + LABEL), top: px(y), width: px(200) },
+          '<span>' + value + '</span><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3.5l3 3 3-3"/></svg>'));
+      }
+    });
+    buttons(p, rowsY + 4 * (ROW + GAP), ['Cancel', 'Save']);
+    host.appendChild(p);
+    return inspector;
+  }
+
+  function alonePanel(host, o) {
+    const p = popover(W, P + INSPECTOR_H + P, false);
+    p.style.borderRadius = '6px';
+    const inspector = Inspector(o);
+    place(p, inspector, P);
+    host.appendChild(p);
+    return inspector;
+  }
+
+  function chooser(host) {
+    const CW = 680, rail = 170, gx = P + rail + CGAP, gw = CW - P - gx, cols = Math.max(2, Math.floor(gw / 150));
+    const tw = Math.floor((gw - (cols - 1) * 6) / cols), th = Math.floor(tw * 9 / 16) + 44, gy = P + 20 + GAP + ROW + GAP;
+    const h = gy + 2 * th + 6 + GAP + ROW + P;
+    const p = popover(CW, h, true);
+    heading(p, 'Choose Media');
+    const r = el('div', 'abs crail', { left: px(P), top: px(P + 20 + GAP), width: px(rail) });
+    ['All Media', 'Backgrounds', 'Announcements', 'Walk-in'].forEach((n, i) => {
+      const row = el('div', 'k-row' + (i === 0 ? ' sel' : '')); row.textContent = n; r.appendChild(row);
+    });
+    p.appendChild(r);
+    p.appendChild(el('span', 'k-field abs', { left: px(gx), top: px(P + 20 + GAP), width: px(gw - 220 - CGAP) },
+      '<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="4"/><path d="M8.5 8.5l3 3"/></svg><span class="ph">Search media</span>'));
+    p.appendChild(el('span', 'k-seg abs', { left: px(CW - P - 220), top: px(P + 20 + GAP), width: px(220) },
+      '<span class="on" style="flex:1">All</span><span style="flex:1">Video</span><span style="flex:1">Image</span><span style="flex:1">Audio</span>'));
+    const items = [['dawn.mp4', 'Video · 1:02.56', 'linear-gradient(165deg,#2e2350,#a94a6b 45%,#e8945a 75%,#f6d08f)'],
+                   ['ocean-loop.mov', 'Video · 0:30.03', 'linear-gradient(180deg,#0f3550,#1f6f8b 55%,#7fc6c9)'],
+                   ['cross.png', 'Image', 'linear-gradient(135deg,#1d2b4a,#3e5d8a)'],
+                   ['announcement.png', 'Image', 'linear-gradient(135deg,#3a2a1a,#8a5d2e)'],
+                   ['walk-in.m4a', 'Audio · 3:12.40', '#000'],
+                   ['countdown.mov', 'Video · 5:00.00', 'linear-gradient(135deg,#202020,#4a4a4a)']];
+    items.slice(0, cols * 2).forEach(([name, kind, bg], i) => {
+      const t = el('div', 'ctile' + (i === 0 ? ' sel' : ''), { left: px(gx + (i % cols) * (tw + 6)), top: px(gy + Math.floor(i / cols) * (th + 6)), width: px(tw), height: px(th) });
+      t.appendChild(el('div', 'cp', { height: px(Math.floor(tw * 9 / 16) - 6), background: bg }, kind.startsWith('Audio') ? '<div style="display:grid;place-items:center;height:100%;color:var(--dim)">' + AUDIO_GLYPH + '</div>' : ''));
+      const n = el('div', 'cn', { top: px(th - 36) }); n.textContent = name; t.appendChild(n);
+      const k = el('div', 'ck', { top: px(th - 18) }); k.textContent = kind; t.appendChild(k);
+      p.appendChild(t);
+    });
+    buttons(p, gy + 2 * th + 6 + GAP, ['Cancel', 'Choose']);
+    host.appendChild(p);
+  }
+
+  // ---- The Transport tab and the step's menu ----
+  const STEPS = [5, 10, 15, 30, 60];
+  function seekSymbol(n, forward) {
+    const g = forward ? ' transform="translate(20,0) scale(-1,1)"' : '';
+    return '<svg width="20" height="20" viewBox="-1 -1 22 22"><g' + g + ' fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M10 2 A8 8 0 1 1 4.34 4.34"/><path d="M11.6 -0.2 L9.3 2 L11.6 4.2"/></g>' +
+      '<text x="10" y="13.3" text-anchor="middle" font-size="' + (n >= 10 ? 7.4 : 8.4) + '" font-weight="700" fill="currentColor" font-family="-apple-system, SF Pro Text, sans-serif">' + n + '</text></svg>';
+  }
+  const ICON = {
+    start: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="2.2" height="10" rx="0.6"/><path d="M14 3.4v9.2a.6.6 0 0 1-.9.5L5.6 8.5a.6.6 0 0 1 0-1l7.5-4.6a.6.6 0 0 1 .9.5z"/></svg>',
+    pause: '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4.5" y="3" width="4" height="14" rx="1"/><rect x="11.5" y="3" width="4" height="14" rx="1"/></svg>',
+    stop: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>',
+  };
+  function transport(host, sayEl) {
+    let step = 30;
+    const t = el('div', 'tpanel', { height: px(216) });
+    t.appendChild(el('span', 'k-seg fill abs', { left: px(P), top: px(P), width: px(374 - 2 * P - ROW - CGAP) },
+      '<span class="on">Transport</span><span>Clears</span><span>Macros</span><span>Popups</span>'));
+    t.appendChild(el('button', 'k-btn bare icon abs', { left: px(374 - P - ROW), top: px(P) }, '–'));
+    t.appendChild(el('div', 'tt', null, '1 Background · dawn.mp4'));
+    const sw = 374 - 2 * P - 2 * (TIMEW + CGAP);
+    t.appendChild(el('span', 'ttime', { left: px(P), top: px(84), width: px(TIMEW) }, '0:12'));
+    t.appendChild(el('div', 'k-scrub abs', { left: px(P + TIMEW + CGAP), top: px(86), width: px(sw) },
+      '<div class="track"></div><div class="played" style="width:19.8%"></div><div class="head" style="left:19.8%"></div>'));
+    t.appendChild(el('span', 'ttime r', { left: px(374 - P - TIMEW), top: px(84), width: px(TIMEW) }, '−0:50'));
+    const widths = [40, 40, 56, 40, 40], row = widths.reduce((a, b) => a + b) + 4 * CGAP;
+    let x = P + Math.floor((374 - 2 * P - row) / 2);
+    const made = {};
+    ['start', 'back', 'play', 'ahead', 'stop'].forEach((name, i) => {
+      const b = el('button', 'k-btn lg icon tb' + (name === 'play' ? ' strong' : ''), { left: px(x), width: px(widths[i]) });
+      made[name] = b; x += widths[i] + CGAP; t.appendChild(b);
+    });
+    made.start.innerHTML = ICON.start; made.play.innerHTML = ICON.pause; made.stop.innerHTML = ICON.stop;
+    made.start.title = 'Start'; made.play.title = 'Pause'; made.stop.title = 'Stop';
+    t.appendChild(el('div', 'endrow', null, '<span class="dim sec">At the end</span><span class="k-seg"><span class="on">Loop</span><span>Hold</span><span>Clear</span></span>'));
+    let menu = null;
+    function draw() {
+      made.back.innerHTML = seekSymbol(step, false); made.ahead.innerHTML = seekSymbol(step, true);
+      made.back.title = 'Back ' + step + ' seconds'; made.ahead.title = 'Ahead ' + step + ' seconds';
+      sayEl.innerHTML = 'Tooltips and VoiceOver: <b>“Back ' + step + ' seconds”</b>, <b>“Ahead ' + step + ' seconds”</b>. A press seeks ' + step +
+        ' seconds from the position at the press (held at the start and a millisecond short of the end).';
+    }
+    function close() { if (menu) { menu.remove(); menu = null; } }
+    function open(button, at) {
+      close();
+      menu = el('div', 'menu', { left: px(at.x), top: px(at.y) });
+      for (const n of STEPS) {
+        const mi = el('div', 'mi' + (n === step ? ' checked' : '')); mi.textContent = n + ' Seconds';
+        mi.addEventListener('click', ev => { ev.stopPropagation(); step = n; close(); draw(); });
+        menu.appendChild(mi);
+      }
+      t.appendChild(menu);
+    }
+    for (const name of ['back', 'ahead']) {
+      made[name].addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const box = t.getBoundingClientRect();
+        open(made[name], { x: e.clientX - box.left, y: e.clientY - box.top });
+      });
+      made[name].addEventListener('click', e => {
+        if (e.ctrlKey) { e.preventDefault(); const r = made[name]; open(r, { x: r.offsetLeft + 8, y: r.offsetTop + 30 }); return; }
+        sayEl.innerHTML = '<b>' + (name === 'back' ? 'Back' : 'Ahead') + '</b>: <code>channel 1 seek ' + (name === 'back' ? Math.max(0, 12.4 - step).toFixed(1) : Math.min(62.5, 12.4 + step).toFixed(1)) + 's</code> (from 0:12.4)';
+      });
+      made[name].addEventListener('keydown', e => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); const r = made[name]; open(r, { x: r.offsetLeft + 8, y: r.offsetTop + 30 }); } });
+    }
+    document.addEventListener('click', e => { if (menu && !menu.contains(e.target)) close(); });
+    draw();
+    host.appendChild(t);
+    // Drawn with the menu open on Ahead at first, as Adam's right-click leaves it.
+    open(made.ahead, { x: made.ahead.offsetLeft + 20, y: made.ahead.offsetTop + 26 });
+  }
+
+  // ---- Build the page ----
+  function sayIn(id) { return document.getElementById(id); }
+  const LEN = 62563;   // 1,875 frames at 29.97
+  transport(document.getElementById('transport'), sayIn('transport-say'));
+  const over = contentPopover(document.getElementById('pop-override'), { kind: 'video', lengthMs: LEN, inMs: F.stored(371, NTSC), outMs: F.stored(1440, NTSC),
+    head: 371, say: sayIn('say-override') });
+  contentPopover(document.getElementById('pop-fallback'), { kind: 'video', lengthMs: LEN, fbIn: F.stored(60, NTSC), fbOut: F.stored(1738, NTSC), loopDefault: true,
+    head: 60, say: sayIn('say-fallback') });
+  chooser(document.getElementById('pop-choose'));
+  defaultsPopover(document.getElementById('pop-defaults'), { kind: 'video', lengthMs: LEN, inMs: F.stored(60, NTSC), outMs: F.stored(1738, NTSC), loop: true,
+    head: 60, say: sayIn('say-defaults') });
+  alonePanel(document.getElementById('st-held'), { kind: 'video', lengthMs: LEN, inMs: F.stored(371, NTSC), outMs: F.stored(1440, NTSC), head: 371, held: 'in' });
+  alonePanel(document.getElementById('st-audio'), { kind: 'audio', lengthMs: 192400, inMs: 4250, head: 61870 });
+  alonePanel(document.getElementById('st-still'), { kind: 'still', lengthMs: 0, tipOn: 'setIn' });
+  alonePanel(document.getElementById('st-missing'), { kind: 'video', missing: true, lengthMs: LEN, inMs: F.stored(371, NTSC), head: 371 });
+  alonePanel(document.getElementById('st-broken'), { kind: 'video', lengthMs: LEN, inMs: F.stored(1499, NTSC), fbOut: F.stored(1199, NTSC), head: 1499 });
+  over.focus();
+})();
+
+</script>
+<script>
+// Area 22 mockups — the switches: As it is / Proposed, and the two type scales; and fitting a 1440-point window to the view.
+(function () {
+  const body = document.body;
+  function set(name, value) {
+    document.querySelectorAll('[data-switch="' + name + '"] > span').forEach(s => s.classList.toggle('on', s.dataset.v === value));
+    if (name === 'mode') { body.classList.toggle('mode-asis', value === 'asis'); body.classList.toggle('mode-proposed', value === 'proposed'); }
+    if (name === 'scale') { body.classList.toggle('scale-b', value === 'b'); }
+    if (name === 'contrast') { body.classList.toggle('more-contrast', value === 'on'); }
+    fit();
+  }
+  document.querySelectorAll('[data-switch] > span').forEach(s => s.addEventListener('click', () => set(s.parentElement.dataset.switch, s.dataset.v)));
+  // A fixed-size drawing (data-w by data-h points) scaled to the width it has, never above 1.
+  function fit() {
+    document.querySelectorAll('.fit').forEach(box => {
+      const inner = box.firstElementChild;
+      if (!inner) return;
+      const w = Number(box.dataset.w), h = Number(box.dataset.h);
+      const scale = Math.min(1, box.clientWidth / w);
+      inner.style.width = w + 'px';
+      inner.style.height = h + 'px';
+      inner.style.transform = 'scale(' + scale + ')';
+      box.style.height = (h * scale) + 'px';
+    });
+  }
+  window.addEventListener('resize', fit);
+  window.lookFit = fit;
+  set('mode', 'proposed');
+  set('scale', 'a');
+})();
+
+</script>
+</body>
+</html>

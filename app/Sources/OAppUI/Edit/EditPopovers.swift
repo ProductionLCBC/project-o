@@ -192,6 +192,18 @@ enum MediaChooser {
     }
 }
 
+/// The media chooser opened from the content popover: Choose brings the content popover back on the item at once, and
+/// the chooser's own closing, which follows its Choose, is let go so it can't close the popover that replaced it.
+@MainActor
+private final class HeldPanel {
+    weak var panel: PromptView?
+
+    func reopen(_ again: () -> Void) {
+        panel?.onClose = nil
+        again()
+    }
+}
+
 /// What the content popover holds while it is open: the kind, the text's
 /// fields in order, and the media picked with its overrides.
 @MainActor
@@ -202,6 +214,8 @@ final class ContentDraft {
     /// The text's fields: the body first, then the others.
     var fields: [(name: String, value: String)]
     var media: MediaContent?
+    /// The item's thumbnail frame as the media inspector's row held it, changed and not yet saved (G-114).
+    var thumbnail: (ref: String, ms: Int?)?
 
     init(kind: Kind, fields: [(name: String, value: String)], media: MediaContent?) {
         self.kind = kind
@@ -356,6 +370,16 @@ enum EditPopovers {
 
     private static let knownFields = ["title", "reference", "copyright"]
 
+    /// The picker button's words: "its ... name, kind, length and frame rate".
+    static func itemWords(_ item: MediaItem) -> String {
+        var parts = [MediaPool.name(of: item.entry), ShowWording.kind(item.entry.kind)]
+        if let length = item.entry.durationMs, item.entry.kind != .image { parts.append(TrimClock.text(ms: length)) }
+        if let fps = item.entry.fps, fps.num > 0, fps.den > 0, item.entry.kind == .video {
+            parts.append(String(format: "%.2f fps", Double(fps.num) / Double(fps.den)))
+        }
+        return parts.joined(separator: " · ")
+    }
+
     /// What the popover opens on: the cell's write, or for a held or cleared
     /// cell "the kind the channel's `usualContent` names, with a switch to the other".
     static func draft(model: ShowModel) -> ContentDraft? {
@@ -382,13 +406,30 @@ enum EditPopovers {
         let editing = model.editing
         let channel = editing.channel ?? 0
         let number = editing.selection.first(in: editing.grid.headers.map(\.uuid)).flatMap { editing.grid.cue(of: $0) }.map { $0 + 1 } ?? 0
-        let panel = PromptView(heading: Strings.text(.editContentFormHeading, number, channel, model.channelLabel(channel)), width: 440)
+        // Spec 11 §4 as corrected 2026-12-07 (Area 26) — "The popover is one column, 504 points wide, its Text part as wide,
+        // so it doesn't change size between the two".
+        let panel = PromptView(heading: Strings.text(.editContentFormHeading, number, channel, model.channelLabel(channel)),
+                               width: MediaInspectorView.width + 2 * Kit.inset)
+        panel.holdsSpacingRule(labelWidth: MediaInspectorView.labelWidth - 6)
         guard let draft = given ?? self.draft(model: model) else {
             panel.finish()
             return panel
         }
         func again() {
             represent?(content(model: model, machineRoot: machineRoot, draft: draft, represent: represent))
+        }
+        // "While the write has no item yet ..., the chooser opens first: Choose opens the popover on the item, and Cancel
+        // leaves the cell as it was" (G-103).
+        if draft.kind == .media, draft.media == nil {
+            let held = HeldPanel()
+            let (chooser, _) = MediaChooser.panel(model: model, machineRoot: machineRoot, selected: nil, kinds: [.video, .image, .audio]) { id in
+                guard let id else { return }
+                draft.media = MediaContent(ref: id)
+                held.reopen(again)
+            }
+            held.panel = chooser
+            chooser.finish()
+            return chooser
         }
         let kinds = SegmentedView([Strings.text(.editContentFormText), Strings.text(.editContentFormMedia)])
         kinds.fills = true
@@ -465,40 +506,79 @@ enum EditPopovers {
                 return nil
             }
         case .media:
-            // "For media, the pool's search and tiles to pick from, and for the chosen item its trim (in and out) and loop".
-            let name = Kit.content(Kit.label("", .secondary))
-            func named(_ id: String?) -> String {
-                id.flatMap { id in model.store.media.first { $0.id == id } }.map { MediaPool.name(of: $0.entry) } ?? Strings.text(.editContentFormPick)
+            // Spec 11 §4 as corrected 2026-12-07 (Area 26) — "the item as a picker button, its small tile, name, kind,
+            // length and frame rate, which opens the media chooser (§2, G-42), and under it the media inspector".
+            guard let media = draft.media, let item = model.store.media.first(where: { $0.id == media.ref }) else {
+                panel.finish()
+                return panel
             }
-            name.stringValue = named(draft.media?.ref)
-            let picker = MediaPickerView(model: model, machineRoot: machineRoot, selected: draft.media?.ref)
-            picker.onPick = { [weak name] id in
-                guard let id else { return }
-                // Another item starts without the last one's trim.
-                if draft.media?.ref != id { draft.media = MediaContent(ref: id) }
-                name?.stringValue = named(id)
+            let scale = NSScreen.main?.backingScaleFactor ?? 2
+            var start = InOutInspector(write: media, entry: item.entry)
+            if let held = draft.thumbnail, held.ref == media.ref { start.keep(thumbnail: held.ms) }
+            let session = InOutSession(inspector: start, model: model, pixels: Int(MediaInspectorView.width * scale))
+            let inspector = MediaInspectorView(session: session, model: model, machineRoot: machineRoot)
+            func keep() {
+                draft.media = session.inspector.media
+                draft.thumbnail = session.inspector.thumbnailChanged ? (media.ref, session.inspector.thumbnailMs) : nil
             }
-            panel.addRow("", picker, height: 260)
-            panel.addRow(Strings.text(.editContentFormItem), name)
-            let inField = panel.text(Strings.text(.editContentFormIn), SecondsText.text(ms: draft.media?.inMs))
-            let outField = panel.text(Strings.text(.editContentFormOut), SecondsText.text(ms: draft.media?.outMs))
-            let loop = KitToggle(Strings.text(.editContentFormLoop))
-            loop.state = draft.media?.loop == true ? .on : .off
-            panel.addRow(" ", loop)
+            let pick = FlatButton(Self.itemWords(item))
+            pick.leading = true
+            pick.drawsChevron = true
+            pick.setAccessibilityLabel(Strings.text(.editContentFormItem))
+            pick.onPress = {
+                keep()
+                let held = HeldPanel()
+                let (chooser, _) = MediaChooser.panel(model: model, machineRoot: machineRoot, selected: media.ref, kinds: [.video, .image, .audio]) { id in
+                    // "another item picked starting without the last one's trim".
+                    if let id, id != media.ref { draft.media = MediaContent(ref: id) }
+                    held.reopen(again)
+                }
+                held.panel = chooser
+                chooser.finish()
+                represent?(chooser)
+            }
+            panel.addRow("", pick)
+            panel.addRow("", inspector, height: MediaInspectorView.height)
+            inspector.onSave = { [weak panel] in panel?.commit() }
+            inspector.onCancel = { [weak panel] in panel?.onClose?() }
+            if session.inspector.isTimed { panel.focus = inspector.scrubber }
+            session.start()
             kinds.onSelect = { index in
                 guard index == 0 else { return }
+                keep()
                 draft.kind = .text
                 again()
             }
-            panel.onSave = { [weak model] in
-                guard var media = draft.media else { return .invalid(Strings.text(.editContentFormPick)) }
-                for (field, set) in [(inField, { (ms: Int?) in media.inMs = ms }), (outField, { (ms: Int?) in media.outMs = ms })] {
-                    let typed = field.stringValue.trimmingCharacters(in: .whitespaces)
-                    if typed.isEmpty { set(nil) } else if let ms = SecondsText.ms(typed) { set(ms) } else { return .invalid(Strings.text(.editFormNumber)) }
+            panel.onSave = { [weak model, weak inspector] in
+                guard let model, let inspector else { return nil }
+                // Loop as the checkbox shows it, read before a change draws the inspector again.
+                let looped = inspector.loop.state == .on
+                // What is typed in In or Out and not yet applied is applied first, refused in place as Return would be.
+                for (field, point) in [(inspector.inField, InOutInspector.Point.in), (inspector.outField, .out)]
+                where field.stringValue != (point == .in ? session.inspector.inMs : session.inspector.outMs).map({ TrimClock.text(ms: $0) }) ?? "" {
+                    if let refused = session.change({ $0.type(point, field.stringValue) }) { return .invalid(MediaInspectorView.words(refused)) }
                 }
-                // "Loop only turns looping on, since a write can't refuse an item's own loop".
-                media = CueEdits.loop(loop.state == .on, on: media)
-                model?.editing.pick(media)
+                if !session.inspector.loopsByDefault { session.change { $0.loop = looped; return nil } }
+                // The Thumbnail field's time, typed and not yet applied (G-114, as Defaults…'s).
+                if inspector.thumbnailField.stringValue != (session.inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? ""),
+                   let refused = session.change({ $0.type(thumbnail: inspector.thumbnailField.stringValue) }) {
+                    return .invalid(MediaInspectorView.words(refused))
+                }
+                if let refused = session.inspector.saveRefusal { return .invalid(MediaInspectorView.words(refused)) }
+                let ref = session.inspector.media.ref
+                let thumbnail = session.inspector.thumbnailChanged
+                // An item whose defaults can't be edited refuses the Save before anything is sent, so the write never
+                // goes without the thumbnail frame asked with it.
+                if thumbnail, let cannot = model.cannotEdit(media: ref) { return .cannot(cannot) }
+                // "Save sends one `edit.cueChannel` with the item and its `in`, `out` and `loop`". "Loop only turns
+                // looping on, since a write can't refuse an item's own loop".
+                model.editing.pick(session.inspector.media)
+                // "then, when the inspector's Thumbnail row changed, the item's `defaults.thumbnailMs` as an edit of its
+                // own" (G-114): every cue that uses the item shows the new frame, and Undo takes it back as a step of
+                // its own.
+                if thumbnail, let old = model.store.media.first(where: { $0.id == ref })?.entry.defaults {
+                    _ = model.setDefaults(session.inspector.thumbnail(on: old), of: ref)
+                }
                 return nil
             }
         }

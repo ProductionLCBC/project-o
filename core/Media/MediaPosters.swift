@@ -45,13 +45,34 @@ public enum MediaPosters {
         entry.kind == .video ? posterPath(id: entry.id, inMs: inPoint(of: entry)) : nil
     }
 
-    /// Spec 8 §5 — a tile's name in `thumbnails/pool/`: `<hex>-<in>.png`,
-    /// "`<in>` is 0 for an image"; nil for audio, slides and templates, which
-    /// have none (a slide's tile waits for the slide designer, §1).
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — the frame that pictures a video: "its thumbnail frame when it has
+    /// one, else its poster" (the in-point's).
+    public static func pictureFrame(of entry: MediaEntry) -> Int {
+        entry.defaults.thumbnailMs.map { max(0, $0) } ?? inPoint(of: entry)
+    }
+
+    /// The PNG of a video's picture, "`.posters/<hex>-<ms>.png` beside the media": the poster's own path when the item
+    /// has no thumbnail frame. Video only.
+    public static func picturePath(of entry: MediaEntry) -> String? {
+        entry.kind == .video ? posterPath(id: entry.id, inMs: pictureFrame(of: entry)) : nil
+    }
+
+    /// Whether a file of the item's in `.posters/` is one it keeps: "The old file goes once the new one is written,
+    /// the poster's own file always kept", and the thumbnail frame's.
+    public static func keeps(_ fileName: String, of entry: MediaEntry) -> Bool {
+        let kept = [posterPath(of: entry), picturePath(of: entry)].compactMap { $0?.split(separator: "/").last.map(String.init) }
+        return kept.contains(fileName)
+    }
+
+    /// Spec 8 §5 — a tile's name in `thumbnails/pool/`: `<hex>-<frame>.png`,
+    /// "`<frame>` the item's thumbnail frame in milliseconds, else its
+    /// in-point, and 0 for an image" (corrected 2026-12-07, Area 26); nil for
+    /// audio, slides and templates, which have none (a slide's tile waits for
+    /// the slide designer, §1).
     public static func tileName(of entry: MediaEntry) -> String? {
         guard let hex = hex(of: entry.id) else { return nil }
         switch entry.kind {
-        case .video: return "\(hex)-\(inPoint(of: entry)).png"
+        case .video: return "\(hex)-\(pictureFrame(of: entry)).png"
         case .image: return "\(hex)-0.png"
         case .audio, .audioSet, .slide, .template: return nil
         }
@@ -156,6 +177,30 @@ public enum MediaPosters {
         return tasks
     }
 
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — the thumbnail frames' PNGs to make: "Its PNG is made as the poster
+    /// is ... by the machine that writes the entry's index, after an edit of `defaults.thumbnailMs` and by the walk when
+    /// one is missing". Only for a video whose thumbnail frame isn't its poster's; only a present file is read; one that
+    /// failed this run waits for its file to change. They name nothing in the entry: the picture's path is the frame's.
+    public static func pictures(library: MediaIndex, machine: MediaLocalIndex, libraryWritable: Bool,
+                                state: (MediaLocation) -> MediaFileState, posterExists: (MediaLocation) -> Bool,
+                                failed: Set<MediaLocation> = []) -> [PosterTask] {
+        var tasks: [PosterTask] = []
+        func visit(_ entry: MediaEntry, tier: MediaTier) {
+            guard entry.kind == .video, !entry.isDeleted, let frame = entry.defaults.thumbnailMs, let path = picturePath(of: entry),
+                  path != posterPath(of: entry), let picture = MediaLocation(folder(of: tier), path),
+                  !posterExists(picture), !failed.contains(picture) else { return }
+            let (location, _) = MediaResolver.location(of: entry, tier: tier, overrides: machine.overrides)
+            guard let location, MediaResolver.presence(of: entry, at: location, state: state(location)) == .ok else { return }
+            tasks.append(PosterTask(id: entry.id, tier: tier, source: location, poster: picture, inMs: max(0, frame), alpha: entry.hasAlpha,
+                                    extract: true))
+        }
+        if libraryWritable {
+            for entry in library.entries { visit(entry, tier: .library) }
+        }
+        for entry in machine.entries { visit(entry, tier: .machine) }
+        return tasks
+    }
+
     /// Spec 8 §5 — the tiles to draw: "Tiles are a machine cache, never
     /// synced, and made again when missing", on every machine, for both
     /// indexes. A video's tile is drawn from the poster its in-point names,
@@ -169,8 +214,10 @@ public enum MediaPosters {
             guard let name = tileName(of: entry), !tileExists(name) else { return }
             switch entry.kind {
             case .video:
-                guard let path = posterPath(of: entry), let poster = MediaLocation(folder(of: tier), path), posterExists(poster) else { return }
-                tasks.append(TileTask(id: entry.id, name: name, source: poster))
+                // As corrected 2026-12-07 (Area 26): "made from the item's picture", its thumbnail frame's PNG or the poster,
+                // once that file is there.
+                guard let path = picturePath(of: entry), let picture = MediaLocation(folder(of: tier), path), posterExists(picture) else { return }
+                tasks.append(TileTask(id: entry.id, name: name, source: picture))
             case .image:
                 let (location, _) = MediaResolver.location(of: entry, tier: tier, overrides: machine.overrides)
                 guard let location, MediaResolver.presence(of: entry, at: location, state: state(location)) == .ok else { return }

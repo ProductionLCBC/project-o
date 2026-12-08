@@ -360,4 +360,41 @@ final class ShowModelTests: XCTestCase {
         XCTAssertEqual(rig.model.settings, ViewSettings())
         XCTAssertEqual(rig.sent.count, 0, "it's a UI action, not a command")
     }
+
+    /// Spec 10 §4 as corrected 2026-12-07 (G-90) — "View ▸ Reset Layout puts the defaults back for what is layout, and
+    /// leaves what the operator chose that isn't ...: the window's frame, the last thing browsed, recently used media,
+    /// the run whose restore banner was dismissed, the kept outputs (§9) and the seek step."
+    func test_resetLayoutLeavesTheSeekStepAndWhatIsNotLayout() throws {
+        let rig = try Rig()
+        rig.model.setSeekStep(30_000)
+        rig.model.change {
+            $0.showsNotes = true
+            $0.windowFrame = [10, 20, 1500, 950]
+            $0.recentMedia = ["sha256:aa"]
+            $0.dismissedRestoreRun = "51e2"
+            $0.keptOutputs = ["0d7d"]
+        }
+        rig.model.resetLayout()
+        XCTAssertEqual(rig.model.settings.seekStepMs, 30_000)
+        XCTAssertFalse(rig.model.settings.showsNotes)
+        XCTAssertEqual(rig.model.settings.windowFrame, [10, 20, 1500, 950])
+        XCTAssertEqual(rig.model.settings.recentMedia, ["sha256:aa"])
+        XCTAssertEqual(rig.model.settings.dismissedRestoreRun, "51e2")
+        XCTAssertEqual(rig.model.settings.keptOutputs, ["0d7d"])
+    }
+
+    /// Spec 10 §7 as corrected 2026-12-07 (G-88) — "Choosing one sets the step for both buttons at once, in place":
+    /// only the Transport tab is told, and nothing is sent; a value not in the list changes nothing.
+    func test_choosingASeekStepTellsTheTransportTabAloneAndSendsNothing() throws {
+        let rig = try Rig()
+        rig.changes = []
+        rig.model.setSeekStep(60_000)
+        XCTAssertEqual(rig.model.settings.seekStepMs, 60_000)
+        XCTAssertEqual(rig.changes, [[.seekStep]])
+        rig.model.setSeekStep(60_000)
+        rig.model.setSeekStep(7_000)
+        XCTAssertEqual(rig.changes, [[.seekStep]], "the same step, or one not in the list, changes nothing")
+        XCTAssertEqual(rig.model.settings.seekStepMs, 60_000)
+        XCTAssertEqual(rig.sent.count, 0)
+    }
 }

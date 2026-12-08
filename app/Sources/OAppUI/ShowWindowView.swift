@@ -453,7 +453,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
 
     func showDefaults(of id: String, at anchor: NSView?) {
         guard let item = model.store.media.first(where: { $0.id == id }) else { return }
-        let made = Prompts.mediaDefaults(item, model: model)
+        let made = Prompts.mediaDefaults(item, model: model, machineRoot: machineRoot)
         present(made.panel, at: anchor)
         defaultsPanel = made
     }
@@ -745,6 +745,11 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         if changes == [.stage] {
             if editing { workspace.objects.stage.refresh() }
             return
+        }
+        // Spec 10 §7 as corrected 2026-12-07 (G-88) — the seek step: Back and Ahead take it in place, nothing else.
+        if changes.contains(.seekStep) {
+            tabs.transport.showStep()
+            if changes == [.seekStep] { return }
         }
         // The cue grid's zoom: the grid and its slider alone (Area 20: "zoom and dividers redraw only what they move").
         if changes == [.gridZoom] {

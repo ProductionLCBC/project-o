@@ -90,7 +90,10 @@ public struct KeyContext: Equatable, Sendable {
     public var editFocus = false
     /// Edit mode is open: plain Escape, with nothing else to close, leaves it (Spec 11 §2).
     public var editMode = false
-    /// 6. A sheet or popover is open.
+    /// 6. Spec 10 §9 as corrected 2026-12-07 (Area 26) — the media inspector has the focus, but not one of its two time
+    /// fields: in Defaults… in either mode and in edit mode's content popover.
+    public var inspector = false
+    /// 7. A sheet or popover is open.
     public var sheet = false
     /// The keys overlay is up.
     public var overlay = false
@@ -100,8 +103,10 @@ public struct KeyContext: Equatable, Sendable {
     public var goToEnabled = true
 
     public init(recorder: Bool = false, menu: Bool = false, dialog: Bool = false, field: FieldKind? = nil, editFocus: Bool = false,
-                sheet: Bool = false, overlay: Bool = false, digitsWaiting: Bool = false, goToEnabled: Bool = true, editMode: Bool = false) {
+                sheet: Bool = false, inspector: Bool = false, overlay: Bool = false, digitsWaiting: Bool = false, goToEnabled: Bool = true,
+                editMode: Bool = false) {
         self.editMode = editMode
+        self.inspector = inspector
         self.recorder = recorder
         self.menu = menu
         self.dialog = dialog
@@ -191,7 +196,14 @@ public enum KeyRouter {
                 if name.isPlain && (name.key == "delete" || name.key == "forwarddelete") { return .passed }
                 if isReturn(name) && !context.digitsWaiting { return .passed }
             }
-            // 6. "A sheet or popover takes Return and plain Escape."
+            // 6. Spec 10 §9 as corrected 2026-12-07 and 2026-12-08 (Area 26) — "The media inspector (Spec 11 §4), in
+            //    Defaults… in either mode and in edit mode's content popover, takes I, O, ⌥I and ⌥O, T and ⌥T (the item's
+            //    thumbnail frame; G-114), and the arrows alone or with ⇧ or ⌥ ... It takes nothing else".
+            if context.inspector, !name.ctrl {
+                if name.isArrow, !(name.alt && name.shift) { return .passed }
+                if name.key == "i" || name.key == "o" || name.key == "t", !name.shift { return .passed }
+            }
+            // 7. "A sheet or popover takes Return and plain Escape."
             if context.sheet, isReturn(name) || isEscape(name) { return .passed }
         }
 

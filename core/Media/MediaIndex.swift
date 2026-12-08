@@ -11,7 +11,9 @@ public enum MediaKind: String, Codable, Equatable, Sendable {
 /// Spec 1 §7 — index entry `defaults`: "`trimInMs`, `trimOutMs`, `loop`,
 /// `gain` (dB), `grade` (number or null), `syncOffsetMs` (±1000),
 /// `defaultChannel` (number or null)". Null means none, which is what a media
-/// write falls through to (Spec 3 §4).
+/// write falls through to (Spec 3 §4). As corrected 2026-12-07 (Area 26), and
+/// `thumbnailMs`: "a video's thumbnail frame in ms, or null for its poster's"
+/// (Spec 8 §5), written only where it is set.
 public struct MediaDefaults: Codable, Equatable, Sendable {
     public var trimInMs: Int?
     public var trimOutMs: Int?
@@ -20,10 +22,13 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
     public var grade: Int?
     public var syncOffsetMs: Int?
     public var defaultChannel: Int?
+    /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — the thumbnail frame: the item's picture in the app, not on air.
+    public var thumbnailMs: Int?
     public var extra: [String: JSONValue]
 
     public init(trimInMs: Int? = nil, trimOutMs: Int? = nil, loop: Bool = false, gain: Double? = nil, grade: Int? = nil,
-                syncOffsetMs: Int? = nil, defaultChannel: Int? = nil, extra: [String: JSONValue] = [:]) {
+                syncOffsetMs: Int? = nil, defaultChannel: Int? = nil, thumbnailMs: Int? = nil, extra: [String: JSONValue] = [:]) {
+        self.thumbnailMs = thumbnailMs
         self.trimInMs = trimInMs
         self.trimOutMs = trimOutMs
         self.loop = loop
@@ -34,7 +39,7 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
         self.extra = extra
     }
 
-    private enum CodingKeys: String, CodingKey, CaseIterable { case trimInMs, trimOutMs, loop, gain, grade, syncOffsetMs, defaultChannel }
+    private enum CodingKeys: String, CodingKey, CaseIterable { case trimInMs, trimOutMs, loop, gain, grade, syncOffsetMs, defaultChannel, thumbnailMs }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -45,6 +50,7 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
         grade = try c.decodeIfPresent(Int.self, forKey: .grade)
         syncOffsetMs = try c.decodeIfPresent(Int.self, forKey: .syncOffsetMs)
         defaultChannel = try c.decodeIfPresent(Int.self, forKey: .defaultChannel)
+        thumbnailMs = try c.decodeIfPresent(Int.self, forKey: .thumbnailMs)
         extra = try decoder.unknownKeys(besides: CodingKeys.known)
     }
 
@@ -58,6 +64,8 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
         try c.encodeNullable(grade, forKey: .grade)
         try c.encodeNullable(syncOffsetMs, forKey: .syncOffsetMs)
         try c.encodeNullable(defaultChannel, forKey: .defaultChannel)
+        // Written only where it is set, so an index written before it reads, and writes, as it was.
+        try c.encodeIfPresent(thumbnailMs, forKey: .thumbnailMs)
     }
 }
 

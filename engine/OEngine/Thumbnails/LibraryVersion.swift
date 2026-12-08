@@ -20,6 +20,13 @@ import OCore
 /// to (Spec 6 §3). The media a cue uses are the ids its writes name, the
 /// macros it runs included.
 public enum LibraryVersion {
+    /// How the job draws, fed first: raised when a change to the drawing
+    /// makes thumbnails already on disk wrong under the same documents, so
+    /// each is drawn once more. 2 — Spec 4 §10 as corrected 2026-12-08 (Area
+    /// 26), "A pixel box at offset 0 draws that picture through its channel's
+    /// grade": a graded cue's thumbnail drawn before it is ungraded.
+    static let drawingRevision = 2
+
     /// Each cue's version, in list order: sixteen hex characters of FNV-1a
     /// over the canonical JSON of the rendering documents, the list's own
     /// fields, and the cues through this one and `lookAhead` more, each with
@@ -62,6 +69,7 @@ public enum LibraryVersion {
             feed((try? encoder.encode(value)) ?? Data())
             feed(Data([0x1F]))
         }
+        feed(drawingRevision)
         feed(library.presets)
         feed(library.grades)
         feed(library.textStyles)
@@ -94,8 +102,10 @@ public enum LibraryVersion {
                 let chain = MediaResolver.chain(from: ref, library: library.mediaIndex, machine: machine?.mediaLocal)
                 let found = MediaResolver.entry(for: chain.reached, library: library.mediaIndex, machine: machine?.mediaLocal)
                 let entry = found?.entry
-                let poster = found.flatMap { f in f.entry.poster.flatMap { MediaLocation(MediaPosters.folder(of: f.tier), $0) } }
-                return MediaState(ref: ref, id: chain.reached, poster: entry?.poster,
+                // Spec 4 §10 as corrected 2026-12-07 (Area 26) — "picture path (its thumbnail frame's, else its poster's)".
+                let picture = entry.flatMap { e in e.defaults.thumbnailMs == nil ? nil : MediaPosters.picturePath(of: e) } ?? entry?.poster
+                let poster = found.flatMap { f in picture.flatMap { MediaLocation(MediaPosters.folder(of: f.tier), $0) } }
+                return MediaState(ref: ref, id: chain.reached, poster: picture,
                                   present: entry != nil && entry?.isDeleted == false && !missing.contains(chain.reached),
                                   posterFound: poster.map(posters.contains) ?? false)
             })

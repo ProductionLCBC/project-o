@@ -216,6 +216,41 @@ final class ImportRowView: Surface {
     }
 }
 
+/// A number field with its unit after it, 96 points wide as the media inspector's fields are (Spec 10 §6 as corrected
+/// 2026-12-07, G-99: "gain in dB and the offset in ms after their fields"). Return in it saves the panel.
+@MainActor
+final class UnitFieldRow: Surface {
+    let field = ShowField(kind: .edit)
+    let unit: NSTextField
+    var onReturn: (() -> Void)?
+    private var returned: ClosureTarget?
+
+    init(unit text: String) {
+        unit = Kit.label(text, .secondary, color: Palette.dimText)
+        super.init(frame: .zero)
+        Kit.dressField(field, digits: .tabular)
+        field.alignment = .right
+        let returned = ClosureTarget { [weak self] in self?.onReturn?() }
+        field.target = returned
+        field.action = #selector(ClosureTarget.fire)
+        self.returned = returned
+        unit.setAccessibilityElement(false)
+        addSubview(field)
+        addSubview(unit)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override var isFlipped: Bool { true }
+
+    override func layout() {
+        super.layout()
+        field.frame = NSRect(x: 0, y: 0, width: MediaInspectorView.fieldWidth, height: bounds.height)
+        unit.frame = NSRect(x: MediaInspectorView.fieldWidth + Kit.controlGap, y: (bounds.height - 16) / 2, width: max(0, bounds.width - MediaInspectorView.fieldWidth - Kit.controlGap), height: 16)
+    }
+}
+
 extension PromptView {
     /// A checkbox row.
     @discardableResult
@@ -241,9 +276,12 @@ extension PromptView {
 @MainActor
 struct DefaultsPanel {
     let panel: PromptView
-    let trimIn: ShowField
-    let trimOut: ShowField
-    let loop: NSButton
+    /// Spec 10 §6 as corrected 2026-12-07 (Area 26) — "the media inspector (Spec 11 §4) for the item's own in-point,
+    /// out-point and loop".
+    let inspector: MediaInspectorView
+    var trimIn: ShowField { inspector.inField }
+    var trimOut: ShowField { inspector.outField }
+    var loop: NSButton { inspector.loop }
     let gain: ShowField
     let grade: NSPopUpButton
     let syncOffset: ShowField
@@ -262,38 +300,66 @@ extension Prompts {
         return formatter.number(from: text)?.doubleValue ?? Double(text)
     }
 
-    /// "Defaults… (a popover editing its trim in and out, loop, gain, grade,
-    /// sync offset and default channel, each an `edit media sha256:…
-    /// defaults.FIELD` edit, Spec 8 §5)". An empty field is no default.
-    static func mediaDefaults(_ item: MediaItem, model: ShowModel) -> DefaultsPanel {
+    /// A number field with its unit after it, for a row of Defaults… (G-99: "the units after the fields").
+    private static func unitField(_ panel: PromptView, _ label: String, _ value: String, unit: String) -> ShowField {
+        let row = UnitFieldRow(unit: unit)
+        row.field.stringValue = value
+        row.field.setAccessibilityLabel(label)
+        row.onReturn = { [weak panel] in panel?.commit() }
+        row.field.onEscape = { [weak panel] in panel?.onClose?() }
+        panel.addRow(label, row)
+        return row.field
+    }
+
+    /// Spec 10 §6 as corrected 2026-12-07 (Area 26) — "Defaults… (... a popover, 504 points wide, holding the media
+    /// inspector (Spec 11 §4) for the item's own in-point, out-point and loop, then its gain, grade, sync offset and
+    /// default channel, each on a row with its words at the left, gain in dB and the offset in ms after their fields;
+    /// Save sends what changed as one group of `edit media sha256:… defaults.FIELD` edits, Spec 8 §5, `trimOutMs` before
+    /// `trimInMs` whenever the new in-point is at or past the old out-point ...; Cancel and Escape send nothing)". An
+    /// empty field is no default.
+    static func mediaDefaults(_ item: MediaItem, model: ShowModel, machineRoot: URL?) -> DefaultsPanel {
         let defaults = item.entry.defaults
-        let panel = PromptView(heading: Strings.text(.defaultsHeading, MediaPool.name(of: item.entry)), width: 340)
-        let seconds: (Int?) -> String = { ms in ms.map { plain(Double($0) / 1000) } ?? "" }
-        let trimIn = panel.text(Strings.text(.defaultsTrimIn), seconds(defaults.trimInMs))
-        let trimOut = panel.text(Strings.text(.defaultsTrimOut), seconds(defaults.trimOutMs))
-        let loop = panel.checkbox(Strings.text(.defaultsLoop), defaults.loop)
-        let gain = panel.text(Strings.text(.defaultsGain), defaults.gain.map(plain) ?? "")
+        let panel = PromptView(heading: Strings.text(.defaultsHeading, MediaPool.name(of: item.entry)), width: MediaInspectorView.width + 2 * Kit.inset)
+        panel.holdsSpacingRule(labelWidth: MediaInspectorView.labelWidth - 6)
+        let scale = NSScreen.main?.backingScaleFactor ?? 2
+        let session = InOutSession(inspector: InOutInspector(defaults: item.entry), model: model, pixels: Int(MediaInspectorView.width * scale))
+        let inspector = MediaInspectorView(session: session, model: model, machineRoot: machineRoot)
+        panel.addRow("", inspector, height: MediaInspectorView.height)
+        inspector.onSave = { [weak panel] in panel?.commit() }
+        inspector.onCancel = { [weak panel] in panel?.onClose?() }
+        if session.inspector.isTimed { panel.focus = inspector.scrubber }
+        session.start()
+        let gain = unitField(panel, Strings.text(.defaultsGain), defaults.gain.map(plain) ?? "", unit: Strings.text(.defaultsUnitDb))
         let grades = (model.store.catalog?.grades ?? []).sorted { $0.number < $1.number }
         let grade = panel.popup(Strings.text(.defaultsGrade), [Strings.text(.promptNone)] + grades.map { Strings.text(.channelsRow, $0.number, $0.label) },
                                 selected: (grades.firstIndex { $0.number == defaults.grade }).map { $0 + 1 } ?? 0)
-        let sync = panel.text(Strings.text(.defaultsSyncOffset), defaults.syncOffsetMs.map(String.init) ?? "")
+        let sync = unitField(panel, Strings.text(.defaultsSyncOffset), defaults.syncOffsetMs.map(String.init) ?? "", unit: Strings.text(.defaultsUnitMs))
         let channels = (model.store.catalog?.channels ?? []).sorted { $0.number < $1.number }
         let channel = panel.popup(Strings.text(.defaultsChannel), [Strings.text(.defaultsMachine)] + channels.map { Strings.text(.channelsRow, $0.number, $0.label) },
                                   selected: (channels.firstIndex { $0.number == defaults.defaultChannel }).map { $0 + 1 } ?? 0)
         let id = item.id
-        panel.onSave = { [weak model, weak trimIn, weak trimOut, weak loop, weak gain, weak grade, weak sync, weak channel] in
-            guard let model else { return nil }
-            var new = defaults
+        panel.onSave = { [weak model, weak inspector, weak gain, weak grade, weak sync, weak channel] in
+            guard let model, let inspector else { return nil }
+            // Loop as the checkbox shows it, read before a change draws the inspector again.
+            let looped = inspector.loop.state == .on
+            // What is typed in In or Out and not yet applied is applied first, refused in place as Return would be.
+            for (field, point) in [(inspector.inField, InOutInspector.Point.in), (inspector.outField, .out)]
+            where field.stringValue != (point == .in ? session.inspector.inMs : session.inspector.outMs).map({ TrimClock.text(ms: $0) }) ?? "" {
+                if let refused = session.change({ $0.type(point, field.stringValue) }) {
+                    return .invalid(MediaInspectorView.words(refused))
+                }
+            }
+            // Loop as the checkbox shows it.
+            session.change { $0.loop = looped; return nil }
+            // The Thumbnail field's time, typed and not yet applied (G-108).
+            if inspector.thumbnailField.stringValue != (session.inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? ""),
+               let refused = session.change({ $0.type(thumbnail: inspector.thumbnailField.stringValue) }) {
+                return .invalid(MediaInspectorView.words(refused))
+            }
+            if let refused = session.inspector.saveRefusal { return .invalid(MediaInspectorView.words(refused)) }
+            var new = session.inspector.defaults(from: defaults)
             let bad = PromptView.PromptProblem.invalid(Strings.text(.defaultsBad))
             let typed: (ShowField?) -> String = { field in (field?.stringValue ?? "").trimmingCharacters(in: .whitespaces) }
-            // Seconds, as a cue's times are typed; nothing typed is no trim.
-            for (field, set) in [(trimIn, { new.trimInMs = $0 }), (trimOut, { new.trimOutMs = $0 })] as [(ShowField?, (Int?) -> Void)] {
-                let text = typed(field)
-                if text.isEmpty { set(nil); continue }
-                guard let value = number(text), value >= 0 else { return bad }
-                set(Int((value * 1000).rounded()))
-            }
-            new.loop = loop?.state == .on
             let gainText = typed(gain)
             if gainText.isEmpty {
                 new.gain = nil
@@ -314,6 +380,12 @@ extension Prompts {
             new.defaultChannel = channelIndex > 0 && channelIndex <= channels.count ? channels[channelIndex - 1].number : nil
             return model.setDefaults(new, of: id).map(PromptView.PromptProblem.cannot)
         }
-        return DefaultsPanel(panel: panel, trimIn: trimIn, trimOut: trimOut, loop: loop, gain: gain, grade: grade, syncOffset: sync, channel: channel)
+        // One label column for the inspector's rows and the panel's, wide enough for the longest words.
+        let column = MediaInspectorView.column(for: [Strings.text(.defaultsGain), Strings.text(.defaultsGrade), Strings.text(.defaultsSyncOffset),
+                                                     Strings.text(.defaultsChannel)])
+        inspector.labelColumn = column
+        panel.holdsSpacingRule(labelWidth: column - 6)
+        panel.finish()
+        return DefaultsPanel(panel: panel, inspector: inspector, gain: gain, grade: grade, syncOffset: sync, channel: channel)
     }
 }

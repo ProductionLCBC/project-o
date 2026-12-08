@@ -515,8 +515,20 @@ final class EditModeViewTests: XCTestCase {
         let before = count(rig)
         inspector.stateControl.segments[0].press()
         XCTAssertEqual(count(rig), before, "Write on a held cell writes nothing until something is chosen")
+        // Spec 11 §4 as corrected 2026-12-07 (G-103) — "While the write has no item yet ..., the chooser opens first:
+        // Choose opens the popover on the item".
+        let chooser = try XCTUnwrap(rig.view.prompt, "the media chooser")
+        XCTAssertEqual(chooser.heading.stringValue, "Choose Media")
+        let picker = try XCTUnwrap(chooser.subviews.compactMap { $0 as? MediaPickerView }.first)
+        let dawn = try XCTUnwrap(rig.model.store.media.first { $0.entry.path.hasSuffix("dawn.mp4") }?.id)
+        picker.pick(dawn)
+        chooser.commit()
         let content = try XCTUnwrap(rig.view.prompt, "the content popover")
         XCTAssertEqual(content.heading.stringValue, "Cue 2 · channel 1 Background")
+        XCTAssertEqual(content.frame.width, 504)
+        let media = try XCTUnwrap(content.subviews.compactMap { $0 as? MediaInspectorView }.first, "the media inspector")
+        XCTAssertEqual(media.session.inspector.media, MediaContent(ref: dawn))
+        XCTAssertEqual(count(rig), before, "nothing sent until Save")
         // A chip opens its small form; Save sends one edit.
         inspector.chipButtons[2].press()
         let chip = try XCTUnwrap(rig.view.prompt)

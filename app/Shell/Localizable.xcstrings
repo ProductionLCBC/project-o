@@ -1838,13 +1838,13 @@
       }
     },
     "defaults.gain" : {
-      "comment" : "A media item's default: how much louder or quieter it plays.",
+      "comment" : "A media item's default: how much louder or quieter it plays, in decibels, typed in the field after it.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gain (dB)"
+            "value" : "Gain"
           }
         }
       }
@@ -1910,37 +1910,37 @@
       }
     },
     "defaults.syncOffset" : {
-      "comment" : "A media item's default: how much later its sound plays than its picture.",
+      "comment" : "A media item's default: how much later its sound plays than its picture, in milliseconds, typed in the field after it.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sound offset (ms)"
+            "value" : "Sound offset"
           }
         }
       }
     },
-    "defaults.trimIn" : {
-      "comment" : "A media item's default: where it starts playing.",
+    "defaults.unitDb" : {
+      "comment" : "After the Gain field: decibels.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Start at (seconds)"
+            "value" : "dB"
           }
         }
       }
     },
-    "defaults.trimOut" : {
-      "comment" : "A media item's default: where it stops playing.",
+    "defaults.unitMs" : {
+      "comment" : "After the Sound offset field: milliseconds.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "End at (seconds)"
+            "value" : "ms"
           }
         }
       }
@@ -11677,6 +11677,210 @@
         }
       }
     },
+    "inspector.broken" : {
+      "comment" : "In red where the length stands, while the points in force are the wrong way round.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In is after Out"
+          }
+        }
+      }
+    },
+    "inspector.head" : {
+      "comment" : "VoiceOver's name for the media inspector's head, the slider whose frame the picture shows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Head"
+          }
+        }
+      }
+    },
+    "inspector.in" : {
+      "comment" : "The media inspector: the row of the point where the media starts playing, and VoiceOver's name for its handle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In"
+          }
+        }
+      }
+    },
+    "inspector.length" : {
+      "comment" : "Before the time between In and Out, as \"Length 0:35.67\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Length"
+          }
+        }
+      }
+    },
+    "inspector.loopsByDefault" : {
+      "comment" : "The tooltip of a disabled Loop: the item's own default loops, which a write can't turn off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The item loops by default"
+          }
+        }
+      }
+    },
+    "inspector.notVideo" : {
+      "comment" : "The tooltip of the disabled Thumbnail row on an image or audio, and the reason a T press there is refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only a video has a thumbnail frame"
+          }
+        }
+      }
+    },
+    "inspector.out" : {
+      "comment" : "The media inspector: the row of the point after which the media shows no frame, and VoiceOver's name for its handle.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out"
+          }
+        }
+      }
+    },
+    "inspector.poster" : {
+      "comment" : "A tag over the inspector's picture when no frame could be decoded and the item's poster stands in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poster"
+          }
+        }
+      }
+    },
+    "inspector.refuse.inAfterOut" : {
+      "comment" : "In red where the length stands, for three seconds: an In that was refused. %@ is the Out in force, as 0:12.38.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In would be at or after Out (%@)"
+          }
+        }
+      }
+    },
+    "inspector.refuse.notATime" : {
+      "comment" : "In red where the length stands, for three seconds: what was typed in In or Out isn't a time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type a time, as 12.5 or 0:12.50"
+          }
+        }
+      }
+    },
+    "inspector.refuse.outBeforeIn" : {
+      "comment" : "In red where the length stands, for three seconds: an Out that was refused. %@ is the In in force, as 0:12.38.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out would be at or before In (%@)"
+          }
+        }
+      }
+    },
+    "inspector.refuse.pastEnd" : {
+      "comment" : "In red where the length stands, for three seconds: a time past the media's end. %@ is its length, as 1:02.56.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Past the end (%@)"
+          }
+        }
+      }
+    },
+    "inspector.setIn" : {
+      "comment" : "A button: the frame at the head becomes the first shown. Its key is I.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set In"
+          }
+        }
+      }
+    },
+    "inspector.setOut" : {
+      "comment" : "A button: the frame at the head becomes the last shown. Its key is O.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Out"
+          }
+        }
+      }
+    },
+    "inspector.setThumbnail" : {
+      "comment" : "A button in Defaults…: the frame at the head becomes the item's picture in the app. Its key is T.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Thumbnail"
+          }
+        }
+      }
+    },
+    "inspector.still" : {
+      "comment" : "The tooltip of the media inspector's disabled controls on a still image.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A still has no in or out"
+          }
+        }
+      }
+    },
+    "inspector.thumbnail" : {
+      "comment" : "Defaults…'s media inspector: the row of the frame that pictures the item in the app (its pool tile, cue thumbnails), and VoiceOver's name for its field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thumbnail"
+          }
+        }
+      }
+    },
     "key.alt" : {
       "comment" : "The sign for the Option key, before a key's name.",
       "extractionState" : "manual",
@@ -19394,13 +19598,25 @@
       }
     },
     "transport.ahead" : {
-      "comment" : "A button, drawn as a glyph: ten seconds ahead in the media.",
+      "comment" : "A button, drawn as a glyph with the number: ahead in the media by the seek step, 5, 10, 15, 30 or 60 seconds. Its tooltip and VoiceOver's label.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ahead 10 seconds"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ahead %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Ahead %lld seconds"
+                }
+              }
+            }
           }
         }
       }
@@ -19418,13 +19634,25 @@
       }
     },
     "transport.back" : {
-      "comment" : "A button, drawn as a glyph: ten seconds back in the media.",
+      "comment" : "A button, drawn as a glyph with the number: back in the media by the seek step, 5, 10, 15, 30 or 60 seconds. Its tooltip and VoiceOver's label.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back 10 seconds"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Back %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Back %lld seconds"
+                }
+              }
+            }
           }
         }
       }
@@ -19569,6 +19797,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Start"
+          }
+        }
+      }
+    },
+    "transport.step" : {
+      "comment" : "An item of the menu a right-click on Back or Ahead opens: the seek step both buttons take, 5, 10, 15, 30 or 60 seconds. Title case, as menu items are.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Seconds"
+                }
+              }
+            }
           }
         }
       }

@@ -25,9 +25,9 @@ final class TransportView: Surface {
     let elapsed = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
     let remaining = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
     let start = FlatButton(Strings.text(.transportStart))
-    let back = FlatButton(Strings.text(.transportBack))
+    let back = FlatButton(Strings.counted(.transportBack, SeekStep.standard / 1000))
     let playPause = FlatButton(Strings.text(.transportPlay), style: .strong)
-    let ahead = FlatButton(Strings.text(.transportAhead))
+    let ahead = FlatButton(Strings.counted(.transportAhead, SeekStep.standard / 1000))
     let stop = FlatButton(Strings.text(.transportStop))
     let atEnd = Kit.label(Strings.text(.transportAtEnd), .secondary, color: Palette.dimText)
     /// The end behavior: §4's segmented control of Loop, Hold and Clear.
@@ -81,8 +81,13 @@ final class TransportView: Surface {
             case .none: return nil
             }
         } }
-        back.onPress = { [weak self] in self?.jump(by: -10_000) }
-        ahead.onPress = { [weak self] in self?.jump(by: 10_000) }
+        // Spec 10 §7 as corrected 2026-12-07 (G-87, G-88) — "Back and Ahead step by the station's seek step"; "A
+        // secondary click on either ... opens a menu of the five ..., the one in force checked, and presses nothing".
+        back.onPress = { [weak self] in self?.jump(forward: false) }
+        ahead.onPress = { [weak self] in self?.jump(forward: true) }
+        for button in [back, ahead] {
+            button.menuProvider = { [weak self] in self?.stepMenu() }
+        }
         playPause.onPress = { [weak self] in self?.send { panel in
             guard case .one(let channel, _, _, let playing, _) = panel else { return nil }
             return Actions.transport(playing ? .pause : .play, channels: [channel])
@@ -126,11 +131,35 @@ final class TransportView: Surface {
         if let made = sending(panel) { model.send(made) }
     }
 
-    private func jump(by deltaMs: Int) {
-        send { panel in
-            guard case .one(let channel, let position, let duration, _, _) = panel else { return nil }
-            return Actions.seek(channel: channel, to: TransportPanel.jump(from: position, by: deltaMs, durationMs: duration))
+    /// "A press steps from the position the tab shows at that moment": the model's now, not the last drawn.
+    private func jump(forward: Bool) {
+        let step = model.settings.seekStepMs
+        guard case .one(let channel, let position, let duration, _, _) = model.transport else { return }
+        model.send(Actions.seek(channel: channel, to: TransportPanel.jump(from: position, by: forward ? step : -step, durationMs: duration)))
+    }
+
+    /// Spec 10 §7 as corrected 2026-12-07 (G-91) — the menu of the five, "5 Seconds" to "60 Seconds", the one in force
+    /// checked; choosing one sets the station's step.
+    private func stepMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for step in SeekStep.choices {
+            let item = ClosureMenuItem(title: Strings.counted(.transportStep, step / 1000)) { [weak self] in self?.model.setSeekStep(step) }
+            item.state = step == model.settings.seekStepMs ? .on : .off
+            menu.addItem(item)
         }
+        return menu
+    }
+
+    /// Back and Ahead as the step in force draws them: "the system's numbered seek symbol (`gobackward.30`,
+    /// `goforward.30`), and its tooltip and VoiceOver say it". Set in place, so a press held on either is kept.
+    func showStep() {
+        let seconds = model.settings.seekStepMs / 1000
+        let backTitle = Strings.counted(.transportBack, seconds), aheadTitle = Strings.counted(.transportAhead, seconds)
+        if back.title != backTitle { back.title = backTitle }
+        if ahead.title != aheadTitle { ahead.title = aheadTitle }
+        if back.symbol != "gobackward.\(seconds)" { back.symbol = "gobackward.\(seconds)" }
+        if ahead.symbol != "goforward.\(seconds)" { ahead.symbol = "goforward.\(seconds)" }
     }
 
     /// Takes what the model says now, into the controls that are there.
@@ -142,6 +171,7 @@ final class TransportView: Surface {
         default: kindChanged = true
         }
         panel = next
+        showStep()
         let away = model.store.cannotSend
         // What each control does in this state: one channel's every control; several channels' four buttons, the
         // scrubber and the end behavior disabled (no one position, no one end behavior); nothing to play, all disabled.

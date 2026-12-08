@@ -52,13 +52,23 @@ extension ThumbnailService {
             // "The height follows ... the item's for a grade."
             let item = PixelSize(width: max(1, resolved.entry.width ?? 16), height: max(1, resolved.entry.height ?? 9))
             let size = ThumbnailService.pictureSize(width: width, of: item)
-            // G-43 — "for a video with `atMs`, its frame at that time ..., where a still ignores it".
+            // G-43 — "for a video with `atMs`, its frame at that time ..., where a still ignores it"; as corrected
+            // 2026-12-07 (G-106), the answer names where that frame and the next start, or says the poster stood in.
             var frame: TextureHandle?
+            var shown: RenderedFrame?
+            var posterStoodIn = false
             if let atMs, resolved.entry.kind == .video, !missingNow.contains(resolved.entry.id) {
-                frame = videoFrame(resolved, atMs: atMs, size: size)
+                if let read = videoFrame(resolved, atMs: atMs, size: size) {
+                    (frame, shown) = (read.texture, read.frame)
+                } else {
+                    posterStoodIn = true
+                }
             }
             return picture(size) { textures in
-                gradePass(grade, of: resolved, frame: frame, geometry: job.geometry, size: size, target: textures.stack)
+                guard var made = gradePass(grade, of: resolved, frame: frame, geometry: job.geometry, size: size, target: textures.stack) else { return nil }
+                made.1.frame = shown
+                made.1.poster = posterStoodIn
+                return made
             }
         }
     }
@@ -237,7 +247,9 @@ extension ThumbnailService {
             poster = frame
         } else {
             guard let key = PosterKey.of(resolved) else { return (black, drawn) }
-            poster = posters.load(key)
+            // Spec 11 §3 as corrected 2026-12-07 (Area 26) — "The item's picture (its thumbnail frame, else its poster)".
+            let picture = PosterKey.picture(of: resolved).map { posters.load($0) } ?? .none
+            poster = picture.isNone ? posters.load(key) : picture
         }
         guard !poster.isNone else { return (black, drawn) }
 
@@ -268,9 +280,11 @@ extension ThumbnailService {
     /// is (premultiplied sRGB BGRA, its alpha kept when the item has it) into
     /// a texture kept for the next frame of that size; nil when there is no
     /// frame. The reader is looked at again once it may have gone unused.
-    private func videoFrame(_ resolved: MediaResolution, atMs: Int, size: PixelSize) -> TextureHandle? {
+    /// As corrected 2026-12-07 (G-106), with where that frame and the next start.
+    private func videoFrame(_ resolved: MediaResolution, atMs: Int, size: PixelSize) -> (texture: TextureHandle, frame: RenderedFrame)? {
         guard let location = resolved.location, let url = mediaFolders.url(for: location),
-              let buffer = gradeFrames.frame(of: url, atMs: atMs) else { return nil }
+              let read = gradeFrames.read(url, atMs: atMs) else { return nil }
+        let buffer = read.buffer
         closeGradeFramesWhenIdle()
         guard let image = AVMediaFrames.image(of: buffer, alpha: resolved.entry.hasAlpha) else { return nil }
         var pixels = [UInt8](repeating: 0, count: size.width * size.height * 4)
@@ -293,6 +307,6 @@ extension ThumbnailService {
         }
         guard let texture = gradeFrameTexture?.texture else { return nil }
         backend.upload(bgra8: Data(pixels), bytesPerRow: size.width * 4, into: texture)
-        return texture
+        return (texture, RenderedFrame(startMs: read.startMs, nextMs: read.nextMs))
     }
 }

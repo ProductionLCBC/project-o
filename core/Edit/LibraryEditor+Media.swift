@@ -58,7 +58,7 @@ extension Editor {
     /// Spec 5 §6, check 3 — the path names one of the defaults; the entry's
     /// other fields are "read from the file".
     func mediaField(_ path: String) throws -> String {
-        let fields = ["trimInMs", "trimOutMs", "loop", "gain", "grade", "syncOffsetMs", "defaultChannel"]
+        let fields = ["trimInMs", "trimOutMs", "loop", "gain", "grade", "syncOffsetMs", "defaultChannel", "thumbnailMs"]
         if path.hasPrefix("defaults.") {
             let field = String(path.dropFirst("defaults.".count))
             guard fields.contains(field) else { throw reject(.unknownPath, "a media item's defaults have no \(field)") }
@@ -82,6 +82,7 @@ extension Editor {
         case "gain": return d.gain.map { .number($0) } ?? .null
         case "grade": return number(d.grade)
         case "syncOffsetMs": return number(d.syncOffsetMs)
+        case "thumbnailMs": return number(d.thumbnailMs)
         default: return number(d.defaultChannel)
         }
     }
@@ -126,6 +127,18 @@ extension Editor {
             let n = try integer()
             if let n, abs(n) > 1000 { throw reject(.badValue, "defaults.syncOffsetMs is within ±1000 ms, or null") }
             d.syncOffsetMs = n
+        case "thumbnailMs":
+            // Spec 8 §5 as corrected 2026-12-07 (Area 26) — "a whole number from 0 to the item's `durationMs`, or null,
+            // and only a video has one".
+            let ms = try integer()
+            if let ms {
+                guard entry.kind == .video else { throw reject(.badValue, "only a video has a thumbnail frame; this item is its own picture") }
+                guard ms >= 0 else { throw reject(.badValue, "defaults.thumbnailMs is 0 or more") }
+                if let duration = entry.durationMs, ms > duration {
+                    throw reject(.badValue, "defaults.thumbnailMs \(ms) is past the item's end, \(duration) ms")
+                }
+            }
+            d.thumbnailMs = ms
         default:
             let n = try integer()
             if let n, library.channel(n) == nil { throw reject(.unknownReference, "there is no channel \(n)") }

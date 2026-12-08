@@ -2,6 +2,7 @@ import XCTest
 import CoreGraphics
 import ImageIO
 import OCore
+import OFormats
 @testable import OEngine
 
 /// Spec 11 §3 — the `render` query's pictures, on the GPU: "`render` draws a
@@ -375,6 +376,113 @@ final class RenderPictureTests: XCTestCase {
         let stillLater = try Picture(try draw(service, .grade(nil, media: E.cross, atMs: 1500), width: 320).png)
         XCTAssertEqual(stillLater.differs(from: still), 0, "a still ignores it")
         XCTAssertEqual(service.gradeFrames.opened, 3, "a still opens no reader")
+    }
+
+    /// Spec 11 §3 as corrected 2026-12-07 (G-106) — a video's frame at a time names where it and the next frame start;
+    /// a still, a picture without `atMs` and a missing file name none; a video no frame of which can be decoded says
+    /// `poster: true`, the poster standing in.
+    func test_aVideosFrameAtATimeIsNamedAndAPosterStandInSaysSo() throws {
+        try MetalHarness.skipOnHostedRunner("AVFoundation decoding")
+        let service = try service()
+        let rate = Double(try XCTUnwrap(try AssetLoading.loaded(E.mediaRoot.appendingPathComponent("backgrounds/dawn.mp4"))
+            .tracks(withMediaType: .video).first).nominalFrameRate)
+        let frameMs = 1000 / rate
+        for atMs in [0, 450, 900] {
+            let drawn = try draw(service, .grade(nil, media: E.dawn, atMs: atMs), width: 320)
+            let frame = try XCTUnwrap(drawn.frame, "at \(atMs)")
+            XCTAssertLessThanOrEqual(frame.startMs, Double(atMs) + 0.001, "the frame showing then starts at or before it")
+            let next = try XCTUnwrap(frame.nextMs, "at \(atMs)")
+            XCTAssertGreaterThan(next, Double(atMs), "and the next after it")
+            XCTAssertEqual(next - frame.startMs, frameMs, accuracy: 0.5, "a frame apart")
+            XCTAssertFalse(drawn.poster)
+        }
+        for subject in [RenderSubject.grade(nil, media: E.dawn), .grade(nil, media: E.cross, atMs: 500), .grade(nil, media: E.mountains, atMs: 500)] {
+            let drawn = try draw(service, subject, width: 320)
+            XCTAssertNil(drawn.frame, "\(subject)")
+            XCTAssertFalse(drawn.poster, "\(subject)")
+        }
+
+        // The same item, its file replaced by bytes that aren't a video.
+        let media = folder.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: E.mediaRoot, to: media)
+        try Data("not a video".utf8).write(to: media.appendingPathComponent("backgrounds/dawn.mp4"))
+        let folders = MediaFolders(mediaRoot: media, machineMedia: E.machineMediaRoot)
+        let log = EngineLog(category: "test-render")
+        let broken = try ThumbnailService(library: library, machine: machine, media: folders, backend: metal,
+                                          posters: ImagePosterProvider(backend: metal, media: folders, log: log),
+                                          variables: VariableProvider(settings: machine.settings, wallClock: HeadlessEngine.fixedWallClock),
+                                          cacheFolder: folder.appendingPathComponent("cache"), log: log)
+        let stood = try draw(broken, .grade(nil, media: E.dawn, atMs: 450), width: 320)
+        XCTAssertTrue(stood.poster, "no frame could be decoded")
+        XCTAssertNil(stood.frame)
+    }
+
+    /// Spec 8 §5 and Spec 11 §3 as corrected 2026-12-07 (Area 26) — "The item's picture is its thumbnail frame when it has
+    /// one, else its poster ... what draws the item in a cue's thumbnail and in `render`'s pictures"; "until it is there
+    /// ... the poster stands in". Dawn with a thumbnail frame at 1250 ms whose PNG is solid red; a cue's thumbnail too.
+    func test_theItemsPictureIsItsThumbnailFrameOnceItIsThere() throws {
+        let hex = String(E.dawn.dropFirst(7))
+        let media = folder.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: E.mediaRoot, to: media)
+        let folders = MediaFolders(mediaRoot: media, machineMedia: E.machineMediaRoot)
+        let i = try XCTUnwrap(library.mediaIndex.position(of: E.dawn))
+        library.mediaIndex.entries[i].defaults.thumbnailMs = 1250
+        let log = EngineLog(category: "test-render")
+        func service() throws -> ThumbnailService {
+            try ThumbnailService(library: library, machine: machine, media: folders, backend: metal,
+                                 posters: ImagePosterProvider(backend: metal, media: folders, log: log),
+                                 variables: VariableProvider(settings: machine.settings, wallClock: HeadlessEngine.fixedWallClock),
+                                 cacheFolder: folder.appendingPathComponent("cache-\(UUID().uuidString)"), log: log)
+        }
+        func redness(_ drawn: RenderDrawn) throws -> Double {
+            let picture = try Picture(drawn.png)
+            var red = 0
+            for p in stride(from: 0, to: picture.bytes.count, by: 4) where picture.bytes[p] > 200 && picture.bytes[p + 1] < 60 && picture.bytes[p + 2] < 60 { red += 1 }
+            return Double(red) / Double(picture.width * picture.height)
+        }
+        // Not there yet: the poster stands in.
+        let before = try redness(try draw(try service(), .grade(nil, media: E.dawn), width: 320))
+        XCTAssertLessThan(before, 0.1, "the poster, not a red picture")
+        // There: the picture.
+        let width = 64, height = 36
+        let red = Data((0..<(width * height)).flatMap { _ in [UInt8(0), 0, 255, 255] })
+        try ThumbnailCache.png(bgra8: red, width: width, height: height).write(to: media.appendingPathComponent(".posters/\(hex)-1250.png"))
+        let after = try service()
+        XCTAssertGreaterThan(try redness(try draw(after, .grade(nil, media: E.dawn), width: 320)), 0.9, "the thumbnail frame")
+        // The fixture list's first cue writes dawn on the background: its thumbnail draws the item's picture.
+        let list = try XCTUnwrap(library.list(number: 42))
+        let thumbnail = try after.render(cue: 1, of: list)
+        let picture = try Picture(try Data(contentsOf: thumbnail.url))
+        var reds = 0
+        for p in stride(from: 0, to: picture.bytes.count, by: 4) where picture.bytes[p] > 200 && picture.bytes[p + 1] < 60 && picture.bytes[p + 2] < 60 { reds += 1 }
+        XCTAssertGreaterThan(reds, picture.width * picture.height / 10, "the cue's thumbnail draws the item's picture")
+    }
+
+    /// Spec 4 §10 as corrected 2026-12-08 (Area 26) — "A pixel box at offset 0 draws that picture through its channel's
+    /// grade, as its channel pass would on air (§7, stage 2) ... so a grade on a cue shows in its thumbnail"; Spec 11 §3 —
+    /// `render`'s picture of a cue is "as the thumbnail job draws it". List 42's first cue writes dawn on channel 1;
+    /// with a dark grade on that write, its thumbnail is darker than without, and `render`'s picture of it the same.
+    func test_aCuesThumbnailDrawsItsChannelsGrade() throws {
+        var dark = try XCTUnwrap(library.grades.first)
+        dark.number = 40
+        dark.uuid = UUID()
+        dark.brightness = -0.8
+        library.grades.append(dark)
+        let service = try service()
+        let plainList = try XCTUnwrap(library.list(number: 42))
+        let plain = try Picture(try Data(contentsOf: service.render(cue: 1, of: plainList).url))
+        var list = plainList
+        guard case .channelWrite(var write) = list.cues[0].commands[0].command else { return XCTFail("cue 1 writes dawn") }
+        write.riders.grade = GradeRider(ref: 40, scope: .once)
+        list.cues[0].commands[0].command = .channelWrite(write)
+        let graded = try Picture(try Data(contentsOf: service.render(cue: 1, of: list).url))
+        XCTAssertGreaterThan(graded.differs(from: plain), 1000, "the grade changes the thumbnail")
+        XCTAssertLessThan(graded.lit(0, 1), plain.lit(0, 1), "darker")
+        let stack = try XCTUnwrap(machine.stack(machine.settings.thumbnailStack))
+        let drawn = try Picture(try draw(service, .cue(list: list, index: 0, stack: stack)).png)
+        XCTAssertEqual(drawn.differs(from: graded), 0, "render's picture of the cue is its thumbnail, grade and all")
     }
 
     // MARK: - The thumbnail job after an edit
