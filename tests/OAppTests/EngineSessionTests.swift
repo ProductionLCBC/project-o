@@ -33,16 +33,45 @@ final class EngineSessionTests: XCTestCase {
         transport.engineAnswers(transport.id(of: "query", what: "media"), try RecordedAPI.load("media"))
     }
 
-    func test_itSubscribesThenAsksForStateCatalogAndMedia() throws {
+    /// As corrected 2026-12-08 (Area 28) — "then asks for `state`, `catalog`, `media` and `commands`".
+    func test_itSubscribesThenAsksForStateCatalogMediaAndCommands() throws {
         _ = startedSession()
-        XCTAssertEqual(transport.sent.map { $0["type"]?.stringValue }, ["subscribe", "query", "query", "query"])
+        XCTAssertEqual(transport.sent.map { $0["type"]?.stringValue }, ["subscribe", "query", "query", "query", "query"])
         XCTAssertEqual(transport.sent.first?["topics"]?.arrayValue?.compactMap(\.stringValue), EngineSession.topics)
-        XCTAssertEqual(transport.queries, ["state", "catalog", "media"])
-        for topic in ["live", "channels", "outputs", "audio", "popups", "timers", "library", "media", "history", "saving", "thumbnails", "engine", "devices", "metrics"] {
+        XCTAssertEqual(transport.queries, ["state", "catalog", "media", "commands"])
+        for topic in ["live", "channels", "outputs", "audio", "popups", "timers", "library", "media", "history", "saving", "thumbnails", "engine", "devices", "metrics", "commands"] {
             XCTAssertTrue(EngineSession.topics.contains(topic), "Spec 10 §3's table names \(topic)")
         }
         XCTAssertTrue(store.isConnected)
         XCTAssertEqual(store.cannotSend, .engineAway, "nothing can be sent until the state has arrived")
+    }
+
+    /// Spec 10 §3 and §9 as corrected 2026-12-08 (Area 28) — "At connect it asks the `commands` query (§3) and merges
+    /// the answer by `seq`": the events before the answer wait for it, a refusal among them stays after its line.
+    func test_theCommandsAnswerIsMergedWithTheEventsThatCameBeforeIt() throws {
+        _ = startedSession()
+        var told: [Set<StoreChange>] = []
+        store.observe { told.append($0) }
+        transport.engineSends(LogEvents.line(5, "timer 1 start", at: 5000))
+        transport.engineSends(LogEvents.refusal(after: 5, "channel 9 clear", source: "api", at: 5100, reason: "noSuchTarget: no"))
+        XCTAssertTrue(store.commandLog.isEmpty, "held for the answer")
+        transport.engineAnswers(transport.id(of: "query", what: "commands"),
+                                LogEvents.answer((1...5).map { LogEvents.line($0, "timer \($0) start", at: $0 * 2000) }))
+        XCTAssertTrue(told.contains { $0.contains(.commandLog) })
+        transport.engineSends(LogEvents.line(6, "next", at: 12_000))
+        XCTAssertEqual(store.commandLog.rows(filter: CommandLogFilter()).map { $0.entry.line.text },
+                       ["timer 1 start", "timer 2 start", "timer 3 start", "timer 4 start", "timer 5 start", "channel 9 clear", "next"])
+        XCTAssertEqual(store.commandLog.count, 7)
+    }
+
+    /// A refused `commands` query, from an engine of another build, shows what the topic sends as it comes.
+    func test_aRefusedCommandsQueryShowsTheTopicsLinesAsTheyCome() {
+        _ = startedSession()
+        transport.engineSends(LogEvents.line(5, "timer 1 start", at: 5000))
+        transport.engineAnswers(transport.id(of: "query", what: "commands"),
+                                ["result": .string("rejected"), "reason": .string("unknownObject: no commands query")], type: "result")
+        transport.engineSends(LogEvents.line(6, "next", at: 6000))
+        XCTAssertEqual(store.commandLog.rows(filter: CommandLogFilter()).map { $0.entry.line.text }, ["timer 1 start", "next"])
     }
 
     func test_theAnswersFillTheStore() throws {

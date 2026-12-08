@@ -14,9 +14,10 @@ import OCore
 /// own thread hands it each message in order (`receive`).
 @MainActor
 public final class EngineSession {
-    /// Spec 10 §3 — the topics the app uses, and `commands`, which gives a
-    /// live change its source for the announcements of §15 (Area 13 reading:
-    /// the `live` event carries none).
+    /// Spec 10 §3 — the topics the app uses, and `commands`, the command
+    /// log's lines (§9, Area 28), which also gives a live change its source
+    /// for the announcements of §15 (Area 13 reading: the `live` event
+    /// carries none).
     public static let topics = ["live", "channels", "outputs", "audio", "popups", "timers", "library", "media", "history", "saving",
                                 "thumbnails", "engine", "devices", "metrics", "commands"]
 
@@ -64,7 +65,8 @@ public final class EngineSession {
 
     // MARK: - Starting
 
-    /// Spec 10 §3 — subscribes, then asks for `state`, `catalog` and `media`.
+    /// Spec 10 §3 — subscribes, then asks for `state`, `catalog`, `media` and `commands` (`commands` added 2026-12-08
+    /// for Area 28: "At connect it asks the `commands` query (§3) and merges the answer by `seq`", §9).
     public func start() {
         store.connected(hello)
         momentToken = store.observeMoments { [weak self] moment in
@@ -74,6 +76,7 @@ public final class EngineSession {
         ask("state")
         ask("catalog")
         ask("media")
+        send(.query("commands")) { [weak self] reply in self?.store.apply(commands: reply?.answer) }
     }
 
     // MARK: - Sending

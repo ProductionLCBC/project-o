@@ -162,8 +162,9 @@ public struct CommandLogModel: Equatable, Sendable {
     private var byGroup: [String: [Int]] = [:]
     /// The line a cue's group sits under, by group, once its fire record has named it.
     private var groupParent: [String: Int] = [:]
-    /// The highest `seq` of this run held.
-    private var highestSeq = 0
+    /// The highest `seq` of this run held. The topic sends lines in the order of the day's file (Spec 2 §9), so one at
+    /// or under it is held already.
+    private var highestSeq: Int?
     /// From a connection until the `commands` answer: the events that came first, held so the answer is merged with
     /// them by `seq` (Spec 10 §3 as corrected 2026-12-08).
     private var waiting: [CommandLogLine]?
@@ -188,25 +189,27 @@ public struct CommandLogModel: Equatable, Sendable {
             bySeq = [:]
             byGroup = [:]
             groupParent = [:]
-            highestSeq = 0
+            highestSeq = nil
         }
         run = newRun
         waiting = []
     }
 
-    /// The connection went before the answer came: what arrived is shown as it came.
-    public mutating func disconnected() {
+    /// The connection went before the answer came: what arrived is shown as it came. True when that changed the lines.
+    @discardableResult
+    public mutating func disconnected() -> Bool {
         flushWaiting()
     }
 
-    /// One `commands` event.
-    public mutating func received(_ fields: [String: JSONValue]) {
-        guard let line = CommandLogLine(fields) else { return }
+    /// One `commands` event; true when it changed the lines kept (not while the answer is awaited, nor for one held).
+    @discardableResult
+    public mutating func received(_ fields: [String: JSONValue]) -> Bool {
+        guard let line = CommandLogLine(fields) else { return false }
         if waiting != nil {
             waiting?.append(line)
-            return
+            return false
         }
-        add(line)
+        return add(line)
     }
 
     /// Spec 10 §3 as corrected 2026-12-08 — "The `commands` answer is merged
@@ -226,14 +229,13 @@ public struct CommandLogModel: Equatable, Sendable {
             connected(run: answered)
             waiting = nil
         }
-        let answerLines = lines.compactMap { $0.objectValue.flatMap(CommandLogLine.init) }.sorted { $0.seq < $1.seq }
+        let answerLines = lines.compactMap { $0.objectValue.flatMap(CommandLogLine.init) }
         let answeredSeqs = Set(answerLines.map(\.seq))
-        // The answer's lines, those the app holds already aside (a reconnect to the same run), then the held events
-        // the answer doesn't hold, each refusal after the line whose `seq` it carries.
-        var merged = answerLines.filter { $0.seq > highestSeq }
-        for line in held where line.kind != .refusal && !answeredSeqs.contains(line.seq) && line.seq > highestSeq {
-            merged.append(line)
-        }
+        // The answer's lines, then the held events the answer doesn't hold, in `seq` order (those the app holds
+        // already, on a reconnect to the same run, are passed over as they are added), each refusal after the line
+        // whose `seq` it carries.
+        var merged = answerLines
+        for line in held where line.kind != .refusal && !answeredSeqs.contains(line.seq) { merged.append(line) }
         merged.sort { $0.seq < $1.seq }
         for refusal in held where refusal.kind == .refusal {
             let after = merged.lastIndex { $0.kind != .refusal && $0.seq <= refusal.seq } ?? -1
@@ -241,24 +243,28 @@ public struct CommandLogModel: Equatable, Sendable {
             while place < merged.count, merged[place].kind == .refusal { place += 1 }
             merged.insert(refusal, at: place)
         }
-        for line in merged { add(line) }
+        for line in merged { _ = add(line) }
     }
 
-    private mutating func flushWaiting() {
-        guard let held = waiting else { return }
+    @discardableResult
+    private mutating func flushWaiting() -> Bool {
+        guard let held = waiting else { return false }
         waiting = nil
-        for line in held { add(line) }
+        var added = false
+        for line in held where add(line) { added = true }
+        return added
     }
 
     // MARK: - Adding a line
 
-    /// Spec 10 §9 — each line under what ran it, a burst folded.
-    public mutating func add(_ line: CommandLogLine) {
-        guard let run else { return }
+    /// Spec 10 §9 — each line under what ran it, a burst folded. False for a line held already, or with no run.
+    @discardableResult
+    public mutating func add(_ line: CommandLogLine) -> Bool {
+        guard let run else { return false }
         if line.kind != .refusal {
             // Once: a line the app holds already isn't shown twice.
-            if bySeq[line.seq] != nil { return }
-            highestSeq = max(highestSeq, line.seq)
+            if let highestSeq, line.seq <= highestSeq { return false }
+            highestSeq = line.seq
         }
         if markDue {
             markDue = false
@@ -275,7 +281,7 @@ public struct CommandLogModel: Equatable, Sendable {
             entries[folded] = entry
             if line.kind == .command { bySeq[line.seq] = folded }
             remember(folded, group: line.group)
-            return
+            return true
         }
         let id = nextID
         nextID += 1
@@ -293,6 +299,7 @@ public struct CommandLogModel: Equatable, Sendable {
         remember(id, group: line.group)
         if let group = line.group, line.fire?.by != nil, let parent { groupParent[group] = parent }
         trim()
+        return true
     }
 
     private mutating func remember(_ id: Int, group: String?) {
@@ -440,6 +447,25 @@ public struct CommandLogFilter: Equatable, Sendable, Codable {
     public init(hidden: Set<String> = [], notes: Bool = false) {
         self.hidden = hidden
         self.notes = notes
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case hidden, notes
+    }
+
+    /// Spec 10 §4 — what doesn't read keeps its default.
+    public init(from decoder: Decoder) throws {
+        self.init()
+        guard let c = try? decoder.container(keyedBy: CodingKeys.self) else { return }
+        if let hidden = try? c.decodeIfPresent([String].self, forKey: .hidden) { self.hidden = Set(hidden) }
+        if let notes = try? c.decodeIfPresent(Bool.self, forKey: .notes) { self.notes = notes }
+    }
+
+    /// The unchecked items in order, so the file says the same each time it is written.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(hidden.sorted(), forKey: .hidden)
+        try c.encode(notes, forKey: .notes)
     }
 
     /// The item a source is checked under.

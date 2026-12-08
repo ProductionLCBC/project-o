@@ -55,6 +55,19 @@ final class EngineEndToEndTests: XCTestCase {
         engine.send(.object(cleared))
         XCTAssertTrue(spin { store.popups[1]?.text == "" })
 
+        // Spec 10 §9 as corrected 2026-12-08 (Area 28) — the command log: the `commands` answer's lines, the cue's
+        // under the click that fired it, then a line the topic sends.
+        XCTAssertTrue(spin { store.commandLog.count == 10 }, "\(store.commandLog.count)")
+        let rows = store.commandLog.rows(filter: CommandLogFilter(notes: true))
+        XCTAssertEqual(rows.map(\.depth), [0, 0, 0, 0, 1, 1, 0, 0, 0, 0])
+        XCTAssertEqual(rows[3].entry.line.text, "item 2 cue 1")
+        XCTAssertEqual(rows[3].entry.fired?.label, "Verse 1")
+        var line = try RecordedAPI.event("commands.navigation")
+        line["seq"] = .number(11)
+        line["ts"] = .string("2026-10-30T09:15:00.000-04:00")
+        engine.send(.object(line))
+        XCTAssertTrue(spin { store.commandLog.count == 11 })
+
         // A command goes out with its source and its result comes back.
         var outcome: CommandOutcome?
         supervisor.session?.send(.command(.next, source: .key)) { outcome = $0?.outcome }

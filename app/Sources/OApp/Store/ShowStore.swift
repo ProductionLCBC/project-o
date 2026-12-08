@@ -22,6 +22,8 @@ public enum StoreChange: Hashable, Sendable {
     case lists
     case media
     case thumbnails
+    /// Spec 10 §9 as corrected 2026-12-08 (Area 28) — the command log's lines.
+    case commandLog
 }
 
 /// Something that happened once and is no state: the store hands it on and keeps none of it.
@@ -96,6 +98,8 @@ public final class ShowStore {
     public private(set) var changesThumbnails: [String: [String: String]] = [:]
     /// What couldn't be read, newest last, for the log; never shown as a failure of the show.
     public private(set) var issues: [String] = []
+    /// Spec 10 §9 as corrected 2026-12-08 (Area 28) — the command log's lines, "whether the bar is on or not".
+    public private(set) var commandLog = CommandLogModel()
 
     // MARK: When it arrived
 
@@ -218,6 +222,9 @@ public final class ShowStore {
         isSilent = false
         hasState = false
         hasMedia = false
+        // Spec 10 §9 as corrected 2026-12-08 (Area 28) — "From the moment it connects the app keeps the last 500 lines";
+        // "When the app connects to another run of the engine, the lines it holds stay above a mark".
+        commandLog.connected(run: hello.run)
         changed([.connection])
     }
 
@@ -229,7 +236,7 @@ public final class ShowStore {
         isSilent = false
         hasState = false
         hasMedia = false
-        changed([.connection])
+        changed(commandLog.disconnected() ? [.connection, .commandLog] : [.connection])
     }
 
     // MARK: - Events (Spec 10 §3, "Topics")
@@ -328,6 +335,9 @@ public final class ShowStore {
             }
         case "commands":
             happened(.command(fields))
+            // Spec 10 §9 as corrected 2026-12-08 (Area 28) — "each line of its command log as the `commands` topic sends
+            // it ... and each refusal, from any source, as it happens".
+            if commandLog.received(fields) { changed([.commandLog]) }
         default:
             note("an event of the unknown topic \(topic)")
         }
@@ -340,6 +350,13 @@ public final class ShowStore {
     }
 
     // MARK: - Answers (Spec 10 §3, "Queries")
+
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 28) — "The `commands` answer is merged with the topic's events by `seq`".
+    /// Nil when the query was refused or the connection closed first: what arrived meanwhile shows as it came.
+    public func apply(commands answer: [String: JSONValue]?) {
+        commandLog.answered(answer)
+        changed([.commandLog])
+    }
 
     /// Spec 10 §3, `state` — "the timers, and the `live`, `channels`,
     /// `popups`, `outputs` and `audio` events as their topics would send them

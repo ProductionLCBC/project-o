@@ -290,7 +290,7 @@ final class EngineSupervisorTests: XCTestCase {
         XCTAssertEqual(rig.supervisor.phase, .connected)
         XCTAssertEqual(rig.launcher.launches.count, 1, "no second engine")
         XCTAssertEqual(rig.notes().map { $0["event"] }, [.string("appStarted")], "and nothing ended")
-        XCTAssertEqual(rig.connector.last?.queries, ["state", "catalog", "media"], "it asks again")
+        XCTAssertEqual(rig.connector.last?.queries, ["state", "catalog", "media", "commands"], "it asks again")
     }
 
     func test_aKeyPressedWhileTheEngineIsAwaySendsNothingLater() throws {

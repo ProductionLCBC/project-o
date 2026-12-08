@@ -59,6 +59,10 @@ final class ViewSettingsFileTests: XCTestCase {
         settings.keptOutputs = ["0d7d0000-0000-4000-8000-000000000002"]
         // Spec 10 §4 and §7 as corrected 2026-12-07 (Area 26) — the Transport tab's seek step.
         settings.seekStepMs = 30_000
+        // Spec 10 §4 and §9 as corrected 2026-12-08 (Area 28) — the command log's height, state and source filter.
+        settings.commandLogHeight = 300
+        settings.commandLogOpen = false
+        settings.commandLogFilter = CommandLogFilter(hidden: ["osc", "api"], notes: true)
         // Spec 11 §2 — edit mode's place.
         settings.editPage = .presets
         settings.editPlaylist = Recorded.sunday
@@ -111,7 +115,11 @@ final class ViewSettingsFileTests: XCTestCase {
     /// The repository's JSON on disk: sorted keys, two-space indent, LF.
     func test_theFileIsWrittenAsTheRepositoryWritesJSON() throws {
         let text = try XCTUnwrap(String(data: try ViewSettingsFile.data(changed()), encoding: .utf8))
-        XCTAssertTrue(text.hasPrefix("{\n  \"boxAnchor\" : 4,\n  \"browserTab\" : \"media\",\n  \"changesOnly\" : true,\n  \"cueWidth\" : 320,\n  \"dismissedRestoreRun\" : \"51e2\",\n  \"editBrowserWidth\" : 300,\n  \"editChannel\""), String(text.prefix(80)))
+        XCTAssertTrue(text.hasPrefix("{\n  \"boxAnchor\" : 4,\n  \"browserTab\" : \"media\",\n  \"changesOnly\" : true,\n"
+                                     + "  \"commandLogFilter\" : {\n    \"hidden\" : [\n      \"api\",\n      \"osc\"\n    ],\n    \"notes\" : true\n  },\n"
+                                     + "  \"commandLogHeight\" : 300,\n  \"commandLogOpen\" : false,\n"
+                                     + "  \"cueWidth\" : 320,\n  \"dismissedRestoreRun\" : \"51e2\",\n  \"editBrowserWidth\" : 300,\n  \"editChannel\""),
+                      String(text.prefix(400)))
         XCTAssertTrue(text.hasSuffix("\n}\n"))
         XCTAssertFalse(text.contains("\r"))
         XCTAssertFalse(text.contains("\\/"), "a folder's path is written plain")
@@ -187,6 +195,29 @@ final class ViewSettingsFileTests: XCTestCase {
         for odd in ["7000", "0", "-30000", "30000.5", "\"thirty\"", "null"] {
             XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "seekStepMs": \#(odd), "showsNotes": true }"#.utf8)).seekStepMs, 10_000, odd)
         }
+    }
+
+    /// Spec 10 §4 and §9 as corrected 2026-12-08 (Area 28) — "the command log open at its first row and five lines,
+    /// showing every source but notes"; the divider sets its height "from its first row and two lines" (G-152).
+    func test_theCommandLogStartsOpenAtFiveLinesShowingEverySourceButNotes() throws {
+        let first = ViewSettings()
+        XCTAssertEqual(first.commandLogHeight, 194)
+        XCTAssertEqual(CommandLogLayout.height(lines: 5), 194)
+        XCTAssertEqual(CommandLogLayout.minimumHeight, 116, "its first row and two lines")
+        XCTAssertEqual(CommandLogLayout.collapsedHeight, 52, "its first row: 12, 28 and 12")
+        XCTAssertTrue(first.commandLogOpen)
+        XCTAssertTrue(first.commandLogFilter.showsEverySource)
+        XCTAssertFalse(first.commandLogFilter.notes)
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "commandLogHeight": 40 }"#.utf8)).commandLogHeight, 116, "held to two lines")
+        XCTAssertEqual(ViewSettingsFile.settings(from: Data(#"{ "commandLogHeight": "tall" }"#.utf8)).commandLogHeight, 194)
+        let read = ViewSettingsFile.settings(from: Data(#"{ "commandLogFilter": { "hidden": ["osc", "midi"], "notes": "yes" } }"#.utf8))
+        XCTAssertEqual(read.commandLogFilter, CommandLogFilter(hidden: ["osc", "midi"], notes: false), "what reads is taken; an item v1 lacks is kept")
+        // The file says the same each time: the unchecked items in order.
+        var settings = ViewSettings()
+        settings.commandLogFilter = CommandLogFilter(hidden: ["osc", "api", "cue", "key"], notes: true)
+        let written = try JSONValue.parse(try ViewSettingsFile.data(settings))
+        XCTAssertEqual(written.objectValue?["commandLogFilter"],
+                       .object(["hidden": .array(["api", "cue", "key", "osc"].map(JSONValue.string)), "notes": .bool(true)]))
     }
 
     /// Spec 11 §4 as corrected 2026-12-06 — "The toggles are off at first, and `view.json` keeps them by channel number
@@ -305,7 +336,12 @@ final class ViewSettingsFileTests: XCTestCase {
         expected.keptOutputs = ["0d7d0000-0000-4000-8000-000000000002"]
         // Spec 10 §4 as corrected 2026-12-07 (G-90) — nor is the seek step.
         expected.seekStepMs = 30_000
+        // Spec 10 §4 as corrected 2026-12-08 (Area 28; G-151) — nor the command log's source filter; its height and
+        // whether it is open are layout, and come back to 194 points, open.
+        expected.commandLogFilter = CommandLogFilter(hidden: ["osc", "api"], notes: true)
         XCTAssertEqual(rig.model.settings, expected)
+        XCTAssertEqual(rig.model.settings.commandLogHeight, 194)
+        XCTAssertTrue(rig.model.settings.commandLogOpen)
         XCTAssertEqual(rig.model.poolFilter.sort, .name)
         XCTAssertNil(rig.model.poolFilter.folder)
         XCTAssertEqual(rig.sent.count, 0, "nothing is sent")

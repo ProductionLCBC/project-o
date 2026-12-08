@@ -857,12 +857,13 @@ public final class ShowModel {
 
     /// Spec 10 §4 as corrected 2026-12-07 (G-90) — "View ▸ Reset Layout puts the defaults back for what is layout, and
     /// leaves what the operator chose that isn't ...: the window's frame, the last thing browsed, recently used media,
-    /// the run whose restore banner was dismissed, the kept outputs (§9) and the seek step. It's a UI action, not a
-    /// command."
+    /// the run whose restore banner was dismissed, the kept outputs (§9), the seek step (G-90) and the command log's
+    /// source filter (Area 28; G-151). It's a UI action, not a command."
     public func resetLayout() {
         // What the operator did, and where the window stands, isn't layout: it stays.
         var fresh = ViewSettings()
         fresh.seekStepMs = settings.seekStepMs
+        fresh.commandLogFilter = settings.commandLogFilter
         fresh.recentMedia = settings.recentMedia
         fresh.windowFrame = settings.windowFrame
         fresh.lastBrowsedPlaylist = settings.lastBrowsedPlaylist
