@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>The command log (Area 28)</title>
+<style>
+/* The mockup's own chrome: the switches over the drawing. Not part of the design. */
+html, body { margin: 0; background: #000; }
+body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; color: #ECEEF2; }
+.mk-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #2a2d33;
+          border-bottom: 1px solid #3a3e46; font-size: 13px; }
+.mk-bar b { font-weight: 600; }
+.mk-bar .mk-sw { display: inline-flex; background: #15171B; border-radius: 6px; padding: 2px; gap: 2px; }
+.mk-bar .mk-sw > span { padding: 4px 10px; border-radius: 4px; color: #9AA0AB; cursor: pointer; white-space: nowrap; }
+.mk-bar .mk-sw > span.on { background: #4a4f5a; color: #fff; font-weight: 600; }
+.mk-bar .mk-note { color: #9AA0AB; font-size: 12px; margin-left: auto; text-align: right; }
+body.mode-asis .proposed, body.mode-proposed .asis { display: none !important; }
+body.mode-asis .only-proposed { visibility: hidden; }
+.mk-page { padding: 16px; }
+.mk-h { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #ECEEF2; }
+.mk-h:first-child { margin-top: 0; }
+.mk-p { font-size: 13px; color: #b9bec7; margin: 0 0 12px; max-width: 980px; line-height: 1.45; }
+.mk-cap { font-size: 12px; color: #9AA0AB; margin: 6px 0 14px; }
+.fit { position: relative; width: 100%; overflow: hidden; }
+.fit > * { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.mk-shot { display: block; max-width: 100%; height: auto; border: 1px solid #2a2d33; }
+.mk-shots { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-shots figure { margin: 0; }
+.mk-shots figcaption { font-size: 12px; color: #9AA0AB; margin-top: 6px; max-width: 520px; }
+
+/* Area 22 — the proposed design reference (draft Spec 10 §4) as CSS, shared by the four look mockups. */
+:root {
+  --gut: #060708; --panel: #15171B; --raised: #1E2127; --raised-hover: #252830;
+  --strong: #282C34; --strong-hover: #2E323B; --strong-pressed: #343944;
+  --well: #08090B; --picture: #000000;
+  --hairline: rgba(255,255,255,0.07); --hairline-strong: rgba(255,255,255,0.13);
+  --text: #ECEEF2; --dim: #9AA0AB; --faint: #626975;
+  --red: #F2453D; --red-tint: rgba(242,69,61,0.14); --red-edge: rgba(242,69,61,0.5); --red-text: #FF8D87;
+  --green: #30C36B; --green-tint: rgba(48,195,107,0.14); --green-edge: rgba(48,195,107,0.5); --green-text: #5BD88E;
+  --amber: #F5A623; --amber-tint: rgba(245,166,35,0.18); --amber-edge: rgba(245,166,35,0.5); --amber-text: #F3C06B;
+  --blue: #4C8DFF; --blue-tint: rgba(76,141,255,0.16); --blue-wash: rgba(76,141,255,0.06); --blue-text: #8DB6FF;
+  --s-verse: #2CB5A9; --s-chorus: #8B6CF6; --s-bridge: #D45DB5; --s-pre: #5B74E8; --s-tag: #9BC53D; --s-intro: #3BB6DE; --s-outro: #7A8BA8; --s-other: #B07CC6;
+  --r-sm: 4px; --r: 6px;
+  --h-lg: 40px; --h: 28px; --h-sm: 24px; --h-pill: 20px; --h-tag: 16px;
+  /* The recommended scale: macOS's own, body 13. */
+  --fs-small: 11px; --fs-sec: 12px; --fs-body: 13px; --fs-title: 16px; --fs-mark: 11px;
+}
+/* Adam's cue-grid drawing's scale: body 12, with 10 for marks that are not words. */
+body.scale-b { --fs-small: 11px; --fs-sec: 11px; --fs-body: 12px; --fs-title: 15px; --fs-mark: 10px; }
+/* Increase Contrast. */
+body.more-contrast { --hairline: rgba(255,255,255,0.20); --hairline-strong: rgba(255,255,255,0.28); }
+
+.k { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; font-size: var(--fs-body); line-height: 1.35; color: var(--text); }
+.k * { box-sizing: border-box; }
+.tnum { font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); } .faint { color: var(--faint); } .sec { font-size: var(--fs-sec); } .small { font-size: var(--fs-small); }
+.spacer { flex: 1; }
+.is-focus, .k :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Panels */
+.k-panel { background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.k-phead { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--hairline); }
+.k-ptitle { font-weight: 600; white-space: nowrap; }
+.k-pbody { flex: 1; min-height: 0; overflow: auto; }
+.k-sect { font-size: var(--fs-small); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+
+/* Buttons */
+.k-btn { height: var(--h); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; flex: none;
+         font-family: inherit; font-size: var(--fs-body); font-weight: 500; color: var(--text); background: var(--raised);
+         border: 1px solid var(--hairline); border-radius: var(--r); white-space: nowrap; cursor: default; }
+.k-btn:hover, .k-btn.is-hover { background: var(--raised-hover); }
+.k-btn:active, .k-btn.is-pressed { background: var(--strong); }
+.k-btn.strong { background: var(--strong); font-weight: 600; }
+.k-btn.strong:hover, .k-btn.strong.is-hover { background: var(--strong-hover); }
+.k-btn.strong:active, .k-btn.strong.is-pressed { background: var(--strong-pressed); }
+.k-btn.danger { background: var(--red-tint); border-color: var(--red-edge); color: var(--red-text); font-weight: 600; }
+.k-btn.danger:hover, .k-btn.danger.is-hover { background: rgba(242,69,61,0.22); }
+.k-btn.danger:active, .k-btn.danger.is-pressed { background: rgba(242,69,61,0.30); }
+.k-btn.amber { background: var(--amber-tint); border-color: transparent; color: var(--amber-text); }
+.k-btn.amber:hover, .k-btn.amber.is-hover { background: rgba(245,166,35,0.26); }
+.k-btn.amber:active, .k-btn.amber.is-pressed { background: rgba(245,166,35,0.34); }
+.k-btn.bare { background: none; border-color: transparent; }
+.k-btn.bare:hover, .k-btn.bare.is-hover { background: var(--raised); }
+.k-btn.bare:active, .k-btn.bare.is-pressed { background: var(--raised-hover); }
+.k-btn.lit { background: var(--red); border-color: var(--red); color: var(--gut); font-weight: 600; } /* a lit Clears tile: a state; gut words, 5.5:1 */
+.k-btn.some { border-color: var(--red); border-width: 1.5px; }
+.k-btn.icon { width: var(--h); padding: 0; }
+.k-btn.sm { height: var(--h-sm); padding: 0 10px; } .k-btn.sm.icon { width: var(--h-sm); padding: 0; }
+.k-btn.lg { height: var(--h-lg); padding: 0 20px; font-size: var(--fs-title); font-weight: 600; }
+.k-btn.lg.icon { width: var(--h-lg); padding: 0; }
+.k-btn.wide { padding: 0 20px; }
+.k-btn:disabled, .k-btn.is-disabled { color: var(--faint); border-color: transparent; background: var(--raised); }
+.k-btn.bare:disabled, .k-btn.bare.is-disabled { background: none; }
+.k-btn svg { display: block; }
+
+/* Segmented control: the tab bar, Show and Edit, the three-way control, the end behavior */
+.k-seg { height: var(--h); display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border-radius: var(--r); flex: none; }
+.k-seg.sm { height: var(--h-sm); }
+.k-seg > span { display: grid; place-items: center; padding: 0 12px; border-radius: var(--r-sm); color: var(--dim); font-weight: 500; white-space: nowrap; cursor: default; }
+.k-seg > span:hover, .k-seg > span.is-hover { background: var(--raised); color: var(--text); }
+.k-seg > span.on { background: var(--strong); color: var(--text); font-weight: 600; }
+.k-seg > span.is-disabled { color: var(--faint); background: none; }
+.k-seg.fill { display: flex; width: 100%; } .k-seg.fill > span { flex: 1; padding: 0 6px; }
+
+/* Fields */
+.k-field { height: var(--h); display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; background: var(--well);
+           border: 1px solid var(--hairline-strong); border-radius: var(--r); white-space: nowrap; overflow: hidden; }
+.k-field.sm { height: var(--h-sm); }
+.k-field .ph { color: var(--faint); }
+.k-field.num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.k-field svg { color: var(--dim); flex: none; }
+.k-field.is-hover { border-color: rgba(255,255,255,0.22); }
+.k-field.is-disabled { color: var(--faint); border-color: var(--hairline); }
+.k-field.is-error { border-color: var(--red); }
+
+/* Picker button: the chosen value and a chevron */
+.k-picker { height: var(--h); display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; background: var(--raised); border: 1px solid var(--hairline);
+            border-radius: var(--r); color: var(--text); font-weight: 500; white-space: nowrap; flex: none; justify-content: space-between; }
+.k-picker.sm { height: var(--h-sm); }
+.k-picker:hover, .k-picker.is-hover { background: var(--raised-hover); }
+.k-picker.is-pressed { background: var(--strong); }
+.k-picker.is-disabled { color: var(--faint); border-color: transparent; }
+.k-picker svg { color: var(--dim); flex: none; }
+
+/* Checkbox */
+.k-check { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.k-check i { width: 14px; height: 14px; flex: none; border-radius: var(--r-sm); background: var(--well); border: 1px solid var(--hairline-strong); display: grid; place-items: center; }
+.k-check.on i { background: var(--blue); border-color: var(--blue); }
+.k-check.on i::after { content: ""; width: 7px; height: 4px; border-left: 1.8px solid #fff; border-bottom: 1.8px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.k-check.is-hover i { border-color: rgba(255,255,255,0.28); }
+.k-check.is-disabled { color: var(--faint); } .k-check.is-disabled i { border-color: var(--hairline); }
+.k-check.is-focus { outline: none; } .k-check.is-focus i { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* The scrubber, and every slider */
+.k-scrub { position: relative; height: 24px; flex: 1; min-width: 60px; cursor: pointer; touch-action: none; }
+.k-scrub .track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--strong-pressed); }
+.k-scrub .played { position: absolute; left: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--text); }
+.k-scrub .head { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text);
+                 box-shadow: 0 0 0 2px var(--panel); transition: width .08s, height .08s, margin .08s, top .08s; }
+.k-scrub:hover .head, .k-scrub.is-hover .head, .k-scrub.held .head { width: 18px; height: 18px; margin-left: -9px; top: 3px; }
+.k-scrub.is-focus { outline: none; } .k-scrub.is-focus .head { outline: 2px solid var(--blue); outline-offset: 2px; }
+.k-scrub.is-disabled .played, .k-scrub.is-disabled .head { background: var(--faint); }
+.k-scrubrow { display: flex; align-items: center; gap: 10px; }
+.k-scrubrow .t { font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; flex: none; min-width: 38px; }
+.k-scrubrow .t.r { text-align: right; }
+
+/* List rows */
+.k-row { height: 26px; padding: 0 12px; display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: default; }
+.k-row:hover, .k-row.is-hover { background: var(--raised); }
+.k-row.sel { background: var(--blue-tint); box-shadow: inset 2px 0 0 var(--blue); }
+.k-row .num { color: var(--dim); font-variant-numeric: tabular-nums; }
+.k-row .tri { width: 10px; color: var(--dim); font-size: var(--fs-mark); flex: none; }
+.k-row.is-disabled { color: var(--faint); }
+
+/* Chips (Spec 10 §6's legend), pills, tags, dots */
+.k-chip { position: relative; height: var(--h-tag); min-width: 18px; padding: 0 4px; border-radius: var(--r-sm); display: inline-grid; place-items: center;
+          font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.k-chip.new { background: var(--blue); color: var(--gut); }
+.k-chip.held { border: 1px solid var(--dim); color: var(--dim); }
+.k-chip.redundant { background: repeating-linear-gradient(135deg, rgba(245,166,35,0.42) 0 3px, rgba(245,166,35,0.16) 3px 6px); color: var(--amber-text); }
+.k-chip.clear { border: 1px solid var(--dim); color: var(--dim); text-decoration: line-through; }
+.k-chip .attr { position: absolute; top: -2px; right: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--raised); }
+.k-pill { height: var(--h-pill); display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; flex: none; border-radius: 999px; background: var(--raised);
+          color: var(--dim); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; }
+.k-pill.set { color: var(--text); } .k-pill.live { background: var(--red-tint); color: var(--red-text); } .k-pill.ok { background: var(--green-tint); color: var(--green-text); }
+.k-tag { height: var(--h-tag); display: inline-flex; align-items: center; padding: 0 5px; border-radius: var(--r-sm); font-size: var(--fs-small); font-weight: 500;
+         white-space: nowrap; flex: none; background: var(--strong); color: var(--dim); }
+.k-tag.red { background: var(--red-tint); color: var(--red-text); }
+.k-tag.amber { background: var(--amber-tint); color: var(--amber-text); }
+.k-tag.dashed { background: rgba(242,69,61,0.10); color: var(--red-text); outline: 1px dashed var(--red); outline-offset: -1px; }
+.k-tag.btn:hover, .k-tag.is-hover { filter: brightness(1.25); }
+.k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; display: inline-block; }
+.k-dot.ok { background: var(--green); } .k-dot.blue { background: var(--blue); }
+.k-dot.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--red); }
+.k-dot.hollow.amber { box-shadow: inset 0 0 0 1.5px var(--amber); } .k-dot.hollow.gray { box-shadow: inset 0 0 0 1.5px var(--faint); }
+
+/* Meter and the transition bar */
+.k-meter { width: 4px; height: 36px; border-radius: 2px; background: var(--strong); position: relative; overflow: hidden; flex: none; }
+.k-meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--green) 0 70%, var(--amber) 70% 90%, var(--red) 90%); }
+.k-tbar { position: absolute; left: 0; bottom: 0; height: 3px; background: rgba(236,238,242,0.6); border-radius: 0 2px 2px 0; }
+
+</style>
+</head>
+<body class="k">
+<div class="mk-bar"><b>The command log (Area 28)</b><span class="mk-note">The command log and the command bar: Spec 10 §9, §3, §4 and §15 (Area 28).</span></div>
+<style>
+  /* The window: Spec 10 §4's regions at 1440 by 900, the panels 4 apart on the gut. */
+  .win { position: relative; width: 1440px; height: 900px; background: var(--gut); overflow: hidden; }
+  .win .abs { position: absolute; }
+  .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; }
+  .tbar { position: absolute; left: 0; top: 0; width: 1440px; height: 44px; background: var(--panel); border-bottom: 1px solid var(--hairline);
+          display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+  .ctxp { position: absolute; }
+  /* A panel, its hairline drawn inside its frame as the app draws it, so every inset is measured from its edge. */
+  .wp { position: absolute; background: var(--panel); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
+  .win .cell { position: absolute; top: 110px; width: 176px; height: 144px; background: var(--raised); border-radius: var(--r); overflow: hidden; }
+  .win .cell .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--s-verse); }
+  .win .cell .pic { position: absolute; left: 10px; top: 8px; width: 158px; height: 89px; background: #000; border-radius: var(--r-sm);
+                    display: grid; place-items: center; text-align: center; font-size: 10px; font-weight: 600; line-height: 1.3; padding: 0 6px; }
+  .win .cell .chips { position: absolute; left: 10px; top: 102px; display: flex; gap: 4px; }
+  .win .cell .clab { position: absolute; left: 10px; right: 10px; top: 122px; display: flex; justify-content: space-between; font-size: var(--fs-sec); }
+  .win .cell.live { box-shadow: inset 0 0 0 3px var(--red); }
+  .win .cell[data-cue="3"] .stripe { background: var(--s-chorus); }
+  .tip { position: absolute; z-index: 7; padding: 3px 7px; background: #2C2E33; border: 1px solid rgba(255,255,255,0.14); border-radius: 5px;
+         font-size: 11px; color: var(--text); white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+
+  /* The command log (Spec 10 §9 as proposed): a panel; its first row 12 from its top and sides, controls 28 high and 8 apart;
+     the lines a list, 4 in from the sides, their words at the panel's 12, ending 12 above its foot. */
+  .logp { position: absolute; }
+  .logp .lhead { position: absolute; left: 12px; right: 12px; top: 12px; height: 28px; display: flex; align-items: center; gap: 8px; }
+  .logp .lhead .ttl { font-weight: 600; white-space: nowrap; }
+  .logp .lhead .cnt { color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .logp .lsrcb { min-width: 112px; }
+  .logp .lsrcb.is-disabled, .logp .lsearch.is-disabled input { pointer-events: none; }
+  .logp .lsearch { width: 200px; flex: none; }
+  .logp .lsearch input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; padding: 0; }
+  .logp .lsearch input::placeholder { color: var(--faint); }
+  .logp .lsearch.is-disabled input { color: var(--faint); }
+  .logp .lsearch:focus-within { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--blue); }
+  .logp .lcoll { color: var(--text); }
+  .logp .llist { position: absolute; left: 4px; right: 4px; top: 52px; bottom: 12px; overflow-y: auto; overflow-x: hidden; outline: none; }
+  .logp.shut .llist { display: none; }
+  .lrow { height: 26px; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; cursor: default; min-width: 0; }
+  .lrow:hover { background: var(--raised); }
+  .lrow.sel, .lrow.sel:hover { background: var(--blue-tint); box-shadow: inset 2px 0 0 var(--blue); }
+  .lrow .lt { width: var(--tw, 70px); flex: none; font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; }
+  .lrow .ls { width: var(--sw, 84px); flex: none; margin-left: 12px; font-size: var(--fs-sec); color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+  .lrow .lc { margin-left: 12px; flex: 0 1000 auto; min-width: 33%; display: flex; align-items: center; overflow: hidden; }
+  .lrow .cm { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: var(--fs-body); color: var(--text);
+              overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  .lrow .x { flex: none; margin-left: 8px; font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; }
+  .lrow .lr { margin-left: auto; padding-left: 12px; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-sec); text-align: right; }
+  .lrow .lr.dim { color: var(--dim); } .lrow .lr.amber { color: var(--amber-text); } .lrow .lr.red { color: var(--red-text); }
+  .lrow.note .cm { font-family: inherit; color: var(--dim); }
+  .lrow.ctx .cm, .lrow.ctx .lr { color: var(--dim) !important; }
+  .lrow.sel .lt, .lrow.sel .ls, .lrow.sel .cm, .lrow.sel .x, .lrow.sel .lr { color: var(--text) !important; }
+  .lrow.mark { justify-content: center; position: relative; }
+  .lrow.mark:hover { background: none; }
+  .lrow.mark::before { content: ""; position: absolute; left: 8px; right: 8px; top: 13px; height: 1px; background: var(--hairline-strong); }
+  .lrow.mark span { position: relative; padding: 0 8px; background: var(--panel); font-size: var(--fs-small); color: var(--dim); }
+
+  /* The command bar (Spec 10 §9 as proposed): a regular field 12 from its top and sides, its line 8 under it, 12 above the foot. */
+  .barp { position: absolute; }
+  .barp .bfield { position: absolute; left: 12px; right: 12px; top: 12px; height: 28px; width: auto; font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+                  font-size: var(--fs-body); color: var(--text); outline: none; }
+  .barp .bfield::placeholder { color: var(--faint); font-family: -apple-system, "SF Pro Text", sans-serif; }
+  .barp .bfield:focus { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--blue); }
+  .barp .bcap { position: absolute; left: 12px; right: 12px; top: 48px; height: 16px; display: flex; gap: 12px; align-items: center; font-size: var(--fs-sec); line-height: 16px; }
+  .barp .bprev { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+  .barp .bprev.err { color: var(--red-text); font-family: inherit; }
+  .barp .bout { margin-left: auto; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+  .barp .bout.err { color: var(--red-text); }
+  .divider { position: absolute; cursor: ns-resize; z-index: 3; }
+
+  /* Menus, as macOS draws them in dark mode. */
+  .menu { position: absolute; z-index: 20; min-width: 180px; padding: 5px; background: rgba(44,46,52,0.98); border: 1px solid var(--hairline-strong);
+          border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,0.55); font-size: var(--fs-body); }
+  .menu .mi { height: 22px; display: flex; align-items: center; padding: 0 12px 0 22px; border-radius: 4px; position: relative; white-space: nowrap; cursor: default; }
+  .menu .mi .kb { margin-left: auto; padding-left: 24px; color: var(--dim); }
+  .menu .mi:hover:not(.off) { background: var(--blue); color: #fff; } .menu .mi:hover:not(.off) .kb { color: #fff; }
+  .menu .mi.on::before { content: "✓"; position: absolute; left: 7px; font-size: 12px; }
+  .menu .mi.off { color: var(--faint); }
+  .menu .sep { height: 1px; margin: 5px 8px; background: var(--hairline-strong); }
+
+  /* The page's own pieces: the demo buttons, what a copy made, the measures. Not part of the design. */
+  .demo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+  .demo button { font: inherit; font-size: 12px; color: #ECEEF2; background: #3a3e46; border: 1px solid #4a4f5a; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  .demo button:hover { background: #4a4f5a; }
+  .demo .lbl { font-size: 12px; color: #9AA0AB; }
+  .copied { margin: 10px 0 0; font-size: 12px; color: #9AA0AB; min-height: 18px; }
+  .copied pre { margin: 6px 0 0; padding: 8px 10px; background: #15171B; border: 1px solid #2a2d33; border-radius: 6px; color: #ECEEF2; font-size: 12px; white-space: pre; overflow-x: auto; tab-size: 12; }
+  .mtab { border-collapse: collapse; font-size: 12px; color: #b9bec7; margin: 4px 0 12px; }
+  .mtab td, .mtab th { padding: 3px 12px 3px 0; text-align: left; border-bottom: 1px solid #2a2d33; }
+  .mtab th { color: #9AA0AB; font-weight: 600; }
+  .mtab td.bad { color: #FF8D87; font-weight: 600; } .mtab td.good { color: #5BD88E; }
+  .states { display: flex; flex-direction: column; gap: 20px; }
+  .states figure { margin: 0; display: grid; grid-template-columns: 808px minmax(200px, 1fr); gap: 16px; align-items: start; }
+  .states .host { position: relative; width: 808px; height: 194px; background: var(--gut); }
+  .states .host.tall { height: 430px; }
+  .states figcaption { font-size: 12px; color: #9AA0AB; line-height: 1.45; }
+  .crop { position: relative; overflow: hidden; border: 1px solid #2a2d33; }
+  .crop img { position: absolute; display: block; }
+  .vmenu { position: relative; display: inline-block; }
+  .vmenu .menu { position: relative; }
+</style>
+
+<div class="mk-page">
+
+<p class="mk-p">Adam’s words of 2026-12-07: “a way to view recently run commands when the command bar is enabled, some kind of scrolling
+log presumably above it”, and “a log of all commands run not just by direct user input”. While the bar is on, the command log stands over it at the
+top of the center: every line the engine logs, from every source, and every refusal, the newest at its foot by the field. The proposed drawings work: scroll the log, click a line
+(it goes into the bar, unsent; Return sends it), ⇧-click or ⌘-click to select, right-click for its menu, ⌘C to copy, open Sources, search,
+collapse it with –, drag the gap under it, type in the bar. The buttons over the window make lines come, as they would during a service.
+Every number is the app’s; the left and right columns are drawn only for where things stand.</p>
+
+<!-- 1. The window -->
+<h2 class="mk-h">1 · The show window at 1440 by 900 (Spec 10 §4, §9)</h2>
+
+<div class="proposed">
+  <p class="mk-p">The log is a panel of its own over the bar: its first row, 12 points from its top and sides, holds “Command Log” and the count,
+  then Sources, the search and the – button; the lines run under it, newest at the foot. A line is its time, its source (on a line under no
+  other), its command in canonical text and its result. A cue’s lines sit under the line that fired it, which names the cue; a macro’s under its
+  line. The OSC fader’s 41 commands are one line that counts. The bar moves onto the spacing rule: a regular field 12 from its top and sides,
+  its line 8 under it, 76 points. The gap between the log and the bar is the log’s divider; the pool gives way first, so the grid keeps its
+  header and a row of cells.</p>
+  <div class="demo"><span class="lbl">Make lines come:</span>
+    <button data-demo="space">Space (a key’s next)</button>
+    <button data-demo="fader">An OSC fader for three seconds</button>
+    <button data-demo="badosc">An OSC message that doesn’t parse</button>
+    <button data-demo="api">A refusal from the API</button>
+    <button data-demo="macro">A macro from a key</button>
+    <button data-demo="restart">The engine starts again</button>
+  </div>
+  <div class="fit" data-w="1440" data-h="900"><div class="win k" id="win"></div></div>
+  <div class="copied" id="copied"></div>
+</div>
+
+<!-- 2. The bar -->
+<h2 class="mk-h">2 · The command bar (Spec 10 §9)</h2>
+
+<div class="proposed">
+  <p class="mk-p">76 points: the field 12 from the top and sides, its line 8 under it and 12 above the foot. At the line’s left, the canonical
+  form in SF Mono as the operator types, or the parser’s error in red; at its right, what became of the last command sent. They work: type in
+  them, press Return, ↑ and ↓.</p>
+  <div class="states">
+    <figure><div class="host" style="height:76px" id="bar-typing"></div><figcaption>Typing: the canonical form under the field.</figcaption></figure>
+    <figure><div class="host" style="height:76px" id="bar-error"></div><figcaption>A word that isn’t a target: the parser’s error, in red.</figcaption></figure>
+    <figure><div class="host" style="height:76px" id="bar-sent"></div><figcaption>After Return: the field empties, the outcome at the right.</figcaption></figure>
+    <figure><div class="host" style="height:76px" id="bar-refused"></div><figcaption>Refused by the engine: the outcome in red, and a refused line in the log.</figcaption></figure>
+  </div>
+</div>
+
+<!-- 3. The log's states -->
+<div class="proposed">
+<h2 class="mk-h" style="margin-top:28px">3 · The log’s states (Spec 10 §9)</h2>
+<p class="mk-p">Each is the same log at the center’s width, 808 points, and works as the one in the window does, but for the bar:
+these have none, so a click only selects. ⌘C on any of them copies, and the copy shows under the window above.</p>
+<div class="states">
+  <figure><div class="host" style="height:52px" id="st-shut"></div><figcaption>Collapsed: its first row alone; + opens it at its height. Sources and the search are disabled and keep what they hold.</figcaption></figure>
+  <figure><div class="host" id="st-cue"></div><figcaption>Sources: Cue alone. The cues’ commands show under the lines that fired them, which are dim, there only so a line is never out of place.</figcaption></figure>
+  <figure><div class="host" id="st-key"></div><figcaption>Sources: Key alone. The key’s lines show, each naming the cue it fired; the cues’ own commands don’t.</figcaption></figure>
+  <figure><div class="host" id="st-search"></div><figcaption>Searching “gain”: the lines whose words hold it, with what they sit under, dim. The count says how many show.</figcaption></figure>
+  <figure><div class="host" id="st-notes"></div><figcaption>Notes on, after the engine started again: the app’s and the engine’s notes as dim words, and the mark between the runs.</figcaption></figure>
+  <figure><div class="host" style="height:246px" id="st-menu"></div><figcaption>Three lines selected (⇧-click), and a line’s menu (a secondary click, or ⌃Return): Copy, and Put in Command Bar, which takes one line. Dragged taller, to seven lines.</figcaption></figure>
+  <figure><div class="host tall" id="st-sources"></div><figcaption>Sources open: Show All, every source, then Notes. Every source is checked at first, Notes not.</figcaption></figure>
+  <figure><div class="host" id="st-burst"></div><figcaption>A burst from a console: a fader, then a refusal sixty times a second, each one line that counts; the tooltip gives the first and last times.</figcaption></figure>
+</div>
+
+<h2 class="mk-h">4 · View ▸ Command Log (Spec 10 §4)</h2>
+<p class="mk-p">Checked while the log is open; it opens and collapses it, as – and + do; disabled while the bar is off and in edit mode. No
+shortcut.</p>
+<div class="vmenu k"><div class="menu" style="width:300px">
+  <div class="mi">Multiviewer<span class="kb">⌥⌘M</span></div>
+  <div class="mi">Show Archived Playlists</div>
+  <div class="sep"></div>
+  <div class="mi">Compact Grid</div>
+  <div class="mi">Changes-Only Thumbnails</div>
+  <div class="mi on">Section Names</div>
+  <div class="mi">Larger Cues<span class="kb">⌘+</span></div>
+  <div class="mi">Smaller Cues<span class="kb">⌘−</span></div>
+  <div class="sep"></div>
+  <div class="mi">Collapse Panel</div>
+  <div class="mi on">Command Log</div>
+  <div class="mi">Reset Layout</div>
+  <div class="sep"></div>
+  <div class="mi">Enter Full Screen</div>
+</div></div>
+
+<h2 class="mk-h">5 · Measured in this drawing (Spec 10 §4, the spacing rule)</h2>
+<p class="mk-p">Read from the window above as it is laid out, in points.</p>
+<div id="measures"></div>
+</div>
+
+</div>
+
+<script>
+// Area 22 mockups — the switches: As it is / Proposed, and the two type scales; and fitting a 1440-point window to the view.
+(function () {
+  const body = document.body;
+  function set(name, value) {
+    document.querySelectorAll('[data-switch="' + name + '"] > span').forEach(s => s.classList.toggle('on', s.dataset.v === value));
+    if (name === 'mode') { body.classList.toggle('mode-asis', value === 'asis'); body.classList.toggle('mode-proposed', value === 'proposed'); }
+    if (name === 'scale') { body.classList.toggle('scale-b', value === 'b'); }
+    if (name === 'contrast') { body.classList.toggle('more-contrast', value === 'on'); }
+    fit();
+  }
+  document.querySelectorAll('[data-switch] > span').forEach(s => s.addEventListener('click', () => set(s.parentElement.dataset.switch, s.dataset.v)));
+  // A fixed-size drawing (data-w by data-h points) scaled to the width it has, never above 1.
+  function fit() {
+    document.querySelectorAll('.fit').forEach(box => {
+      const inner = box.firstElementChild;
+      if (!inner) return;
+      const w = Number(box.dataset.w), h = Number(box.dataset.h);
+      const scale = Math.min(1, box.clientWidth / w);
+      inner.style.width = w + 'px';
+      inner.style.height = h + 'px';
+      inner.style.transform = 'scale(' + scale + ')';
+      box.style.height = (h * scale) + 'px';
+    });
+  }
+  window.addEventListener('resize', fit);
+  window.lookFit = fit;
+  set('mode', 'proposed');
+  set('scale', 'a');
+})();
+
+</script>
+<script>
+// Area 28 mockup — the command log over the command bar, working: the lines and what they sit under, the fold, Sources,
+// Notes, the search, collapse and the divider, following, a click into the bar, the selection, the menu and the copy; the
+// bar's field, its line and its history; and the show window around them at 1440 by 900 (Spec 10 §4, §9, §15 as proposed).
+(function () {
+  'use strict';
+  const px = n => n + 'px';
+  function el(tag, cls, style, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (style) Object.assign(e.style, style);
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const CHEV = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3.5l3 3 3-3"/></svg>';
+  const LENS = '<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="5.5" cy="5.5" r="4"/><path d="M8.5 8.5L12 12"/></svg>';
+  const MINUS = '<svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.6"><path d="M2 6h8"/></svg>';
+  const PLUS = '<svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="1.6"><path d="M2 6h8M6 2v8"/></svg>';
+
+  // ---- Spec 10 §15 as proposed: the source words, and Sources' items in their order (Reading 5, 18).
+  const SRC = { ui: 'App', key: 'Key', commandbar: 'Command Bar', osc: 'OSC', api: 'API', macro: 'Macro', startup: 'Startup',
+                shutdown: 'Shutdown', cue: 'Cue', scheduler: 'Auto', restore: 'Restore', engine: 'Engine' };
+  const ITEMS = [['cue', 'Cue'], ['macro', 'Macro'], ['key', 'Key'], ['osc', 'OSC'], ['api', 'API'], ['commandbar', 'Command Bar'],
+                 ['ui', 'App'], ['scheduler', 'Auto'], ['startup', 'Startup and Shutdown'], ['restore', 'Restore'], ['engine', 'Engine']];
+  const itemOf = src => (src === 'shutdown' ? 'startup' : src);
+  const allSources = () => new Set(ITEMS.map(i => i[0]));
+  // Reading 14: the results' words, and their colors; the bar keeps its own words (Spec 10 §9 as it is).
+  const RESULT = { ok: ['done', 'dim'], noop: ['no change', 'dim'], stepped: ['stepped on', 'amber'], blocked: ['blocked', 'red'],
+                   refused: ['refused', 'red'] };
+  const BAR_WORDS = { ok: '%: done', noop: '%: nothing changed', stepped: '%: done, over a running transition', blocked: '%: blocked by a lock' };
+
+  // Reading 3: the clock time of a line's ts, to the second, as the system formats it; the tooltip to the millisecond.
+  function clock(ms, withMs) {
+    const s = Math.floor(ms / 1000);
+    const h24 = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, sec = s % 60;
+    return (h24 % 12 || 12) + ':' + pad(m) + ':' + pad(sec) + (withMs ? '.' + String(Math.floor(ms) % 1000).padStart(3, '0') : '') +
+           (h24 < 12 ? ' AM' : ' PM');
+  }
+  const at = (h, m, s, ms) => ((h * 60 + m) * 60 + s) * 1000 + (ms || 0);
+
+  // A command's verb and target, its values aside (Reading 10): `channel 1 gain`, `stack 1 blackout`, `macro 12`, `next`;
+  // for a message that didn't parse, its OSC address.
+  function keyOf(text) {
+    if (text[0] === '/') return text.split(' ')[0];
+    const t = text.split(' ');
+    if (t.length >= 3 && /^(\d+|all)$/.test(t[1])) return t.slice(0, 3).join(' ');
+    return t[0] === 'macro' ? t.slice(0, 2).join(' ') : t[0];
+  }
+
+  // ---- The lines the app keeps (Spec 10 §9 as proposed, "What the app keeps"): a line, the lines under it, notes and marks.
+  function Store() { this.top = []; this.nextId = 1; this.last = 0; this.subs = []; }
+  Store.prototype.emit = function () { this.subs.forEach(f => f()); };
+  Store.prototype.make = function (o, kind) {
+    const ts = o.ts != null ? o.ts : this.last + 1;
+    this.last = Math.max(this.last, ts);
+    return { id: this.nextId++, kind, ts, first: ts, src: o.src, text: o.text, key: o.key || keyOf(o.text),
+             result: kind === 'line' ? (o.result || 'ok') : null, reason: o.reason || '', fire: o.fire || null, count: 1, kids: [] };
+  };
+  // A line under no other folds into the one before it (Reading 10): neither with lines under it (o.opens: this one will
+  // have some, as a `next` that fires a cue does), the same source, verb and target, result and reason, within a second.
+  Store.prototype.line = function (o, parent, quiet) {
+    const e = this.make(o, 'line');
+    if (parent) parent.kids.push(e);
+    else {
+      const last = this.top[this.top.length - 1];
+      if (last && last.kind === 'line' && !last.kids.length && !o.opens && last.src === e.src && last.key === e.key &&
+          last.result === e.result && last.reason === e.reason && e.ts - last.ts <= 1000) {
+        last.count++; last.text = e.text; last.ts = e.ts;
+        if (!quiet) this.emit();
+        return last;
+      }
+      this.top.push(e);
+    }
+    this.trim();
+    if (!quiet) this.emit();
+    return e;
+  };
+  Store.prototype.note = function (o, quiet) { const e = this.make(o, 'note'); this.top.push(e); this.trim(); if (!quiet) this.emit(); return e; };
+  Store.prototype.mark = function (ts, quiet) {
+    const e = { id: this.nextId++, kind: 'mark', ts, text: 'Engine started again · ' + clock(ts).replace(/ [AP]M$/, ''), kids: [] };
+    this.top.push(e); if (!quiet) this.emit(); return e;
+  };
+  // Reading 17: the lines as shown count, a fold once, a refusal once, a note once, a mark not at all; 500 kept.
+  Store.prototype.count = function () {
+    const n = e => (e.kind === 'mark' ? 0 : 1) + e.kids.reduce((a, k) => a + n(k), 0);
+    return this.top.reduce((a, e) => a + n(e), 0);
+  };
+  Store.prototype.trim = function () { while (this.count() > 500) this.top.shift(); };
+
+  // ---- The sample: a Sunday morning from the startup macro to the first verse, 8:58 to 9:14.
+  function morning(s, upTo) {
+    let p, m;
+    p = s.line({ ts: at(8, 58, 2, 114), src: 'startup', text: 'macro 1', opens: true }, null, true);
+    s.line({ src: 'macro', text: 'stack all blackout off', result: 'noop' }, p, true);
+    s.line({ src: 'macro', text: 'channel 1 write media sha256:4be81f0a92c6 loop' }, p, true);
+    s.line({ src: 'macro', text: 'audio all mute off', result: 'noop' }, p, true);
+    s.line({ ts: at(9, 1, 15, 402), src: 'ui', text: 'playlist "Sunday"' }, null, true);
+    s.line({ ts: at(9, 1, 40, 77), src: 'key', text: 'timer 1 set 5:00' }, null, true);
+    s.line({ ts: at(9, 1, 41, 630), src: 'key', text: 'timer 1 start' }, null, true);
+    s.note({ ts: at(9, 2, 10, 8), src: 'ui', text: 'Unlocked the station' }, true);
+    p = s.line({ ts: at(9, 5, 0, 250), src: 'ui', text: 'item 1 cue 1', fire: { cue: 1, label: 'Walk-in' }, opens: true }, null, true);
+    s.line({ src: 'cue', text: 'channel 1 write media sha256:9f2c4e1a7b3d loop transition 2 1.0' }, p, true);
+    s.line({ src: 'cue', text: 'channel 2 clear', result: 'noop' }, p, true);
+    m = s.line({ src: 'cue', text: 'macro 4' }, p, true);
+    s.line({ src: 'cue', text: 'popup 1 set "Welcome! We begin at 9:15" clearafter 30' }, m, true);
+    s.line({ src: 'cue', text: 'timer 2 set 10:00' }, m, true);
+    if (upTo === 'walkin') return;
+    for (let i = 0; i < 41; i++) {
+      const db = -20 + i * 0.2;
+      s.line({ ts: at(9, 6, 10, 204) + i * 35, src: 'osc', text: 'channel 1 gain ' + Number(db.toFixed(1)) }, null, true);
+    }
+    s.line({ ts: at(9, 6, 40, 911), src: 'osc', text: '/o/chanel/2/clear', result: 'refused', reason: 'chanel is not a target' }, null, true);
+    p = s.line({ ts: at(9, 8, 0, 16), src: 'key', text: 'next', fire: { cue: 2, label: 'Welcome' }, opens: true }, null, true);
+    s.line({ src: 'cue', text: 'channel 2 write text "Welcome"' }, p, true);
+    s.line({ src: 'cue', text: 'channel 1 grade 3 2.0', result: 'stepped' }, p, true);
+    p = s.line({ ts: at(9, 10, 0, 3), src: 'scheduler', text: 'next', fire: { cue: 3, label: 'Announcements' }, opens: true }, null, true);
+    s.line({ src: 'cue', text: 'channel 1 write media sha256:c71d09e4f5a2 transition 2 1.0' }, p, true);
+    s.line({ src: 'cue', text: 'channel 4 clear', result: 'blocked' }, p, true);
+    s.line({ ts: at(9, 11, 30, 520), src: 'commandbar', text: 'stack 1 blackout toggle' }, null, true);
+    s.line({ ts: at(9, 11, 52, 87), src: 'commandbar', text: 'stack 1 blackout toggle' }, null, true);
+    s.line({ ts: at(9, 12, 5, 340), src: 'api', text: 'channel 9 gain 3', result: 'refused', reason: 'channel 9 does not exist' }, null, true);
+    s.note({ ts: at(9, 12, 40, 602), src: 'api', text: 'Took output 2 off its screen' }, true);
+    s.line({ ts: at(9, 13, 10, 0), src: 'engine', text: 'disarm' }, null, true);
+    p = s.line({ ts: at(9, 14, 3, 482), src: 'key', text: 'next', fire: { cue: 1, label: 'Verse 1' }, opens: true }, null, true);
+    s.line({ src: 'cue', text: 'channel 2 write text "Great is Thy faithfulness,\\nO God my Father"' }, p, true);
+    s.line({ src: 'cue', text: 'channel 1 write media sha256:9f2c4e1a7b3d loop', result: 'noop' }, p, true);
+  }
+  function restarted(s, ts) {
+    s.mark(ts, true);
+    const p = s.line({ ts: ts + 1200, src: 'startup', text: 'macro 1', opens: true }, null, true);
+    s.line({ src: 'macro', text: 'stack all blackout off', result: 'noop' }, p, true);
+    s.line({ src: 'macro', text: 'channel 1 write media sha256:4be81f0a92c6 loop' }, p, true);
+    s.line({ src: 'macro', text: 'audio all mute off', result: 'noop' }, p, true);
+  }
+
+  // ---- The engine the page stands in for: what a command makes in the log (Spec 2 §9 as proposed).
+  const CUES = [
+    { cue: 1, label: 'Verse 1', text: 'Great is Thy faithfulness,\\nO God my Father', words: 'Great is Thy faithfulness,<br>O God my Father' },
+    { cue: 2, label: 'Verse 1', text: 'There is no shadow\\nof turning with Thee', words: 'There is no shadow<br>of turning with Thee' },
+    { cue: 3, label: 'Verse 1', text: 'Thou changest not,\\nThy compassions, they fail not', words: 'Thou changest not,<br>Thy compassions, they fail not' },
+    { cue: 4, label: 'Chorus', text: 'Great is Thy faithfulness!\\nGreat is Thy faithfulness!', words: 'Great is Thy faithfulness!<br>Great is Thy faithfulness!' }];
+  function Engine(store, onLive) {
+    this.store = store; this.live = 0; this.onLive = onLive;
+    this.t0 = performance.now(); this.base = at(9, 14, 30, 0);
+  }
+  Engine.prototype.now = function () { return Math.max(this.base + Math.floor(performance.now() - this.t0), this.store.last + 1); };
+  Engine.prototype.fire = function (src, text, i) {
+    const s = this.store, c = CUES[i], ts = this.now();
+    const p = s.line({ ts, src, text, fire: { cue: c.cue, label: c.label }, opens: true }, null, true);
+    s.line({ src: 'cue', text: 'channel 2 write text "' + c.text + '"' }, p, true);
+    if (c.cue === 4) s.line({ src: 'cue', text: 'channel 3 clear', result: 'noop' }, p, true);
+    this.live = i; this.onLive(i); s.emit();
+    return { result: 'ok' };
+  };
+  // Sends one command as a source would; returns what became of it.
+  Engine.prototype.send = function (text, src) {
+    const s = this.store, ts = this.now(), t = text.split(' ');
+    if (t[0] === 'channel' && Number(t[1]) > 4) {
+      const reason = 'channel ' + t[1] + ' does not exist';
+      s.line({ ts, src, text, result: 'refused', reason });
+      return { result: 'refused', reason };
+    }
+    if (text === 'next' || text === 'previous') {
+      const i = this.live + (text === 'next' ? 1 : -1);
+      if (i < 0 || i >= CUES.length) { s.line({ ts, src, text, result: 'noop' }); return { result: 'noop' }; }
+      return this.fire(src, text, i);
+    }
+    if (t[0] === 'cue' && /^\d+$/.test(t[1] || '') && Number(t[1]) >= 1 && Number(t[1]) <= CUES.length) return this.fire(src, text, Number(t[1]) - 1);
+    if (t[0] === 'macro') {
+      const p = s.line({ ts, src, text, opens: true }, null, true);
+      const inside = src === 'cue' ? 'cue' : 'macro';
+      if (t[1] === '12') {
+        s.line({ src: inside, text: 'stack 2 mute 3 toggle' }, p, true);
+        s.line({ src: inside, text: 'popup 1 set "Let us pray" clearafter 30' }, p, true);
+        s.line({ src: inside, text: 'audio 2 mute on', result: 'noop' }, p, true);
+      } else s.line({ src: inside, text: 'popup 1 clear', result: 'noop' }, p, true);
+      s.emit();
+      return { result: 'ok' };
+    }
+    const result = t[0] === 'channel' && t[1] === '4' && /^(write|clear|gain|grade|transition)$/.test(t[2] || '') ? 'blocked' : 'ok';
+    s.line({ ts, src, text, result });
+    return { result };
+  };
+  Engine.prototype.refuse = function (text, src, reason) { this.store.line({ ts: this.now(), src, text, result: 'refused', reason }); };
+
+  // ---- The bar's parser, as far as the page needs one: canonical text, or the error (Spec 2 §4).
+  const TARGETS = ['channel', 'output', 'stack', 'next', 'previous', 'cue', 'item', 'list', 'playlist', 'disarm', 'timer', 'popup',
+                   'audio', 'macro', 'undo', 'redo', 'history', 'system', 'media'];
+  function parse(raw) {
+    const parts = raw.trim().match(/"(?:[^"\\]|\\.)*"?|[^\s"]+/g);
+    if (!parts) return null;
+    const words = parts.map(p => (p[0] === '"' ? p : p.toLowerCase()));
+    if (!TARGETS.includes(words[0])) return { error: words[0] + ' is not a target' };
+    if (/^(channel|output|stack|timer|popup|audio|macro|item|list)$/.test(words[0]) && !/^(\d+|all)$/.test(words[1] || '')) {
+      return { error: words[0] + ' needs a number' };
+    }
+    return { text: words.join(' ') };
+  }
+
+  // ---- Measuring words, for the columns as wide as their longest words.
+  const ruler = el('span', null, { position: 'absolute', visibility: 'hidden', whiteSpace: 'nowrap', fontSize: '12px',
+                                    fontVariantNumeric: 'tabular-nums', left: '-9999px', top: '0' });
+  ruler.className = 'k';
+  document.body.appendChild(ruler);
+  const widths = new Map();
+  function wordsWidth(s) {
+    if (!widths.has(s)) { ruler.textContent = s; ruler.style.fontSize = '12px'; widths.set(s, Math.ceil(ruler.getBoundingClientRect().width)); }
+    return widths.get(s);
+  }
+  const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+  // ---- A menu, as macOS draws it, in a host; items are [words, key, {on, off, action}] or '-'.
+  function openMenu(host, x, y, items, onClose) {
+    const m = el('div', 'menu');
+    m.style.left = px(x); m.style.top = px(y);
+    items.forEach(it => {
+      if (it === '-') { m.appendChild(el('div', 'sep')); return; }
+      const [words, key, o] = it;
+      const mi = el('div', 'mi' + (o.on ? ' on' : '') + (o.off ? ' off' : ''), null, esc(words) + (key ? '<span class="kb">' + key + '</span>' : ''));
+      mi.addEventListener('mousedown', ev => ev.stopPropagation());
+      mi.addEventListener('click', ev => { ev.stopPropagation(); if (o.off) return; close(); o.action && o.action(); });
+      m.appendChild(mi);
+    });
+    host.appendChild(m);
+    function away(ev) { if (!m.contains(ev.target)) close(); }
+    function key(ev) { if (ev.key === 'Escape') close(); }
+    function close() {
+      if (!m.parentNode) return;
+      m.remove(); document.removeEventListener('mousedown', away, true); document.removeEventListener('keydown', key, true);
+      onClose && onClose();
+    }
+    setTimeout(() => { document.addEventListener('mousedown', away, true); document.addEventListener('keydown', key, true); }, 0);
+    return { el: m, close };
+  }
+  // Where an element sits in a host's points, the page's scale undone.
+  function scaleOf(node) { const r = node.getBoundingClientRect(); return r.width / (node.offsetWidth || 1) || 1; }
+  function within(host, node) {
+    const k = scaleOf(host), h = host.getBoundingClientRect(), r = node.getBoundingClientRect();
+    return { x: (r.left - h.left) / k, y: (r.top - h.top) / k, w: r.width / k, h: r.height / k, r: (r.right - h.left) / k, b: (r.bottom - h.top) / k };
+  }
+
+  // ---- The command log's panel (Spec 10 §9 as proposed).
+  function LogView(o) {
+    const st = Object.assign({ open: true, h: 194, sources: allSources(), notes: false, search: '', sel: new Set(), anchor: null }, o.state || {});
+    const store = o.store, host = o.host;
+    const root = el('div', 'logp wp');
+    root.innerHTML =
+      '<div class="lhead"><span class="ttl">Command Log</span><span class="cnt"></span><span class="spacer"></span>' +
+      '<span class="k-picker lsrcb" role="button"><span class="lbl"></span>' + CHEV + '</span>' +
+      '<label class="k-field lsearch">' + LENS + '<input type="text" placeholder="Search the log" spellcheck="false"></label>' +
+      '<span class="k-btn bare icon lcoll" role="button"></span></div><div class="llist" tabindex="0"></div>';
+    host.appendChild(root);
+    const cnt = root.querySelector('.cnt'), picker = root.querySelector('.lsrcb'), plabel = picker.querySelector('.lbl');
+    const search = root.querySelector('.lsearch'), input = search.querySelector('input'), coll = root.querySelector('.lcoll');
+    const list = root.querySelector('.llist');
+    input.value = st.search;
+    let rows = [], menu = null, closedAt = 0, pinned = true, programmatic = false, lastMove = -Infinity, catchUp = null;
+
+    function height() { return st.open ? st.h : 52; }
+    function own(e, q) {
+      if (e.kind === 'note') return st.notes && hit(e, q);
+      return st.sources.has(itemOf(e.src)) && hit(e, q);
+    }
+    function wordsOf(e, depth) {
+      return [depth === 0 ? SRC[e.src] : '', e.text, e.count > 1 ? '×' + e.count : '', e.fire ? '→ cue ' + e.fire.cue + ' · ' + e.fire.label : '',
+              e.kind === 'line' ? resultWords(e) : ''].join(' ');
+    }
+    function hit(e, q) { return !q || fold(wordsOf(e, 0)).includes(q); }
+    function rowsNow() {
+      const q = fold(st.search.trim()), out = [];
+      function walk(e, depth, into) {
+        const mine = own(e, q), sub = [];
+        let any = false;
+        e.kids.forEach(k => { if (walk(k, depth + 1, sub)) any = true; });
+        if (!mine && !any) return false;
+        into.push({ e, depth, ctx: !mine });
+        sub.forEach(r => into.push(r));
+        return true;
+      }
+      store.top.forEach(e => { if (e.kind === 'mark') out.push({ e, depth: 0, mark: true }); else walk(e, 0, out); });
+      return out;
+    }
+    function resultWords(e) { const [w] = RESULT[e.result]; return e.result === 'refused' ? w + ': ' + e.reason : w; }
+    function commandWords(r) {
+      const e = r.e;
+      return e.text + (e.count > 1 ? ' ×' + e.count : '') + (e.fire ? ' → cue ' + e.fire.cue + ' · ' + e.fire.label : '');
+    }
+    function rowHTML(r, i) {
+      const e = r.e;
+      if (r.mark) return '<div class="lrow mark" data-i="' + i + '"><span>' + esc(e.text) + '</span></div>';
+      const cls = 'lrow' + (e.kind === 'note' ? ' note' : '') + (r.ctx ? ' ctx' : '') + (st.sel.has(e.id) ? ' sel' : '');
+      let x = '';
+      if (e.count > 1) x += '<span class="x" title="' + clock(e.first, true) + ' to ' + clock(e.ts, true) + '">×' + e.count + '</span>';
+      if (e.fire) x += '<span class="x">→ cue ' + e.fire.cue + ' · ' + esc(e.fire.label) + '</span>';
+      let res = '';
+      if (e.kind === 'line') { const [, color] = RESULT[e.result]; res = '<span class="lr ' + color + '" title="' + esc(resultWords(e)) + '">' + esc(resultWords(e)) + '</span>'; }
+      return '<div class="' + cls + '" data-i="' + i + '"><span class="lt" title="' + clock(e.ts, true) + '">' + clock(e.ts) + '</span>' +
+             '<span class="ls">' + (r.depth === 0 ? esc(SRC[e.src]) : '') + '</span>' +
+             '<span class="lc" style="padding-left:' + 16 * r.depth + 'px"><span class="cm" title="' + esc(e.text) + '">' + esc(e.text) + '</span>' + x + '</span>' +
+             res + '</div>';
+    }
+    function render() {
+      rows = rowsNow();
+      const shown = rows.filter(r => !r.mark).length, total = store.count();
+      cnt.textContent = shown === total ? total + (total === 1 ? ' line' : ' lines') : shown + ' of ' + total + (total === 1 ? ' line' : ' lines');
+      const n = ITEMS.filter(i => st.sources.has(i[0])).length;
+      plabel.textContent = n === ITEMS.length ? 'All Sources' : n === 1 ? ITEMS.find(i => st.sources.has(i[0]))[1] : n + ' Sources';
+      // The time and source columns as wide as their longest words (§4's Log line).
+      let tw = 0, sw = 0;
+      rows.forEach(r => { if (r.mark) return; tw = Math.max(tw, wordsWidth(clock(r.e.ts))); if (r.depth === 0) sw = Math.max(sw, wordsWidth(SRC[r.e.src])); });
+      list.style.setProperty('--tw', px(tw)); list.style.setProperty('--sw', px(sw));
+      // Redrawn in place: the lines shown keep their place (§4, Nothing moves under the pointer).
+      const kept = list.scrollTop;
+      list.innerHTML = rows.map(rowHTML).join('');
+      if (list.scrollTop !== kept) { programmatic = true; list.scrollTop = kept; }
+      root.classList.toggle('shut', !st.open);
+      coll.innerHTML = st.open ? MINUS : PLUS;
+      coll.title = st.open ? 'Collapse the command log' : 'Open the command log';
+      picker.classList.toggle('is-disabled', !st.open);
+      search.classList.toggle('is-disabled', !st.open);
+      input.disabled = !st.open;
+      root.style.height = px(height());
+      follow();
+    }
+    // Following (Reading 9): the newest line in view, unless scrolled back or the pointer moved over the log in the last second.
+    function follow(force) {
+      if (!st.open || !pinned) return;
+      if (!force && performance.now() - lastMove < 1000) {
+        clearTimeout(catchUp);
+        catchUp = setTimeout(() => follow(), 1000 - (performance.now() - lastMove) + 20);
+        return;
+      }
+      if (list.scrollTop + list.clientHeight < list.scrollHeight - 1) { programmatic = true; list.scrollTop = list.scrollHeight; }
+    }
+    list.addEventListener('scroll', () => {
+      if (programmatic) { programmatic = false; return; }
+      pinned = list.scrollTop + list.clientHeight >= list.scrollHeight - 2;
+    });
+    list.addEventListener('mousemove', () => { lastMove = performance.now(); });
+    list.addEventListener('mouseleave', () => { lastMove = -Infinity; follow(true); });
+
+    // A click, ⇧-click and ⌘-click (Reading 7); the line's menu (Spec 10 §9 as proposed).
+    function rowAt(ev) { const n = ev.target.closest('.lrow'); return n ? rows[Number(n.dataset.i)] : null; }
+    function selectable() { return rows.filter(r => !r.mark); }
+    function putInBar(r) {
+      if (!o.bar || !r || r.e.kind !== 'line') return;
+      o.bar.put(r.e.text);
+    }
+    list.addEventListener('mousedown', ev => { if (ev.button === 0 && rowAt(ev) && (ev.shiftKey || ev.metaKey)) ev.preventDefault(); });
+    list.addEventListener('click', ev => {
+      const r = rowAt(ev);
+      if (!r || r.mark) return;
+      if (ev.shiftKey && st.anchor != null) {
+        const s = selectable(), a = s.findIndex(x => x.e.id === st.anchor), b = s.findIndex(x => x.e.id === r.e.id);
+        st.sel = new Set(s.slice(Math.min(a, b), Math.max(a, b) + 1).map(x => x.e.id));
+        render(); list.focus();
+      } else if (ev.metaKey) {
+        if (st.sel.has(r.e.id)) st.sel.delete(r.e.id); else st.sel.add(r.e.id);
+        st.anchor = r.e.id; render(); list.focus();
+      } else {
+        st.sel = new Set([r.e.id]); st.anchor = r.e.id; render();
+        if (o.bar && r.e.kind === 'line') putInBar(r); else list.focus();
+      }
+    });
+    function lineMenu(x, y) {
+      if (menu) menu.close();
+      const chosen = selectable().filter(r => st.sel.has(r.e.id));
+      const one = chosen.length === 1 && chosen[0].e.kind === 'line' ? chosen[0] : null;
+      menu = openMenu(host, x, y, [
+        ['Copy', '⌘C', { off: !chosen.length, action: copy }],
+        ['Put in Command Bar', '⌥↩', { off: !one || !o.bar, action: () => putInBar(one) }]], () => { menu = null; closedAt = performance.now(); });
+    }
+    list.addEventListener('contextmenu', ev => {
+      ev.preventDefault();
+      const r = rowAt(ev);
+      if (!r || r.mark) return;
+      if (!st.sel.has(r.e.id)) { st.sel = new Set([r.e.id]); st.anchor = r.e.id; render(); }
+      const k = scaleOf(host), h = host.getBoundingClientRect();
+      lineMenu((ev.clientX - h.left) / k + 2, (ev.clientY - h.top) / k + 2);
+    });
+    // Reading 8: the selected lines as shown, a tab between the columns, two spaces a level before a command.
+    function copy() {
+      const lines = selectable().filter(r => st.sel.has(r.e.id)).map(r => [clock(r.e.ts), r.depth === 0 ? SRC[r.e.src] : '',
+        '  '.repeat(r.depth) + commandWords(r), r.e.kind === 'line' ? resultWords(r.e) : ''].join('\t'));
+      if (!lines.length) return;
+      const text = lines.join('\n');
+      try { navigator.clipboard && navigator.clipboard.writeText(text).catch(() => {}); } catch (e) { /* the page's own pasteboard is optional */ }
+      o.onCopy && o.onCopy(text, lines.length);
+    }
+    list.addEventListener('keydown', ev => {
+      const focused = selectable().find(r => r.e.id === st.anchor);
+      if (ev.metaKey && ev.key.toLowerCase() === 'c') { ev.preventDefault(); copy(); }
+      else if (ev.key === 'Enter' && ev.altKey) { ev.preventDefault(); putInBar(focused); }
+      else if (ev.key === 'Enter' && ev.ctrlKey && focused) {
+        ev.preventDefault();
+        const node = list.querySelector('.lrow[data-i="' + rows.indexOf(focused) + '"]');
+        if (node) { const b = within(host, node); lineMenu(b.x + 120, b.b); }
+      }
+    });
+
+    // Sources (Reading 5), the search (Reading 6), – and + (Reading 13).
+    function sourcesMenu() {
+      if (menu) { menu.close(); return; }
+      const b = within(host, picker);
+      const items = [['Show All', '', { on: st.sources.size === ITEMS.length, action: () => { st.sources = allSources(); changed(); } }], '-'];
+      ITEMS.forEach(([id, words]) => items.push([words, '', { on: st.sources.has(id), action: () => {
+        if (st.sources.has(id)) st.sources.delete(id); else st.sources.add(id);
+        changed();
+      } }]));
+      items.push('-', ['Notes', '', { on: st.notes, action: () => { st.notes = !st.notes; changed(); } }]);
+      picker.classList.add('is-pressed');
+      menu = openMenu(host, b.x, b.b + 4, items, () => { menu = null; closedAt = performance.now(); picker.classList.remove('is-pressed'); });
+    }
+    function changed() { pinned = true; render(); follow(true); o.onState && o.onState(st); }
+    // A press on Sources while its menu is open closes it (the menu's own outside press has just done so).
+    picker.addEventListener('mousedown', ev => { ev.stopPropagation(); if (st.open && performance.now() - closedAt > 60) sourcesMenu(); });
+    input.addEventListener('input', () => { st.search = input.value; changed(); });
+    input.addEventListener('keydown', ev => { if (ev.key === 'Escape') { input.value = ''; st.search = ''; changed(); } });
+    coll.addEventListener('click', () => { st.open = !st.open; if (menu) menu.close(); changed(); o.onLayout && o.onLayout(); });
+
+    store.subs.push(render);
+    render();
+    return {
+      root, st, list, render, height, sourcesMenu, lineMenu,
+      setHeight(h) { st.h = h; render(); follow(true); },
+      place(x, y, w) { root.style.left = px(x); root.style.top = px(y); root.style.width = px(w); },
+      rows: () => rows
+    };
+  }
+
+  // ---- The command bar (Spec 10 §9 as proposed): a regular field, and under it the canonical form or the error, and the outcome.
+  function BarView(o) {
+    const root = el('div', 'barp wp');
+    root.innerHTML = '<input class="k-field bfield" type="text" spellcheck="false" autocomplete="off" placeholder="Type a command, then Return">' +
+                     '<div class="bcap"><span class="bprev"></span><span class="bout"></span></div>';
+    o.host.appendChild(root);
+    const field = root.querySelector('input'), prev = root.querySelector('.bprev'), out = root.querySelector('.bout');
+    const sent = [];   // ↑ and ↓: the last fifty commands sent, never what a click put there (Reading 7)
+    let back = -1, draft = '';
+    function preview() {
+      const p = parse(field.value);
+      prev.classList.toggle('err', !!(p && p.error));
+      prev.textContent = !p ? '' : p.error || p.text;
+    }
+    function outcome(text, r) {
+      out.classList.toggle('err', r.result === 'refused');
+      out.textContent = r.result === 'refused' ? text + ': rejected. ' + r.reason : BAR_WORDS[r.result].replace('%', text);
+    }
+    field.addEventListener('input', () => { back = -1; preview(); });
+    field.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const p = parse(field.value);
+        if (!p || p.error) return;
+        sent.unshift(p.text); if (sent.length > 50) sent.pop();
+        back = -1; field.value = ''; preview();
+        const r = o.send ? o.send(p.text) : { result: 'ok' };
+        outcome(p.text, r);
+      } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        if (back === -1) draft = field.value;
+        back = Math.max(-1, Math.min(sent.length - 1, back + (ev.key === 'ArrowUp' ? 1 : -1)));
+        field.value = back === -1 ? draft : sent[back];
+        preview();
+      } else if (ev.key === 'Escape') field.blur();
+    });
+    return {
+      root, field,
+      put(text) { field.value = text; back = -1; preview(); field.focus(); field.setSelectionRange(text.length, text.length); },
+      type(text) { field.value = text; preview(); },
+      show(text, r) { outcome(text, r); },
+      place(x, y, w) { root.style.left = px(x); root.style.top = px(y); root.style.width = px(w); root.style.height = px(76); }
+    };
+  }
+
+  // ---- The show window at 1440 by 900 (Spec 10 §4): the regions, the log and the bar working, the rest drawn.
+  const X = { left: 4, leftW: 242, cx: 250, cw: 808, rx: 1062, rw: 374 }, TOP = 48, FOOT = 896, GAP = 4, BAR = 76;
+  const GRID_LEAST = 40 + 144 + 70, POOL_LEAST = 36, POOL_SET = 380;   // §6: the grid's header and a row of cells; the pool's header
+  function cellHTML(c, i) {
+    return '<div class="cell" data-cue="' + i + '" style="left:' + (12 + i * 188) + 'px"><i class="stripe"></i>' +
+           '<div class="pic">' + c.words + '</div><div class="chips"><span class="k-chip new">2</span></div>' +
+           '<div class="clab"><b>' + c.label + '</b><span class="dim">Go</span></div></div>';
+  }
+  function drawWindow(win) {
+    win.innerHTML =
+      '<div class="tbar"><span class="k-seg sm"><span class="on">Show</span><span>Edit</span></span>' +
+      '<span class="k-dot" style="width:8px;height:8px;border-radius:4px;background:var(--red);display:inline-block"></span>' +
+      '<b class="livename">Sunday · Great Is Thy Faithfulness · 1 Verse 1</b><span class="spacer"></span>' +
+      '<span><span style="color:var(--green)">●</span> 1 Main · stack 1</span><span class="dim tnum">9:14 AM</span><span class="dim">?</span></div>' +
+      // The left column, drawn.
+      '<div class="wp" style="left:4px;top:48px;width:242px;height:848px">' +
+      '<div class="ctxp" style="left:12px;top:12px;right:12px;height:28px;display:flex;align-items:center"><span class="k-sect">Playlists</span><span class="spacer"></span><span class="dim">+</span></div>' +
+      '<div class="ctxp" style="left:4px;right:4px;top:48px"><div class="k-row"><span class="tri">▶</span>Sunday Night</div>' +
+      '<div class="k-row sel"><span class="tri">▶</span><span style="color:var(--red)">●</span>Sunday<span class="spacer"></span><span class="num">Nov 1</span></div></div>' +
+      '<div class="ctxp" style="left:0;right:0;top:420px;height:1px;background:var(--hairline)"></div>' +
+      '<div class="ctxp" style="left:12px;top:432px;right:12px;height:28px;display:flex;align-items:center"><span class="k-sect">Library</span></div>' +
+      '<div class="ctxp k-field" style="left:12px;right:12px;top:468px"><span class="ph">Search the library</span></div>' +
+      '<div class="ctxp" style="left:4px;right:4px;top:508px"><div class="k-row"><span class="tri">▶</span>Christmas</div><div class="k-row"><span class="tri">▶</span>Hymns</div>' +
+      '<div class="k-row"><span class="tri"></span>Doxology<span class="spacer"></span><span class="num">7</span></div></div></div>' +
+      // The grid, drawn.
+      '<div class="wp gridp"><div class="ctxp" style="left:12px;right:12px;top:12px;height:28px;display:flex;align-items:center;gap:8px">' +
+      '<b style="font-size:var(--fs-title)">Sunday</b><span class="dim" style="margin-left:4px">Nov 1 · 3 lists</span><span class="spacer"></span>' +
+      '<span class="k-field" style="width:200px">' + LENS + '<span class="ph">Find in list</span></span>' +
+      '<span class="k-btn">View</span></div>' +
+      '<div class="ctxp k-sect" style="left:12px;top:52px">Welcome</div>' +
+      '<div class="ctxp" style="left:12px;top:74px;display:flex;gap:8px;align-items:baseline"><span style="color:var(--red)">●</span><b>Great Is Thy Faithfulness</b><span class="dim">4 cues · CCLI 18723</span></div>' +
+      CUES.map(cellHTML).join('') + '</div>' +
+      // The pool, drawn.
+      '<div class="wp poolp"><div class="ctxp" style="left:12px;right:12px;top:12px;height:24px;display:flex;align-items:center;gap:8px">' +
+      '<span class="k-sect" style="width:56px">Media</span><span class="k-field sm" style="width:180px">' + LENS + '<span class="ph">Search media</span></span>' +
+      '<span class="k-picker sm">All ' + CHEV + '</span><span class="k-picker sm">Name ' + CHEV + '</span><span class="spacer"></span><span class="k-btn sm">Import…</span></div>' +
+      '<div class="ctxp" style="left:12px;top:48px;display:flex;gap:12px">' +
+      ['announcement.png', 'cross.png', 'dawn.mp4', 'mountains.mp4', 'welcome.oslide'].map(n => '<div style="width:128px"><div style="height:72px;background:#000;border-radius:4px"></div><div class="sec" style="margin-top:4px">' + n + '</div></div>').join('') +
+      '</div></div>' +
+      // The right column, drawn.
+      '<div class="wp" style="left:1062px;top:48px;width:374px;height:253px"><div class="ctxp" style="left:12px;top:12px;width:350px;height:197px;background:#000;border-radius:4px;box-shadow:0 0 0 2px var(--green)"></div>' +
+      '<div class="ctxp" style="left:12px;right:12px;top:217px;height:28px;display:flex;align-items:center;gap:12px"><span class="k-picker">Stack 1 Main ' + CHEV + '</span><span class="dim">feeds 1 Main</span><span class="spacer"></span><span>Multiviewer</span></div></div>' +
+      '<div class="wp" style="left:1062px;top:305px;width:374px;height:100px"><div class="ctxp" style="left:12px;right:12px;top:12px;display:flex;gap:8px">' +
+      '<span class="k-btn lg" style="width:96px">Last</span><span class="k-btn lg strong" style="flex:1">Next</span></div>' +
+      '<div class="ctxp k-field sm" style="left:12px;top:60px;width:96px"><span class="ph">Go to cue</span></div></div>' +
+      '<div class="wp" style="left:1062px;top:409px;width:374px;height:52px"><div class="ctxp" style="left:12px;right:12px;top:12px;display:flex;align-items:center">' +
+      '<span class="k-seg"><span>Transport</span><span>Clears</span><span>Macros</span><span>Popups</span></span><span class="spacer"></span><span class="dim">+</span></div></div>' +
+      '<div class="wp" style="left:1062px;top:465px;width:374px;height:431px"><div class="ctxp" style="left:12px;right:12px;top:12px;display:flex;gap:8px">' +
+      '<span class="k-btn danger">Clear All</span><span class="k-btn">Clear Popups</span><span class="k-btn is-disabled">Clear Selected</span></div>' +
+      ['Background · dawn.mp4', 'Foreground · Great is Thy faithfulness,', 'Clock · Empty', 'Lower third · Empty'].map((n, i) =>
+        '<div class="ctxp" style="left:12px;right:12px;top:' + (60 + i * 92) + 'px;height:80px;background:var(--raised);border-radius:6px;display:flex;gap:12px;padding:8px">' +
+        '<div style="width:110px;background:#000;border-radius:4px"></div><div><b>' + (i + 1) + ' ' + n.split(' · ')[0] + '</b><div class="dim sec">' + n.split(' · ')[1] + '</div></div></div>').join('') +
+      '</div>';
+  }
+  function setLive(win, i) {
+    win.querySelectorAll('.cell').forEach(c => c.classList.toggle('live', Number(c.dataset.cue) === i));
+    const name = win.querySelector('.livename');
+    if (name) name.textContent = 'Sunday · Great Is Thy Faithfulness · ' + CUES[i].cue + ' ' + CUES[i].label;
+  }
+
+  function showWindow() {
+    const win = document.getElementById('win');
+    if (!win) return null;
+    drawWindow(win);
+    const store = new Store();
+    morning(store);
+    const engine = new Engine(store, i => setLive(win, i));
+    setLive(win, 0);
+    const copied = document.getElementById('copied');
+    const bar = BarView({ host: win, send: text => engine.send(text, 'commandbar') });
+    const log = LogView({ host: win, store, bar, onLayout: layout,
+      onCopy: (text, n) => { copied.innerHTML = 'Copied ' + n + (n === 1 ? ' line' : ' lines') + ', as a paste would give them:<pre>' + esc(text) + '</pre>'; } });
+    const grid = win.querySelector('.gridp'), pool = win.querySelector('.poolp');
+    const divider = el('div', 'divider');
+    win.appendChild(divider);
+    // §4 and Reading 11: the log, the gap that is its divider, the bar, the grid and the pool, the pool giving way first.
+    function layout() {
+      const L = log.height();
+      log.place(X.cx, TOP, X.cw);
+      bar.place(X.cx, TOP + L + GAP, X.cw);
+      const gridTop = TOP + L + GAP + BAR + GAP;
+      const poolH = Math.min(POOL_SET, Math.max(POOL_LEAST, FOOT - gridTop - GAP - GRID_LEAST));
+      Object.assign(grid.style, { left: px(X.cx), top: px(gridTop), width: px(X.cw), height: px(FOOT - poolH - GAP - gridTop) });
+      Object.assign(pool.style, { left: px(X.cx), top: px(FOOT - poolH), width: px(X.cw), height: px(poolH) });
+      Object.assign(divider.style, { left: px(X.cx), top: px(TOP + L - 2), width: px(X.cw), height: px(8),
+                                     cursor: log.st.open ? 'ns-resize' : 'default' });
+    }
+    const MAX = FOOT - TOP - GAP - BAR - GAP - GAP - GRID_LEAST - POOL_LEAST;   // 470: the grid its least, the pool its header
+    divider.addEventListener('mousedown', ev => {
+      if (!log.st.open) return;
+      ev.preventDefault();
+      const k = scaleOf(win), y0 = ev.clientY, h0 = log.st.h;
+      function move(e) { log.setHeight(Math.round(Math.max(116, Math.min(MAX, h0 + (e.clientY - y0) / k)))); layout(); }
+      function up() { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); }
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    });
+    layout();
+    log.render();
+    // The demo's buttons: what a service makes.
+    let fader = null;
+    const demo = {
+      space: () => engine.send('next', 'key'),
+      macro: () => engine.send('macro 12', 'key'),
+      api: () => engine.send('channel 9 gain 3', 'api'),
+      badosc: () => engine.refuse('/o/chanel/2/clear', 'osc', 'chanel is not a target'),
+      restart: () => { restarted(store, engine.now()); store.emit(); },
+      fader: () => {
+        if (fader) return;
+        let i = 0;
+        fader = setInterval(() => {
+          const db = -24 + 18 * (i / 89);
+          engine.send('channel 1 gain ' + Number(db.toFixed(1)), 'osc');
+          if (++i >= 90) { clearInterval(fader); fader = null; }
+        }, 33);
+      }
+    };
+    document.querySelectorAll('[data-demo]').forEach(b => b.addEventListener('click', () => demo[b.dataset.demo]()));
+    return { win, log, bar, grid, pool, divider };
+  }
+
+  // ---- The states (§3 of the page), each the same log at the center's width, working.
+  function stateLog(id, state, fill, after) {
+    const host = document.getElementById(id);
+    if (!host) return null;
+    const store = new Store();
+    (fill || morning)(store);
+    const copied = document.getElementById('copied');
+    const v = LogView({ host, store, state, onLayout: () => { host.style.height = px(Math.max(v.height(), host.dataset.min || 0)); },
+      onCopy: (text, n) => { if (copied) copied.innerHTML = 'Copied ' + n + (n === 1 ? ' line' : ' lines') + ', as a paste would give them:<pre>' + esc(text) + '</pre>'; } });
+    v.place(0, 0, 808);
+    host.dataset.min = host.offsetHeight > v.height() ? host.offsetHeight : 0;
+    v.render();
+    if (after) after(v, host, store);
+    return v;
+  }
+  function states() {
+    stateLog('st-shut', { open: false });
+    stateLog('st-cue', { sources: new Set(['cue']) });
+    stateLog('st-key', { sources: new Set(['key']) });
+    stateLog('st-search', { search: 'gain' });
+    stateLog('st-notes', { notes: true }, s => { morning(s); s.note({ ts: at(9, 16, 2, 40), src: 'ui', text: 'Unlocked the station' }, true); restarted(s, at(9, 20, 11, 0)); });
+    stateLog('st-menu', { h: 246 }, null, (v, host) => {
+      const three = v.rows().filter(r => !r.mark).slice(-6, -3);   // a ⇧-click's range: three lines in a row
+      v.st.sel = new Set(three.map(r => r.e.id)); v.st.anchor = three[2].e.id; v.render();
+      const sel = v.list.querySelectorAll('.lrow.sel');
+      const b = within(host, sel[sel.length - 1]);
+      v.lineMenu(b.x + 300, b.y + 14);
+    });
+    stateLog('st-sources', { sources: new Set(['cue', 'macro', 'key', 'osc', 'api', 'commandbar', 'ui', 'scheduler', 'startup', 'restore', 'engine']) }, null,
+      v => v.sourcesMenu());
+    stateLog('st-burst', {}, s => {
+      morning(s, 'walkin');
+      for (let i = 0; i < 90; i++) s.line({ ts: at(9, 6, 10, 204) + i * 33, src: 'osc', text: 'channel 1 gain ' + Number((-24 + 18 * i / 89).toFixed(1)) }, null, true);
+      for (let i = 0; i < 60; i++) s.line({ ts: at(9, 6, 14, 2) + i * 16, src: 'osc', text: '/o/chanel/2/clear', result: 'refused', reason: 'chanel is not a target' }, null, true);
+      const p = s.line({ ts: at(9, 8, 0, 16), src: 'key', text: 'next', fire: { cue: 2, label: 'Welcome' }, opens: true }, null, true);
+      s.line({ src: 'cue', text: 'channel 2 write text "Welcome"' }, p, true);
+    }, (v, host) => {
+      const x = v.list.querySelector('.x[title]');
+      if (!x) return;
+      const b = within(host, x);
+      const tip = el('div', 'tip', { left: px(b.x), top: px(b.b + 6) });
+      tip.textContent = x.title;
+      host.appendChild(tip);
+      host.addEventListener('mousedown', () => tip.remove(), { once: true });
+    });
+  }
+
+  // ---- The bar's states (§2 of the page).
+  function barStates() {
+    const mk = (id, f) => { const host = document.getElementById(id); if (!host) return; const b = BarView({ host, send: t => (/^channel [5-9]/.test(t) ? { result: 'refused', reason: t.split(' ').slice(0, 2).join(' ') + ' does not exist' } : { result: 'ok' }) }); b.place(0, 0, 808); f(b); };
+    mk('bar-typing', b => b.type('Stack 1 Blackout TOGGLE'));
+    mk('bar-error', b => b.type('chanel 2 clear'));
+    mk('bar-sent', b => b.show('stack 1 blackout toggle', { result: 'ok' }));
+    mk('bar-refused', b => b.show('channel 9 gain 3', { result: 'refused', reason: 'channel 9 does not exist' }));
+  }
+
+  // ---- What this drawing measures, against §4's spacing rule (§5 of the page).
+  function measures(w) {
+    const box = document.getElementById('measures');
+    if (!box || !w) return;
+    const win = w.win, log = w.log.root, bar = w.bar.root;
+    const q = (root, sel) => root.querySelector(sel);
+    const m = n => within(win, n);
+    const P = m(log), B = m(bar), G = m(w.grid);
+    const head = m(q(log, '.lhead')), title = m(q(log, '.ttl')), coll = m(q(log, '.lcoll')), pick = m(q(log, '.lsrcb')), find = m(q(log, '.lsearch'));
+    const list = m(q(log, '.llist')), row = m(q(log, '.lrow:not(.mark)')), time = m(q(log, '.lrow:not(.mark) .lt')), res = m(q(log, '.lrow:not(.mark) .lr'));
+    const field = m(q(bar, '.bfield')), cap = m(q(bar, '.bcap'));
+    const r = v => Math.round(v * 2) / 2;
+    const rowsOf = [
+      ['Log: first row from the panel’s top', 12, head.y - P.y], ['Log: “Command Log” from the panel’s left', 12, title.x - P.x],
+      ['Log: – from the panel’s right', 12, P.r - coll.r], ['Log: controls’ height (Sources, search, –)', 28, Math.max(pick.h, find.h, coll.h)],
+      ['Log: Sources to the search', 8, find.x - pick.r], ['Log: the search to –', 8, coll.x - find.r],
+      ['Log: lines from the first row', 12, list.y - head.b], ['Log: a line’s height (a list row)', 26, row.h],
+      ['Log: a line’s time from the panel’s left', 12, time.x - P.x], ['Log: a line’s result from the panel’s right', 12, P.r - res.r],
+      ['Log: lines’ foot from the panel’s foot', 12, P.b - list.b], ['Log: its first height (first row and five lines)', 194, P.h],
+      ['Gap: log to bar (the divider)', 4, B.y - P.b],
+      ['Bar: field from the top', 12, field.y - B.y], ['Bar: field from the left', 12, field.x - B.x], ['Bar: field from the right', 12, B.r - field.r],
+      ['Bar: field’s height (regular)', 28, field.h], ['Bar: its line under the field', 8, cap.y - field.b], ['Bar: its line from the foot', 12, B.b - cap.b],
+      ['Bar: its height', 76, B.h], ['Gap: bar to grid', 4, G.y - B.b]];
+    box.innerHTML = '<table class="mtab"><tr><th>What</th><th>The rule</th><th>Measured</th><th></th></tr>' + rowsOf.map(([what, want, got]) =>
+      '<tr><td>' + what + '</td><td>' + want + '</td><td>' + r(got) + '</td><td class="' + (Math.abs(got - want) < 0.75 ? 'good">on the rule' : 'bad">off') + '</td></tr>').join('') + '</table>';
+  }
+
+  const w = showWindow();
+  states();
+  barStates();
+  if (window.lookFit) window.lookFit();
+  requestAnimationFrame(() => measures(w));
+  window.addEventListener('resize', () => measures(w));
+})();
+
+</script>
+</body>
+</html>
