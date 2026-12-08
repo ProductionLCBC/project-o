@@ -271,6 +271,12 @@ final class PoolDropTests: XCTestCase {
         // The new In exactly at the old Out: Out first.
         XCTAssertEqual(try applied(MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000), MediaDefaults(trimInMs: 10_000, trimOutMs: 12_000)),
                        ["edit media \(id) defaults.trimOutMs 12000", "edit media \(id) defaults.trimInMs 10000"])
+        // Spec 10 §6 as corrected 2026-12-08 (Area 27) — "Defaults… sends `defaults.end` in its group", the loop with it
+        // when Clear replaces it, and null when Hold, no default, replaces a Clear.
+        let clearing = MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000, end: EndAction(action: .clear, offsetMs: 3_000))
+        XCTAssertEqual(try applied(MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000, loop: true), clearing),
+                       ["edit media \(id) defaults.loop false", "edit media \(id) defaults.end { \"action\": \"clear\", \"offsetMs\": 3000 }"])
+        XCTAssertEqual(try applied(clearing, MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000)), ["edit media \(id) defaults.end null"])
     }
 
     func test_anItemsEditsFollowTheIndexThatHoldsItAndTheLock() throws {

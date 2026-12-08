@@ -90,6 +90,20 @@ public enum Actions {
         Sending([.channelEndBehavior(channel: .number(channel), mode: behavior)])
     }
 
+    /// Spec 10 §7 as corrected 2026-12-08 (Area 27) — "Clear sends `channel N end clear` with the clear's settings as the
+    /// `channels` topic reports them (§3), so Hold and then Clear brings back the write's fade": `end clear` alone would
+    /// set the clear whole, to the channel's transition at its length (Spec 2 §3).
+    public static func end(_ behavior: EndBehavior, channel: Int, keeping content: ChannelContent?) -> Sending {
+        guard behavior == .clear else { return end(behavior, channel: channel) }
+        return endClear(channel: channel, transition: content?.endTransition, offsetMs: content?.endOffsetMs)
+    }
+
+    /// "Set or Return sends `channel N end clear transition R DURATION offset DURATION`, leaving out a part that is
+    /// empty".
+    public static func endClear(channel: Int, transition: TransitionSetting?, offsetMs: Int?) -> Sending {
+        Sending([.channelEndBehavior(channel: .number(channel), mode: .clear, transition: transition, offsetMs: offsetMs)])
+    }
+
     // MARK: Clears (Spec 10 §7, choice U-4)
 
     /// "Clear All (`system clearall`)": the tile, and the strip's panic button.

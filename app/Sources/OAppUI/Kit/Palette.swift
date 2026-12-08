@@ -108,6 +108,9 @@ enum Palette {
     static let faintText = rgb(0x626975)
     /// Spec 10 §4, "Transition bar" — "in the text color at 60%".
     static let transitionBar = rgb(0xECEEF2, 0.6)
+    /// Spec 10 §4, "Trim scrubber" as corrected 2026-12-08 (Area 27) — the clear's ramp, "a wedge in the dim color at
+    /// 35%", on both scrubbers.
+    static let ramp = rgb(0x9AA0AB, 0.35)
     /// A picture's own words, drawn over the picture (a text thumbnail's lines on black).
     static let onPicture = rgb(0xFFFFFF)
     /// Spec 10 §4, "Checkbox" — "checked, blue with a white check": the check, a chosen radio button's dot and an on

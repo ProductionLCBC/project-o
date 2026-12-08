@@ -782,6 +782,13 @@ final class FlatButton: NSControl {
     /// Whether the title starts at the left, as a row of a list does, rather than in the middle.
     var leading = false { didSet { needsDisplay = true } }
 
+    /// Whether `words` would show whole as the button's title, its chevron beside them, 8 points from either edge: for a
+    /// title cut short by whoever sets it (Spec 10 §7, the Transport tab's clear line).
+    func fits(_ words: String) -> Bool {
+        let chevronWidth: CGFloat = (dropMenu != nil || drawsChevron) && chevron ? 14 : 0
+        return ceil((words as NSString).size(withAttributes: [.font: measuringFont]).width) + chevronWidth + 16 <= bounds.width
+    }
+
     /// Whether the title fits the button as it is laid out; the clipping test reads it (Spec 10 §18).
     var titleFits: Bool {
         // A glyph stands in for the title: what is drawn is the glyph, which fits its button.

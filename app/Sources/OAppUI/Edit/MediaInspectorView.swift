@@ -26,6 +26,9 @@ final class TrimScrubberView: NSView {
     var outIsOwn = true { didSet { needsDisplay = true } }
     /// Spec 11 §4 as corrected 2026-12-07 (G-108) — "a small mark in the dim color on the scrubber stands where it is".
     var thumbnailMs: Int? { didSet { needsDisplay = true } }
+    /// Spec 10 §4 as corrected 2026-12-08 (Area 27) — "With Clear in force and its start known, the clear is drawn as a
+    /// ramp standing on the track ... from nothing at its start to 10 points tall at Out"; nil for none.
+    var rampStartMs: Int? { didSet { needsDisplay = true } }
     var isBroken = false { didSet { needsDisplay = true } }
     var isEnabled = true { didSet { needsDisplay = true } }
     /// The part a press holds, until it is let go.
@@ -102,6 +105,19 @@ final class TrimScrubberView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let mid = bounds.height / 2
+        // The clear's ramp: "a wedge in the dim color at 35%", standing on the track's top edge, under everything else.
+        if isEnabled, lengthMs > 0, let ramp = rampStartMs {
+            let (from, to) = (x(Double(ramp)), x(Double(outMs)))
+            if to > from {
+                let wedge = NSBezierPath()
+                wedge.move(to: NSPoint(x: from, y: mid - 2))
+                wedge.line(to: NSPoint(x: to, y: mid - 2))
+                wedge.line(to: NSPoint(x: to, y: mid - 12))
+                wedge.close()
+                Palette.ramp.setFill()
+                wedge.fill()
+            }
+        }
         let track = NSBezierPath(roundedRect: NSRect(x: Self.inset, y: mid - 2, width: trackWidth, height: 4), xRadius: 2, yRadius: 2)
         (isEnabled ? Palette.strongPressed : Palette.raisedHover).setFill()
         track.fill()
@@ -216,8 +232,10 @@ final class TrimField: ShowField {
 
 /// Spec 11 §4 as corrected 2026-12-07 (Area 26) — "The media inspector ... Top to bottom: The picture ...; The
 /// scrubber ...; In and Out, a row each: the field, then Set In or Set Out ... Out's row ends with the length between
-/// the points in force; At the end: Loop, a checkbox, on a row headed "At the end", where Area 27's end action will
-/// stand." 480 points wide, its rows 12 apart, its controls 8 (Spec 10 §4, Spacing).
+/// the points in force". As corrected 2026-12-08 (Area 27): "At the end ...: the end action (Spec 3 §4) as a pop-up
+/// across the row in place of the Loop checkbox ... Two rows follow, always there and disabled unless Clear is in
+/// force ...: Clear with ... Starts [field] "before the end"". 480 points wide, its rows 12 apart, its controls 8 (Spec
+/// 10 §4, Spacing).
 @MainActor
 final class MediaInspectorView: Surface {
     static let width: CGFloat = 480
@@ -225,8 +243,13 @@ final class MediaInspectorView: Surface {
     static let labelWidth: CGFloat = 84
     static let fieldWidth: CGFloat = 96
     static let timeWidth: CGFloat = 52
-    /// The picture, then the scrubber, In, Out, Thumbnail (G-108, in both places since G-114) and At the end.
-    static let height: CGFloat = pictureHeight + 5 * (Kit.rowGap + Kit.Height.regular)
+    /// The picture, then the scrubber, In, Out, Thumbnail (G-108, in both places since G-114), At the end, Clear with and
+    /// Starts: "The inspector is two rows taller" (Area 27).
+    static let height: CGFloat = pictureHeight + 7 * (Kit.rowGap + Kit.Height.regular)
+    /// The end action pop-up's tags: Item's Default, then Loop, Hold and Clear.
+    static let endTags: [(tag: Int, choice: InOutInspector.EndChoice?)] = [(-1, nil), (0, .loop), (1, .hold), (2, .clear)]
+    /// The Clear with pop-up's tags besides each transition's number.
+    static let itemsDefaultTag = -2, channelsTag = -1
     /// "its reason in red where the length stands for three seconds" (G-97).
     static let refusalSeconds: TimeInterval = 3
 
@@ -236,7 +259,8 @@ final class MediaInspectorView: Surface {
 
     /// The column that holds every one of `labels` at Spec 10 §4's secondary size, with the inspector's own.
     static func column(for labels: [String]) -> CGFloat {
-        let all = labels + [Strings.text(.inspectorIn), Strings.text(.inspectorOut), Strings.text(.inspectorThumbnail), Strings.text(.transportAtEnd)]
+        let all = labels + [Strings.text(.inspectorIn), Strings.text(.inspectorOut), Strings.text(.inspectorThumbnail), Strings.text(.transportAtEnd),
+                            Strings.text(.inspectorClearWith), Strings.text(.inspectorStarts)]
         let widest = all.map { Kit.width(of: Kit.label($0, .secondary)) }.max() ?? 0
         return max(labelWidth, ceil(widest) + Kit.controlGap)
     }
@@ -261,7 +285,17 @@ final class MediaInspectorView: Surface {
     let setIn = FlatButton(Strings.text(.inspectorSetIn))
     let setOut = FlatButton(Strings.text(.inspectorSetOut))
     let length = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
-    let loop = KitToggle(Strings.text(.editContentFormLoop))
+    /// Spec 11 §4 as corrected 2026-12-08 (Area 27) — "the end action (Spec 3 §4) as a pop-up across the row".
+    let endAction = PickerPopUp()
+    /// "Clear with: a pop-up of "Channel's Transition", a separator and each transition that applies to pixels, then the
+    /// length in a field as In's".
+    let clearLabel = Kit.label(Strings.text(.inspectorClearWith), .secondary, color: Palette.dimText)
+    let clearTransition = PickerPopUp()
+    let clearLength = TrimField(kind: .edit)
+    /// "Starts [field] "before the end"".
+    let startsLabel = Kit.label(Strings.text(.inspectorStarts), .secondary, color: Palette.dimText)
+    let startsField = TrimField(kind: .edit)
+    let beforeEnd = Kit.label(Strings.text(.inspectorBeforeEnd), .secondary, color: Palette.dimText)
     /// Spec 11 §4 as corrected 2026-12-08 (G-108 to G-114) — "Thumbnail, in Defaults… and in the content popover ...: the
     /// field ..., then Set Thumbnail".
     let thumbnailLabel = Kit.label(Strings.text(.inspectorThumbnail), .secondary, color: Palette.dimText)
@@ -295,12 +329,21 @@ final class MediaInspectorView: Surface {
         }
         inField.setAccessibilityLabel(Strings.text(.inspectorIn))
         outField.setAccessibilityLabel(Strings.text(.inspectorOut))
-        loop.setAccessibilityLabel(Strings.text(.editContentFormLoop))
         Kit.dressField(thumbnailField, digits: .tabular)
         thumbnailField.alignment = .right
         thumbnailField.setAccessibilityLabel(Strings.text(.inspectorThumbnail))
+        for field in [clearLength, startsField] {
+            Kit.dressField(field, digits: .tabular)
+            field.alignment = .right
+        }
+        clearLength.setAccessibilityLabel(Strings.text(.inspectorClearLength))
+        startsField.setAccessibilityLabel(Strings.text(.inspectorStarts))
+        endAction.setAccessibilityLabel(Strings.text(.transportAtEnd))
+        clearTransition.setAccessibilityLabel(Strings.text(.inspectorClearWith))
+        fillMenus(transitions: session.inspector.transitions)
         for view in [picture, glyph, posterTag, missing, headTime, scrubber, lengthTime, inLabel, inField, setIn, outLabel, outField, setOut, length,
-                     thumbnailLabel, thumbnailField, setThumbnail, endLabel, loop] as [NSView] { addSubview(view) }
+                     thumbnailLabel, thumbnailField, setThumbnail, endLabel, endAction, clearLabel, clearTransition, clearLength, startsLabel, startsField,
+                     beforeEnd] as [NSView] { addSubview(view) }
         wire()
         session.onChange = { [weak self] in self?.refresh() }
         refresh()
@@ -374,16 +417,116 @@ final class MediaInspectorView: Surface {
             self?.showFields(force: true)
             self?.window?.makeFirstResponder(self?.scrubber)
         }
-        let looped = ClosureTarget { [weak self] in
-            guard let self, !self.inspector.loopsByDefault else { return }
-            self.session.change { $0.loop = self.loop.state == .on; return nil }
+        // The end action (Area 27): a choice applies at once, so a Save reads it from the session.
+        let ended = ClosureTarget { [weak self] in
+            guard let self, let tag = self.endAction.selectedItem?.tag, let chosen = Self.endTags.first(where: { $0.tag == tag }) else { return }
+            self.session.change { $0.choose(end: chosen.choice); return nil }
         }
-        loop.target = looped
-        loop.action = #selector(ClosureTarget.fire)
-        targets.append(looped)
+        endAction.target = ended
+        endAction.action = #selector(ClosureTarget.fire)
+        targets.append(ended)
+        let transitioned = ClosureTarget { [weak self] in
+            guard let self, let tag = self.clearTransition.selectedItem?.tag else { return }
+            let chosen: InOutInspector.ClearTransition
+            switch tag {
+            case Self.itemsDefaultTag: chosen = .itemDefault
+            case Self.channelsTag: chosen = .channels
+            default: chosen = .own(TransitionSetting(ref: tag, ms: nil))
+            }
+            self.say(self.session.change { $0.choose(transition: chosen) })
+        }
+        clearTransition.target = transitioned
+        clearTransition.action = #selector(ClosureTarget.fire)
+        targets.append(transitioned)
+        for field in [clearLength, startsField] {
+            let returned = ClosureTarget { [weak self, weak field] in
+                guard let self, let field else { return }
+                if self.applyClear(field) { self.onSave?() }
+            }
+            field.target = returned
+            field.action = #selector(ClosureTarget.fire)
+            targets.append(returned)
+            field.onTab = { [weak self, weak field] in
+                guard let self, let field else { return }
+                _ = self.applyClear(field)
+            }
+            field.onEscape = { [weak self] in
+                self?.showFields(force: true)
+                self?.window?.makeFirstResponder(self?.scrubber)
+            }
+        }
     }
 
     private var targets: [ClosureTarget] = []
+
+    /// The two pop-ups' items, made once: "In Defaults…, Loop, Hold and Clear ...; in the content popover, "Item's
+    /// Default (Loop)", naming the item's action, a separator, then Loop, Hold and Clear"; the Clear with pop-up's
+    /// "Channel's Transition", a separator and each transition that applies to pixels, on a write after "Item's Default"
+    /// and a separator. A transition a write names that the library hasn't stands at the end, by its number.
+    private func fillMenus(transitions: [Transition]) {
+        let inspector = self.inspector
+        for menu in [endAction.menu, clearTransition.menu] { menu?.autoenablesItems = false }
+        func add(_ popup: NSPopUpButton, _ title: String, tag: Int) {
+            popup.menu?.addItem(withTitle: title, action: nil, keyEquivalent: "").tag = tag
+        }
+        if inspector.purpose == .write {
+            add(endAction, Strings.text(.inspectorAtEndItemsDefault, Self.words(inspector.itemEnd)), tag: -1)
+            endAction.menu?.addItem(.separator())
+        }
+        for (tag, choice) in Self.endTags {
+            if let choice { add(endAction, Self.words(choice), tag: tag) }
+        }
+        if inspector.purpose == .write {
+            add(clearTransition, Strings.text(.inspectorItemsDefault), tag: Self.itemsDefaultTag)
+            clearTransition.menu?.addItem(.separator())
+        }
+        add(clearTransition, Strings.text(.inspectorChannelsTransition), tag: Self.channelsTag)
+        if !inspector.choosesChannelsTransition, let channels = clearTransition.menu?.item(withTag: Self.channelsTag) {
+            channels.isEnabled = false
+            channels.toolTip = Strings.text(.inspectorItemNamesTransition)
+        }
+        clearTransition.menu?.addItem(.separator())
+        let pixels = transitions.filter { $0.type.appliesToPixels }.sorted { $0.number < $1.number }
+        for transition in pixels { add(clearTransition, Self.name(transition), tag: transition.number) }
+        if case .own(let own) = inspector.clearTransition, !pixels.contains(where: { $0.number == own.ref }) {
+            add(clearTransition, "\(own.ref)", tag: own.ref)
+        }
+    }
+
+    /// "Loop", "Hold", "Clear".
+    static func words(_ choice: InOutInspector.EndChoice) -> String {
+        switch choice {
+        case .loop: return Strings.text(.transportLoop)
+        case .hold: return Strings.text(.transportHold)
+        case .clear: return Strings.text(.transportClear)
+        }
+    }
+
+    /// A transition as the strip's Transition ▸ names it: its number and label.
+    static func name(_ transition: Transition) -> String {
+        transition.label.isEmpty ? "\(transition.number)" : Strings.text(.stripGradeNumbered, transition.number, transition.label)
+    }
+
+    /// Applies what the clear's length or Starts field holds; false when it was refused.
+    @discardableResult
+    func applyClear(_ field: NSTextField) -> Bool {
+        let typed = field.stringValue
+        let refused = field === clearLength ? session.change { $0.type(clearLength: typed) } : session.change { $0.type(clearStart: typed) }
+        say(refused)
+        showFields(force: true)
+        return refused == nil
+    }
+
+    /// What a Save applies first: the clear's fields typed and not yet applied, refused in place as Return would be.
+    func applyTypedClear() -> InOutInspector.Refusal? {
+        for (field, own) in [(clearLength, inspector.clearLengthMs), (startsField, inspector.clearOffsetMs)]
+        where field.isEnabled && field.stringValue != (own.map { TrimClock.text(ms: $0) } ?? "") {
+            let typed = field.stringValue
+            let refused = field === clearLength ? session.change { $0.type(clearLength: typed) } : session.change { $0.type(clearStart: typed) }
+            if let refused { return refused }
+        }
+        return nil
+    }
 
     /// Applies what a field holds; false when it was refused.
     @discardableResult
@@ -457,18 +600,41 @@ final class MediaInspectorView: Surface {
         case .notATime: return Strings.text(.inspectorRefuseNotATime)
         case .still: return Strings.text(.inspectorStill)
         case .notVideo: return Strings.text(.inspectorNotVideo)
+        case .startsBeforeIn(let at): return Strings.text(.inspectorRefuseStartsBeforeIn, TrimClock.text(ms: at))
+        case .onlyClear: return Strings.text(.inspectorOnlyClear)
+        case .channelSetsLength: return Strings.text(.inspectorChannelSetsLength)
+        case .audioClear: return Strings.text(.inspectorAudioClear)
+        case .itemNamesTransition: return Strings.text(.inspectorItemNamesTransition)
         }
     }
 
-    /// The fields, as the inspector holds the points; a field being typed in is left alone unless `force`.
+    /// What each field was last given, so a change elsewhere (an end action chosen, which applies at once) leaves what is
+    /// typed in a field and not yet applied for Save or Return to apply.
+    private var given: [ObjectIdentifier: String] = [:]
+
+    /// A field takes its value when `force`, or when the value changed and the field isn't being typed in.
+    private func show(_ ms: Int?, in field: NSTextField, force: Bool) {
+        let text = ms.map { TrimClock.text(ms: $0) } ?? ""
+        let key = ObjectIdentifier(field)
+        if force || (field.currentEditor() == nil && given[key] != text) { field.stringValue = text }
+        given[key] = text
+    }
+
+    /// The fields, as the inspector holds the points; a field being typed in, or holding what was typed and not yet
+    /// applied, is left alone unless `force` or its own value changed.
     private func showFields(force: Bool = false) {
         for (field, value, point) in [(inField, inspector.inMs, InOutInspector.Point.in), (outField, inspector.outMs, .out)] {
-            let editing = field.currentEditor() != nil
-            if force || !editing { field.stringValue = value.map { TrimClock.text(ms: $0) } ?? "" }
+            show(value, in: field, force: force)
             field.placeholderString = inspector.isTimed ? inspector.placeholder(point) : ""
         }
-        if force || thumbnailField.currentEditor() == nil { thumbnailField.stringValue = inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? "" }
+        show(inspector.thumbnailMs, in: thumbnailField, force: force)
         thumbnailField.placeholderString = inspector.takesThumbnail ? inspector.thumbnailPlaceholder : ""
+        // The clear's fields: "each empty field shows the item's value as its placeholder"; Starts' "is the clear's
+        // length ... or "Its length" with the channel's transition".
+        show(inspector.clearLengthMs, in: clearLength, force: force)
+        clearLength.placeholderString = inspector.lengthPlaceholderMs.map { TrimClock.text(ms: $0) } ?? ""
+        show(inspector.clearOffsetMs, in: startsField, force: force)
+        startsField.placeholderString = inspector.startPlaceholderMs.map { TrimClock.text(ms: $0) } ?? Strings.text(.inspectorItsLength)
     }
 
     /// Applies what the Thumbnail field holds; false when it was refused.
@@ -532,10 +698,7 @@ final class MediaInspectorView: Surface {
         }
         setIn.toolTip = timed ? "\(Strings.text(.inspectorSetIn)) (I)" : stillReason
         setOut.toolTip = timed ? "\(Strings.text(.inspectorSetOut)) (O)" : stillReason
-        loop.state = inspector.showsLoop ? .on : .off
-        loop.isEnabled = timed && !inspector.loopsByDefault
-        loop.toolTip = !timed ? stillReason : (inspector.loopsByDefault ? Strings.text(.inspectorLoopsByDefault) : nil)
-        loop.setAccessibilityHelp(loop.toolTip)
+        showEnd(stillReason: stillReason)
         // Out's row ends with the length, or a refusal's reason in red, or "In is after Out".
         if let refusal {
             length.attributedStringValue = NSAttributedString(string: Self.words(refusal), attributes: [.foregroundColor: Palette.liveText, .font: AppFonts.font(.secondary)])
@@ -550,6 +713,58 @@ final class MediaInspectorView: Surface {
             length.stringValue = ""
         }
         needsLayout = true
+    }
+
+    /// Spec 11 §4 as corrected 2026-12-08 (Area 27) — the end action and the clear's rows, as the session holds them.
+    /// "Two rows follow, always there and disabled unless Clear is in force, chosen or the item's ("Only a clear has a
+    /// transition and a start")"; "On an audio item the transition and its length are disabled, saying "A clear's sound
+    /// takes the channel's audio transition""; the length field "disabled for the channel's ("The channel's transition
+    /// sets its length")". A disabled control says why in its tooltip and to VoiceOver.
+    private func showEnd(stillReason: String?) {
+        let inspector = self.inspector
+        let tag = inspector.endChoice.map { choice in Self.endTags.first { $0.choice == choice }?.tag ?? 1 } ?? (inspector.purpose == .write ? -1 : 1)
+        if endAction.selectedItem?.tag != tag { endAction.selectItem(withTag: tag) }
+        endAction.isEnabled = inspector.isTimed
+        endAction.toolTip = stillReason
+        endAction.setAccessibilityHelp(stillReason)
+        let clearReason = inspector.clearInForce ? nil : (stillReason ?? Strings.text(.inspectorOnlyClear))
+        // The transition: the one chosen, or Item's Default with the item's transition drawn dim in its place.
+        let transitionTag: Int
+        switch inspector.clearTransition {
+        case .itemDefault: transitionTag = Self.itemsDefaultTag
+        case .channels: transitionTag = Self.channelsTag
+        case .own(let own): transitionTag = own.ref
+        }
+        if clearTransition.selectedItem?.tag != transitionTag { clearTransition.selectItem(withTag: transitionTag) }
+        if inspector.transitionIsItems {
+            let item = inspector.transitionInForce
+            clearTransition.shownTitle = item.map { setting in
+                clearTransition.menu?.item(withTag: setting.ref)?.title ?? "\(setting.ref)"
+            } ?? Strings.text(.inspectorChannelsTransition)
+        } else {
+            clearTransition.shownTitle = nil
+        }
+        clearTransition.dimsTitle = inspector.transitionIsItems
+        clearTransition.isEnabled = inspector.clearInForce && inspector.takesClearTransition
+        let transitionReason = clearReason ?? (inspector.takesClearTransition ? nil : Strings.text(.inspectorAudioClear))
+        clearTransition.toolTip = transitionReason
+        clearTransition.setAccessibilityHelp(transitionReason)
+        clearLength.isEnabled = inspector.takesClearLength
+        let lengthReason = transitionReason ?? (inspector.transitionInForce == nil ? Strings.text(.inspectorChannelSetsLength) : nil)
+        clearLength.toolTip = lengthReason
+        clearLength.setAccessibilityHelp(lengthReason)
+        startsField.isEnabled = inspector.clearInForce
+        startsField.toolTip = clearReason
+        startsField.setAccessibilityHelp(clearReason)
+        beforeEnd.textColor = inspector.clearInForce ? Palette.dimText : Palette.faintText
+        scrubber.rampStartMs = inspector.rampStartMs
+    }
+
+    /// The Starts field: as In's, or wider where a language's "Its length" needs it, the placeholder and 13 (Area 27's
+    /// measurements).
+    var startsWidth: CGFloat {
+        let words = (Strings.text(.inspectorItsLength) as NSString).size(withAttributes: [.font: startsField.font ?? AppFonts.font(.body)]).width
+        return max(Self.fieldWidth, ceil(words) + 13)
     }
 
     override func layout() {
@@ -582,8 +797,20 @@ final class MediaInspectorView: Surface {
         thumbnailField.frame = NSRect(x: labelColumn, y: y, width: Self.fieldWidth, height: row)
         setThumbnail.frame = NSRect(x: buttonX, y: y, width: max(72, setThumbnail.fitting.width), height: row)
         y += row + Kit.rowGap
+        // At the end: the pop-up across the row.
         endLabel.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)
-        loop.frame = NSRect(x: labelColumn, y: y + (row - 18) / 2, width: max(60, loop.fittingSize.width), height: 18)
+        endAction.frame = NSRect(x: labelColumn, y: y, width: w - labelColumn, height: row)
+        y += row + Kit.rowGap
+        // Clear with: the pop-up, 8, the length field ending at the inspector's edge.
+        clearLabel.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)
+        clearLength.frame = NSRect(x: w - Self.fieldWidth, y: y, width: Self.fieldWidth, height: row)
+        clearTransition.frame = NSRect(x: labelColumn, y: y, width: max(0, clearLength.frame.minX - gap - labelColumn), height: row)
+        y += row + Kit.rowGap
+        // Starts [field] before the end.
+        startsLabel.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)
+        startsField.frame = NSRect(x: labelColumn, y: y, width: startsWidth, height: row)
+        let wordsX = startsField.frame.maxX + gap
+        beforeEnd.frame = NSRect(x: wordsX, y: y + (row - 16) / 2, width: max(0, min(Kit.width(of: beforeEnd), w - wordsX)), height: 16)
     }
 
     override var isFlipped: Bool { true }

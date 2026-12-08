@@ -509,7 +509,8 @@ final class DropsViewTests: XCTestCase {
         let made = try XCTUnwrap(rig.view.defaultsPanel)
         XCTAssertEqual(made.panel.heading.stringValue, "Defaults of “dawn.mp4”")
         XCTAssertEqual(made.trimIn.stringValue, "")
-        XCTAssertEqual(made.loop.state, .on, "dawn.mp4 loops")
+        XCTAssertEqual(made.endAction.titleOfSelectedItem, "Loop", "dawn.mp4 loops")
+        XCTAssertEqual(made.endAction.itemTitles, ["Loop", "Hold", "Clear"], "no Item's Default in Defaults…")
         XCTAssertEqual(made.channel.titleOfSelectedItem, "1 Background")
         XCTAssertEqual(made.grade.titleOfSelectedItem, "None")
         XCTAssertEqual(Audit.unlabeled(in: made.panel), [])
@@ -521,7 +522,10 @@ final class DropsViewTests: XCTestCase {
         XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.count, 0)
         XCTAssertNotNil(rig.view.prompt)
         made.trimIn.stringValue = "1.5"
-        made.loop.state = .off
+        // The end action applies at once (Area 27); In's typed and not yet applied stays for Save.
+        made.endAction.selectItem(withTitle: "Hold")
+        _ = made.endAction.sendAction(made.endAction.action, to: made.endAction.target)
+        XCTAssertEqual(made.trimIn.stringValue, "1.5")
         made.gain.stringValue = "-6"
         made.grade.selectItem(at: 1)
         made.channel.selectItem(at: 0)

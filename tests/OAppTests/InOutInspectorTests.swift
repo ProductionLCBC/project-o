@@ -218,19 +218,15 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertEqual(unknown.outMs, 300_000)
     }
 
-    /// "A still shows itself, asked for once" with its controls disabled (G-104); "Loop ... on an item that loops by
-    /// default it shows checked and disabled" (G-105).
-    func test_aStillHasNoPointsAndAnItemThatLoopsByDefaultShowsLoopChecked() {
+    /// "A still shows itself, asked for once" with its controls disabled (G-104). The end action's fallbacks are
+    /// `InOutInspectorEndTests`' (Area 27).
+    func test_aStillHasNoPoints() {
         var still = InOutInspector(write: MediaContent(ref: "sha256:aa"), entry: entry(.image, lengthMs: nil, fps: nil))
         XCTAssertEqual(still.kind, .still)
         XCTAssertFalse(still.isTimed)
         XCTAssertNil(still.askAtMs)
         XCTAssertTrue(still.asksPicture)
         XCTAssertEqual(still.setIn(), .still)
-        let looping = write(MediaContent(ref: "sha256:aa"), entry(defaults: MediaDefaults(loop: true)))
-        XCTAssertTrue(looping.loopsByDefault)
-        XCTAssertTrue(looping.showsLoop)
-        XCTAssertFalse(InOutInspector(defaults: entry(defaults: MediaDefaults(loop: true))).loopsByDefault, "an item's own defaults: its own checkbox")
     }
 
     // MARK: - The edit
@@ -243,17 +239,11 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertEqual(inspector.media.gain, -6, "what the inspector doesn't show is kept")
         XCTAssertNil(inspector.type(.out, TrimClock.text(ms: 9_000)))
         XCTAssertEqual(inspector.media.outMs, 9_000, "typed back unchanged")
-        inspector.loop = false
+        XCTAssertTrue(inspector.media.loop)
+        inspector.choose(end: nil)
         XCTAssertFalse(inspector.media.loop)
         let other = inspector.picking(entry: { var e = self.entry(); e.id = "sha256:bb"; return e }())
         XCTAssertEqual(other.media, MediaContent(ref: "sha256:bb"))
-    }
-
-    /// The edit of a write whose item loops by default leaves the write's own loop as it was (G-105).
-    func test_aWriteWhoseItemLoopsByDefaultKeepsItsOwnLoop() {
-        var inspector = write(MediaContent(ref: "sha256:aa"), entry(defaults: MediaDefaults(loop: true)))
-        inspector.loop = true
-        XCTAssertFalse(inspector.media.loop, "the checkbox is disabled: the write is left as it was")
     }
 
     /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail ...: the field, as In's and Out's, empty for the
@@ -327,7 +317,7 @@ final class InOutInspectorTests: XCTestCase {
     func test_theDefaultsKeepEverythingButThePointsAndLoop() {
         var inspector = InOutInspector(defaults: entry(defaults: MediaDefaults(trimInMs: 2_002, gain: -3, grade: 2)))
         XCTAssertNil(inspector.type(.out, "40"))
-        inspector.loop = true
+        inspector.choose(end: .loop)
         let made = inspector.defaults(from: MediaDefaults(trimInMs: 2_002, gain: -3, grade: 2))
         XCTAssertEqual(made, MediaDefaults(trimInMs: 2_002, trimOutMs: 40_006, loop: true, gain: -3, grade: 2))
     }

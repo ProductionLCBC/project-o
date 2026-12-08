@@ -130,9 +130,11 @@ public enum CueEdits {
 
     /// "Loop only turns looping on, since a write can't refuse an item's own
     /// loop (Spec 3 §4)": off is no override, and the item's own loop stands.
+    /// As corrected 2026-12-08 (Area 27): "a write has `loop` or `end`, never both" (Spec 1 §6), so looping drops `end`.
     public static func loop(_ on: Bool, on content: MediaContent) -> MediaContent {
         var content = content
         content.loop = on
+        if on { content.end = nil }
         return content
     }
 

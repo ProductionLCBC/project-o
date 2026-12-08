@@ -143,6 +143,12 @@ final class SegmentedView: Surface {
 /// menus, the media defaults' and an output's stack were the system's).
 @MainActor
 class PickerPopUp: NSPopUpButton {
+    /// Words drawn in place of the chosen item's title: what a fallback stands for, as Spec 11 §4's Clear with pop-up
+    /// shows the item's transition while "Item's Default" is chosen (Area 27).
+    var shownTitle: String? { didSet { needsDisplay = true } }
+    /// The words dim, as a fallback's are (Spec 11 §4: "its words are dim while they are the item's").
+    var dimsTitle = false { didSet { needsDisplay = true } }
+
     init() {
         super.init(frame: .zero, pullsDown: false)
         isBordered = false
@@ -184,8 +190,9 @@ class PickerPopUp: NSPopUpButton {
             path.lineWidth = drawn.edgeWidth
             path.stroke()
         }
-        let attributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(.secondary, .medium), .foregroundColor: drawn.words]
-        let title = (titleOfSelectedItem ?? "") as NSString
+        let words = isEnabled && dimsTitle ? Palette.dimText : drawn.words
+        let attributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(.secondary, .medium), .foregroundColor: words]
+        let title = (shownTitle ?? titleOfSelectedItem ?? "") as NSString
         let size = title.size(withAttributes: attributes)
         let room = NSRect(x: 10, y: (bounds.height - size.height) / 2, width: max(0, bounds.width - 32), height: size.height)
         title.draw(with: room, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)

@@ -280,8 +280,12 @@ final class ShowWindowTests: XCTestCase {
         rig.model.selectOnly(1)
         // Spec 10 §7 as corrected 2026-11-30 — "Start ..., Back 10 ..., Play or Pause ..., Ahead 10 ... and Stop; then
         // its end behavior as Loop, Hold and Clear".
-        XCTAssertEqual(tabs.controls.map(\.title), ["Start", "Back 10 seconds", "Pause", "Ahead 10 seconds", "Stop", "Loop", "Hold", "Clear"])
+        // Spec 10 §7 as corrected 2026-12-08 (Area 27) — then the clear's line, under Loop disabled, naming the clear kept.
+        XCTAssertEqual(tabs.controls.map(\.title), ["Start", "Back 10 seconds", "Pause", "Ahead 10 seconds", "Stop", "Loop", "Hold", "Clear",
+                                                    "Channel’s transition · from 0:01"])
         XCTAssertEqual(tabs.controls[5].isOn, true, "the recorded state's channel 1 loops")
+        XCTAssertFalse(tabs.controls[8].isEnabled)
+        XCTAssertEqual(tabs.controls[8].reason, "Only a clear has a transition and a start")
         tabs.controls[2].press()
         tabs.controls[6].press()
         tabs.controls[0].press()
