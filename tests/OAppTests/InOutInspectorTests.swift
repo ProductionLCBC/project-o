@@ -256,6 +256,44 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertFalse(inspector.media.loop, "the checkbox is disabled: the write is left as it was")
     }
 
+    /// Spec 11 §4 as corrected 2026-12-07 (G-94 to G-99) — "Thumbnail, in Defaults… alone ...: the field, as In's and
+    /// Out's, empty for the poster's frame with that time as its placeholder, then Set Thumbnail, which makes the frame at
+    /// the head the item's thumbnail frame ..., stored as that frame's start rounded down to the millisecond, any frame of
+    /// the item"; T and ⌥T.
+    func test_theThumbnailFrameIsSetFromTheHeadAnyFrameInDefaultsAlone() {
+        var defaults = InOutInspector(defaults: entry(defaults: MediaDefaults(trimInMs: 2_002, trimOutMs: 10_010)))
+        XCTAssertTrue(defaults.showsThumbnail)
+        XCTAssertNil(defaults.thumbnailMs)
+        XCTAssertEqual(defaults.thumbnailPlaceholder, "0:02.00", "the poster's frame, the In's")
+        defaults.moveHead(to: 30_000)
+        XCTAssertNil(defaults.setThumbnail())
+        XCTAssertEqual(defaults.thumbnailMs, 29_996, "frame 899's start, outside In and Out")
+        XCTAssertEqual(defaults.scrubberThumbnailMs, 29_996)
+        XCTAssertNil(defaults.type(thumbnail: "12.5"))
+        XCTAssertEqual(defaults.thumbnailMs, 12_512, "the nearest boundary")
+        XCTAssertEqual(defaults.type(thumbnail: "2:00"), .pastEnd(62_563))
+        XCTAssertEqual(defaults.type(thumbnail: "soon"), .notATime)
+        defaults.clearThumbnail()
+        XCTAssertNil(defaults.thumbnailMs)
+        XCTAssertEqual(defaults.scrubberThumbnailMs, nil)
+        defaults.moveHead(to: 1_000)
+        XCTAssertNil(defaults.setThumbnail())
+        XCTAssertEqual(defaults.defaults(from: MediaDefaults(trimInMs: 2_002, trimOutMs: 10_010)).thumbnailMs, 967, "frame 29's start, sent with the rest")
+        // Not on a write, not on a still or audio.
+        XCTAssertFalse(write().showsThumbnail)
+        XCTAssertEqual(InOutInspector(defaults: entry(.image, lengthMs: nil, fps: nil)).showsThumbnail, true, "shown, disabled")
+        var still = InOutInspector(defaults: entry(.image, lengthMs: nil, fps: nil))
+        XCTAssertFalse(still.takesThumbnail)
+        XCTAssertEqual(still.setThumbnail(), .notVideo)
+        var audio = InOutInspector(defaults: entry(.audio, lengthMs: 30_000, fps: nil))
+        XCTAssertEqual(audio.setThumbnail(), .notVideo)
+        // An item's own thumbnail frame comes in with it, and a typed-back time is kept as it was.
+        var own = InOutInspector(defaults: entry(defaults: MediaDefaults(thumbnailMs: 4_250)))
+        XCTAssertEqual(own.thumbnailMs, 4_250)
+        XCTAssertNil(own.type(thumbnail: TrimClock.text(ms: 4_250)))
+        XCTAssertEqual(own.thumbnailMs, 4_250)
+    }
+
     /// Defaults…'s points are the item's defaults, the rest kept.
     func test_theDefaultsKeepEverythingButThePointsAndLoop() {
         var inspector = InOutInspector(defaults: entry(defaults: MediaDefaults(trimInMs: 2_002, gain: -3, grade: 2)))

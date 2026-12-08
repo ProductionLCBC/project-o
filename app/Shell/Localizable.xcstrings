@@ -11545,6 +11545,18 @@
         }
       }
     },
+    "inspector.notVideo" : {
+      "comment" : "The tooltip of the disabled Thumbnail row on an image or audio, and the reason a T press there is refused.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only a video has a thumbnail frame"
+          }
+        }
+      }
+    },
     "inspector.out" : {
       "comment" : "The media inspector: the row of the point after which the media shows no frame, and VoiceOver's name for its handle.",
       "extractionState" : "manual",
@@ -11641,6 +11653,18 @@
         }
       }
     },
+    "inspector.setThumbnail" : {
+      "comment" : "A button in Defaults…: the frame at the head becomes the item's picture in the app. Its key is T.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set Thumbnail"
+          }
+        }
+      }
+    },
     "inspector.still" : {
       "comment" : "The tooltip of the media inspector's disabled controls on a still image.",
       "extractionState" : "manual",
@@ -11649,6 +11673,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A still has no in or out"
+          }
+        }
+      }
+    },
+    "inspector.thumbnail" : {
+      "comment" : "Defaults…'s media inspector: the row of the frame that pictures the item in the app (its pool tile, cue thumbnails), and VoiceOver's name for its field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thumbnail"
           }
         }
       }

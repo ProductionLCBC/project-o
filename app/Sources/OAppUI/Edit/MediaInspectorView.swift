@@ -24,6 +24,8 @@ final class TrimScrubberView: NSView {
     var outMs = 0 { didSet { needsDisplay = true } }
     var inIsOwn = true { didSet { needsDisplay = true } }
     var outIsOwn = true { didSet { needsDisplay = true } }
+    /// Spec 11 §4 as corrected 2026-12-07 (G-94) — "a small mark in the dim color on the scrubber stands where it is".
+    var thumbnailMs: Int? { didSet { needsDisplay = true } }
     var isBroken = false { didSet { needsDisplay = true } }
     var isEnabled = true { didSet { needsDisplay = true } }
     /// The part a press holds, until it is let go.
@@ -122,6 +124,12 @@ final class TrimScrubberView: NSView {
             NSRect(x: footX, y: top, width: 6, height: 2.5).fill()
             NSRect(x: footX, y: top + height - 2.5, width: 6, height: 2.5).fill()
         }
+        if let thumbnail = thumbnailMs {
+            Palette.dimText.setFill()
+            let at = x(Double(thumbnail))
+            NSBezierPath(roundedRect: NSRect(x: at - 1, y: mid - 9, width: 2, height: 5), xRadius: 1, yRadius: 1).fill()
+            NSBezierPath(roundedRect: NSRect(x: at - 1, y: mid + 4, width: 2, height: 5), xRadius: 1, yRadius: 1).fill()
+        }
         // The head: a round 14-point head in the text color, 18 while held, ringed in the panel's color.
         let size: CGFloat = held != nil ? 18 : 14
         let head = NSRect(x: x(headMs) - size / 2, y: mid - size / 2, width: size, height: size)
@@ -218,6 +226,8 @@ final class MediaInspectorView: Surface {
     static let fieldWidth: CGFloat = 96
     static let timeWidth: CGFloat = 52
     static let height: CGFloat = pictureHeight + 4 * (Kit.rowGap + Kit.Height.regular)
+    /// Its height: and in Defaults… the Thumbnail row (G-94).
+    var wantedHeight: CGFloat { Self.height + (session.inspector.showsThumbnail ? Kit.rowGap + Kit.Height.regular : 0) }
     /// "its reason in red where the length stands for three seconds" (G-83).
     static let refusalSeconds: TimeInterval = 3
 
@@ -227,7 +237,7 @@ final class MediaInspectorView: Surface {
 
     /// The column that holds every one of `labels` at Spec 10 §4's secondary size, with the inspector's own.
     static func column(for labels: [String]) -> CGFloat {
-        let all = labels + [Strings.text(.inspectorIn), Strings.text(.inspectorOut), Strings.text(.transportAtEnd)]
+        let all = labels + [Strings.text(.inspectorIn), Strings.text(.inspectorOut), Strings.text(.inspectorThumbnail), Strings.text(.transportAtEnd)]
         let widest = all.map { Kit.width(of: Kit.label($0, .secondary)) }.max() ?? 0
         return max(labelWidth, ceil(widest) + Kit.controlGap)
     }
@@ -253,6 +263,11 @@ final class MediaInspectorView: Surface {
     let setOut = FlatButton(Strings.text(.inspectorSetOut))
     let length = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
     let loop = KitToggle(Strings.text(.editContentFormLoop))
+    /// Spec 11 §4 as corrected 2026-12-07 (G-94 to G-99) — "Thumbnail, in Defaults… alone ...: the field ..., then Set
+    /// Thumbnail".
+    let thumbnailLabel = Kit.label(Strings.text(.inspectorThumbnail), .secondary, color: Palette.dimText)
+    let thumbnailField = TrimField(kind: .edit)
+    let setThumbnail = FlatButton(Strings.text(.inspectorSetThumbnail))
     /// Return: Save; Escape: Cancel (the popover's).
     var onSave: (() -> Void)?
     var onCancel: (() -> Void)?
@@ -282,6 +297,12 @@ final class MediaInspectorView: Surface {
         inField.setAccessibilityLabel(Strings.text(.inspectorIn))
         outField.setAccessibilityLabel(Strings.text(.inspectorOut))
         loop.setAccessibilityLabel(Strings.text(.editContentFormLoop))
+        Kit.dressField(thumbnailField, digits: .tabular)
+        thumbnailField.alignment = .right
+        thumbnailField.setAccessibilityLabel(Strings.text(.inspectorThumbnail))
+        if session.inspector.showsThumbnail {
+            for view in [thumbnailLabel, thumbnailField, setThumbnail] as [NSView] { addSubview(view) }
+        }
         for view in [picture, glyph, posterTag, missing, headTime, scrubber, lengthTime, inLabel, inField, setIn, outLabel, outField, setOut, length,
                      endLabel, loop] as [NSView] { addSubview(view) }
         wire()
@@ -343,6 +364,20 @@ final class MediaInspectorView: Surface {
                 self?.window?.makeFirstResponder(self?.scrubber)
             }
         }
+        // The Thumbnail row (G-94): Set Thumbnail, and its field as In's and Out's.
+        setThumbnail.onPress = { [weak self] in self?.say(self?.session.change { $0.setThumbnail() }) }
+        let thumbnailReturned = ClosureTarget { [weak self] in
+            guard let self else { return }
+            if self.applyThumbnail() { self.onSave?() }
+        }
+        thumbnailField.target = thumbnailReturned
+        thumbnailField.action = #selector(ClosureTarget.fire)
+        targets.append(thumbnailReturned)
+        thumbnailField.onTab = { [weak self] in _ = self?.applyThumbnail() }
+        thumbnailField.onEscape = { [weak self] in
+            self?.showFields(force: true)
+            self?.window?.makeFirstResponder(self?.scrubber)
+        }
         let looped = ClosureTarget { [weak self] in
             guard let self, !self.inspector.loopsByDefault else { return }
             self.session.change { $0.loop = self.loop.state == .on; return nil }
@@ -386,6 +421,11 @@ final class MediaInspectorView: Surface {
         default:
             break
         }
+        // "in Defaults… T sets the thumbnail frame and ⌥T puts the poster's back" (G-99).
+        if letter == "t", flags.isEmpty || flags == [.option], inspector.showsThumbnail {
+            if flags == [.option] { session.change { $0.clearThumbnail(); return nil } } else { say(session.change { $0.setThumbnail() }) }
+            return true
+        }
         guard flags.isEmpty || flags == [.option], letter == "i" || letter == "o" else { return false }
         let point: InOutInspector.Point = letter == "i" ? .in : .out
         if flags == [.option] {
@@ -420,6 +460,7 @@ final class MediaInspectorView: Surface {
         case .pastEnd(let length): return Strings.text(.inspectorRefusePastEnd, TrimClock.text(ms: length))
         case .notATime: return Strings.text(.inspectorRefuseNotATime)
         case .still: return Strings.text(.inspectorStill)
+        case .notVideo: return Strings.text(.inspectorNotVideo)
         }
     }
 
@@ -430,6 +471,17 @@ final class MediaInspectorView: Surface {
             if force || !editing { field.stringValue = value.map { TrimClock.text(ms: $0) } ?? "" }
             field.placeholderString = inspector.isTimed ? inspector.placeholder(point) : ""
         }
+        if force || thumbnailField.currentEditor() == nil { thumbnailField.stringValue = inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? "" }
+        thumbnailField.placeholderString = inspector.takesThumbnail ? inspector.thumbnailPlaceholder : ""
+    }
+
+    /// Applies what the Thumbnail field holds; false when it was refused.
+    @discardableResult
+    func applyThumbnail() -> Bool {
+        let refused = session.change { $0.type(thumbnail: thumbnailField.stringValue) }
+        say(refused)
+        showFields(force: true)
+        return refused == nil
     }
 
     /// Takes what the session holds, into the views that are there.
@@ -463,7 +515,15 @@ final class MediaInspectorView: Surface {
         scrubber.inIsOwn = inspector.purpose == .defaults || inspector.inMs != nil
         scrubber.outIsOwn = inspector.purpose == .defaults || inspector.outMs != nil
         scrubber.isBroken = inspector.isBroken
+        scrubber.thumbnailMs = inspector.scrubberThumbnailMs
         showFields()
+        // The Thumbnail row: "only a video has one".
+        let thumbnailReason = inspector.takesThumbnail ? nil : Strings.text(.inspectorNotVideo)
+        thumbnailField.isEnabled = inspector.takesThumbnail
+        thumbnailField.toolTip = thumbnailReason
+        if setThumbnail.isEnabled != inspector.takesThumbnail { setThumbnail.isEnabled = inspector.takesThumbnail }
+        setThumbnail.reason = thumbnailReason
+        setThumbnail.toolTip = inspector.takesThumbnail ? "\(Strings.text(.inspectorSetThumbnail)) (T)" : thumbnailReason
         let stillReason = timed ? nil : Strings.text(.inspectorStill)
         for field in [inField, outField] {
             field.isEnabled = timed
@@ -520,6 +580,12 @@ final class MediaInspectorView: Surface {
                 let x = button.frame.maxX + Kit.rowGap
                 length.frame = NSRect(x: x, y: y + (row - 17) / 2, width: w - x, height: 17)
             }
+            y += row + Kit.rowGap
+        }
+        if inspector.showsThumbnail {
+            thumbnailLabel.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)
+            thumbnailField.frame = NSRect(x: labelColumn, y: y, width: Self.fieldWidth, height: row)
+            setThumbnail.frame = NSRect(x: buttonX, y: y, width: max(72, setThumbnail.fitting.width), height: row)
             y += row + Kit.rowGap
         }
         endLabel.frame = NSRect(x: 0, y: y + (row - 16) / 2, width: labelColumn - gap, height: 16)

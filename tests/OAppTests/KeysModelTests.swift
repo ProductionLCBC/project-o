@@ -57,7 +57,7 @@ final class KeysModelTests: XCTestCase {
         let rig = try KeysRig()
         try rig.bind([("i", ["cmd": .string("macro.run"), "macro": .number(2)]), ("o", ["cmd": .string("macro.run"), "macro": .number(3)])])
         let inspector = KeyContext(sheet: true, inspector: true)
-        for key in ["i", "o", "alt+i", "alt+o", "left", "right", "up", "down", "alt+left", "alt+right", "shift+left", "shift+right"] {
+        for key in ["i", "o", "alt+i", "alt+o", "t", "alt+t", "left", "right", "up", "down", "alt+left", "alt+right", "shift+left", "shift+right"] {
             XCTAssertEqual(rig.press(key, inspector), .passed, key)
         }
         XCTAssertEqual(rig.show.sent.count, 0, "neither I's binding nor →'s `next` fired")

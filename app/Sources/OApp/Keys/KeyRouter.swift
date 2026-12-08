@@ -200,7 +200,8 @@ public enum KeyRouter {
             //    arrows alone or with ⇧ or ⌥ ... It takes nothing else".
             if context.inspector, !name.ctrl {
                 if name.isArrow, !(name.alt && name.shift) { return .passed }
-                if name.key == "i" || name.key == "o", !name.shift { return .passed }
+                // And, as corrected 2026-12-07 (G-99), "in Defaults… T and ⌥T".
+                if name.key == "i" || name.key == "o" || name.key == "t", !name.shift { return .passed }
             }
             // 7. "A sheet or popover takes Return and plain Escape."
             if context.sheet, isReturn(name) || isEscape(name) { return .passed }

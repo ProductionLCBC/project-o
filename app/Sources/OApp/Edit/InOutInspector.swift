@@ -98,6 +98,8 @@ public struct InOutInspector: Equatable, Sendable {
         case notATime
         /// "A still has no in or out" (G-90).
         case still
+        /// Spec 8 §5 — "only a video has one" (a thumbnail frame).
+        case notVideo
     }
 
     /// Spec 11 §3 as corrected 2026-12-07 (G-92) — where the frame `render` drew starts and where the next one starts.
@@ -124,6 +126,9 @@ public struct InOutInspector: Equatable, Sendable {
     public private(set) var frame: Span?
     /// "Where the poster stood in for a frame that couldn't be decoded".
     public private(set) var posterStoodIn = false
+    /// Spec 11 §4 as corrected 2026-12-07 (G-94 to G-99) — the item's thumbnail frame, in Defaults… alone; nil for the
+    /// poster's frame.
+    public private(set) var thumbnailMs: Int?
 
     /// A cue's media write on `entry`'s item.
     public init(write media: MediaContent, entry: MediaEntry) {
@@ -143,6 +148,7 @@ public struct InOutInspector: Equatable, Sendable {
         inMs = entry.defaults.trimInMs
         outMs = entry.defaults.trimOutMs
         loop = entry.defaults.loop
+        thumbnailMs = entry.defaults.thumbnailMs
         (kind, lengthMs, grid, itemDefaults, headMs) = Self.item(entry)
         headMs = startHead()
     }
@@ -359,6 +365,49 @@ public struct InOutInspector: Equatable, Sendable {
         return nil
     }
 
+    // MARK: - The thumbnail frame (Spec 11 §4 as corrected 2026-12-07, G-94 to G-99)
+
+    /// "Thumbnail, in Defaults… alone": shown for any item there, disabled where it can't be set.
+    public var showsThumbnail: Bool { purpose == .defaults }
+    /// Spec 8 §5 — "only a video has one".
+    public var takesThumbnail: Bool { purpose == .defaults && kind == .video && hasLength }
+    /// "empty for the poster's frame with that time as its placeholder": the In this panel holds.
+    public var thumbnailPlaceholder: String { TrimClock.text(ms: inMs ?? 0) }
+    /// Where its mark stands on the scrubber, when it has one.
+    public var scrubberThumbnailMs: Int? { takesThumbnail ? thumbnailMs : nil }
+
+    /// "Set Thumbnail, which makes the frame at the head the item's thumbnail frame ..., stored as that frame's start
+    /// rounded down to the millisecond, any frame of the item".
+    public mutating func setThumbnail() -> Refusal? {
+        guard takesThumbnail else { return .notVideo }
+        if let frame { thumbnailMs = Int((frame.startMs + 1e-6).rounded(.down)) } else if let grid {
+            thumbnailMs = grid.stored(grid.showing(at: Double(headMs)))
+        } else {
+            thumbnailMs = headMs
+        }
+        return nil
+    }
+
+    /// "⌥T puts the poster's back".
+    public mutating func clearThumbnail() {
+        thumbnailMs = nil
+    }
+
+    /// The field: a typed time goes to the nearest frame, a time typed back unchanged is kept, empty is the poster's.
+    public mutating func type(thumbnail typed: String) -> Refusal? {
+        guard takesThumbnail else { return .notVideo }
+        let text = typed.trimmingCharacters(in: .whitespaces)
+        if let own = thumbnailMs, TrimClock.text(ms: own) == text { return nil }
+        if text.isEmpty {
+            thumbnailMs = nil
+            return nil
+        }
+        guard let ms = TrimClock.ms(text) else { return .notATime }
+        if let lengthMs, ms > lengthMs { return .pastEnd(lengthMs) }
+        thumbnailMs = grid.map { grid in min(lengthMs ?? Int.max, grid.stored(grid.nearest(Double(ms)))) } ?? ms
+        return nil
+    }
+
     // MARK: - The edit
 
     /// "Save sends one `edit.cueChannel` with the item and its `in`, `out` and `loop`": the write as it came, its points
@@ -377,6 +426,7 @@ public struct InOutInspector: Equatable, Sendable {
         made.trimInMs = inMs
         made.trimOutMs = outMs
         made.loop = loop
+        if takesThumbnail { made.thumbnailMs = thumbnailMs }
         return made
     }
 }

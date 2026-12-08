@@ -324,7 +324,7 @@ extension Prompts {
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let session = InOutSession(inspector: InOutInspector(defaults: item.entry), model: model, pixels: Int(MediaInspectorView.width * scale))
         let inspector = MediaInspectorView(session: session, model: model, machineRoot: machineRoot)
-        panel.addRow("", inspector, height: MediaInspectorView.height)
+        panel.addRow("", inspector, height: inspector.wantedHeight)
         inspector.onSave = { [weak panel] in panel?.commit() }
         inspector.onCancel = { [weak panel] in panel?.onClose?() }
         if session.inspector.isTimed { panel.focus = inspector.scrubber }
@@ -351,6 +351,11 @@ extension Prompts {
             }
             // Loop as the checkbox shows it.
             session.change { $0.loop = looped; return nil }
+            // The Thumbnail field's time, typed and not yet applied (G-94).
+            if inspector.thumbnailField.stringValue != (session.inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? ""),
+               let refused = session.change({ $0.type(thumbnail: inspector.thumbnailField.stringValue) }) {
+                return .invalid(MediaInspectorView.words(refused))
+            }
             if let refused = session.inspector.saveRefusal { return .invalid(MediaInspectorView.words(refused)) }
             var new = session.inspector.defaults(from: defaults)
             let bad = PromptView.PromptProblem.invalid(Strings.text(.defaultsBad))

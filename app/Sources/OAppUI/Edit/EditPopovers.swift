@@ -532,7 +532,7 @@ enum EditPopovers {
                 represent?(chooser)
             }
             panel.addRow("", pick)
-            panel.addRow("", inspector, height: MediaInspectorView.height)
+            panel.addRow("", inspector, height: inspector.wantedHeight)
             inspector.onSave = { [weak panel] in panel?.commit() }
             inspector.onCancel = { [weak panel] in panel?.onClose?() }
             if session.inspector.isTimed { panel.focus = inspector.scrubber }

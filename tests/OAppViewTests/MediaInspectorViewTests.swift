@@ -96,6 +96,46 @@ final class MediaInspectorViewTests: XCTestCase {
         XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.count, 1, "Escape sent nothing")
     }
 
+    /// Spec 11 §4 as corrected 2026-12-07 (G-94 to G-99) — "Thumbnail, in Defaults… alone, between Out and At the end ...
+    /// Set Thumbnail ...; a small mark ... on the scrubber"; T and ⌥T; "Save sends it as `defaults.thumbnailMs` in the
+    /// panel's one group".
+    func test_theThumbnailRowInDefaultsSetsTheItemsThumbnailFrame() throws {
+        let rig = try Rig()
+        let made = try mountains(rig)
+        let inspector = made.inspector, scrubber = inspector.scrubber
+        made.panel.layoutSubtreeIfNeeded()
+        inspector.layoutSubtreeIfNeeded()
+        let id = try rig.tile("mountains.mp4").tile.id
+        XCTAssertTrue(inspector.thumbnailField.superview === inspector, "in Defaults…")
+        XCTAssertGreaterThan(inspector.thumbnailField.frame.minY, inspector.outField.frame.maxY, "under Out")
+        XCTAssertLessThan(inspector.thumbnailField.frame.maxY, inspector.loop.frame.minY, "above At the end")
+        XCTAssertEqual(inspector.thumbnailField.stringValue, "")
+        XCTAssertEqual(inspector.thumbnailField.placeholderString, "0:01.50", "the poster's frame, the In's")
+        XCTAssertNil(scrubber.thumbnailMs)
+        for _ in 0..<5 { scrubber.keyDown(with: try key("", 124, .shift)) }
+        scrubber.keyDown(with: try key("t", 17))
+        let set = try XCTUnwrap(inspector.session.inspector.thumbnailMs)
+        XCTAssertEqual(inspector.thumbnailField.stringValue, TrimClock.text(ms: set))
+        XCTAssertEqual(scrubber.thumbnailMs, set, "the mark where it stands")
+        scrubber.keyDown(with: try key("t", 17, .option))
+        XCTAssertNil(inspector.session.inspector.thumbnailMs, "⌥T: the poster's again")
+        inspector.setThumbnail.press()
+        XCTAssertEqual(inspector.session.inspector.thumbnailMs, set)
+        made.panel.commit()
+        XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.last, ["edit media \(id) defaults.thumbnailMs \(set)"])
+        // Not in a cue's content popover: there the frame is the write's, not the item's.
+        let write = InOutSession(inspector: InOutInspector(write: MediaContent(ref: id), entry: try XCTUnwrap(rig.store.media.first { $0.id == id }?.entry)),
+                                 model: rig.model, pixels: 960)
+        let popover = MediaInspectorView(session: write, model: rig.model, machineRoot: nil)
+        XCTAssertNil(popover.thumbnailField.superview)
+        XCTAssertEqual(popover.wantedHeight, MediaInspectorView.height)
+        // An image: shown, disabled, saying why.
+        try XCTUnwrap(try rig.tile("cross.png").menuNow?.entry("Defaults…")).choose()
+        let image = try XCTUnwrap(rig.view.defaultsPanel).inspector
+        XCTAssertFalse(image.setThumbnail.isEnabled)
+        XCTAssertEqual(image.setThumbnail.toolTip, "Only a video has a thumbnail frame")
+    }
+
     /// Spec 10 §9 as corrected 2026-12-07, item 6 — the inspector's keys while the focus is in it but not in its fields.
     func test_theKeyContextSaysWhenTheFocusIsInTheInspector() throws {
         let rig = try Rig()

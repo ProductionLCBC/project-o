@@ -264,6 +264,10 @@ final class PoolDropTests: XCTestCase {
         // Both earlier: In first, as before.
         XCTAssertEqual(try applied(MediaDefaults(trimInMs: 20_000, trimOutMs: 30_000), MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000)),
                        ["edit media \(id) defaults.trimInMs 2000", "edit media \(id) defaults.trimOutMs 10000"])
+        // Spec 10 §6 as corrected 2026-12-07 (G-94) — the thumbnail frame "sent in the same group".
+        var thumbnail = MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000)
+        thumbnail.thumbnailMs = 45_000
+        XCTAssertEqual(try applied(MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000), thumbnail), ["edit media \(id) defaults.thumbnailMs 45000"])
         // The new In exactly at the old Out: Out first.
         XCTAssertEqual(try applied(MediaDefaults(trimInMs: 2_000, trimOutMs: 10_000), MediaDefaults(trimInMs: 10_000, trimOutMs: 12_000)),
                        ["edit media \(id) defaults.trimOutMs 12000", "edit media \(id) defaults.trimInMs 10000"])
