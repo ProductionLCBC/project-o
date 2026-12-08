@@ -67,7 +67,7 @@ its name; a section's start marked by its name in a tag of its color in the show
 the cue grid's band and in the text editor's margin, with Section ▸ menus and a color
 button in the inspector and on the Text page. Every measure of the mark is in one place,
 `SectionMark`, should the look change after more use. `main`'s Release build is rebuilt
-with the merge and the Desktop shortcut opens it again. The area's renders, benchmark
+with the merge, and the Desktop's chooser lists it. The area's renders, benchmark
 records and logs are kept, uncommitted, in the main checkout's
 `.build/area-sections-scratch/`. Area 26 merges second, so it renumbers its Spec 11 §14
 choices after G-86 and resolves the overlaps in Spec 10 §6 and §18 and Spec 11 §4, §10 and
@@ -105,6 +105,14 @@ extracts that frame beside the poster and makes the tile from it, and the thumbn
 `render` draw it, the poster standing in until it is there; on air nothing changes. **Stopped
 for his review of core and the engine** before the app's Thumbnail row (T and ⌥T). Both areas correct Spec 10 §6 and §18 and Spec 11 §4, §10, §13 and §14: whichever merges
 second renumbers its choices and resolves the overlaps at its merge.
+
+**A tooling session, 2026-12-07: the Desktop's test build became a chooser**, on Adam's
+ask ("let me choose which of the current test builds to use"). "Project O (test build)" on
+the Desktop is now a small app, not a Finder alias to repoint after every merge: it lists
+every `Project O.app` built in the main checkout and each worktree, with its branch, when
+it was built and the commits to the code since, and opens the one he picks (Housekeeping,
+"Adam's try-out of the app"). Its source is in the main checkout's untracked
+`.build/desktop-icon/`; nothing tracked changed but the status documents.
 
 **A docs session, 2026-12-07: the README and the GitHub page brought up to date**
 (e532b2e, pushed on Adam's word). The README had stood since 2026-11-08 ("no UI yet", Area
@@ -156,8 +164,8 @@ Cues, a narrower grid showing two a row and the size chosen coming back as it wi
 picture 16:9; Changes Only in both View menus with the header's tag, the cells showing the
 engine's changes-only thumbnails, drawn when the app asks and kept in
 `thumbnails/<stack>-changes/`; and `render`'s `hide` muting a hidden channel's slot, so a
-hidden clock draws nothing. `main`'s Release build is rebuilt with the merge and the
-Desktop shortcut opens it again. The area's renders, benchmark logs and thumbnails sheet
+hidden clock draws nothing. `main`'s Release build was rebuilt with the merge, and the
+Desktop shortcut of the time opened it again. The area's renders, benchmark logs and thumbnails sheet
 are kept, uncommitted, in the main checkout's `.build/area-cue-tiles-scratch/`.
 
 Area 23, tracking lanes per channel, merged (cdbb662, 2026-12-06) on Adam's `approved`.
@@ -356,14 +364,26 @@ fix's on 2026-11-30.
   `xcodebuild -project app/ProjectO.xcodeproj -scheme "Project O" -configuration Release -derivedDataPath .build/xcode build`),
   on his roots in `~/Project O`, with his own motion backgrounds, which are licensed and
   never in the repository. It is built from `main` in the main checkout's `.build/xcode`,
-  rebuilt after each merge (Area 24's on 2026-12-06); its engine reads and writes the real
+  rebuilt after each merge (Area 25's on 2026-12-07); its engine reads and writes the real
   login keychain. The app carries the release engine either way, and no performance
   reading is taken from a debug one. A branch's own build, for a try before its merge, is
   in its worktree's `.build/xcode`, which goes with the worktree when its branch merges.
-  He opens it from the Desktop shortcut "Project O (test build)", a Finder alias that
-  `.build/desktop-icon/make <app>` in the main checkout repoints. It opens `main`'s build
-  again since Area 25's merge (2026-12-07); for a branch's try before its merge it can open
-  that branch's build, on his word, as it did for Areas 23, 24 and 25.
+  He opens one from "Project O (test build)" on the Desktop, since 2026-12-07 a small
+  chooser app in place of the Finder alias that had to be repointed after every merge
+  (the alias is in the Trash). It lists every `Project O.app` built in the main checkout's
+  and each worktree's `.build/xcode`, Release and Debug, newest first, each with its
+  branch, when it was built and the commits to the code (`app`, `core`, `engine`,
+  `formats`, `vendor`, `Package.swift`) its branch has had since; it marks the one that
+  is open or whose engine still runs, starts on his last pick, and opens the one he picks.
+  A Project O open from another build is asked to quit first, and asks its own Quit
+  question; an engine left running from another build (Keep outputs running) is stopped,
+  with SIGTERM, only when he clicks Stop It and Open, so the app he opens starts its own
+  engine and doesn't connect to the other build's. Only engines inside a `Project O.app`
+  count, never a test's or a soak's. Its source, icon and `make` (which builds, signs and
+  installs it; an argument from the alias's days is ignored) are in the main checkout's
+  untracked `.build/desktop-icon/`, and `.build/desktop-icon/resolve` prints what it
+  lists. Its list, its window and its launch were checked on 2026-12-07; its Open button
+  wasn't pressed, since that starts Project O's engine on his roots and screens.
 - **UI tests on this Mac** need two commands only Adam can give, once:
   `sudo DevToolsSecurity -enable` and
   `sudo automationmodetool enable-automationmode-without-authentication`. They take the
@@ -517,7 +537,8 @@ with its `approved` on 2026-12-05; they follow. Its stops' answers (the order of
 narrowed thumbnails re-ask, drawn cue cells) are in Spec 10 §6 and §18 and Spec 11 §13 as
 corrected on its branch (8845a02) and in the brief. The docs session of 2026-12-02 made
 none, nor did the CI tooling session of 2026-12-06, nor the docs session of 2026-12-07
-that added Areas 28 and 29 (their open points are plan questions in their blocks). Area 7's were answered with its `approved` on 2026-12-01; they follow.
+that added Areas 28 and 29 (their open points are plan questions in their blocks), nor the
+tooling session of 2026-12-07 that made the Desktop's chooser. Area 7's were answered with its `approved` on 2026-12-01; they follow.
 Then the A/V clock fix's, the transport rework's and the decoder fix's, answered with their
 `approved` on 2026-11-30, then Area 18's, answered with its `approved` on 2026-11-29. Area
 18's plan's readings
@@ -742,9 +763,8 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 ## Next
 
 **Area 28, the command log** (branch `area/command-log`), in its own Nimbalyst worktree
-session: the next area in `docs/build-order.md` that can start, since Area 25 waits for
-its approval, Area 26 is in progress in its own session and Area 27 waits for Area 26's
-merge. Its mockup stops for Adam's look, and its new query for review before its code. Its
+session: the next area in `docs/build-order.md` that can start, since Area 25 has merged,
+Area 26 is in progress in its own session and Area 27 waits for Area 26's merge. Its mockup stops for Adam's look, and its new query for review before its code. Its
 prompt, verbatim from `docs/build-order.md`:
 
 ```
