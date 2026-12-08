@@ -52,6 +52,12 @@ public enum SwitchState: String, Codable, Equatable, Sendable {
 }
 
 /// Spec 2 §3 — `channel N play`, `pause`, `stop` (`channel.transport`).
+/// Spec 2 §3 as corrected 2026-12-08 (Area 28) — what `system crash` ends:
+/// the engine, or the operator app.
+public enum CrashTarget: String, Codable, Equatable, Sendable {
+    case engine, app
+}
+
 public enum TransportMode: String, Codable, Equatable, Sendable {
     case play, pause, stop
 }
@@ -144,6 +150,14 @@ public enum Command: Codable, Equatable, Sendable {
     case systemClearAll
     case systemPreflight
     case systemSnapshot
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — `system crash engine`
+    /// "Ends the engine with a crash, to test the app's starting it again";
+    /// `system crash app` "Has the operator app crash, to test the engine's
+    /// opening it again".
+    case systemCrash(target: CrashTarget)
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — `system hang engine`
+    /// "Stops the engine answering, to test "The engine isn't responding"".
+    case systemHang
     /// Spec 9 §6 — `system restore list N version V`: "Replaces list N with
     /// one of its kept versions". N is the list's number, "as edits name
     /// lists (Spec 5 §3)".
@@ -204,6 +218,8 @@ public enum Command: Codable, Equatable, Sendable {
         case .systemClearAll: return "system.clearAll"
         case .systemPreflight: return "system.preflight"
         case .systemSnapshot: return "system.snapshot"
+        case .systemCrash: return "system.crash"
+        case .systemHang: return "system.hang"
         case .systemRestoreList: return "system.restoreList"
         case .systemRestoreSnapshot: return "system.restoreSnapshot"
         case .edit(let e): return e.cmd
@@ -224,7 +240,7 @@ public enum Command: Codable, Equatable, Sendable {
         "playlist.cue", "playlist.goto", "playlist.section", "list.goto", "playlist.load", "playlist.disarm", "timer.set", "timer.start",
         "timer.pause", "timer.reset", "popup.set", "popup.clear", "audio.mute", "macro.run", "history.undo",
         "history.redo", "history.jump", "system.clearAll", "system.preflight", "system.snapshot",
-        "system.restoreList", "system.restoreSnapshot",
+        "system.restoreList", "system.restoreSnapshot", "system.crash", "system.hang",
         "next", "previous", "cue", "undo", "redo", "macro",
     ]).union(EditAction.commandNames).union(MediaCommand.commandNames)
 
@@ -402,6 +418,8 @@ public enum Command: Codable, Equatable, Sendable {
         case "system.clearAll": self = .systemClearAll
         case "system.preflight": self = .systemPreflight
         case "system.snapshot": self = .systemSnapshot
+        case "system.crash": self = .systemCrash(target: try c.decode(CrashTarget.self, forKey: Key("target")))
+        case "system.hang": self = .systemHang
         case "system.restoreList": self = .systemRestoreList(list: try int("list"), version: try int("version"))
         case "system.restoreSnapshot": self = .systemRestoreSnapshot(id: try string("id"))
         case let edit where edit.hasPrefix("edit."):
@@ -478,8 +496,10 @@ public enum Command: Codable, Equatable, Sendable {
             try c.encode(stack, forKey: Key("stack"))
             try c.encode(channel, forKey: Key("channel"))
             try c.encode(state, forKey: Key("state"))
-        case .next, .previous, .disarm, .undo, .redo, .systemClearAll, .systemPreflight, .systemSnapshot, .unknown, .invalid:
+        case .next, .previous, .disarm, .undo, .redo, .systemClearAll, .systemPreflight, .systemSnapshot, .systemHang, .unknown, .invalid:
             break
+        case .systemCrash(let target):
+            try c.encode(target, forKey: Key("target"))
         case .cue(let n, let state):
             try c.encode(n, forKey: Key("cue"))
             if state { try c.encode(true, forKey: Key("state")) }
@@ -623,7 +643,7 @@ public enum Command: Codable, Equatable, Sendable {
             return .edit(e.mapReferences(transform))
         case .next, .previous, .cue, .itemCue, .itemSection, .playlistLoad, .disarm, .timerSet, .timerStart, .timerPause, .timerReset,
              .popupSet, .popupClear, .undo, .redo, .historyJump, .systemClearAll, .systemPreflight, .systemSnapshot,
-             .systemRestoreSnapshot, .media, .unknown, .invalid:
+             .systemCrash, .systemHang, .systemRestoreSnapshot, .media, .unknown, .invalid:
             return self
         }
     }

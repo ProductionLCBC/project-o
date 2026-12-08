@@ -212,12 +212,8 @@ public enum ShowWording {
         case .cue(nil, let list?): return Strings.text(.stripFromOne, list)
         case .cue(nil, nil): return Strings.text(.stripFromACue)
         case .restored: return Strings.text(.stripFromRestored)
-        case .source("ui"): return Strings.text(.stripFromUi)
-        case .source("key"): return Strings.text(.stripFromKey)
-        case .source("osc"): return Strings.text(.stripFromOsc)
-        case .source("macro"): return Strings.text(.stripFromMacro)
-        case .source("api"): return Strings.text(.stripFromApi)
-        case .source(let name): return Strings.text(.stripFromOther, name)
+        // Spec 10 §15 as corrected 2026-12-08 (Area 28) — the source's words from the one table.
+        case .source(let name): return SourceWords.strip(name)
         }
     }
 

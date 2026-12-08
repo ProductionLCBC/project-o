@@ -1124,6 +1124,12 @@ final class GridDocument: Surface {
     /// Spec 10 §4 as corrected 2026-12-06 — the cells 12 from the panel's sides, 12 apart.
     static let margin = Kit.inset
     static let gap = Kit.rowGap
+    /// The first line's place under the grid's header.
+    static let topMargin: CGFloat = 12
+    /// A section's name: its line, 8 down, and the room under it (Spec 10 §6 as corrected 2026-12-07).
+    static let sectionHeight: CGFloat = 30
+    /// Between a list's header and its first row of cells.
+    static let headerGap: CGFloat = 4
 
     /// How many cells `cellWidth` wide a row holds at `width`.
     static func columns(width: CGFloat, cellWidth: CGFloat) -> Int {
@@ -1163,16 +1169,16 @@ final class GridDocument: Surface {
         }
         placedFor = (columns, cellWidth, cellHeight)
         placements += 1
-        var y: CGFloat = 12
+        var y = Self.topMargin
         var index = 0
         for (view, section) in headers {
             if section.kind == .header {
                 view.frame = NSRect(x: margin, y: y + 8, width: max(0, width - margin * 2), height: 14)
-                y += 30
+                y += Self.sectionHeight
                 continue
             }
             view.frame = NSRect(x: margin, y: y, width: max(0, width - margin * 2), height: ListHeaderView.height)
-            y += ListHeaderView.height + 4
+            y += ListHeaderView.height + Self.headerGap
             var x = margin
             var placed = false
             for _ in section.cells {
@@ -1259,6 +1265,13 @@ final class GridView: Surface {
     /// Spec 10 §4 as corrected 2026-12-06 — the header's row, 12 from the top; the cells' document holds its first
     /// line 12 under it.
     static let headerHeight: CGFloat = Kit.inset + Kit.Height.regular
+    /// Spec 10 §4 — "The grid keeps at least its header and one row of cues"; §9 as corrected 2026-12-08 (G-150), "so the
+    /// grid keeps its header and one row of cells". The least the pool and the command log leave it: its header, then as
+    /// `GridDocument.arrange` lays the first list out, its first line 12 down, a section's name over it (Spec 10 §6 as
+    /// corrected 2026-12-07), the list's header, its first row of cells whole, and 12 under them.
+    static func leastHeight(cellHeight: CGFloat) -> CGFloat {
+        headerHeight + GridDocument.topMargin + GridDocument.sectionHeight + ListHeaderView.height + GridDocument.headerGap + cellHeight + Kit.inset
+    }
     /// The window, which opens the fields in place and the small panels (Spec 10 §10).
     weak var host: ShowWindowView?
     /// What the grid says for a few seconds beside what was tried (Spec 10 §10).
@@ -1706,8 +1719,8 @@ final class FirstLineView: Surface {
     }
 }
 
-/// Spec 10 §14, "The last state" — "a banner says "Picked up where the
-/// engine stopped, at 09:41. Video started again from the top." It names
+/// Spec 10 §14, "The last state", as corrected 2026-12-08 (G-170) — "a
+/// banner says "Picked up where the engine stopped, at 09:41." It names
 /// what didn't come back, and says that timers came back unset ..., with Set
 /// Timers Again"; or it says why nothing was put back, and offers "Fire 3
 /// Verse 2 again". "Dismissed, it stays away for that run".

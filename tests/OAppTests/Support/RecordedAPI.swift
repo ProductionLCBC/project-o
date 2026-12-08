@@ -57,11 +57,12 @@ enum RecordedAPI {
 
     /// The values that change from one run to the next, by their key: a
     /// process id, a run's uuid, a random group id, a line's place in the
-    /// log, where playing media has got to, how long is left on a countdown,
-    /// a file's date on this disk, a zip's size. Each is blanked to a value
-    /// of its own kind, so what reads the record still finds a number where
-    /// the engine sends one.
-    static let volatile: Set<String> = ["pid", "run", "group", "seq", "positionMs", "inMs", "clearInMs", "keptAt", "bytes", "ts", "writtenAt",
+    /// log (its `seq`, and a fire record's `by`, the `seq` of the line that
+    /// fired the cue), where playing media has got to, how long is left on a
+    /// countdown, a file's date on this disk, a zip's size. Each is blanked to
+    /// a value of its own kind, so what reads the record still finds a number
+    /// where the engine sends one.
+    static let volatile: Set<String> = ["pid", "run", "group", "seq", "by", "positionMs", "inMs", "clearInMs", "keptAt", "bytes", "ts", "writtenAt",
                                         "takenAt", "addedAt"]
 
     static func settle(_ value: JSONValue) -> JSONValue {

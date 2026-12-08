@@ -181,11 +181,12 @@ extension Engine {
         switch decision {
         case .restore:
             guard let last else { break }
-            // The frame the first build is for: media "start again from their in-points" there.
+            // The frame the first build is for: media picks up there "at the playhead `playheads` keeps for their
+            // channel" (as corrected 2026-12-08, G-170), and the launch's write keeps those playheads.
             let frame = control.model.frame
             let restored = last.restored(library: library, machine: machine, frame: Int(frame), missing: control.missing)
-            keeper.begin(state: restored.state, restoring: true, now: now)
-            control.replaceState(restored.state, frame: frame)
+            keeper.begin(state: restored.state, restoring: true, playheads: restored.playheads, now: now)
+            control.replaceState(restored.state, frame: frame, playheads: restored.playheads)
             let state = (try? JSONCoding.encode(restored.state)) ?? .null
             let left = restored.left.isEmpty ? "" : "; \(restored.left.count) thing(s) didn't come back"
             control.note("lastStateRestored", ["writtenAt": writtenAt, "state": state, "left": .array(restored.left.map(\.json))],

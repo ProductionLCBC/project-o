@@ -162,7 +162,7 @@ final class StateViewTests: XCTestCase {
         rig.view.layoutSubtreeIfNeeded()
         let line = try XCTUnwrap(rig.view.grid.restoreLine)
         XCTAssertEqual(line.text.stringValue,
-                       "Picked up where the engine stopped. Video started again from the top. Channel 4 no longer exists. Timers came back unset.")
+                       "Picked up where the engine stopped. Channel 4 no longer exists. Timers came back unset.")
         XCTAssertFalse(line.setTimers.isHidden)
         XCTAssertTrue(line.fireAgain.isHidden)
         XCTAssertEqual(Audit.unlabeled(in: line), [])

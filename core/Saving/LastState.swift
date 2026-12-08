@@ -8,6 +8,7 @@ import Foundation
 /// ```json
 /// { "schema": 1, "app": "0.1.0", "kind": "state", "writtenAt": "2026-11-08T09:41:07.002-05:00",
 ///   "run": "51e2…", "clean": false, "restored": false, "pendingClears": [3],
+///   "playheads": { "3": 81234 },
 ///   "state": { … } }
 /// ```
 ///
@@ -29,20 +30,29 @@ public struct LastState: Equatable, Sendable {
     /// Spec 9 §4 — "`pendingClears` lists the popup slots with a clear-after
     /// still counting (Spec 6 §7)", in slot order.
     public var pendingClears: [Int]
+    /// Spec 9 §4 as corrected 2026-12-08 (Area 28, G-170) — "`playheads`
+    /// gives, by channel, where its timed media stood when the file was
+    /// written, in milliseconds within its in and out points as the
+    /// `channels` topic counts them (Spec 10 §3), whether playing, paused or
+    /// held at its end. A still has none." Empty in a file written before.
+    public var playheads: [Int: Int]
     public var state: ShowState
 
     public init(writtenAt: String? = nil, run: UUID? = nil, clean: Bool? = nil, restored: Bool? = nil,
-                pendingClears: [Int] = [], state: ShowState) {
+                pendingClears: [Int] = [], playheads: [Int: Int] = [:], state: ShowState) {
         self.writtenAt = writtenAt
         self.run = run
         self.clean = clean
         self.restored = restored
         self.pendingClears = pendingClears.sorted()
+        self.playheads = playheads
         self.state = state
     }
 
     /// The file as the loader read it: its `state`, and the other members of
-    /// the document (Spec 1 §8 keeps them beside it).
+    /// the document (Spec 1 §8 keeps them beside it). A playhead that isn't a
+    /// whole number of milliseconds from zero up, under a channel's number,
+    /// reads as absent.
     public init(state: ShowState, members: [String: JSONValue]) {
         self.state = state
         writtenAt = members["writtenAt"]?.stringValue
@@ -50,12 +60,19 @@ public struct LastState: Equatable, Sendable {
         clean = members["clean"]?.boolValue
         restored = members["restored"]?.boolValue
         pendingClears = (members["pendingClears"]?.arrayValue ?? []).compactMap(\.intValue).sorted()
+        var playheads: [Int: Int] = [:]
+        for (key, value) in members["playheads"]?.objectValue ?? [:] {
+            guard let channel = Int(key), let ms = value.intValue, ms >= 0 else { continue }
+            playheads[channel] = ms
+        }
+        self.playheads = playheads
     }
 
     /// The members the file carries beside its header and its `state`: every
-    /// fact that is known, and the pending clears.
+    /// fact that is known, the pending clears and the playheads.
     public var members: [String: JSONValue] {
-        var out: [String: JSONValue] = ["pendingClears": .array(pendingClears.sorted().map { .number(Double($0)) })]
+        var out: [String: JSONValue] = ["pendingClears": .array(pendingClears.sorted().map { .number(Double($0)) }),
+                                        "playheads": .object(Dictionary(uniqueKeysWithValues: playheads.map { (String($0.key), .number(Double($0.value))) }))]
         if let writtenAt { out["writtenAt"] = .string(writtenAt) }
         if let run { out["run"] = .string(run.uuidString.lowercased()) }
         if let clean { out["clean"] = .bool(clean) }
@@ -184,10 +201,16 @@ extension LastState {
         }
     }
 
-    /// The state a restore puts back, and what it left out.
+    /// The state a restore puts back, what it left out, and where its media
+    /// picks up.
     public struct Restored: Equatable, Sendable {
         public var state: ShowState
         public var left: [Left]
+        /// Spec 9 §4 as corrected 2026-12-08 (Area 28, G-170) — "Video and
+        /// audio pick up at the playhead `playheads` keeps for their channel":
+        /// the kept playheads of the channels whose media came back present.
+        /// The engine puts each there "as a seek puts them there (Spec 4 §6)".
+        public var playheads: [Int: Int] = [:]
     }
 
     /// Spec 9 §4 — "What comes back, the way Spec 3 §8 replaces ShowState":
@@ -199,8 +222,13 @@ extension LastState {
     ///   (choice G-3)."
     /// - "Popups with their text, apart from those with a pending clear-after".
     /// - "The pointer, as it was saved, whatever its shape".
-    /// - "Video and audio start again from their in-points: `startedAtFrame`
-    ///   is the frame of the restore, and the transport is as it was."
+    /// - As corrected 2026-12-08 (Area 28, G-170): "Video and audio pick up at
+    ///   the playhead `playheads` keeps for their channel, at most a second
+    ///   before the engine stopped, as a seek puts them there (Spec 4 §6):
+    ///   `startedAtFrame` is the frame of the restore, and the transport is
+    ///   as it was. Media with no kept playhead, from a file written before
+    ///   this correction, starts again from its in-point." The playheads of
+    ///   the media that came back present are handed on for the engine.
     /// - "every restored channel's provenance is `restored` keeping its cue
     ///   and list, and outgoing instances are dropped." (A channel that is
     ///   empty and that nothing wrote has none to keep.)
@@ -217,6 +245,7 @@ extension LastState {
     public func restored(library: Library, machine: Machine, frame: Int, missing: Set<String>) -> Restored {
         var out = ShowState.fresh(library: library, machine: machine)
         var left: [Left] = []
+        var picksUp: [Int: Int] = [:]
 
         /// Spec 3 §4's flag, with Spec 9 §4's "no index knows".
         func isMissing(_ ref: String) -> Bool {
@@ -239,6 +268,7 @@ extension LastState {
                 media.startedAtFrame = frame
                 media.missing = isMissing(media.ref)
                 if media.missing { left.append(Left(kind: .channel, number: number, why: .missing, media: media.ref)) }
+                if !media.missing, let playhead = playheads[number] { picksUp[number] = playhead }
                 channel.content = .media(media)
             case .slide(var slide):
                 slide.missing = isMissing(slide.ref)
@@ -282,7 +312,7 @@ extension LastState {
 
         out.pointer = state.pointer
         out.armed = nil
-        return Restored(state: out, left: left)
+        return Restored(state: out, left: left, playheads: picksUp)
     }
 }
 

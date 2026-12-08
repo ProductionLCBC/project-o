@@ -198,9 +198,9 @@ final class EntryTests: XCTestCase {
         // "in edit mode, its six pages, ⌥⌘1 to ⌥⌘6 (Spec 11 §2)".
         // Spec 10 §4 as corrected 2026-12-06 (Area 24) — "Changes-Only Thumbnails, disabled while Compact Grid is on;
         // Larger Cues ⌘+, which ⌘= reaches too; Smaller Cues ⌘− (§6)": the entries the menu shows.
-        // "Section Names (§6, Area 25)", added at Area 25's approval (G-86).
+        // "Section Names (§6, Area 25)", added at Area 25's approval (G-86); "Command Log ... (§9, Area 28)".
         XCTAssertEqual(entries("View"), ["Multiviewer m", "Show Archived Playlists", "Compact Grid", "Changes-Only Thumbnails", "Section Names", "Larger Cues +",
-                                         "Smaller Cues -", "Collapse Panel", "Reset Layout", "Enter Full Screen",
+                                         "Smaller Cues -", "Collapse Panel", "Command Log", "Reset Layout", "Enter Full Screen",
                                          "Cues 1", "Text 2", "Stacks 3", "Channels 4", "Presets 5", "Objects 6"])
         XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Larger Cues" }?.keyEquivalentModifierMask, [.command])
         XCTAssertEqual(bar.entries(of: "View").first { $0.title == "Smaller Cues" }?.keyEquivalentModifierMask, [.command])

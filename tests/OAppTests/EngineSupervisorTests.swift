@@ -290,7 +290,7 @@ final class EngineSupervisorTests: XCTestCase {
         XCTAssertEqual(rig.supervisor.phase, .connected)
         XCTAssertEqual(rig.launcher.launches.count, 1, "no second engine")
         XCTAssertEqual(rig.notes().map { $0["event"] }, [.string("appStarted")], "and nothing ended")
-        XCTAssertEqual(rig.connector.last?.queries, ["state", "catalog", "media"], "it asks again")
+        XCTAssertEqual(rig.connector.last?.queries, ["state", "catalog", "media", "commands"], "it asks again")
     }
 
     func test_aKeyPressedWhileTheEngineIsAwaySendsNothingLater() throws {
@@ -466,9 +466,59 @@ final class EngineSupervisorTests: XCTestCase {
         rig.supervisor.leaveEngineRunning()
         XCTAssertEqual(transport.sent("stop"), [])
         XCTAssertTrue(transport.isClosed, "the app lets go of the connection")
+        // Spec 10 §2 as corrected 2026-12-08 (Area 28) — "Keep outputs running says `bye`": the last it sent before the close.
+        XCTAssertEqual(transport.sent.last?["type"], .string("bye"))
         rig.clock.advance(by: 30)
         XCTAssertEqual(rig.launcher.kills, [])
         XCTAssertEqual(rig.launcher.launches.count, 1)
+    }
+
+    // MARK: - The app's end (Spec 10 §2 as corrected 2026-12-08, Area 28)
+
+    /// "Once connected, the app names itself with `app`, giving its bundle's path" — from its bundle only, so no test
+    /// and no `swift run` is ever opened again by an engine.
+    func test_theAppNamesItselfWithItsBundlesPath() throws {
+        XCTAssertEqual(EngineSupervisor.Settings.appBundle(of: Rig.helper), "/Applications/Project O.app")
+        XCTAssertNil(EngineSupervisor.Settings.appBundle(of: URL(fileURLWithPath: "/nowhere/oengine")))
+        XCTAssertNil(EngineSupervisor.Settings.appBundle(of: URL(fileURLWithPath: "/Users/o/project-o/.build/debug/oengine")))
+        XCTAssertNil(EngineSupervisor.Settings.appBundle(of: URL(fileURLWithPath: "/Users/o/Thing/Contents/Helpers/oengine")), "not an app")
+
+        let plain = try rig()
+        plain.supervisor.start()
+        plain.engineComesUp()
+        XCTAssertEqual(plain.connector.last?.sent("app"), [], "no path given, none named")
+
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("oapp-supervisor-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let roots = EngineRoots(library: folder.appendingPathComponent("library"), machine: folder.appendingPathComponent("machine"))
+        try FileManager.default.createDirectory(at: roots.machine, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: roots.machine.appendingPathComponent("machine.json"))
+        let connector = FakeConnector()
+        connector.isListening = true
+        let launcher = FakeLauncher()
+        launcher.running(pid: 4182, path: Rig.helper.path)
+        let named = EngineSupervisor(roots: roots, store: ShowStore(), launcher: launcher, connector: connector, clock: ManualClock(),
+                                     settings: .init(executable: Rig.helper, appVersion: "0.1.0", appPath: "/Applications/Project O.app"),
+                                     hop: immediateHop)
+        named.start()
+        connector.last?.engineSends(Hello.test(pid: 4182).message)
+        XCTAssertEqual(connector.last?.sent("app").map { $0["path"] }, [.string("/Applications/Project O.app")])
+        let types = connector.last?.sent.compactMap { $0["type"]?.stringValue } ?? []
+        XCTAssertLessThan(types.firstIndex(of: "app") ?? .max, types.firstIndex(of: "note") ?? -1, "named before its first note")
+        named.leaveEngineRunning()
+    }
+
+    /// "On `crash` from the engine (`system crash app`, Spec 2 §3) the app aborts at once on its main thread" — here
+    /// through the seam, which a test holds.
+    func test_crashFromTheEngineAbortsTheApp() throws {
+        let rig = try rig()
+        var aborted = 0
+        rig.supervisor.crashApp = { aborted += 1 }
+        rig.supervisor.start()
+        rig.engineComesUp()
+        XCTAssertEqual(aborted, 0)
+        rig.connector.last?.engineSends(["type": .string("crash")])
+        XCTAssertEqual(aborted, 1)
     }
 
     // MARK: - One pass per burst (Area 20, stage 3)

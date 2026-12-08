@@ -125,12 +125,28 @@ final class ShowWordingTests: XCTestCase {
         XCTAssertEqual(ShowWording.origin(.cue(label: nil, list: "Doxology")), "from Doxology")
         XCTAssertEqual(ShowWording.origin(.cue(label: nil, list: nil)), "from a cue")
         XCTAssertEqual(ShowWording.origin(.restored), "restored")
-        XCTAssertEqual(["ui", "osc", "macro", "key", "api", "scheduler"].map { ShowWording.origin(.source($0)) },
-                       ["from the UI", "from OSC", "from a macro", "from a key", "from the API", "from scheduler"])
+        // Spec 10 §15 as corrected 2026-12-08 (Area 28) — "On a strip cell (§7)", from the one table of source words.
+        XCTAssertEqual(["ui", "key", "commandbar", "osc", "api", "macro", "startup", "shutdown", "cue", "scheduler", "restore", "engine"]
+                        .map { ShowWording.origin(.source($0)) },
+                       ["from the app", "from a key", "from the command bar", "from OSC", "from the API", "from a macro", "from the startup macro",
+                        "from the shutdown macro", "from a cue", "automatically", "restored", "from the engine"])
+        XCTAssertEqual(ShowWording.origin(.source("midi")), "from midi", "a source v1 has no words for yet")
         XCTAssertEqual(ShowWording.dot(StackDot(stack: 2, label: "Confidence", state: .showing)), "Stack 2 Confidence: showing")
         XCTAssertEqual(ShowWording.dot(StackDot(stack: 2, label: "Confidence", state: .muted)), "Stack 2 Confidence: muted")
         XCTAssertEqual(ShowWording.dot(StackDot(stack: 1, label: "Main", state: .absent)), "Stack 1 Main: not in this stack")
         XCTAssertEqual([StripCell.Kind.empty, .text, .video, .image, .audio, .slide, .input, .other("x")].map(ShowWording.kind),
                        ["Empty", "Text", "Video", "Image", "Audio", "Slide", "Input", "Media"])
+    }
+
+    /// Spec 10 §15 as corrected 2026-12-08 (Area 28) — "Source words": "In the command log and Sources", every source's
+    /// word, and Startup and Shutdown one item in Sources.
+    func test_theCommandLogsSourceWords() {
+        XCTAssertEqual(["ui", "key", "commandbar", "osc", "api", "macro", "startup", "shutdown", "cue", "scheduler", "restore", "engine"]
+                        .map(SourceWords.log),
+                       ["App", "Key", "Command Bar", "OSC", "API", "Macro", "Startup", "Shutdown", "Cue", "Auto", "Restore", "Engine"])
+        XCTAssertEqual(CommandLogFilter.items.map(SourceWords.item),
+                       ["Cue", "Macro", "Key", "OSC", "API", "Command Bar", "App", "Auto", "Startup and Shutdown", "Restore", "Engine"],
+                       "Sources' items, in §9's order")
+        XCTAssertEqual(SourceWords.log("midi"), "midi", "a source v1 has no words for yet shows as it is sent")
     }
 }

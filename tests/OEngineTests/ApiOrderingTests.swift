@@ -38,6 +38,41 @@ final class ApiOrderingTests: XCTestCase {
         XCTAssertEqual(body(of: 2, in: messages[2]), "Morning by morning", "the answer reflects the event sent before it")
     }
 
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 28) — "The `commands` answer
+    /// is merged with the topic's events by `seq` instead: its lines take the
+    /// place of the events with the same `seq`"; it holds the lines "up to the
+    /// last line the topic has sent on this connection". Events before,
+    /// during and after the answer, and a note written in the answer's own
+    /// build: every line once in their union, the answer ending at the last
+    /// `seq` sent before it.
+    func test_aSubscribeEventsThenTheCommandsQueryLoseAndDoubleNothing() throws {
+        let api = try ApiFixture()
+        let client = api.local()
+        let other = api.local()
+        client.send("subscribe", ["topics": .array([.string("commands")])])
+        try api.send("channel 2 write text \"Before\"", from: other)
+        api.tick()
+        try api.send("channel 2 write text \"During\"", from: other)
+        other.send("note", ["note": .object(["event": .string("browse"), "list": .number(42)]), "text": .string("Browsed")])
+        let asked = client.send("query", ["what": .string("commands")])
+        api.tick()
+        try api.send("channel 2 write text \"After\"", from: other)
+        api.tick()
+
+        let messages = client.next().filter { $0["type"] != .string("hello") }
+        let place = try XCTUnwrap(messages.firstIndex { $0["id"] == .number(Double(asked)) && $0["type"] == .string("answer") })
+        let answer = messages[place]
+        let lines = try XCTUnwrap(answer["lines"]?.arrayValue?.compactMap(\.objectValue))
+        let before = Array(messages[..<place]).events("commands")
+        let after = Array(messages[(place + 1)...]).events("commands")
+        XCTAssertEqual(lines.last?["seq"], before.last?["seq"], "the answer ends at the last line the topic sent before it")
+        XCTAssertTrue(after.contains { $0["kind"] == .string("note") }, "the note written in the answer's build goes after it")
+        let seqs = (lines + after).compactMap { $0["seq"]?.intValue }
+        XCTAssertEqual(seqs, Array(1...(seqs.last ?? 0)), "merged, every line once, none lost")
+        XCTAssertEqual(api.engine.control.commandLog.lines.map(\.seq), seqs)
+        for event in before { XCTAssertTrue(lines.contains(event), "an event before the answer is in it, the same") }
+    }
+
     /// The app's first three messages: subscribe, then ask. A change that
     /// lands in the same build is in the answer and in no event; a change in
     /// the next build is one event, after the answer.

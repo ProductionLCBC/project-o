@@ -245,7 +245,7 @@ final class CommandRunnerTests: XCTestCase {
         XCTAssertEqual(outcome.executed.map(\.group), [GroupID("g-1"), GroupID("g-2"), GroupID("g-2")])
         let cueSource = CommandSource(kind: .cue, list: F.listUuid(1), cue: F.cueUuid(list: 1, cue: 1), playlist: F.playlistUuid)
         XCTAssertEqual(outcome.executed.map(\.source), [CommandSource(kind: .key), cueSource, cueSource])
-        XCTAssertEqual(outcome.executed.map(\.fire), [nil, FireRecord(listTitle: "Hymn one", ccli: ""), nil])
+        XCTAssertEqual(outcome.executed.map(\.fire), [nil, FireRecord(listTitle: "Hymn one", ccli: "", cue: 1, label: "L1 cue 1", firedBy: 0), nil])
         XCTAssertEqual(outcome.state.pointer, F.pointer(item: 2, list: 1, cue: 1))
         // The navigation's own effects are the pointer and boundary; the cue's effects go with the cue's commands.
         XCTAssertTrue(outcome.executed[0].effects.contains { if case .pointer = $0 { return true } else { return false } })
@@ -356,14 +356,49 @@ final class CommandRunnerTests: XCTestCase {
         let cue2 = CommandSource(kind: .cue, list: F.listUuid(11), cue: F.cueUuid(list: 11, cue: 2))
         let cue3 = CommandSource(kind: .cue, list: F.listUuid(11), cue: F.cueUuid(list: 11, cue: 3))
         XCTAssertEqual(outcome.executed.map(\.source), [CommandSource(kind: .key), cue2, cue2.inMacro(50), cue3])
-        XCTAssertEqual(outcome.executed.map(\.fire), [nil, FireRecord(listTitle: "Two cues", ccli: ""), nil,
-                                                      FireRecord(listTitle: "Two cues", ccli: "")])
+        // Spec 2 §9 as corrected 2026-12-08 (Area 28) — "A cue fired inside a cue or a macro logs its group after its
+        // caller's lines, so `by`, not the order of lines, says what fired it": cue 3's fire names `cue 3`'s line.
+        XCTAssertEqual(outcome.executed.map(\.fire), [nil, FireRecord(listTitle: "Two cues", ccli: "", cue: 2, label: "L11 cue 2", firedBy: 0), nil,
+                                                      FireRecord(listTitle: "Two cues", ccli: "", cue: 3, label: "L11 cue 3", firedBy: 2)])
         XCTAssertEqual(outcome.executed[0].effects, [.pointer(old: F.pointer(list: 11, cue: 1), new: F.pointer(list: 11, cue: 2), armed: nil)],
                        "the navigation's line carries its own fire's pointer only")
         XCTAssertEqual(outcome.executed[2].effects, [.pointer(old: F.pointer(list: 11, cue: 1), new: F.pointer(list: 11, cue: 3), armed: nil)])
         XCTAssertEqual(outcome.state.pointer, F.pointer(list: 11, cue: 2), "the outer fire sets the pointer last")
         let (projected, _) = project(onCue, [.cue(2)], context: F.context(frame: 100, source: .key, library: library))
         XCTAssertEqual(outcome.state, projected)
+    }
+
+    /// Spec 2 §9 as corrected 2026-12-08 (Area 28) — the fire record "also
+    /// keeps, at fire time, `by`, the `seq` of the line that fired the cue (a
+    /// navigation line such as `next` or a trigger's `next`, a click's `item
+    /// N cue M`, or `cue N` in a macro or a cue), the cue's number, `cue`, and
+    /// its `label`; each is written only when it has a value". The runner
+    /// marks the firing line's place among the run's lines (`firedBy`); the
+    /// log turns it into that line's `seq`.
+    func test_theFireRecordKeepsTheLineThatFiredTheCueAndTheCuesNumberAndLabel() throws {
+        // A click in a playlist that isn't loaded: `playlist "TITLE"` then `item N cue M`, one group (Spec 10 §6).
+        let click = try XCTUnwrap(run(group([.playlistLoad(title: "Sunday"), .itemCue(item: 2, cue: 2)], .ui), state: F.fresh()))
+        XCTAssertEqual(click.executed.map(\.command), [.playlistLoad(title: "Sunday"), .itemCue(item: 2, cue: 2), F.write(2, text: "chorus")])
+        XCTAssertEqual(click.executed.map(\.fire), [nil, nil, FireRecord(listTitle: "Hymn one", ccli: "", cue: 2, label: "L1 cue 2", firedBy: 1)])
+
+        // A trigger's `next`, from the scheduler (Spec 7 §6).
+        var onCue = F.fresh()
+        onCue.pointer = F.pointer(item: 2, list: 1, cue: 2)
+        let trigger = try XCTUnwrap(run(group([.next], .scheduler), state: onCue))
+        XCTAssertEqual(trigger.executed.map(\.command), [.next, F.write(2, text: "verse 2")])
+        XCTAssertEqual(trigger.executed.last?.fire, FireRecord(listTitle: "Hymn one", ccli: "", cue: 3, label: "L1 cue 3", firedBy: 0))
+
+        // A cue with no label keeps no `label`; a group sent with its fire record (no line fired it) keeps no place.
+        var library = F.library
+        library.lists[0].cues[0].label = ""
+        var loaded = F.fresh()
+        loaded.pointer = LivePointer(playlist: F.playlistUuid)
+        let unlabeled = try XCTUnwrap(run(group([.next], .key), state: loaded, library: library))
+        XCTAssertEqual(unlabeled.executed[1].fire, FireRecord(listTitle: "Hymn one", ccli: "", cue: 1, firedBy: 0))
+        let sent = try XCTUnwrap(run(group([F.write(1, text: "x")], .cue, list: F.listUuid(1), cue: F.cueUuid(list: 1, cue: 1),
+                                           fire: FireRecord(listTitle: "Hymn one", ccli: "18723")), state: F.fresh()))
+        XCTAssertNil(sent.executed[0].fire?.firedBy)
+        XCTAssertNil(sent.executed[0].fire?.by)
     }
 
     /// Spec 3 §5 — "At a boundary ... every tracked attribute on every

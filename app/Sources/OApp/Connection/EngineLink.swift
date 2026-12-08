@@ -67,6 +67,16 @@ public struct EngineRequest: Equatable, Sendable {
     /// Spec 10 §3 — `stop`: "Stops the engine on request (Spec 9 §4)".
     public static let stop = EngineRequest(type: "stop")
 
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 28) — `app`: "Names the connection as the operator app, with its
+    /// bundle's path, which the engine opens again if the connection closes with neither `bye` nor `stop`".
+    public static func app(path: String) -> EngineRequest {
+        EngineRequest(type: "app", fields: ["path": .string(path)])
+    }
+
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 28) — `bye`: "Says the app is quitting on purpose, so the engine
+    /// doesn't open it again".
+    public static let bye = EngineRequest(type: "bye")
+
     /// Spec 10 §3 — `releaseScreen`: "Takes every output off the named
     /// screen until `retakeScreen` puts them back, or for the rest of the run
     /// (§9)"; the screen as `display:<uuid>`.
@@ -150,5 +160,10 @@ public final class EngineLink: @unchecked Sendable {
 
     public func close() {
         transport.close()
+    }
+
+    /// Ends the connection once what was sent has gone, waiting no longer than `limit` (`bye`, Spec 10 §2).
+    public func closeAfterSending(within limit: TimeInterval) {
+        transport.closeAfterSending(within: limit)
     }
 }

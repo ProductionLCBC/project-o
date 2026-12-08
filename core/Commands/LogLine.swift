@@ -134,6 +134,14 @@ public enum LogLine: Equatable, Sendable {
         return nil
     }
 
+    /// Spec 2 §9 — the line as a JSON object, as written.
+    public var object: JSONValue? {
+        switch self {
+        case .entry(let entry): return try? JSONCoding.encode(entry)
+        case .note(let note): return try? JSONCoding.encode(note)
+        }
+    }
+
     /// Spec 2 §9 — the line as JSON with sorted keys, without its newline.
     public var line: String {
         switch self {

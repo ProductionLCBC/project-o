@@ -26,6 +26,14 @@ public final class HeadlessEngine: @unchecked Sendable {
     public let sinkFactory: CapturingSinkFactory
     private var stallTicks = 0
     private var ticksRun = 0
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — the frame on which
+    /// `system crash engine` would have ended the process: the harness
+    /// records the abort in its place, and the engine runs on.
+    public private(set) var crashedAt: Int64?
+    /// Spec 2 §3 as corrected 2026-12-08 — the frame on which `system hang
+    /// engine` stopped the control side: from then on the harness builds no
+    /// plan, and the render thread reuses the last (Spec 4 §12).
+    public private(set) var hungAt: Int64?
     /// A build asked to run late, and the one in hand: its plan, the ticks the render thread still runs
     /// without it, and what to check before the render thread's next tick.
     private var lateRequested: (reuses: Int, check: () -> Void)?
@@ -118,6 +126,15 @@ public final class HeadlessEngine: @unchecked Sendable {
                             sinks: made, sourceFactory: sourceFactory, posters: posters, text: text,
                             variables: variables, audio: audio, mediaCache: mediaCache, log: log)
         engine.sinkFactory = factory
+        // Spec 2 §3 as corrected 2026-12-08 (Area 28) — the crash and the hang are recorded, never done, in a test.
+        engine.crashEngine = { [weak self] in
+            guard let self, self.crashedAt == nil else { return }
+            self.crashedAt = self.frame
+        }
+        engine.hangControl = { [weak self] in
+            guard let self else { return }
+            self.hungAt = self.frame
+        }
         // Spec 10 §12 — a keeper of the passcode and the token in memory, with a fake administrator's check and a
         // quick PBKDF2 count: the lock works in the harness and nothing touches the Keychain. Read before the first
         // tick; a test may attach its own (`attachSecrets`).
@@ -150,8 +167,9 @@ public final class HeadlessEngine: @unchecked Sendable {
                 engine.runTick(time, buildPlan: false)
             }
         } else {
-            let build = stallTicks == 0
-            if !build { stallTicks -= 1 }
+            // A hung engine's control side builds nothing again; the render thread runs on its last plan.
+            let build = stallTicks == 0 && !engine.isHung
+            if stallTicks > 0 { stallTicks -= 1 }
             engine.runTick(time, buildPlan: build)
         }
         for sink in sinks.values { sink.present(now: time.wake) }

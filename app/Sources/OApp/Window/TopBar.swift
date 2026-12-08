@@ -231,6 +231,11 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     /// Spec 10 §4 and §7 as corrected 2026-12-07 (G-87, G-88) — "the Transport tab's seek step", "the seek step ten
     /// seconds" at first; "a value not in the list reads as ten seconds".
     public var seekStepMs = SeekStep.standard
+    /// Spec 10 §4 and §9 as corrected 2026-12-08 (Area 28) — "the command log's height, whether it is open and its
+    /// source filter"; "the command log open at its first row and five lines, showing every source but notes".
+    public var commandLogHeight = CommandLogLayout.standardHeight
+    public var commandLogOpen = true
+    public var commandLogFilter = CommandLogFilter()
     /// Spec 11 §2 — "`view.json` (Spec 10 §4) also keeps the last page, each
     /// page's selection, the Browser's tab and its media view, and the cue
     /// grid's zoom and folded rows (§4), so edit mode reopens where it was left."
@@ -352,6 +357,10 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.keptOutputs, into: &keptOutputs)
         read(.seekStepMs, into: &seekStepMs)
         seekStepMs = SeekStep.valid(seekStepMs)
+        read(.commandLogHeight, into: &commandLogHeight)
+        commandLogHeight = CommandLogLayout.clamped(commandLogHeight)
+        read(.commandLogOpen, into: &commandLogOpen)
+        read(.commandLogFilter, into: &commandLogFilter)
         read(.editPage, into: &editPage)
         read(.editPlaylist, into: &editPlaylist)
         read(.editItem, into: &editItem)

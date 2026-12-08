@@ -14,6 +14,7 @@
     "clean": { "type": "boolean", "description": "True only when the engine stopped on request, after the shutdown macro." },
     "restored": { "type": "boolean", "description": "True for the first minute after the engine put a last state back." },
     "pendingClears": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "The popup slots with a clear-after still counting (Spec 6 §7)." },
+    "playheads": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "By channel, where its timed media stood when the file was written, in milliseconds within its in and out points (Spec 9 §4 as corrected 2026-12-08)." },
     "state": {
       "type": "object",
       "required": ["channels", "outputs", "stacks", "popups"],

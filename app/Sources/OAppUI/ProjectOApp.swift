@@ -12,6 +12,8 @@ public enum ProjectOApp {
     /// the run loop. It returns when the app quits.
     @MainActor
     public static func main() {
+        // Spec 10 §2 as corrected 2026-12-08 (G-182) — "The app ends a crash of its own quietly".
+        QuietCrash.install()
         let application = NSApplication.shared
         let delegate = AppDelegate()
         application.delegate = delegate

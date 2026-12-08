@@ -71,6 +71,12 @@ public final class OSCServer: @unchecked Sendable {
     private let sentCount = Atomic<Int64>(0)
     /// Spec 2 §6 — "Any client may ask for a current value with /o/query".
     public var queryHandler: (@Sendable (String) -> OSCMessage?)?
+    /// Spec 2 §8 and §9 as corrected 2026-12-08 (Area 28) — a message that
+    /// didn't parse goes on the `commands` topic as its address and
+    /// arguments; the process hands it to the control loop
+    /// (`ControlLoop.refuse`). A bundle refused whole is refused for each of
+    /// its messages, each parsed one as its command.
+    public var refused: (@Sendable (_ command: Command?, _ text: String, _ rejection: Rejection) -> Void)?
     /// Spec 10 §2 — the sends the system refused, waiting to go again: the newest message per address, by peer. Under `lock`.
     private var refusedSends: [OSCPeer: [String: OSCMessage]] = [:]
     private var retryTimer: DispatchSourceTimer?
@@ -224,6 +230,7 @@ public final class OSCServer: @unchecked Sendable {
                 enqueue(group)
             case .failure(let rejection):
                 rejectedCount.add(1, ordering: .relaxed)
+                refused?(nil, CommandRefusal.text(of: message), rejection)
                 send(OSCFeedback.error(address: message.address, reason: rejection.message), to: peer)
             }
         case .success(.bundle(let bundle)):
@@ -238,6 +245,15 @@ public final class OSCServer: @unchecked Sendable {
                 enqueue(group)
             case .failure(let rejection):
                 rejectedCount.add(1, ordering: .relaxed)
+                if let refused {
+                    let options = currentParseOptions
+                    for message in Self.messages(in: bundle) {
+                        switch OSCMapping.command(from: message, options: options) {
+                        case .success(let command): refused(command, CommandText.print(command) ?? command.cmd, rejection)
+                        case .failure: refused(nil, CommandRefusal.text(of: message), rejection)
+                        }
+                    }
+                }
                 send(OSCFeedback.error(address: "#bundle", reason: rejection.message), to: peer)
             }
         }
@@ -266,6 +282,16 @@ public final class OSCServer: @unchecked Sendable {
                 send(reply, to: peer)
             } else {
                 send(OSCFeedback.error(address: address, reason: "nothing to query at that address"), to: peer)
+            }
+        }
+    }
+
+    /// A bundle's messages in order, its inner bundles' among them.
+    static func messages(in bundle: OSCBundle) -> [OSCMessage] {
+        bundle.elements.flatMap { packet -> [OSCMessage] in
+            switch packet {
+            case .message(let message): return [message]
+            case .bundle(let inner): return messages(in: inner)
             }
         }
     }

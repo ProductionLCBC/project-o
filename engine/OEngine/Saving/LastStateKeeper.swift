@@ -10,7 +10,9 @@ import OCore
 ///   last state: with its run's uuid, `clean: false`, and `restored: true`
 ///   when it is about to put that state back".
 /// - "After a runtime group, within a second, and at most once a second while
-///   groups keep coming, so a caption feed can't hold it back."
+///   groups keep coming, so a caption feed can't hold it back. While media
+///   plays, once a second, so the playheads it keeps are never more than a
+///   second behind" (as corrected 2026-12-08, Area 28, G-170).
 /// - "At least once a minute while the engine runs, so `writtenAt` says when
 ///   the run was last alive, not when the last cue was fired."
 /// - "When the engine stops on request ... writes the file at once with
@@ -45,10 +47,12 @@ final class LastStateKeeper: @unchecked Sendable {
     private var removed = false
 
     // The control side's own.
-    private var written: (state: ShowState, clears: [Int], restored: Bool)?
+    private var written: (state: ShowState, clears: [Int], restored: Bool, playheads: [Int: Int])?
     private var dirty = false
     private var lastWriteAt: MonotonicTime?
     private var restoredUntil: MonotonicTime?
+    /// When the playheads were last compared with the file's: once a second at most.
+    private var playheadsLookedAt: MonotonicTime?
 
     private let lock = NSLock()
     private var failed: [Disk.Failure] = []
@@ -67,10 +71,11 @@ final class LastStateKeeper: @unchecked Sendable {
 
     /// Spec 9 §4 — the launch's write, before anything is put back: `state`
     /// is the state about to be put back when `restoring`, else "the empty
-    /// state it starts from". On disk when this returns.
-    func begin(state: ShowState, restoring: Bool, now: MonotonicTime) {
+    /// state it starts from"; `playheads`, where its media will pick up (as
+    /// corrected 2026-12-08, G-170). On disk when this returns.
+    func begin(state: ShowState, restoring: Bool, playheads: [Int: Int] = [:], now: MonotonicTime) {
         restoredUntil = restoring ? now.advanced(by: Self.restoredInterval) : nil
-        write(state: state, clears: [], clean: false, restored: restoring, now: now, wait: true)
+        write(state: state, clears: [], playheads: playheads, clean: false, restored: restoring, now: now, wait: true)
     }
 
     /// Spec 9 §4 — once a build: the state as the build left it, with the
@@ -80,11 +85,17 @@ final class LastStateKeeper: @unchecked Sendable {
     /// second has passed since the last write; when a minute has; and when
     /// the minute after a restore ends.
     ///
+    /// As corrected 2026-12-08 (Area 28, G-170) — "While media plays, once a
+    /// second": `playheads` gives them as the build left them, and is asked
+    /// once a second at most, from a second after the last write. Playheads
+    /// that moved since the file was written are a change; paused media's
+    /// don't move, so "not while it is only paused".
+    ///
     /// Spec 9 §7 — "A full disk ... The engine removes `state/last.json`,
     /// which frees space and needs none, so a stale last state can't come
     /// back later. It isn't written again until the full state ends", and
     /// then it is written at once.
-    func keep(state: ShowState, pendingClears: [Int], changed: Bool, now: MonotonicTime) {
+    func keep(state: ShowState, pendingClears: [Int], changed: Bool, now: MonotonicTime, playheads: () -> [Int: Int]) {
         guard let written, let lastWriteAt else { return }
         if changed, !dirty { dirty = state != written.state || pendingClears != written.clears }
         let restored = restoredUntil.map { now < $0 } ?? false
@@ -97,12 +108,18 @@ final class LastStateKeeper: @unchecked Sendable {
         }
         if removed {
             removed = false
-            write(state: state, clears: pendingClears, clean: false, restored: restored, now: now, wait: false)
+            write(state: state, clears: pendingClears, playheads: playheads(), clean: false, restored: restored, now: now, wait: false)
             return
         }
         let since = now - lastWriteAt
-        guard (dirty && since >= Self.changeInterval) || since >= Self.refreshInterval || restored != written.restored else { return }
-        write(state: state, clears: pendingClears, clean: false, restored: restored, now: now, wait: false)
+        var heads: [Int: Int]?
+        if since >= Self.changeInterval, playheadsLookedAt.map({ now - $0 >= Self.changeInterval }) ?? true {
+            playheadsLookedAt = now
+            heads = playheads()
+        }
+        let moved = heads.map { $0 != written.playheads } ?? false
+        guard (dirty && since >= Self.changeInterval) || moved || since >= Self.refreshInterval || restored != written.restored else { return }
+        write(state: state, clears: pendingClears, playheads: heads ?? playheads(), clean: false, restored: restored, now: now, wait: false)
     }
 
     /// Spec 9 §4 — the stop on request: "writes the file at once with
@@ -110,20 +127,21 @@ final class LastStateKeeper: @unchecked Sendable {
     ///
     /// Spec 9 §7 — on a disk still full the file stays removed: the next
     /// launch finds none, and starts empty.
-    func end(state: ShowState, pendingClears: [Int], now: MonotonicTime) {
+    func end(state: ShowState, pendingClears: [Int], playheads: [Int: Int], now: MonotonicTime) {
         let restored = restoredUntil.map { now < $0 } ?? false
         if status?.full == true {
             queue.sync { [self] in try? disk.remove(url) }
             return
         }
-        write(state: state, clears: pendingClears, clean: true, restored: restored, now: now, wait: true)
+        write(state: state, clears: pendingClears, playheads: playheads, clean: true, restored: restored, now: now, wait: true)
     }
 
-    private func write(state: ShowState, clears: [Int], clean: Bool, restored: Bool, now: MonotonicTime, wait: Bool) {
-        written = (state, clears, restored)
+    private func write(state: ShowState, clears: [Int], playheads: [Int: Int], clean: Bool, restored: Bool, now: MonotonicTime, wait: Bool) {
+        written = (state, clears, restored, playheads)
         dirty = false
         lastWriteAt = now
-        let last = LastState(writtenAt: stamp(), run: run, clean: clean, restored: restored, pendingClears: clears, state: state)
+        let last = LastState(writtenAt: stamp(), run: run, clean: clean, restored: restored, pendingClears: clears, playheads: playheads,
+                             state: state)
         let work = { [self] in
             do {
                 try disk.replace(last.data, at: url)

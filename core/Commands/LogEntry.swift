@@ -58,8 +58,13 @@ public struct LogEntry: Codable, Equatable, Sendable {
     /// counting up from `firstSeq`, `kind` and `undo` from the command's
     /// vocabulary row, and an applied edit's `inverse` (Spec 5 §1, "the log
     /// keeps both"). `snapshot` is left for the engine (runtime undo, v1.5).
+    /// Spec 2 §9 as corrected 2026-12-08 (Area 28) — a fire record's `by`,
+    /// "the `seq` of the line that fired the cue", from the place the runner
+    /// marked.
     public static func entries(for outcome: RunOutcome, firstSeq: Int, ts: String) -> [LogEntry] {
-        outcome.executed.enumerated().map { offset, executed in LogEntry(executed, seq: firstSeq + offset, ts: ts) }
+        outcome.executed.enumerated().map { offset, executed in
+            LogEntry(executed.resolvingFire(firstSeq: firstSeq), seq: firstSeq + offset, ts: ts)
+        }
     }
 
     /// Spec 2 §9 — the entry of one executed command.

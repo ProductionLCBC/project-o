@@ -202,14 +202,21 @@ final class KeysOverlayView: Surface {
 /// form, or the error, from OCore's parser (Spec 2 §4); Return sends the
 /// command with source `commandbar` and shows the result or the rejection
 /// beside it; ↑ and ↓ recall the last fifty commands of the run."
+///
+/// Spec 10 §9 as corrected 2026-12-08 (Area 28; G-155) — "It holds a regular field 12 points from its top and sides,
+/// in SF Mono at body size, and under it, 8 points below the field and 12 above the panel's foot, one line at secondary
+/// size: at its left, as the operator types, the canonical form in SF Mono, or the error in red ...; at its right what
+/// became of the last command sent. So the bar is 76 points high".
 @MainActor
 final class CommandBarView: Surface, NSTextFieldDelegate {
-    static let height: CGFloat = 54
+    static let height: CGFloat = Kit.inset + Kit.Height.regular + Kit.controlGap + lineHeight + Kit.inset
+    /// The line under the field.
+    static let lineHeight: CGFloat = 16
 
     private let keys: KeysModel
     let field = ShowField(kind: .commandBar)
     /// The canonical form or the parser's error, under the field.
-    let preview = Kit.content(Kit.label("", .secondary, digits: .tabular))
+    let preview = Kit.content(Kit.label("", .secondary, digits: .mono))
     /// What became of the last command sent, beside it.
     let outcome = Kit.content(Kit.label("", .secondary))
 
@@ -240,9 +247,12 @@ final class CommandBarView: Surface, NSTextFieldDelegate {
         case .canonical(let text):
             preview.stringValue = text
             preview.textColor = Palette.dimText
+            preview.font = AppFonts.font(.secondary, digits: .mono)
         case .error(let message):
+            // The parser's words, in SF Pro: "the error in red".
             preview.stringValue = message
             preview.textColor = Palette.live
+            preview.font = AppFonts.font(.secondary)
         }
         outcome.stringValue = KeyWording.outcome(of: bar) ?? ""
         switch bar.outcome {
@@ -291,15 +301,13 @@ final class CommandBarView: Surface, NSTextFieldDelegate {
     override func layout() {
         super.layout()
         let w = bounds.width
-        field.frame = NSRect(x: 16, y: 8, width: w - 32, height: 24)
-        let outcomeWidth = min(Kit.width(of: outcome), (w - 32) * 0.5)
-        outcome.frame = NSRect(x: w - 16 - outcomeWidth, y: 35, width: outcomeWidth, height: 15)
-        preview.frame = NSRect(x: 18, y: 35, width: max(0, w - 36 - outcomeWidth - 12), height: 15)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-        Palette.hairline.setFill()
-        NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
+        let inset = Kit.inset
+        field.frame = NSRect(x: inset, y: inset, width: max(0, w - 2 * inset), height: Kit.Height.regular)
+        let lineY = field.frame.maxY + Kit.controlGap
+        let outcomeWidth = min(Kit.width(of: outcome), (w - 2 * inset) * 0.5)
+        outcome.frame = NSRect(x: w - inset - outcomeWidth, y: lineY, width: outcomeWidth, height: Self.lineHeight)
+        // The two words of the line 12 apart.
+        let gap = outcomeWidth > 0 ? Kit.Space.regular : 0
+        preview.frame = NSRect(x: inset, y: lineY, width: max(0, w - 2 * inset - outcomeWidth - gap), height: Self.lineHeight)
     }
 }

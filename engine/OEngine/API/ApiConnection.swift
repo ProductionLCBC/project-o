@@ -57,11 +57,18 @@ public final class ApiConnection: @unchecked Sendable {
     private var waitingBytes = 0
     private var writing = false
     private var closed = false
+    private var droppedByEngine = false
 
     // The hub's own record of the connection, read and written under the hub's lock.
     var topics: Set<String> = []
     var previewStacks: Set<Int> = []
     var authorized: Bool
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 28) — `app`: this connection
+    /// is the operator app, at this bundle path.
+    var appPath: String?
+    /// Spec 10 §2 as corrected 2026-12-08 — the app said `bye` or `stop`: it
+    /// is quitting on purpose, and isn't opened again.
+    var leaving = false
 
     init(id: Int, origin: Origin, client: String, transport: any ApiTransport, log: EngineLog, onClose: @escaping @Sendable (ApiConnection) -> Void) {
         self.id = id
@@ -135,6 +142,16 @@ public final class ApiConnection: @unchecked Sendable {
         return closed
     }
 
+    /// The engine closed this connection itself, for falling too far behind:
+    /// the client didn't go. Spec 10 §2 as corrected 2026-12-08 (Area 28) — so
+    /// an app dropped this way isn't one that "has crashed or been forced to
+    /// quit", and isn't opened again (Area 28 reading).
+    var wasDroppedByEngine: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return droppedByEngine
+    }
+
     /// Closes the connection, from any thread. Once.
     public func close() {
         condition.lock()
@@ -170,7 +187,13 @@ public final class ApiConnection: @unchecked Sendable {
             condition.broadcast()
             condition.unlock()
             if !written {
-                if behind > Self.limitBytes { log.warning("api client \(client) fell \(behind) bytes behind and was closed") }
+                if behind > Self.limitBytes {
+                    log.warning("api client \(client) fell \(behind) bytes behind and was closed")
+                    // The engine closed it, not the client: an app dropped so isn't an app that ended (Area 28 reading).
+                    condition.lock()
+                    droppedByEngine = true
+                    condition.unlock()
+                }
                 close()
                 return
             }

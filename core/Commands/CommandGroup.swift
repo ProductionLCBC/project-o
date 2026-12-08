@@ -31,13 +31,69 @@ public struct GroupID: RawRepresentable, Hashable, Codable, Sendable {
 /// Spec 2 §9 — `fire` "appears only on the first command of a cue group and
 /// snapshots the list's title and CCLI number at fire time, since masters
 /// change later; CCLI reporting is a query over these lines."
+///
+/// Spec 2 §9 as corrected 2026-12-08 (Area 28) — "It also keeps, at fire
+/// time, `by`, the `seq` of the line that fired the cue ..., the cue's
+/// number, `cue`, and its `label`; each is written only when it has a value,
+/// so an older line reads as before."
 public struct FireRecord: Codable, Equatable, Sendable {
     public var listTitle: String
     public var ccli: String
+    /// The `seq` of the line that fired the cue.
+    public var by: Int?
+    /// The cue's number, its 1-based place in its list (Spec 1 §4).
+    public var cue: Int?
+    /// The cue's label; nil when it has none.
+    public var label: String?
+    /// Never written: the place of the line that fired the cue among the
+    /// run's executed commands, as the runner marks it. The log turns it into
+    /// `by` once that line has its `seq` (`resolved(firstSeq:)`).
+    public var firedBy: Int? = nil
 
-    public init(listTitle: String, ccli: String) {
+    public init(listTitle: String, ccli: String, by: Int? = nil, cue: Int? = nil, label: String? = nil, firedBy: Int? = nil) {
         self.listTitle = listTitle
         self.ccli = ccli
+        self.by = by
+        self.cue = cue
+        self.label = label
+        self.firedBy = firedBy
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case listTitle, ccli, by, cue, label
+    }
+
+    /// The record as logged, for a run whose first line gets `firstSeq`: the
+    /// place of the line that fired the cue becomes that line's `seq`.
+    public func resolved(firstSeq: Int) -> FireRecord {
+        guard let place = firedBy else { return self }
+        var logged = self
+        logged.by = firstSeq + place
+        logged.firedBy = nil
+        return logged
+    }
+}
+
+extension ExecutedCommand {
+    /// Spec 2 §9 — the command as its run is logged from `firstSeq`: its fire
+    /// record's `by` given (`FireRecord.resolved(firstSeq:)`).
+    public func resolvingFire(firstSeq: Int) -> ExecutedCommand {
+        guard let fire, fire.firedBy != nil else { return self }
+        var logged = self
+        logged.fire = fire.resolved(firstSeq: firstSeq)
+        return logged
+    }
+}
+
+extension HeldEdit {
+    /// Spec 2 §9 — a held edit of a run logged from `firstSeq`, which runs
+    /// later in a run of its own: its fire record's `by` given now, from the
+    /// run that fired its cue.
+    public func resolvingFire(firstSeq: Int) -> HeldEdit {
+        guard let fire, fire.firedBy != nil else { return self }
+        var logged = self
+        logged.fire = fire.resolved(firstSeq: firstSeq)
+        return logged
     }
 }
 

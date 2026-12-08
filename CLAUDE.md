@@ -108,6 +108,8 @@ Do not work around them; if one blocks you, stop and say so.
 - Failures are detected on the render thread and recovered on another thread.
 - No `fatalError`, no force-unwrap, no `try!` on anything that came from a file, a
   command, the network or a device. Unknown input is a `noop` effect and a log line.
+  The one exception is the crash commands, `system crash` and `system hang` (Spec 2
+  §3, Area 28), which end or stop a process on purpose, never on the render thread.
 - No clock reads in the projection; the frame is an argument. Engine time is monotonic.
 - No new dependency in `engine/` or `core/` without an ADR in `docs/decisions/`.
 - No copyrighted lyrics, media or fonts in the repo. Fixtures are public-domain hymns

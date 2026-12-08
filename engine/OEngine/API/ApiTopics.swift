@@ -209,18 +209,21 @@ final class ApiTopics {
     private var audio: [Int: [String]] = [:]
     private var popups: [Int: String] = [:]
 
-    /// One build's events, in a fixed order: `commands`, then `channels`,
-    /// `popups`, `outputs` and `audio`.
-    func publish(_ snapshot: ApiSnapshot, control: ControlLoop, to publisher: EnginePublisher) {
-        // Spec 2 §9 — "The `commands` topic streams every executed command object with its sequence number".
-        let stamp = control.variables.timestamp()
-        for line in control.lastResults.flatMap(\.lines) {
-            guard case .object(var members)? = try? JSONCoding.encode(LogEntry(line.executed, seq: line.seq, ts: stamp)) else { continue }
-            members["type"] = .string("event")
-            members["topic"] = .string("commands")
-            publisher.publish(.object(members))
+    /// Spec 2 §9 as corrected 2026-12-08 (Area 28) — the `commands` topic
+    /// "sends each line of the command log once, as it is written ..., with
+    /// its own `seq` and `ts` ... A build's lines go first among its events; a
+    /// line written between builds, a note or a run closing, goes with the
+    /// next build's", and each refusal after the lines before it. Called at
+    /// the start of a build's events (`Engine.finishBuild`).
+    static func publishCommands(_ control: ControlLoop, to publisher: EnginePublisher) {
+        for outgoing in control.commandLog.takeUnsent() {
+            if let event = outgoing.event { publisher.publish(event) }
         }
+    }
 
+    /// One build's events, in a fixed order: `channels`, `popups`, `outputs`
+    /// and `audio` (`commands` went first, `publishCommands`).
+    func publish(_ snapshot: ApiSnapshot, control: ControlLoop, to publisher: EnginePublisher) {
         // What this build did to each channel, said once, and the line that did it.
         var once: [Int: ApiEvents.ChannelOnce] = [:]
         var seqs: [Int: Int] = [:]

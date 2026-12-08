@@ -210,6 +210,9 @@ public enum Incoming: Equatable, Sendable {
     case unknown(String)
     /// The connection has gone: the engine closed it or ended.
     case closed
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "On `crash` from the engine (`system crash app`, Spec 2 §3) the
+    /// app aborts at once on its main thread, so macOS writes its crash report".
+    case crash
 
     /// Reads one line off the socket. Unknown input is never fatal (CLAUDE.md, hard rules).
     public static func read(_ line: Data) -> Incoming {
@@ -232,6 +235,8 @@ public enum Incoming: Equatable, Sendable {
         case "pong":
             guard let id = members["id"]?.intValue else { return .unknown("a pong without an id") }
             return .reply(id: id, .pong)
+        case "crash":
+            return .crash
         default:
             return .unknown("a message of type \(type)")
         }

@@ -102,9 +102,9 @@ final class EngineStateTests: XCTestCase {
 
     // MARK: - The last state
 
-    /// "a banner says "Picked up where the engine stopped, at 09:41. Video
-    /// started again from the top." It names what didn't come back, and says
-    /// that timers came back unset".
+    /// "a banner says "Picked up where the engine stopped, at 09:41." It names
+    /// what didn't come back, and says that timers came back unset" (as
+    /// corrected 2026-12-08, G-170: media picks up at its playhead).
     func test_theBannerSaysWhatWasPutBackAndWhatWasNot() throws {
         let rig = try Rig()
         XCTAssertNil(rig.model.restoreBanner, "the engine reports no last state")
@@ -121,7 +121,7 @@ final class EngineStateTests: XCTestCase {
         XCTAssertNil(banner.fireAgain, "what was live came back")
         // The system writes a narrow space before AM; what is compared is the words.
         XCTAssertEqual(StateWording.banner(banner, locale: english, timeZone: utc).map { $0.replacingOccurrences(of: "\u{202F}", with: " ") },
-                       ["Picked up where the engine stopped, at 9:41 AM. Video started again from the top.", "Channel 4 no longer exists.",
+                       ["Picked up where the engine stopped, at 9:41 AM.", "Channel 4 no longer exists.",
                         "Channel 1’s media is missing.", "Popup 2 was on its way off, and stayed off.", "Output 3 no longer exists.", "Stack 2 no longer exists.",
                         "Timers came back unset."])
         // "Dismissed, it stays away for that run (§4)": the run is a view setting, so it stays away across a relaunch of the app.
@@ -130,7 +130,7 @@ final class EngineStateTests: XCTestCase {
         XCTAssertEqual(rig.model.settings.dismissedRestoreRun, "51e2")
         try engine(rig) { $0["run"] = .string("77aa"); $0["lastState"] = .object(["restored": .bool(true), "writtenAt": .null, "left": .array([])]) }
         XCTAssertEqual(StateWording.banner(try XCTUnwrap(rig.model.restoreBanner), locale: english, timeZone: utc),
-                       ["Picked up where the engine stopped. Video started again from the top.", "Timers came back unset."], "another run's banner shows")
+                       ["Picked up where the engine stopped.", "Timers came back unset."], "another run's banner shows")
     }
 
     /// "with Set Timers Again, which sets each timer to its last value from
@@ -161,7 +161,7 @@ final class EngineStateTests: XCTestCase {
         try rig.connect()
         try engine(rig) { $0["run"] = .string("88bb"); $0["lastState"] = .object(["restored": .bool(true), "writtenAt": .null, "left": .array([])]) }
         XCTAssertEqual(rig.model.restoreBanner?.timers, RestoreBanner.Timers.none)
-        XCTAssertEqual(StateWording.banner(try XCTUnwrap(rig.model.restoreBanner)), ["Picked up where the engine stopped. Video started again from the top."])
+        XCTAssertEqual(StateWording.banner(try XCTUnwrap(rig.model.restoreBanner)), ["Picked up where the engine stopped."])
     }
 
     /// "When a relaunch couldn't put it back, the banner says why, from the

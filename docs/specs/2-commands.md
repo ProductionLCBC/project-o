@@ -1,6 +1,6 @@
 # Spec 2: Commands
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 27 (§2, a media write's end action; §3, a clear's own transition and `channel N end`'s clear settings; §4, their object forms; §5, the end action's clear from the `engine`; §6, their OSC; §8, their checks) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 27 (§2, a media write's end action; §3, a clear's own transition and `channel N end`'s clear settings; §4, their object forms; §5, the end action's clear from the `engine`; §6, their OSC; §8, their checks) and for Area 28 (§3 and §6, `system crash` and `system hang`; §8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
 
 ## 1. Purpose and scope
 
@@ -138,6 +138,9 @@ Also in the channel family: `channel N build K` (`channel.build`), which changes
 | `system clearall` | `system.clearAll` | Clear content and reset attributes on every channel; the panic button, no confirmation | passes | runtime |
 | `system preflight` | `system.preflight` | Runs the pre-flight report on the live playlist | passes | none |
 | `system snapshot` | `system.snapshot` | Writes a snapshot of both roots' documents now (Spec 9 §3) | passes | none |
+| `system crash engine` | `system.crash` `{target: "engine"}` | Ends the engine with a crash, to test the app's starting it again (Spec 10 §2): it answers `ok`, writes its line and sends it on the `commands` topic, and half a second later aborts on its control thread, never the render thread, so macOS writes a crash report and the run doesn't end clean (G-165). Added 2026-12-08 for Area 28, on Adam's answers: no setting guards it | passes | none |
+| `system crash app` | `system.crash` `{target: "app"}` | Has the operator app crash, to test the engine's opening it again (Spec 10 §2): the engine sends `crash` to each connection that named the app, and the app aborts at once; `noop` when no app is connected (G-167). Added 2026-12-08 for Area 28 | passes | none |
+| `system hang engine` | `system.hang` | Stops the engine answering, to test "The engine isn't responding" (Spec 10 §2): it answers `ok`, writes its line and sends it, then its control loop and its API stop for good, `ping` included, while the outputs keep running on what was live (Spec 4 §12), until the engine is ended (G-166). Added 2026-12-08 for Area 28 | passes | none |
 | `system restore list N version V` | `system.restoreList` `{list, version}` | Replaces list N with one of its kept versions (Spec 9 §6) | passes | edit |
 | `system restore snapshot "ID"` | `system.restoreSnapshot` `{id}` | Replaces the documents a snapshot covers with its copies (Spec 9 §6) | passes | edit |
 | `media import "PATH"` | `media.import` `{path}` | Imports a file or a folder (Spec 8 §3). The result is `ok` with a `job` id once PATH is readable; the files' outcomes follow on the `media` topic (Spec 8 §7) | passes | none |
@@ -228,6 +231,8 @@ The OSC address is the text form with slashes: `/o/TARGET/NUMBER/VERB`, and the 
 | `popup 3 set "text" clearafter 30` | `/o/popup/3/set` `s:"text"` `i:30` |
 | `macro 12` | `/o/macro/12` |
 | `system clearall` | `/o/system/clearall` |
+| `system crash engine` | `/o/system/crash` `s:"engine"`; `s:"app"` for the app |
+| `system hang engine` | `/o/system/hang` `s:"engine"` |
 | `system restore list 42 version 16` | `/o/system/restore` `s:"list 42 version 16"` |
 | `media rebuild` | `/o/media/rebuild` |
 
@@ -295,7 +300,7 @@ A command passes through four stages: parse, validate, execute, log. The first t
 
 **Idempotence rules from the UX spec** are honored at execution, not at validation: writing the media already on a channel restarts it from its in-point with a dissolve from the current frame; writing identical text is a no-op with no transition; writing the same designed slide with a different build index animates to that build.
 
-**Results.** Every executed command yields one of `ok`, `blocked`, `noop` or `steppedOn`; a rejected command yields `rejected` with a reason and is logged only at the API and command-bar boundary, never in the runtime log.
+**Results.** Every executed command yields one of `ok`, `blocked`, `noop` or `steppedOn`; a rejected command yields `rejected` with a reason, which goes to its sender and on the `commands` topic (§9), and is never written to the log (corrected 2026-12-08 for Area 28, on Adam's answers: a refusal went only to its sender). A group refused whole is refused for each of its commands, each with the group's reason, which names the command that failed (G-158).
 
 ## 9. The log entry and the API envelope
 
@@ -308,10 +313,10 @@ A command passes through four stages: parse, validate, execute, log. The first t
   "command": { "cmd": "channel.write", "channel": 1, "content": { "kind": "media", "ref": "sha256:9f2c..." } },
   "text": "channel 1 write media sha256:9f2c...",
   "snapshot": "s-4821",
-  "fire": { "listTitle": "Great Is Thy Faithfulness", "ccli": "18723" } }
+  "fire": { "listTitle": "Great Is Thy Faithfulness", "ccli": "18723", "by": 4820, "cue": 1, "label": "Verse 1" } }
 ```
 
-`fire` appears only on the first command of a cue group and snapshots the list's title and CCLI number at fire time, since masters change later; CCLI reporting is a query over these lines. `kind` is `runtime`, `edit` or `note` (Spec 9 §2); edit entries carry `inverse`, another command object, and `undo: "edit"`. `group` is `g-` and eight hex characters, made by the engine. A macro's own line is logged with `undo: "none"`, followed by each inner command under the same group with source `macro` and the macro's number (with the cue's source and the macro's number when a cue ran the macro, so lock still applies, Spec 3 §8); a cue fired by `next` or any other navigation is logged as the navigation line, then the cue's commands as their own cue group. A command rejected at the API or command-bar boundary is answered with result `rejected` and a `reason` of the form `code: message`; it never reaches the runtime log. Navigation that only browses (not in the vocabulary above, UI-only) reaches the log as a note the app sends (Spec 9 §2).
+`fire` appears only on the first command of a cue group and snapshots the list's title and CCLI number at fire time, since masters change later; CCLI reporting is a query over these lines. It also keeps, at fire time (added 2026-12-08 for Area 28, on Adam's answer), `by`, the `seq` of the line that fired the cue (a navigation line such as `next` or a trigger's `next`, a click's `item N cue M`, or `cue N` in a macro or a cue), the cue's number, `cue`, and its `label`; each is written only when it has a value, so an older line reads as before. A cue fired inside a cue or a macro logs its group after its caller's lines, so `by`, not the order of lines, says what fired it; the command log shows a cue's lines under that line (Spec 10 §9). `kind` is `runtime`, `edit` or `note` (Spec 9 §2); edit entries carry `inverse`, another command object, and `undo: "edit"`. `group` is `g-` and eight hex characters, made by the engine. A macro's own line is logged with `undo: "none"`, followed by each inner command under the same group with source `macro` and the macro's number (with the cue's source and the macro's number when a cue ran the macro, so lock still applies, Spec 3 §8); a cue fired by `next` or any other navigation is logged as the navigation line, then the cue's commands as their own cue group. A command refused, from any source, is answered to its sender with result `rejected` and a `reason` of the form `code: message` (over OSC, `/o/error`, §6) and sent on the `commands` topic (below); it never reaches the runtime log (corrected 2026-12-08 for Area 28). Navigation that only browses (not in the vocabulary above, UI-only) reaches the log as a note the app sends (Spec 9 §2).
 
 **API envelope.** The WebSocket API carries the same objects. A client sends a request and receives a response with the same `id`; the engine pushes `event` messages for state changes to subscribed clients. A connection carries answers and events in the order the engine produces them, so an answer reflects every event sent before it; an event carries the `seq` of the log line that caused it, or of the last line logged before it. The operator app is a client of the same API over the engine's local socket (Spec 10 §2). Until the API server exists (Area 19), the engine's areas publish their events and answer their queries and requests through the engine's own publisher, which their tests read in-process.
 
@@ -328,7 +333,19 @@ A `media import` result also carries the `job` its outcomes are reported under (
 
 **Auth and discovery.** The engine listens on the LAN with a token from the Keychain; the first message on a connection must be `{"type": "auth", "token": "..."}` or the socket closes. The operator app connects instead over a local socket in the machine root that only the same macOS user can open, sends no token, and never reads the Keychain, which only the engine touches (Spec 10 §2). The service advertises over Bonjour as `_projecto._tcp` with the machine's campus name, so a remote finds it without an address. Nothing listens beyond the local network, and there is no cloud relay.
 
-**The `commands` topic** streams every executed command object with its sequence number to subscribers. It exists for two future uses that cost nothing to reserve: a warm-standby engine on a second Mac that subscribes and applies the same commands against the same library, and external loggers or CCLI tooling that want the fire stream live rather than from files.
+**The `commands` topic** (rewritten 2026-12-08 for Area 28, on Adam's answers) sends each line of the command log once, as it is written to the day's file (Spec 9 §2), with its own `seq` and `ts`: every executed command, a typing run as its one line when the run closes (Spec 5 §5), and every note. A build's lines go first among its events; a line written between builds, a note or a run closing, goes with the next build's. It also sends each refusal, from any source, as it happens: the line the command would have been, with `result: "rejected"` and its `reason`, the `source` and `ts`, and the `seq` of the last line logged before it, without `group`, `kind` or `undo`; with `command` and `text` when it parsed, else `text` alone, what was sent (an OSC message as its address and arguments, an API command that didn't read as its JSON), cut at 1,000 characters. A refusal is never written, and no answer holds one. The `commands` query (Spec 10 §3) answers with the lines the engine keeps (Spec 9 §2). The operator app shows the topic as its command log (Spec 10 §9); it also serves the two uses it was first reserved for, a warm-standby engine on a second Mac that subscribes and applies the same commands against the same library, and external loggers or CCLI tooling that want the fire stream live rather than from files.
+
+```json
+{ "type": "event", "topic": "commands", "ts": "2026-11-01T09:14:03.117-05:00", "seq": 4821, "group": "g-7f1a2b3c",
+  "source": { "kind": "cue", "list": "a9f0...", "cue": "11aa...", "playlist": "2b2b..." },
+  "kind": "runtime", "undo": "runtime", "result": "ok",
+  "command": { "cmd": "channel.write", "channel": 1, "content": { "kind": "media", "ref": "sha256:9f2c..." } },
+  "text": "channel 1 write media sha256:9f2c...",
+  "fire": { "listTitle": "Great Is Thy Faithfulness", "ccli": "18723", "by": 4820, "cue": 1, "label": "Verse 1" } }
+{ "type": "event", "topic": "commands", "ts": "2026-11-01T09:14:05.402-05:00", "seq": 4823,
+  "source": { "kind": "osc" }, "result": "rejected", "reason": "unknownTarget: chanel is not a target",
+  "text": "/o/chanel/2/clear" }
+```
 
 **Versioning.** The envelope carries `"api": 1` in the auth reply, and in `hello` on the local socket (Spec 10 §2). Adding fields never bumps it; changing a field's meaning does.
 
@@ -341,7 +358,7 @@ A `media import` result also carries the `job` its outcomes are reported under (
 - **Feedback.** Each state change in section 6 emits exactly one message per registered target; `/o/query` returns the same payload; registration expires after 60 seconds without renewal.
 - **Lock.** A locked channel refuses `write`, `clear` and tracked attribute writes from `cue` and `timeline` sources, logs `blocked`, and accepts the same commands from every other source.
 - **Groups.** A cue's commands land on one frame boundary; a macro's commands run in order with each inner command logged under the macro's group id.
-- **Log.** Every executed command produces one line with the fields in section 9; the first command of a cue group carries `fire`.
+- **Log.** Every executed command produces one line with the fields in section 9; the first command of a cue group carries `fire`, with `by`, `cue` and `label` (Area 28). The `commands` topic sends each line once, as written, and each refusal; no refusal is written (Area 28, Spec 10 §18).
 - **API.** A LAN connection without auth closes; a command yields a result with the same id; subscribed clients receive answers and events in the order the engine produced them.
 
 ## Resolved questions

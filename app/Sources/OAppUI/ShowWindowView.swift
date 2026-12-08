@@ -72,6 +72,12 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
     /// Spec 10 §9 — the keys' model, the command bar "across the top of the center when on", and the keys overlay while it is up.
     let keys: KeysModel
     let commandBar: CommandBarView
+    /// Spec 10 §9 as corrected 2026-12-08 (Area 28) — the command log over the bar, and "A divider under the log sets
+    /// its height".
+    let commandLog: CommandLogView
+    let logDivider = DividerView(axis: .rows, label: Strings.text(.dividerLog))
+    /// The most the log's divider may give it now: what leaves the grid its header and one row of cells.
+    private var logRoom = CGFloat(CommandLogLayout.standardHeight)
     private(set) var keysOverlay: KeysOverlayView?
     /// Whether the system gave the app ⌃⌥⌘⎋ as a system-wide key; the overlay says so when it didn't.
     var releaseKeyRegistered = true
@@ -107,6 +113,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         tabs = TabsView(model: model)
         strip = StripView(model: model, mach: mach)
         commandBar = CommandBarView(keys: keys)
+        commandLog = CommandLogView(model: model)
         browser = BrowserView(model: model)
         workspace = WorkspaceView(model: model)
         previewPanel = PreviewPanelView(model: model)
@@ -116,13 +123,13 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         pageList = PageListView(model: model)
         super.init(frame: .zero)
         fill = Palette.gut
-        for panel in [grid, commandBar, pool] as [Surface] { dress(panel, asPanel: true) }
+        for panel in [grid, commandLog, commandBar, pool] as [Surface] { dress(panel, asPanel: true) }
         dress(left, asPanel: true)
         // Spec 10 §4 — "The right column is four panels, as edit mode's monitors are".
         for panel in [preview, nextRow, tabs, strip] as [Surface] { dress(panel, asPanel: true) }
         previewPanel.mach = mach
-        for view in [grid, commandBar, pool, browser, left, workspace, previewPanel, programPanel, inspector, presetInspector, pageList, preview, nextRow, tabs, strip, topBar, banner,
-                     leftDivider, rightDivider, poolDivider, tabsDivider, browserDivider, monitorsDivider, inspectorDivider] as [NSView] {
+        for view in [grid, commandLog, commandBar, pool, browser, left, workspace, previewPanel, programPanel, inspector, presetInspector, pageList, preview, nextRow, tabs,
+                     strip, topBar, banner, leftDivider, rightDivider, poolDivider, logDivider, tabsDivider, browserDivider, monitorsDivider, inspectorDivider] as [NSView] {
             addSubview(view)
         }
         for view in [browser, workspace, previewPanel, programPanel, inspector, presetInspector, pageList] as [NSView] { view.isHidden = true }
@@ -152,6 +159,8 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         model.onRevealCue = { [weak self] item, list, cue in self?.grid.scrollTo(cue: cue, item: item, list: list) }
         model.editing.onLocked = { [weak self] in self?.offerUnsentText() }
         commandBar.isHidden = !keys.showsCommandBar
+        commandLog.isHidden = commandBar.isHidden
+        commandLog.onPutInBar = { [weak self] text in self?.putInCommandBar(text) }
         // Each mode's regions shown or hidden from the start, so a change that leaves the mode alone places nothing.
         placeModes()
         // The window opens the fields in place and the panels the regions' edits ask for (Spec 10 §10).
@@ -209,6 +218,14 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
             self.model.change { $0.panel = PoolDivider.snap(height: Double(height), center: center, collapsed: Double(PoolView.collapsedHeight)) }
         }
         poolDivider.onDoubleClick = { [weak self] in self?.model.change { $0.panel = PoolDivider.toggled($0.panel) } }
+        // Spec 10 §9 as corrected 2026-12-08 (Area 28) — "A divider under the log sets its height, from its first row and
+        // two lines to leaving the grid its header and one row of cells"; `view.json` keeps it.
+        logDivider.onBegin = { [weak self] in self?.dragStart = Double(self?.commandLog.frame.height ?? 0) }
+        logDivider.onDrag = { [weak self] delta in
+            guard let self else { return }
+            let held = min(Double(self.logRoom), self.dragStart + Double(delta))
+            self.model.resize { $0.commandLogHeight = held }
+        }
         // The tabbed panel's height, held by `TabsView.height(available:)`; `view.json` keeps where the drag ends.
         tabsDivider.onBegin = { [weak self] in self?.dragStart = Double(self?.tabs.frame.height ?? 0) }
         tabsDivider.onDrag = { [weak self] delta in
@@ -283,9 +300,11 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         nextRow.refresh()
         if model.mode == .edit { programPanel.refresh() }
         commandBar.refresh()
-        // The command bar is show mode's: edit mode's layout has no place for it.
+        // The command bar is show mode's: edit mode's layout has no place for it. The command log comes and goes with
+        // it: "While the bar is off, and in edit mode, the panel isn't there and the grid takes its place."
         if model.mode == .show, commandBar.isHidden == keys.showsCommandBar {
             commandBar.isHidden = !keys.showsCommandBar
+            commandLog.isHidden = commandBar.isHidden
             needsLayout = true
         }
         if let keysOverlay { keysOverlay.show(overlayModel) }
@@ -590,6 +609,24 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         window?.makeFirstResponder(commandBar.field)
     }
 
+    /// Spec 10 §9 as corrected 2026-12-08 (Area 28; G-146) — a line of the command log "puts its command in the bar,
+    /// unsent, the bar taking the focus with the caret at the end, so Return sends it and Escape leaves it ... What a
+    /// click puts in the bar doesn't join ↑ and ↓'s commands, which are those sent."
+    func putInCommandBar(_ text: String) {
+        guard keys.showsCommandBar, model.mode == .show else { return }
+        keys.typeInBar(text)
+        commandBar.refresh()
+        let field = commandBar.field
+        if window?.firstResponder !== field.currentEditor() { window?.makeFirstResponder(field) }
+        field.currentEditor()?.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0)
+    }
+
+    /// Spec 10 §4 as corrected 2026-12-08 (Area 28) — "View ▸ Command Log ... opens or collapses it".
+    func toggleCommandLog() {
+        guard keys.showsCommandBar, model.mode == .show else { return }
+        model.setCommandLogOpen(!model.settings.commandLogOpen)
+    }
+
     /// The focus moved: the top bar says what a focused field's keys do (Spec 10 §8).
     func focusChanged() {
         topBar.fieldHint = KeyTap.fieldKind(window?.firstResponder).map { KeyWording.hint($0.hint) }
@@ -687,6 +724,9 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         let editing = model.mode == .edit
         for view in [grid, pool, preview, nextRow, tabs, strip, leftDivider, rightDivider, poolDivider, tabsDivider] as [NSView] { view.isHidden = editing }
         commandBar.isHidden = editing || !keys.showsCommandBar
+        commandLog.isHidden = commandBar.isHidden
+        // Shown again by the layout while the log is open.
+        if editing { logDivider.isHidden = true }
         for view in [workspace, previewPanel, programPanel, browserDivider, monitorsDivider] as [NSView] {
             view.isHidden = !editing
         }
@@ -746,6 +786,12 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         if changes == [.stage] {
             if editing { workspace.objects.stage.refresh() }
             return
+        }
+        // Spec 10 §9 as corrected 2026-12-08 (Area 28) — a line that comes draws the log alone: "the bar and the grid
+        // never move as lines come" (§4). Hidden, the log draws when it shows again.
+        if changes.contains(.commandLog) {
+            commandLog.refresh()
+            if changes == [.commandLog] { return }
         }
         // Spec 10 §7 as corrected 2026-12-07 (G-88) — the seek step: Back and Ahead take it in place, nothing else.
         if changes.contains(.seekStep) {
@@ -932,11 +978,27 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         let centerInner = centerWidth - gap
         // "The grid keeps at least its header and one row of cues".
         let wanted = poolDragHeight ?? CGFloat(PoolDivider.height(model.settings.panel, center: Double(height), collapsed: Double(PoolView.collapsedHeight)))
-        // "The command bar ... is a field across the top of the center when on", a panel of its own.
+        // What the grid keeps at least: its header and one row of cues.
+        let gridLeast = GridView.leastHeight(cellHeight: CueCellView.height(cellWidth: model.shownCueWidth, settings: model.settings))
+        // Spec 10 §9 as corrected 2026-12-08 (Area 28) — the center is "the command log over the bar (§9); then the cue
+        // grid over the Media pool panel". "When the window is too short for both, the pool gives way first, then the
+        // log, down to its first row and two lines, so the grid keeps its header and one row of cells; the height set
+        // comes back as the room does (G-150)."
         let barHeight = commandBar.isHidden ? 0 : CommandBarView.height
-        commandBar.frame = NSRect(x: centerX, y: top, width: centerInner, height: barHeight)
-        let gridTop = top + (barHeight > 0 ? barHeight + gap : 0)
-        let poolHeight = min(wanted, max(PoolView.headerHeight, top + height - gridTop - gap - GridView.headerHeight - CueCellView.height(cellWidth: model.shownCueWidth, settings: model.settings) - 70))
+        var logHeight: CGFloat = 0
+        if !commandLog.isHidden {
+            logRoom = max(CGFloat(CommandLogLayout.minimumHeight),
+                          height - gap - barHeight - gap - gridLeast - gap - PoolView.headerHeight)
+            logHeight = model.settings.commandLogOpen
+                ? min(CGFloat(CommandLogLayout.clamped(model.settings.commandLogHeight)), logRoom)
+                : CGFloat(CommandLogLayout.collapsedHeight)
+        }
+        commandLog.frame = NSRect(x: centerX, y: top, width: centerInner, height: logHeight)
+        // "The command bar ... is a panel across the center when on, under the command log (below) and over the grid."
+        let barTop = top + (logHeight > 0 ? logHeight + gap : 0)
+        commandBar.frame = NSRect(x: centerX, y: barTop, width: centerInner, height: barHeight)
+        let gridTop = barTop + (barHeight > 0 ? barHeight + gap : 0)
+        let poolHeight = min(wanted, max(PoolView.headerHeight, top + height - gridTop - gap - gridLeast))
         pool.frame = NSRect(x: centerX, y: top + height - poolHeight, width: centerInner, height: poolHeight)
         grid.frame = NSRect(x: centerX, y: gridTop, width: centerInner, height: max(0, pool.frame.minY - gap - gridTop))
 
@@ -944,6 +1006,9 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         leftDivider.frame = NSRect(x: leftWidth - half, y: top, width: DividerView.thickness, height: height)
         rightDivider.frame = NSRect(x: leftWidth + centerWidth - half, y: top, width: DividerView.thickness, height: height)
         poolDivider.frame = NSRect(x: centerX, y: pool.frame.minY - gap / 2 - half, width: centerInner, height: DividerView.thickness)
+        // Collapsed, the log has no height of its own to set.
+        logDivider.isHidden = commandLog.isHidden || !model.settings.commandLogOpen
+        logDivider.frame = NSRect(x: centerX, y: commandLog.frame.maxY + gap / 2 - half, width: centerInner, height: DividerView.thickness)
 
         // Spec 10 §4 — "The right column is four panels ...: the preview, the next row, the tabbed panel and the strip, each
         // with its own edge, 4 points apart." The tabbed panel keeps one height, whatever it shows (§7 as corrected).
@@ -1258,6 +1323,12 @@ final class MenuBar: NSObject, NSMenuDelegate {
             .separator(),
             item(.menuCollapsePanel, state: { [weak self] in self?.model?.settings.tabbedPanelCollapsed ?? false }) { [weak self] in
                 self?.model?.change { $0.tabbedPanelCollapsed.toggle() }
+            },
+            // Spec 10 §4 as corrected 2026-12-08 (Area 28) — "Command Log, checked while the command log is open, which
+            // opens or collapses it, disabled while the command bar is off and in edit mode (§9, Area 28)".
+            item(.menuCommandLog, state: { [weak self] in self?.model?.settings.commandLogOpen ?? false },
+                 enabled: { [weak self] in (self?.view?.keys.showsCommandBar ?? false) && self?.model?.mode == .show }) { [weak self] in
+                self?.view?.toggleCommandLog()
             },
             item(.menuResetLayout) { [weak self] in self?.model?.resetLayout() },
             .separator(),

@@ -68,6 +68,49 @@ final class LogEntryTests: XCTestCase {
         XCTAssertEqual(try LogEntry(line: rejected.line), rejected)
     }
 
+    /// Spec 2 §9 as corrected 2026-12-08 (Area 28) — the fire record "also
+    /// keeps, at fire time, `by`, the `seq` of the line that fired the cue
+    /// ..., the cue's number, `cue`, and its `label`; each is written only
+    /// when it has a value, so an older line reads as before". The place the
+    /// runner marks among a run's lines is never written.
+    func test_theFireRecordsByCueAndLabelAreWrittenOnlyWhenSet() throws {
+        var entry = example
+        entry.fire = FireRecord(listTitle: "Great Is Thy Faithfulness", ccli: "18723", by: 4820, cue: 1, label: "Verse 1")
+        XCTAssertTrue(entry.line.contains(
+            "\"fire\": { \"by\": 4820, \"ccli\": \"18723\", \"cue\": 1, \"label\": \"Verse 1\", \"listTitle\": \"Great Is Thy Faithfulness\" }"),
+                      entry.line)
+        XCTAssertEqual(try LogEntry(line: entry.line), entry)
+
+        // An older line, written before Area 28: read as before, written back unchanged.
+        let old = try LogEntry(line: exampleLine)
+        XCTAssertEqual(old.fire, FireRecord(listTitle: "Great Is Thy Faithfulness", ccli: "18723"))
+        XCTAssertNil(old.fire?.by)
+        XCTAssertNil(old.fire?.cue)
+        XCTAssertNil(old.fire?.label)
+        XCTAssertEqual(old.line, exampleLine)
+
+        // The place among the run's lines stays in memory.
+        var placed = entry
+        placed.fire?.firedBy = 3
+        XCTAssertEqual(placed.line, entry.line)
+        XCTAssertFalse(placed.line.contains("firedBy"))
+    }
+
+    /// Spec 2 §9 — the entries of a run turn the runner's place into `by`:
+    /// the `seq` the firing line gets.
+    func test_theEntriesOfARunGiveEachFireTheSeqOfTheLineThatFiredIt() throws {
+        var executed = ExecutedCommand(group: GroupID("g-2"), source: CommandSource(kind: .cue), command: .next, result: .ok, effects: [],
+                                       fire: FireRecord(listTitle: "Hymn one", ccli: "", cue: 2, label: "Chorus", firedBy: 0))
+        let nav = ExecutedCommand(group: GroupID("g-1"), source: CommandSource(kind: .key), command: .next, result: .ok, effects: [])
+        let outcome = RunOutcome(state: Fixtures.fresh(), executed: [nav, executed], library: Fixtures.library, machine: Fixtures.machine)
+        let entries = LogEntry.entries(for: outcome, firstSeq: 70, ts: "2026-11-01T09:14:03.117-05:00")
+        XCTAssertEqual(entries[1].fire, FireRecord(listTitle: "Hymn one", ccli: "", by: 70, cue: 2, label: "Chorus"))
+        XCTAssertEqual(LogEntry(executed.resolvingFire(firstSeq: 9), seq: 10, ts: "t").fire?.by, 9)
+        executed.fire?.firedBy = nil
+        XCTAssertNil(LogEntry.entries(for: RunOutcome(state: Fixtures.fresh(), executed: [executed], library: Fixtures.library,
+                                                      machine: Fixtures.machine), firstSeq: 5, ts: "t")[0].fire?.by)
+    }
+
     func test_badLinesAreErrors() {
         XCTAssertThrowsError(try LogEntry(line: "not json"))
         XCTAssertThrowsError(try LogEntry(line: "{ \"seq\": 1 }"))
@@ -98,7 +141,8 @@ final class LogEntryTests: XCTestCase {
         XCTAssertTrue(entries.allSatisfy { $0.kind == .runtime && $0.ts == "2026-11-01T09:14:03.117-05:00" && $0.snapshot == nil })
         XCTAssertEqual(entries.map(\.result), [.ok, .ok, .ok, .ok, .ok, .ok, .ok])
         XCTAssertEqual(entries.map(\.group.rawValue), ["g-1", "g-1", "g-2", "g-2", "g-1", "g-1", "g-1"])
-        XCTAssertEqual(entries.map(\.fire), [nil, nil, FireRecord(listTitle: "Hymn one", ccli: ""), nil, nil, nil, nil])
+        XCTAssertEqual(entries.map(\.fire), [nil, nil, FireRecord(listTitle: "Hymn one", ccli: "", by: 4822, cue: 1, label: "L1 cue 1"),
+                                             nil, nil, nil, nil])
         XCTAssertEqual(entries[2].source, CommandSource(kind: .cue, list: X.listUuid(1), cue: X.cueUuid(list: 1, cue: 1), playlist: X.playlistUuid))
         XCTAssertEqual(entries[6].source, CommandSource(kind: .macro, macro: 2))
         for entry in entries {

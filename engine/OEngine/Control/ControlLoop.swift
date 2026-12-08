@@ -263,6 +263,23 @@ public final class ControlLoop: @unchecked Sendable {
     /// the group a typing run folded them into). A group the engine parked
     /// is here in the build it finishes in. Reset every build.
     public private(set) var lastResults: [GroupResult] = []
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — `system crash engine`
+    /// "answers `ok`, writes its line and sends it on the `commands` topic,
+    /// and half a second later aborts on its control thread": when, on
+    /// engine time. The engine ends the process once a build finishes past it.
+    public private(set) var crashDue: MonotonicTime?
+    /// Spec 2 §3 as corrected 2026-12-08 — `system crash app` ran in this
+    /// build: "the engine sends `crash` to each connection that named the
+    /// app". Reset every build.
+    public private(set) var lastCrashApp = false
+    /// Spec 2 §3 as corrected 2026-12-08 — `system hang engine` ran: once
+    /// this build has answered and sent, "its control loop and its API stop
+    /// for good".
+    public private(set) var hangRequested = false
+    /// Spec 10 §3 as corrected 2026-12-08 — whether a connection has named
+    /// the app (`app`): `system crash app` is `noop` "when no app is
+    /// connected". The engine sets it to its hub's.
+    public var appConnected: (@Sendable () -> Bool)?
     public private(set) var lastPlan: FramePlan?
     public private(set) var rejections: [Rejection] = []
     public private(set) var textLateThisBuild = 0
@@ -300,6 +317,9 @@ public final class ControlLoop: @unchecked Sendable {
     /// mirrors a command's effects. Reset every build.
     public private(set) var lastReplaced: [Effect] = []
     private var pendingReplacement: [Effect] = []
+    /// Spec 9 §4 as corrected 2026-12-08 (G-170) — while a restore makes its
+    /// runtimes, the playhead each channel's media picks up at; empty otherwise.
+    private var restoreStarts: [Int: Int] = [:]
     /// Spec 5 §8 — "One linear stack per run": the applied edit groups of
     /// this run and the undone ones, which the runner changes as groups run.
     public internal(set) var history = UndoHistory()
@@ -489,6 +509,22 @@ public final class ControlLoop: @unchecked Sendable {
         return commandLog.note(note, text: text, source: CommandSource(kind: .engine), ts: variables.timestamp())
     }
 
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — "half a second later".
+    public static let crashDelayNanoseconds: Int64 = 500_000_000
+
+    /// Spec 2 §8 as corrected 2026-12-08 (Area 28) — a command refused before
+    /// it reached the queue (an OSC message that didn't parse): stamped now
+    /// and sent on the `commands` topic after the lines before it, never
+    /// written. Any thread.
+    public func refuse(_ source: CommandSource, command: Command?, text: String, _ rejection: Rejection) {
+        let ts = variables.timestamp()
+        if let command {
+            commandLog.refuse(CommandRefusal(ts: ts, source: source, command: command, rejection: rejection))
+        } else {
+            commandLog.refuse(CommandRefusal(ts: ts, source: source, text: text, rejection: rejection))
+        }
+    }
+
     /// Spec 5 §2 — "The engine writes a changed document": the roots the
     /// library and machine were loaded from, with the snapshots they were
     /// loaded from, so the writer knows what the files hold. Called once,
@@ -556,6 +592,7 @@ public final class ControlLoop: @unchecked Sendable {
         pendingReplacement = []
         lastRejected = []
         lastResults = []
+        lastCrashApp = false
         lastLibraryEvents = []
         lastLockAnswers = []
         lastMediaEvents = []
@@ -622,7 +659,7 @@ public final class ControlLoop: @unchecked Sendable {
         updateSaving(now: now)
         // Spec 9 §4 — the last state: "After a runtime group, within a second ... At least once a minute".
         lastStateKeeper?.keep(state: model.state, pendingClears: pendingClears.keys.sorted(),
-                              changed: !lastExecuted.isEmpty || !lastReplaced.isEmpty, now: now)
+                              changed: !lastExecuted.isEmpty || !lastReplaced.isEmpty, now: now, playheads: { playheads(at: frame) })
         // Spec 8 §2 — missing state, worked out again when the indexes or what is known of the files changed.
         refreshMedia()
         updateLive(frame: frame)
@@ -971,7 +1008,11 @@ public final class ControlLoop: @unchecked Sendable {
         let settler = GroupSettler(timers: timers, clears: pendingClears, frame: frame, rate: pacing.masterRate,
                                    popupSlots: variables.popupSlots)
         switch CommandRunner.run(group, state: model.state, context: context, editing: editing,
-                                 settle: { command, _, result in settler.settle(command, result: result) },
+                                 settle: { [appConnected] command, _, result in
+                                     // Spec 2 §3 as corrected 2026-12-08 (Area 28) — "`noop` when no app is connected".
+                                     if case .systemCrash(.app) = command, appConnected?() != true { return .noop }
+                                     return settler.settle(command, result: result)
+                                 },
                                  media: { [unowned self] command, source in prepareMedia(command, source: source) },
                                  moved: moved, parking: mediaPark != nil, history: history, restores: restoreInputs(materials),
                                  snapshot: snapshot ?? (snapshots == nil ? .unavailable : .pending)) {
@@ -994,6 +1035,9 @@ public final class ControlLoop: @unchecked Sendable {
         if let client = group.client { commandLog.closeRun(of: client) }
         rejections.append(rejection)
         lastRejected.append(RejectedGroup(id: group.id, source: group.source, rejection: rejection))
+        // Spec 2 §8 as corrected 2026-12-08 (Area 28) — sent on the `commands` topic, each of its commands, never written.
+        let ts = variables.timestamp()
+        for refusal in CommandRefusal.group(group, rejection, ts: ts) { commandLog.refuse(refusal) }
         log.warning("rejected \(group.source.kind.rawValue) group: \(rejection.message)")
     }
 
@@ -1005,6 +1049,13 @@ public final class ControlLoop: @unchecked Sendable {
     func absorb(_ outcome: RunOutcome, client: String?, frame: Int64, now: MonotonicTime) {
         lastExecuted.append(contentsOf: outcome.executed)
         let logged = commandLog.record(outcome.executed, client: client, now: now, ts: variables.timestamp())
+        // Spec 2 §9 as corrected 2026-12-08 (Area 28) — a held edit of a fired cue is logged in a later run: its fire's
+        // `by` is the firing line's `seq` in this one.
+        var outcome = outcome
+        if let first = logged.first, !first.folded {
+            outcome.parked = outcome.parked.map { $0.resolvingFire(firstSeq: first.seq) }
+            outcome.snapshots = outcome.snapshots.map { $0.resolvingFire(firstSeq: first.seq) }
+        }
         // Spec 2 §9 — the result of the group as it was sent: its first line is the first command's, under the id it came with.
         if let sent = outcome.executed.first?.group { lastResults.append(GroupResult(id: sent, lines: logged)) }
         // Spec 5 §8 — the stacks as the run left them. Spec 5 §5 — a typing run is "one undo step, whose
@@ -1060,6 +1111,22 @@ public final class ControlLoop: @unchecked Sendable {
             }
             // Spec 8 §3 and §4 — an import's job and a rebuild's walk start once their group applied.
             if case .media(let media) = executed.command, executed.result == .ok { startMediaWork(media, job: executed.job) }
+            // Spec 2 §3 as corrected 2026-12-08 (Area 28) — the crash commands act once their line is logged.
+            if executed.result == .ok {
+                switch executed.command {
+                case .systemCrash(.engine):
+                    crashDue = crashDue ?? now.advanced(by: Self.crashDelayNanoseconds)
+                    log.error("system crash engine from \(executed.source.kind.rawValue): the engine ends by an abort in half a second")
+                case .systemCrash(.app):
+                    lastCrashApp = true
+                    log.warning("system crash app from \(executed.source.kind.rawValue): crash sent to the app")
+                case .systemHang:
+                    hangRequested = true
+                    log.error("system hang engine from \(executed.source.kind.rawValue): the control loop and the API stop after this build")
+                default:
+                    break
+                }
+            }
             // Spec 5 §2 — a held edit that was refused "yields `blocked` with its reason"; Spec 8 §2 —
             // "any refusal of a media command is `blocked` with its reason and logged".
             // Spec 9 §3 — "When a playlist is loaded (`playlist "TITLE"`, Spec 7 §3), the v1 stand-in for a service start".
@@ -1102,7 +1169,7 @@ public final class ControlLoop: @unchecked Sendable {
     /// are, on disk when this returns. Nothing to do for an engine that
     /// never launched on roots on disk. On the control side, the loop stopped.
     func endLastState(now: MonotonicTime) {
-        lastStateKeeper?.end(state: model.state, pendingClears: pendingClears.keys.sorted(), now: now)
+        lastStateKeeper?.end(state: model.state, pendingClears: pendingClears.keys.sorted(), playheads: playheads(at: model.frame), now: now)
     }
 
     // MARK: - Restores (Spec 3 §8)
@@ -1116,16 +1183,20 @@ public final class ControlLoop: @unchecked Sendable {
     ///
     /// `new` is the state to hold from `frame` on, already made for this
     /// library and machine (`LastState.restored`). Each channel whose
-    /// content differs gets a new runtime from its in-point, the old one
-    /// released; each output lands on its stack with no switch or blackout
-    /// running; pending popup clears go, since the state that set them is
-    /// gone; and the kept copies are taken for the pointer (Spec 7 §4: "at a
-    /// launch or a state restore"). Timers aren't in ShowState and are left
-    /// as they are. On the control side, between builds.
-    public func replaceState(_ new: ShowState, frame: Int64) {
+    /// content differs gets a new runtime, the old one released: from its
+    /// in-point, or as corrected 2026-12-08 (Spec 9 §4, Area 28, G-170) at
+    /// the playhead `playheads` gives for its channel, "as a seek puts them
+    /// there (Spec 4 §6)". Each output lands on its stack with no switch or
+    /// blackout running; pending popup clears go, since the state that set
+    /// them is gone; and the kept copies are taken for the pointer (Spec 7
+    /// §4: "at a launch or a state restore"). Timers aren't in ShowState and
+    /// are left as they are. On the control side, between builds.
+    public func replaceState(_ new: ShowState, frame: Int64, playheads: [Int: Int] = [:]) {
         let effects = StateReplacement.effects(from: model.state, to: new)
         model.state = new
+        restoreStarts = playheads
         for effect in effects { apply(effect, frame: frame) }
+        restoreStarts = [:]
         for output in runningOutputs {
             var runtime = model.outputs[output.number] ?? OutputRuntime()
             runtime.switchRun = nil
@@ -1468,6 +1539,14 @@ public final class ControlLoop: @unchecked Sendable {
             let inMs = Double(m.inMs ?? 0)
             let duration = entry?.durationMs.map(Double.init) ?? .infinity
             let outMs = m.outMs.map(Double.init) ?? duration
+            // Spec 9 §4 as corrected 2026-12-08 (G-170) — a restore's media picks up at its kept playhead, "as a seek
+            // puts them there (Spec 4 §6)": "A position past the end is held a millisecond short of the out-point".
+            // Stopped media shows its poster, and a still has no playhead.
+            let start: Double? = restoreStarts[channel].flatMap { kept in
+                guard m.transport != .stopped, entry?.kind != .image else { return nil }
+                let offset = outMs.isFinite ? min(max(0, Double(kept)), max(0, outMs - inMs - 1)) : max(0, Double(kept))
+                return inMs + offset
+            }
             // Spec 8 §9 — the poster is looked up, never waited for: one not yet loaded is asked for now.
             let posterKey = PosterKey.of(resolved)
             var runtime = MediaRuntime(
@@ -1475,9 +1554,12 @@ public final class ControlLoop: @unchecked Sendable {
                 poster: posterKey.map(posters.poster) ?? .none, entry: entry,
                 layout: .nv12, size: PixelSize(width: entry?.width ?? 0, height: entry?.height ?? 0), matrix: .bt709, range: .limited,
                 // Spec 9 §4 — a restored instance's "transport is as it was": one that was paused or stopped doesn't play.
-                inMs: inMs, outMs: outMs, clock: MediaClock(anchorFrame: frame, anchorMs: inMs, playing: m.transport == .playing),
+                inMs: inMs, outMs: outMs, clock: MediaClock(anchorFrame: frame, anchorMs: start ?? inMs, playing: m.transport == .playing),
                 ready: false, missing: m.missing || url == nil, clearIssued: false,
                 transport: m.transport, endBehavior: m.endBehavior, posterKey: posterKey)
+            // Spec 4 §6 as corrected 2026-11-30, Seeking — "where the source's first pass starts, its media clock
+            // anchored there at its first frame".
+            runtime.startMs = start
             guard !runtime.missing, let entry, let url else { return .media(runtime) }
             // Spec 8 §6 (plan) — "A write of a parked item lands, but its file opens only when the park ends."
             if mediaPark?.ids.contains(entry.id) == true {
@@ -1490,8 +1572,9 @@ public final class ControlLoop: @unchecked Sendable {
                 return .media(runtime)
             }
             let request = SourceRequest(url: url, entry: entry, inMs: inMs,
-                                        outMs: outMs.isFinite ? outMs : nil, loop: m.endBehavior == .loop, handle: handle)
-            let source = sourceFactory.adoptPrefetched(request) ?? sourceFactory.open(request)
+                                        outMs: outMs.isFinite ? outMs : nil, loop: m.endBehavior == .loop, handle: handle, startMs: start)
+            // A prefetched reader starts at the in-point: one opened at a kept playhead is the restore's own.
+            let source = (start == nil ? sourceFactory.adoptPrefetched(request) : nil) ?? sourceFactory.open(request)
             // A reader prefetched under another end action takes this write's (Spec 4 §6, Loops).
             source.setLoop(request.loop)
             sources.install(source, at: handle)
@@ -1504,7 +1587,12 @@ public final class ControlLoop: @unchecked Sendable {
             runtime.ready = source.isReady
             runtime.syncOffsetMs = m.syncOffsetMs ?? 0
             runtime.gainOverride = m.gainOverride
-            attachAudio(to: &runtime, channel: channel, instance: m, url: url)
+            if let start {
+                // Its sound from the same playhead, "ramped in as a moved sound is" (Spec 4 §6, Seeking).
+                attachAudio(to: &runtime, channel: channel, atMs: start)
+            } else {
+                attachAudio(to: &runtime, channel: channel, instance: m, url: url)
+            }
             return .media(runtime)
         }
     }
@@ -1668,7 +1756,9 @@ public final class ControlLoop: @unchecked Sendable {
     /// the tick the seek lands."
     func mediaTime(_ m: MediaRuntime, at frame: Int64) -> Double {
         if let pending = m.pendingSeek { return pending.targetMs }
-        guard m.ready, m.transport != .stopped, !m.isStill else { return m.inMs }
+        guard m.transport != .stopped, !m.isStill else { return m.inMs }
+        // Before its first frame, where its first pass starts: the in-point, or a restore's kept playhead (Spec 9 §4).
+        guard m.ready else { return m.startMs ?? m.inMs }
         let raw = rawMediaTime(m, at: frame)
         guard m.outMs.isFinite else { return raw }
         if m.loops {
@@ -2011,7 +2101,7 @@ public final class ControlLoop: @unchecked Sendable {
         for (channel, runtime) in model.channels {
             guard case .media(let m) = runtime.live, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
             let duration = max(0, Int((m.outMs - m.inMs).rounded()))
-            let position = min(duration, max(0, Int((mediaTime(m, at: frame) - m.inMs).rounded())))
+            let position = self.position(m, at: frame)
             // Spec 10 §3 as corrected 2026-12-08 — where its clear starts, or would start, past the in-point.
             let endStart = model.state.channels[channel]?.content.media.flatMap { instance in
                 instance.ref == m.ref ? EndClear.wouldBe(instance, channel: channel, in: model.state, library: library, machine: machine) : nil
@@ -2020,6 +2110,29 @@ public final class ControlLoop: @unchecked Sendable {
                                            soundFailed: m.soundFailed, endStartMs: endStart)
         }
         return timings
+    }
+
+    /// Spec 10 §3 — "Timed media's duration and position count within its in
+    /// and out points": where timed media stands, in whole milliseconds past
+    /// its in-point.
+    private func position(_ m: MediaRuntime, at frame: Int64) -> Int {
+        let duration = max(0, Int((m.outMs - m.inMs).rounded()))
+        return min(duration, max(0, Int((mediaTime(m, at: frame) - m.inMs).rounded())))
+    }
+
+    /// Spec 9 §4 as corrected 2026-12-08 (Area 28, G-170) — "`playheads`
+    /// gives, by channel, where its timed media stood when the file was
+    /// written, in milliseconds within its in and out points as the
+    /// `channels` topic counts them (Spec 10 §3), whether playing, paused or
+    /// held at its end. A still has none." The channels `mediaTimings` gives a
+    /// position, with the same position. Control side.
+    func playheads(at frame: Int64) -> [Int: Int] {
+        var out: [Int: Int] = [:]
+        for (channel, runtime) in model.channels {
+            guard case .media(let m) = runtime.live, !m.missing, !m.isStill, m.outMs.isFinite else { continue }
+            out[channel] = position(m, at: frame)
+        }
+        return out
     }
 
     /// Spec 6 §5 — a text box's variables resolved in the state being drawn,

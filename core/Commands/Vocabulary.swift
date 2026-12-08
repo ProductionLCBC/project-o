@@ -149,7 +149,10 @@ struct VocabularyRow: Sendable {
 
     /// Spec 2 §6 — a write, an edit and a restore go over OSC as one string,
     /// "the rest of the command", and never as typed arguments.
-    var travelsAsText: Bool { isSpecial || subverb != nil }
+    /// Spec 2 §6 as corrected 2026-12-08 (Area 28) — a form with a word of its
+    /// own (`system hang engine`, `/o/system/hang` `s:"engine"`) travels as
+    /// the rest of its text form too.
+    var travelsAsText: Bool { isSpecial || subverb != nil || args.contains { if case .word = $0.kind { return true } else { return false } } }
 
     /// Spec 2 §3 — whether this row's number may be the word `all`.
     var takesAll: Bool {
@@ -266,6 +269,10 @@ enum Vocabulary {
         VocabularyRow("system.clearAll", target: "system", verb: .word("clearall"), lock: .passes, undo: .runtime),
         VocabularyRow("system.preflight", target: "system", verb: .word("preflight"), lock: .passes, undo: .none),
         VocabularyRow("system.snapshot", target: "system", verb: .word("snapshot"), lock: .passes, undo: .none),
+        // Spec 2 §3 as corrected 2026-12-08 (Area 28) — the crash commands, lock `passes`, undo `none`.
+        VocabularyRow("system.crash", target: "system", verb: .word("crash"), args: [Arg("target", .keyword(["engine", "app"]))],
+                      lock: .passes, undo: .none),
+        VocabularyRow("system.hang", target: "system", verb: .word("hang"), args: [Arg("", .word("engine"))], lock: .passes, undo: .none),
         // Spec 2 §3 as Spec 9 §9 corrected it — the restore commands of Spec 9 §6, lock `passes`, undo `edit`.
         VocabularyRow("system.restoreList", target: "system", verb: .word("restore"), subverb: "list",
                       args: [Arg("list", .int), Arg("", .word("version")), Arg("version", .int)], lock: .passes, undo: .edit),

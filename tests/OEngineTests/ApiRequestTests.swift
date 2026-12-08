@@ -22,7 +22,7 @@ final class ApiRequestTests: XCTestCase {
     func test_everyLocalRequestOnTheLanIsLocalOnly() throws {
         let api = try ApiFixture()
         let client = api.lan()
-        let local = ["ping", "stop", "releaseScreen", "retakeScreen", "passcode", "unlock", "resetPasscode", "token", "newToken"]
+        let local = ["ping", "stop", "releaseScreen", "retakeScreen", "passcode", "unlock", "resetPasscode", "token", "newToken", "app", "bye"]
         let ids = local.map { client.send($0, ["screen": .string("display:AAAAAAAA-0000-4000-8000-000000000001")]) }
         let render = client.send("query", ["what": .string("render")])
         api.tick()

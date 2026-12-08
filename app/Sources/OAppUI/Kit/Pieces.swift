@@ -143,18 +143,32 @@ final class SegmentedView: Surface {
 /// menus, the media defaults' and an output's stack were the system's).
 @MainActor
 class PickerPopUp: NSPopUpButton {
+    /// The words' size: secondary, as the pool's and the inspectors' pickers have it; the command log's Sources is at
+    /// body size on a row of regular controls (Spec 10 §9, Area 28).
+    var textSize = AppFonts.Size.secondary {
+        didSet {
+            font = AppFonts.font(textSize, .medium)
+            needsDisplay = true
+        }
+    }
     /// Words drawn in place of the chosen item's title: what a fallback stands for, as Spec 11 §4's Clear with pop-up
     /// shows the item's transition while "Item's Default" is chosen (Area 27).
     var shownTitle: String? { didSet { needsDisplay = true } }
     /// The words dim, as a fallback's are (Spec 11 §4: "its words are dim while they are the item's").
     var dimsTitle = false { didSet { needsDisplay = true } }
 
-    init() {
-        super.init(frame: .zero, pullsDown: false)
+    /// A pull-down shows its first item, the title its owner keeps, and opens a menu whose items it never chooses
+    /// among (the command log's Sources, whose items are checkable).
+    init(pullsDown: Bool = false) {
+        super.init(frame: .zero, pullsDown: pullsDown)
         isBordered = false
         focusRingType = .none
         font = AppFonts.font(.secondary, .medium)
+        if pullsDown { (cell as? NSPopUpButtonCell)?.altersStateOfSelectedItem = false }
     }
+
+    /// Its own title: the chosen item's, or a pull-down's first; what its width is measured by.
+    private var ownTitle: String { pullsDown ? (itemArray.first?.title ?? "") : (titleOfSelectedItem ?? "") }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
@@ -176,7 +190,7 @@ class PickerPopUp: NSPopUpButton {
 
     /// The width its chosen value and chevron need.
     var fitting: NSSize {
-        let words = ((titleOfSelectedItem ?? "") as NSString).size(withAttributes: [.font: AppFonts.font(.secondary, .medium)]).width
+        let words = (ownTitle as NSString).size(withAttributes: [.font: AppFonts.font(textSize, .medium)]).width
         return NSSize(width: ceil(words) + 10 + 22, height: Kit.Height.small)
     }
 
@@ -191,8 +205,8 @@ class PickerPopUp: NSPopUpButton {
             path.stroke()
         }
         let words = isEnabled && dimsTitle ? Palette.dimText : drawn.words
-        let attributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(.secondary, .medium), .foregroundColor: words]
-        let title = (shownTitle ?? titleOfSelectedItem ?? "") as NSString
+        let attributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(textSize, .medium), .foregroundColor: words]
+        let title = (shownTitle ?? ownTitle) as NSString
         let size = title.size(withAttributes: attributes)
         let room = NSRect(x: 10, y: (bounds.height - size.height) / 2, width: max(0, bounds.width - 32), height: size.height)
         title.draw(with: room, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)
