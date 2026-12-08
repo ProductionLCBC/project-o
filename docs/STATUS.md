@@ -42,7 +42,7 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 24 | Cue tiles (show mode): chips for what a cue changes, a tile size, changes-only thumbnails | `specs/10-show-mode-ui.md` §6, `specs/4-render-pipeline.md` §10 | merged | Adam's `approved` on 2026-12-06 ("Looks good, approved."), after his try of the branch with `main` (Area 23) merged into it on his word, with the brief's recommended answers: ⌘= beside ⌘+ for Larger Cues and Spec 10 §6's "+N" example quoting the app, on the branch first (8f8c036, ff6b958), the slider's 19.6 ms step accepted for now, the readings as built; every spec correction on the branch before its code (5c46eee, 1aecad5, 82f50b7, 8f8c036); `area/cue-tiles` merged into `main` with `--no-ff` (59c981a), `swift test` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-12-07, after his try of the branch's Release build ("Ok looks good"), given once one change was made, View ▸ Section Names (G-86, built on the branch first: 51fafed, 58c143d), with the brief's recommended answers; every spec correction on the branch before its code (f0baf4a, 810f767, 51fafed); `area/sections` merged into `main` with `--no-ff` (67fd3c4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | in progress | Started 2026-12-08 on `area/end-actions`, from `main` after Area 26's merge, plan approved with Adam's answers (the end action an early clear, started at the out-point less the offset, the media playing out under it; its sound by the channel's audio transition; "fade to black" what shows under the channel; the Transport tab naming and changing the clear and marking its start); stopped at stop 1 for his review of the corrections' exact text and the mockup, with twelve readings; no spec correction or code until his OK. |
+| 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | in progress | Started 2026-12-08 on `area/end-actions`, from `main` after Area 26's merge, plan approved with Adam's answers (the end action an early clear, started at the out-point less the offset, the media playing out under it; its sound by the channel's audio transition; "fade to black" what shows under the channel; the Transport tab naming and changing the clear and marking its start); stop 1 answered the same day: the corrections, the drawing and all twelve readings as written (G-120 to G-131), committed first on the branch (1c93719); now core, then the engine, then stop 2. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; the query that fills the log in at connect stops for review before its code. |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; app only, its mockup stops for his look. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
@@ -62,16 +62,14 @@ longer apply from then; a seek past the start clears once the media plays, a scr
 paused never; the sound follows the channel's audio transition, as any clear's does (not
 the recommendation); "fade to black" is what shows under the channel, black over
 everything staying Blackout's; the Transport tab names the clear's transition and start,
-can change them, and marks the start on its scrubber. **Stopped for his review at stop 1**
-(2026-12-08): the corrections' exact text
-(`nimbalyst-local/mockups/end-actions-corrections.md`, Specs 1, 2, 3, 4, 8, 10 and 11, every
-quote checked against the branch's specs) and the mockup
-(`nimbalyst-local/mockups/end-actions.mockup.html`: the inspector's At the end pop-up with
-its Clear with and Starts rows, always there and disabled unless Clear is in force, the
-popovers 80 points taller; Defaults…; the Transport tab's clear line and its form; the
-scrubbers' ramp; the strip's End Behavior ▸) wait for his OK, with twelve readings and
-whether the drawing goes to `docs/mockups/`. No spec correction or code until then; the
-branch has no commits of its own yet.
+can change them, and marks the start on its scrubber. **Stop 1 answered** (2026-12-08):
+he took the corrections' exact text and the mockup (the inspector's At the end pop-up with
+its Clear with and Starts rows, always there and disabled unless Clear is in force; the
+Transport tab's clear line and its form; the scrubbers' ramp) and every one of the twelve
+readings as written (Spec 11 §14's G-120 to G-131). The corrections and the drawing are the
+branch's first commit (1c93719, Specs 1, 2, 3, 4, 8, 10 and 11, and
+`docs/mockups/end-actions.mockup.html`). Now core, tests first, then the engine, then stop 2,
+which asks him about a soak.
 
 **Area 26, seek step and the in/out inspector, merged** (9df2984, 2026-12-08) on Adam's
 `approved`, given after his try of the revised brief's build: "Looks good menu wise,
