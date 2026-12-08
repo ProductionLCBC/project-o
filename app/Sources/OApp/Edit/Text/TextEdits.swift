@@ -59,9 +59,14 @@ public enum TextEdits {
 
     /// A new cue as the editor makes it: a Go trigger, an empty note, the
     /// label and section given, and on `channel` the write given or nothing.
-    public static func newCue(uuid: UUID, label: String = "", section: String?, write: ChannelWrite?) -> Cue {
-        Cue(uuid: uuid, label: label, section: section.flatMap { $0.isEmpty ? nil : $0 },
-            commands: write.map { [GuardedCommand(.channelWrite($0))] } ?? [])
+    /// Spec 7 §2 as corrected 2026-12-07 (Area 25) — with the section's
+    /// identity and hue: the ones it keeps from the cue it starts from, or a
+    /// new identity for a section a paste makes. A cue in no section has none.
+    public static func newCue(uuid: UUID, label: String = "", section: String?, sectionUuid: UUID? = nil, sectionHue: String? = nil,
+                              write: ChannelWrite?) -> Cue {
+        let name = section.flatMap { $0.isEmpty ? nil : $0 }
+        return Cue(uuid: uuid, label: label, section: name, sectionUuid: name == nil ? nil : sectionUuid,
+                   sectionHue: name == nil ? nil : sectionHue, commands: write.map { [GuardedCommand(.channelWrite($0))] } ?? [])
     }
 
     /// `edit list L insert cues K {…}` for a cue the editor made, "with a uuid

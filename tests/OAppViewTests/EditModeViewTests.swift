@@ -239,10 +239,14 @@ final class EditModeViewTests: XCTestCase {
         let grid = rig.view.workspace.grid
         XCTAssertEqual(rig.view.workspace.title.stringValue, "Great Is Thy Faithfulness")
         XCTAssertEqual(rig.view.workspace.meta.stringValue, "4 cues · version 17")
-        // VoiceOver's table: the cues' headers, then each channel's row with its cells.
-        let spoken = grid.spoken
-        XCTAssertEqual(spoken[0], "Cue 1, Verse 1, Go, live")
+        // VoiceOver's table: the band's sections (Spec 11 §10 as corrected 2026-12-07, Area 25), the cues' headers, then
+        // each channel's row with its cells.
+        let all = grid.spoken
+        XCTAssertEqual(Array(all.prefix(2)), ["Verse 1, section, cues 1 to 3", "Chorus, section, cues 4 to 4"])
+        let spoken = Array(all.dropFirst(2))
+        XCTAssertEqual(spoken[0], "Cue 1, Verse 1, starts a section, Go, live")
         XCTAssertEqual(spoken[2], "Cue 3, Verse 1, +8 s · adv 12 s")
+        XCTAssertEqual(spoken[3], "Cue 4, Chorus, starts a section, Go")
         // Each row's name, then its Attributes toggle (Spec 11 §10, corrected 2026-12-06), then its eye (Spec 11 §4,
         // corrected 2026-11-24), then its cells.
         XCTAssertEqual(spoken[4], "1 Background")
@@ -286,15 +290,17 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertEqual(rig.model.settings.gridZoom, 80)
         XCTAssertFalse(grid.geometry.showsText)
         XCTAssertEqual(grid.geometry.column, 80)
-        // VoiceOver's parts of the grid, built when asked for, stand where the zoom put the cues.
-        let header = try XCTUnwrap(grid.accessibilityChildren()?.first as? NSAccessibilityElement)
+        // VoiceOver's parts of the grid, built when asked for, stand where the zoom put the cues: the first header, after
+        // the band's two sections, and the first section over its three cues.
+        func element(_ index: Int) -> NSAccessibilityElement? { grid.accessibilityChildren()?.dropFirst(index).first as? NSAccessibilityElement }
+        let header = try XCTUnwrap(element(2))
         XCTAssertEqual(header.accessibilityFrameInParentSpace().width, 80)
+        XCTAssertEqual(element(0)?.accessibilityFrameInParentSpace().width, 240)
         // A pinch moves the slider with the grid (Area 20: the zoom redraws the grid and its slider alone).
         rig.model.editing.pinch(by: 1.5)
         XCTAssertEqual(rig.view.workspace.zoom.doubleValue, rig.model.settings.gridZoom)
         XCTAssertEqual(grid.geometry.column, rig.model.settings.gridZoom)
-        XCTAssertEqual((grid.accessibilityChildren()?.first as? NSAccessibilityElement)?.accessibilityFrameInParentSpace().width,
-                       CGFloat(rig.model.settings.gridZoom))
+        XCTAssertEqual(element(2)?.accessibilityFrameInParentSpace().width, CGFloat(rig.model.settings.gridZoom))
     }
 
     func test_theArrowsAndDeleteAreTheGridsWhileItHasTheFocusAndEverythingElseIsTheShows() throws {
@@ -346,8 +352,16 @@ final class EditModeViewTests: XCTestCase {
         let grid = rig.view.workspace.grid
         // A cell's menu: "Write…, or Edit Content… on a write, then Clear and Hold, then Attributes ▸ with the row's toggle
         // menu ... on a channel's row, then the header's items" (as corrected 2026-12-06).
+        // Spec 11 §4 as corrected 2026-12-07 (Area 25) — "Section ▸ Duplicate Section ..., Start Section Here ..., Join with
+        // Section Before ..., Color ▸ and Color for Every "NAME" ▸".
+        let colors = ["Automatic", "Teal", "Violet", "Magenta", "Indigo", "Lime", "Sky", "Slate", "Lilac"].map { "    " + $0 }
         XCTAssertEqual(grid.menuNow.titles, ["Edit Content…", "Clear", "Hold", "Attributes", "  Transition", "  Audio transition", "  Grade", "  Gain",
-                                             "Fire", "New Cue After", "Duplicate", "Duplicate Section", "Move Earlier", "Move Later", "Delete", "Open in Text Editor"])
+                                             "Fire", "New Cue After", "Duplicate", "Section", "  Duplicate Section", "  Start Section Here",
+                                             "  Join with Section Before", "  Color"] + colors + ["  Color for Every “Verse”"] + colors
+                                            + ["Move Earlier", "Move Later", "Delete", "Open in Text Editor"])
+        let section = try XCTUnwrap(grid.menuNow.items.first { $0.title == "Section" }?.submenu)
+        XCTAssertEqual(section.items.filter { !$0.isSeparatorItem }.prefix(3).map(\.isEnabled), [true, false, false],
+                       "cue 1 starts Verse 1, and nothing comes before it to join")
         XCTAssertEqual(grid.menuNow.items.first { $0.title == "Open in Text Editor" }?.isEnabled, true, "since Area 10")
         try XCTUnwrap(grid.menuNow.entry("Clear")).choose()
         XCTAssertEqual(last(rig), ["edit list 42 cue \(c[0]) channel 2 clear"])
@@ -355,8 +369,17 @@ final class EditModeViewTests: XCTestCase {
         XCTAssertEqual(grid.menuNow.titles.first, "Fire", "a header's menu has no Write, Clear or Hold")
         try XCTUnwrap(grid.menuNow.entry("Fire")).choose()
         XCTAssertEqual(last(rig), ["item 2 cue 3"], "what a show-mode click sends where the list came from")
+        try XCTUnwrap(grid.menuNow.entry("Start Section Here")).choose()
+        XCTAssertEqual(last(rig), ["edit list 42 cue \(c[2]) section start"], "cue 3, inside Verse 1, starts one of its own")
         try XCTUnwrap(grid.menuNow.entry("Move Earlier")).choose()
         XCTAssertEqual(last(rig), ["edit list 42 cue \(c[2]) move 1"])
+        // Spec 11 §4 — the band's menu, on a right-click: "Duplicate Section; Join with Section Before ...; Color ▸ and
+        // Color for Every "NAME" ▸", its section's cues selected first.
+        let band = grid.bandMenu(cue: 3)
+        XCTAssertEqual(band.titles.filter { !$0.hasPrefix("  ") }, ["Duplicate Section", "Join with Section Before", "Color", "Color for Every “Chorus”"])
+        XCTAssertEqual(rig.model.editing.selection.ordered(in: c), [c[3]])
+        try XCTUnwrap(band.entry("Lime")).choose()
+        XCTAssertEqual(last(rig), ["edit list 42 cue \(c[3]) section hue lime"])
         // "A media item dragged from the Browser onto a cell writes it there".
         let ocean = try XCTUnwrap(rig.store.media.first { $0.id.hasPrefix("sha256:9f2c") })
         XCTAssertTrue(grid.accept(.media(ocean.id), cue: 1, row: 0))

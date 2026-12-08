@@ -53,11 +53,15 @@ indirect enum EditField: Sendable {
         case layout
         /// An OpenType axis tag (`wght`, `wdth`, `opsz`).
         case axis
+        /// Spec 7 §2 — a section name's key: "the name without its case, its
+        /// spaces, hyphens and underscores, or a number at its end".
+        case sectionKey
 
         func accepts(_ key: String) -> Bool {
             switch self {
             case .layout: return LayoutKey(string: key) != nil
             case .axis: return !key.isEmpty
+            case .sectionKey: return !key.isEmpty && SectionHue.key(key) == key
             }
         }
     }
@@ -633,6 +637,17 @@ enum EditFields {
             "apiToken": .readOnly(.text),
         ]),
     ], optional: ["dropChannels"])
+
+    /// Spec 5 §3 as corrected 2026-12-07 (Area 25) — "`library` for
+    /// `library.json`, whose one editable part is a section name's hue by its
+    /// key"; Spec 5 §6 — "A section hue is one of Spec 7 §2's eight names ...
+    /// and a key in `library.json`'s `sectionHues` a name's key as Spec 7 §2
+    /// makes it, never empty". The library's uuid and name are read-only.
+    static let library: EditField = .record([
+        "uuid": .readOnly(.text),
+        "name": .readOnly(.text),
+        "sectionHues": .map(.choice(SectionHue.allCases.map(\.rawValue)), keys: .sectionKey),
+    ], optional: ["sectionHues"])
 
     /// Spec 5 §6, check 3 — the never-edited names as an object's own
     /// fields read them: "`kind`" is a document's header, and an output's

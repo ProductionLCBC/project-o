@@ -93,16 +93,23 @@ Add one line at the top of `## Unreleased` in `CHANGELOG.md`: the date, what the
 did, the branch it is on, and what comes next. An area that reached review or shipped gets
 its area line; any other session gets a docs or tooling line.
 
-### 7. Flip the area's status in `docs/build-order.md`
+### 7. Flip the area's status in `docs/build-order.md`, and the README's progress
 
 Only if it changed: `in progress` when the first code session starts an area, `in review`
 when the brief is written, `shipped` only after Adam's `approved` and the merge. Never
 `shipped` on your own judgement.
 
+When an area's status changed, bring `README.md` level with `docs/build-order.md` (Adam,
+2026-12-07): the date and wording of its **Status** line, and the "Where it is going"
+table and list, naming areas by number with no counts. When an area ships, add what it
+made possible to "What works today" in plain words, a line or two at most. Nothing else in
+`README.md` changes in a wrap-up.
+
 ### 8. Commit on `main`
 
 Stage only status documents, by path, in the checkout step 4 chose: `docs/STATUS.md`,
-`CHANGELOG.md`, `docs/build-order.md`, and `CLAUDE.md` if the session changed it. Never
+`CHANGELOG.md`, `docs/build-order.md`, `README.md` if step 7 changed it, and `CLAUDE.md`
+if the session changed it. Never
 `git add -A` or `git add .`. Commit as `Status: Area N — <one line>`, or
 `Status: docs — <one line>` for a session without an area, with the attribution line this
 session uses. A docs-only session then fast-forwards `main` (step 4). Do not push `main`

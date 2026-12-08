@@ -207,6 +207,9 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "With Changes Only on ..., a cell shows the engine's
     /// changes-only picture of the cue instead"; off at first.
     public var changesOnly = false
+    /// Spec 10 §6 as corrected at Area 25's approval (2026-12-07, G-86) — "the name's tag shows while Section Names is
+    /// on, as it is at first, and with it off the wider edge alone marks the start".
+    public var showsSectionNames = true
     public var poolFolder: String?
     public var poolSort = PoolSort.name
     public var poolKind = PoolKind.all
@@ -333,6 +336,7 @@ public struct ViewSettings: Codable, Equatable, Sendable {
         read(.cueWidth, into: &cueWidth)
         cueWidth = CueTileSize.clamped(cueWidth)
         read(.changesOnly, into: &changesOnly)
+        read(.showsSectionNames, into: &showsSectionNames)
         read(.poolFolder, into: &poolFolder)
         read(.poolSort, into: &poolSort)
         read(.poolKind, into: &poolKind)

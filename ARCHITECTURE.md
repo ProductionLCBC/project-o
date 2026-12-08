@@ -35,7 +35,7 @@ Paths are never identity. Everything is plain JSON in two folder roots (Spec 1).
 app/      Operator app (Swift, AppKit + SwiftUI). A client of the engine's API over a local socket (Spec 10 §2).
 engine/   OEngine: the playback engine as its own process. Metal, VideoToolbox, Core Audio, DeckLink.
 core/     OCore: objects, commands, channel state and the projection. Pure Swift, no Apple frameworks.
-formats/  JSON schemas, the OFormats file adapter (the one place that touches disk for the Spec 1 roots) and the .pro importer. (The fixture library lives in tests/fixtures/, Spec 1 §10.)
+formats/  JSON schemas and the OFormats file adapter (the one place that touches disk for the Spec 1 roots). (The fixture library lives in tests/fixtures/, Spec 1 §10.)
 tools/    Python importers and Planning Center tooling, as API clients.
 docs/     specs/ (the authority), decisions/ (ADRs), the UX spec.
 tests/    Unit, golden-image and soak scenarios. Public-domain content only.
@@ -62,7 +62,7 @@ encodes channel passes (decode → linear light → grade → transition) → st
 
 - One master tick at the highest output rate; one rate family per machine.
 - Decoded video never crosses the CPU: IOSurface → Metal texture → sink.
-- Colour is handled once: everything becomes linear Rec.709 RGBA16Float, premultiplied,
+- Color is handled once: everything becomes linear Rec.709 RGBA16Float, premultiplied,
   on the way in; sinks encode on the way out (10-bit). Blending is linear light.
 - Text is rendered per stack by Core Text, per line, cached; the glyph-run layout is
   kept for later per-glyph animation.
@@ -88,7 +88,7 @@ implementation in v1 and a protocol in its own file.
 
 ## What is fixed
 
-The frame plan, the tick order, the colour pipeline, the resource rules, the command
+The frame plan, the tick order, the color pipeline, the resource rules, the command
 vocabulary's shape, the file layout and the projection's purity. A future backend or
 content kind reproduces these; it does not reinterpret them.
 

@@ -7,8 +7,9 @@ import OCore
 /// and "a cue's library version is a content hash of the documents a render
 /// depends on (presets, grades, text styles, transitions and channels, and
 /// the thumbnail stack with the size it is drawn at), the list's own fields
-/// other than its version number, and the list's cues from the first through
-/// this one and as many after it as the thumbnail stack's boxes look ahead
+/// other than its version number, and the list's cues, each without its
+/// section identity and hue, which draw nothing (Spec 7 §2), from the first
+/// through this one and as many after it as the thumbnail stack's boxes look ahead
 /// (Spec 6 §3), with the resolved id, poster path and presence of each media
 /// item those cues use (Spec 8 §9)". So "an edit to a cue redraws its
 /// thumbnail and those of the cues after it, and the cues before it stay
@@ -83,7 +84,12 @@ public enum LibraryVersion {
         var cues: [UInt64] = []
         cues.reserveCapacity(list.cues.count)
         for cue in list.cues {
-            feed(cue)
+            // Spec 4 §10 as corrected 2026-12-07 (Area 25) — "each without its section identity and hue, which draw
+            // nothing (Spec 7 §2)". A cue without them encodes as it did, so no thumbnail on disk changes version.
+            var drawn = cue
+            drawn.sectionUuid = nil
+            drawn.sectionHue = nil
+            feed(drawn)
             feed(media(of: cue.commands, library: library, machine: machine).sorted().map { ref -> MediaState in
                 let chain = MediaResolver.chain(from: ref, library: library.mediaIndex, machine: machine?.mediaLocal)
                 let found = MediaResolver.entry(for: chain.reached, library: library.mediaIndex, machine: machine?.mediaLocal)

@@ -141,7 +141,8 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
     let labelField = EditField()
     let sectionField = EditField()
     let sectionMenu = FlatButton("▾", style: .bare)
-    private let sectionSwatch = Surface()
+    /// Spec 11 §4 as corrected 2026-12-07 (Area 25) — "The color button ..., at the row's end".
+    let sectionColor = SectionColorButton()
     let noteField = EditField()
 
     // The Trigger column.
@@ -211,7 +212,11 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         noteField.cell?.wraps = true
         noteField.cell?.isScrollable = false
         noteField.maximumNumberOfLines = 3
-        sectionSwatch.radius = 2
+        sectionColor.makeMenu = { [weak self] in
+            guard let editing = self?.model.editing else { return NSMenu() }
+            let lead = editing.selectedCues.first.flatMap { editing.grid.cue(of: $0.uuid.uuidString.lowercased()) } ?? 0
+            return MenuBuilder.menu(editing.colorButtonMenu) { [weak editing] entry in editing?.performSection(entry, cue: lead) }
+        }
         sectionMenu.setAccessibilityLabel(Strings.text(.editFieldSection))
         sectionMenu.onPress = { [weak self] in self?.showSections() }
 
@@ -292,7 +297,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
 
         var views: [NSView] = [liveDot, notice, fireNote, previous, next, fire]
         views.append(contentsOf: headings as [NSView])
-        views.append(contentsOf: [labelName, sectionName, noteName, labelField, sectionField, sectionSwatch, sectionMenu, noteField] as [NSView])
+        views.append(contentsOf: [labelName, sectionName, noteName, labelField, sectionField, sectionMenu, sectionColor, noteField] as [NSView])
         views.append(contentsOf: [goRadio, timeRadio, timecodeRadio, timeField, advanceName, advanceField, pairLabel, usePrevious] as [NSView])
         views.append(contentsOf: [commandsScroll, addCommand, asTextName, asText, selectOne, textScroll, textErrors] as [NSView])
         views.append(contentsOf: [stateControl, contentName, contentButton] as [NSView])
@@ -557,12 +562,15 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         var section = ""
         if case .same(let name)? = inspector.section { section = name }
         sectionField.show(section, placeholder: inspector.section == .mixed ? mixed : "", subject: subject)
-        sectionSwatch.fill = section.isEmpty ? nil : Palette.section(SectionHue.index(for: section))
+        // "shows the section's color ...; it is disabled for a cue in no section".
+        let span = editing.colorButtonSpan
+        sectionColor.hue = span?.hue
         noteField.show(inspector.note, subject: subject)
         labelField.isEnabled = canEdit && one
         noteField.isEnabled = canEdit && one
         sectionField.isEnabled = canEdit
         sectionMenu.isEnabled = canEdit
+        sectionColor.isEnabled = canEdit && span != nil
 
         // The Trigger column.
         var kind: CueTrigger.Kind?
@@ -701,9 +709,13 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         labelField.frame = NSRect(x: x + nameWidth + 6, y: y, width: inner - nameWidth - 6, height: rowHeight)
         y += rowHeight + gap
         sectionName.frame = NSRect(x: x, y: y + 5, width: nameWidth, height: 16)
-        sectionSwatch.frame = NSRect(x: x + nameWidth + 6, y: y + 8.5, width: 9, height: 9)
-        sectionField.frame = NSRect(x: x + nameWidth + 6 + 14, y: y, width: inner - nameWidth - 6 - 14 - 26, height: rowHeight)
-        sectionMenu.frame = NSRect(x: x + inner - 24, y: y + 1, width: 24, height: 24)
+        // Spec 11 §4 as corrected 2026-12-07 — the field lines up with the label's and the note's; the color button "at
+        // the row's end 8 points after the combo box".
+        let colorRoom = SectionMark.buttonSize + SectionMark.buttonGap
+        sectionField.frame = NSRect(x: x + nameWidth + 6, y: y, width: inner - nameWidth - 6 - 26 - colorRoom, height: rowHeight)
+        sectionMenu.frame = NSRect(x: x + inner - 24 - colorRoom, y: y + 1, width: 24, height: 24)
+        sectionColor.frame = NSRect(x: x + inner - SectionMark.buttonSize, y: y + (rowHeight - SectionMark.buttonSize) / 2,
+                                    width: SectionMark.buttonSize, height: SectionMark.buttonSize)
         y += rowHeight + gap
         noteName.frame = NSRect(x: x, y: y + 5, width: nameWidth, height: 16)
         noteField.frame = NSRect(x: x + nameWidth + 6, y: y, width: inner - nameWidth - 6, height: max(rowHeight, min(58, bounds.height - y - 12)))

@@ -19,8 +19,10 @@ final class LyricSheetTests: XCTestCase {
         LyricSheet.read(text, breaking: breaking, words: .english)
     }
 
-    private func chunk(_ text: String, _ section: String? = nil) -> LyricSheet.Chunk {
-        LyricSheet.Chunk(text, section: section)
+    /// A chunk; `run` counts the sections a paste makes, one for each section line and for each copy a repeat makes
+    /// (Spec 11 §5 as corrected 2026-12-07, Area 25).
+    private func chunk(_ text: String, _ section: String? = nil, _ run: Int? = nil) -> LyricSheet.Chunk {
+        LyricSheet.Chunk(text, section: section, run: run)
     }
 
     // MARK: - SongSelect
@@ -47,7 +49,7 @@ final class LyricSheetTests: XCTestCase {
 
     func test_aFooterFillsOnlyWhatItHas() {
         let sheet = read("Verse 1\nAmazing grace\n\nCCLI Song #22025\nJohn Newton\nPublic Domain\nCCLI License # 0000000")
-        XCTAssertEqual(sheet.chunks, [chunk("Amazing grace", "Verse 1")])
+        XCTAssertEqual(sheet.chunks, [chunk("Amazing grace", "Verse 1", 0)])
         XCTAssertEqual(sheet.ccli, "22025")
         XCTAssertNil(sheet.copyright, "no © line, no copyright")
     }
@@ -73,19 +75,22 @@ final class LyricSheetTests: XCTestCase {
 
     func test_aTypedSheetInTheSheetViewMakesACueOfEveryLineWithItsSections() throws {
         let sheet = read(try Self.fixture("typed-nothing-but-the-blood"), .everyLine)
-        let chorus = [chunk("No other fount I know,", "Chorus 2"), chunk("Nothing but the blood of Jesus.", "Chorus 2")]
+        func chorus(_ run: Int) -> [LyricSheet.Chunk] {
+            [chunk("No other fount I know,", "Chorus 2", run), chunk("Nothing but the blood of Jesus.", "Chorus 2", run)]
+        }
         XCTAssertEqual(sheet.chunks, [
-            chunk("What can wash away my sin?", "Verse 1"), chunk("Nothing but the blood of Jesus;", "Verse 1"),
-            chunk("What can make me whole again?", "Verse 1"), chunk("Nothing but the blood of Jesus.", "Verse 1"),
-            chunk("Oh! precious is the flow", "Pre-Chorus 1"), chunk("That makes me white as snow;", "Pre-Chorus 1"),
-            chunk("No other fount I know,", "Chorus 1"), chunk("Nothing but the blood of Jesus.", "Chorus 1"),
-            chunk("", "Interlude"),
-            chunk("For my pardon, this I see,", "Verse 2"), chunk("Nothing but the blood of Jesus;", "Verse 2"),
-            chunk("For my cleansing this my plea,", "Verse 2"), chunk("Nothing but the blood of Jesus.", "Verse 2"),
-        ] + chorus + chorus + [
-            chunk("", "Instrumental"),
-            chunk("Nothing but the blood of Jesus.", "Tag"), chunk("Nothing but the blood of Jesus.", "Tag"),
-        ], "PRE-CHORUS 1 sets \"Pre-Chorus 1\"; a bare section makes its empty cue; (2x) and x2 repeat the section")
+            chunk("What can wash away my sin?", "Verse 1", 0), chunk("Nothing but the blood of Jesus;", "Verse 1", 0),
+            chunk("What can make me whole again?", "Verse 1", 0), chunk("Nothing but the blood of Jesus.", "Verse 1", 0),
+            chunk("Oh! precious is the flow", "Pre-Chorus 1", 1), chunk("That makes me white as snow;", "Pre-Chorus 1", 1),
+            chunk("No other fount I know,", "Chorus 1", 2), chunk("Nothing but the blood of Jesus.", "Chorus 1", 2),
+            chunk("", "Interlude", 3),
+            chunk("For my pardon, this I see,", "Verse 2", 4), chunk("Nothing but the blood of Jesus;", "Verse 2", 4),
+            chunk("For my cleansing this my plea,", "Verse 2", 4), chunk("Nothing but the blood of Jesus.", "Verse 2", 4),
+        ] + chorus(5) + chorus(6) + [
+            chunk("", "Instrumental", 7),
+            chunk("Nothing but the blood of Jesus.", "Tag", 8), chunk("Nothing but the blood of Jesus.", "Tag", 9),
+        ], "PRE-CHORUS 1 sets \"Pre-Chorus 1\"; a bare section makes its empty cue; (2x) and x2 repeat the section, each copy a section of its own")
+        XCTAssertEqual(sheet.sections, 10)
         XCTAssertTrue(sheet.hasBreaks)
     }
 
@@ -133,11 +138,14 @@ final class LyricSheetTests: XCTestCase {
 
     func test_aRepeatRepeatsTheSectionSoFarAndAnUnsectionedOneRepeatsWhatCameBefore() {
         let sheet = read("Chorus\nOne\n\nTwo\n(2x)\nVerse 2\nThree", .paragraphs)
-        XCTAssertEqual(sheet.chunks, [chunk("One", "Chorus"), chunk("Two", "Chorus"), chunk("One", "Chorus"), chunk("Two", "Chorus"),
-                                      chunk("Three", "Verse 2")])
+        XCTAssertEqual(sheet.chunks, [chunk("One", "Chorus", 0), chunk("Two", "Chorus", 0), chunk("One", "Chorus", 1), chunk("Two", "Chorus", 1),
+                                      chunk("Three", "Verse 2", 2)])
         XCTAssertEqual(read("One\nTwo\nx2", .everyLine).chunks, [chunk("One"), chunk("Two"), chunk("One"), chunk("Two")])
-        XCTAssertEqual(read("Instrumental\n(3x)\nVerse\nThree").chunks, [chunk("", "Instrumental"), chunk("", "Instrumental"), chunk("", "Instrumental"),
-                                                                         chunk("Three", "Verse")], "a bare section repeated")
+        XCTAssertEqual(read("Instrumental\n(3x)\nVerse\nThree").chunks, [chunk("", "Instrumental", 0), chunk("", "Instrumental", 1),
+                                                                         chunk("", "Instrumental", 2), chunk("Three", "Verse", 3)],
+                       "a bare section repeated")
+        // Area 25 reading — lines after a repeat mark inside a section go on in the last copy.
+        XCTAssertEqual(read("Chorus\nOne\nx2\nTwo", .everyLine).chunks, [chunk("One", "Chorus", 0), chunk("One", "Chorus", 1), chunk("Two", "Chorus", 1)])
     }
 
     // MARK: - Breaks

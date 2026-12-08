@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://project-o.lcbcchurch.com/schemas/library.schema.json",
   "title": "library.json",
-  "description": "Spec 1 §5 — the library root's own document: schema, library uuid, name.",
+  "description": "Spec 1 §5 — the library root's own document: schema, library uuid, name, and sectionHues (Spec 7 §2).",
   "type": "object",
   "required": ["schema", "app", "kind", "uuid", "name"],
   "properties": {
@@ -10,6 +10,12 @@
     "app": { "type": "string" },
     "kind": { "const": "library" },
     "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
-    "name": { "type": "string" }
+    "name": { "type": "string" },
+    "sectionHues": {
+      "type": "object",
+      "description": "Spec 7 §2 — a section name's hue by its key (no case, spaces, hyphens or underscores, no number at the end); optional, written only when set (Spec 1 §5). An unknown hue counts as none and is kept as written.",
+      "propertyNames": { "pattern": "^[^\\s_-]+$" },
+      "additionalProperties": { "type": "string" }
+    }
   }
 }

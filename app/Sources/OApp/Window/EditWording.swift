@@ -51,6 +51,13 @@ public enum EditWording {
         case .advanceAfter: return Strings.text(.menuTriggerAdvance)
         case .duplicateSection: return Strings.text(.menuDuplicateSection)
         case .hold: return Strings.text(.nextHold)
+        case .sectionMenu: return Strings.text(.menuSection)
+        case .startSection: return Strings.text(.menuStartSection)
+        case .joinSection: return Strings.text(.menuJoinSection)
+        case .sectionColorMenu: return Strings.text(.menuSectionColor)
+        // A cue in no section has no name to color: the entry is disabled, and says so without one.
+        case .nameColorMenu: return entry.name.isEmpty ? Strings.text(.menuNameColorNone) : Strings.text(.menuNameColor, entry.name)
+        case .sectionColor(let hue), .nameColor(let hue): return SectionWording.hue(hue.flatMap(SectionHue.init(index:)))
         case .gradeMenu(let channel): return Strings.text(.menuGradeFor, channel, entry.name)
         case .grade(_, let grade): return grade == nil ? Strings.text(.stripGradeNone) : entry.name
         case .fireTo(let channel): return Strings.text(.menuFireTo, channel, entry.name)
@@ -76,6 +83,9 @@ public enum EditWording {
         case .fire(let refusal): return ShowWording.refusal(refusal)
         case .dropOnThePool: return Strings.text(.cannotDropOnThePool)
         case .later: return Strings.text(.unavailableLater)
+        case .noSection: return Strings.text(.cannotNoSection)
+        case .startsSection: return Strings.text(.cannotStartsSection)
+        case .nothingToJoin: return Strings.text(.cannotNothingToJoin)
         }
     }
 
@@ -130,6 +140,9 @@ public enum EditWording {
         case .deleteMedia: return Strings.text(.historyKindDeleteMedia)
         case .restore: return Strings.text(.historyKindRestore)
         case .change: return Strings.text(.historyKindChange)
+        case .startSection: return Strings.text(.historyKindStartSection)
+        case .joinSections: return Strings.text(.historyKindJoinSections)
+        case .sectionColor: return Strings.text(.historyKindSectionColor)
         }
     }
 
@@ -180,10 +193,14 @@ public enum EditWording {
     public static func done(undo: Bool, kind: HistoryKind, object: EditedObject) -> String {
         let undid: [HistoryKind: StringKey] = [.rename: .historyUndidRename, .typing: .historyUndidTyping, .add: .historyUndidAdd, .remove: .historyUndidRemove,
                                               .move: .historyUndidMove, .duplicate: .historyUndidDuplicate, .deleteMedia: .historyUndidDeleteMedia,
-                                              .restore: .historyUndidRestore, .change: .historyUndidChange]
+                                              .restore: .historyUndidRestore, .change: .historyUndidChange,
+                                              .startSection: .historyUndidStartSection, .joinSections: .historyUndidJoinSections,
+                                              .sectionColor: .historyUndidSectionColor]
         let redid: [HistoryKind: StringKey] = [.rename: .historyRedidRename, .typing: .historyRedidTyping, .add: .historyRedidAdd, .remove: .historyRedidRemove,
                                               .move: .historyRedidMove, .duplicate: .historyRedidDuplicate, .deleteMedia: .historyRedidDeleteMedia,
-                                              .restore: .historyRedidRestore, .change: .historyRedidChange]
+                                              .restore: .historyRedidRestore, .change: .historyRedidChange,
+                                              .startSection: .historyRedidStartSection, .joinSections: .historyRedidJoinSections,
+                                              .sectionColor: .historyRedidSectionColor]
         let key = (undo ? undid : redid)[kind] ?? (undo ? .historyUndidChange : .historyRedidChange)
         return Strings.text(key, self.object(object))
     }

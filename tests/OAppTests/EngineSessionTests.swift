@@ -156,6 +156,21 @@ final class EngineSessionTests: XCTestCase {
         }
     }
 
+    /// Spec 10 §6 as corrected 2026-12-07 (Area 25) — "for playlists, items, folders and `library.json`, none": a
+    /// name's section color is in the catalog, which is asked for again, and draws no thumbnail (Spec 4 §10).
+    func test_aChangeToLibraryJsonAsksForTheCatalogAndNoThumbnails() throws {
+        let session = startedSession()
+        try answerOpening()
+        session.hold(lists: [list42])
+        for query in transport.sent("query") where query["what"] == .string("list") || query["what"] == .string("thumbnails") {
+            transport.engineAnswers(query["id"]?.intValue, query["what"] == .string("list") ? try RecordedAPI.load("list-42") : ["stack": .number(1), "thumbnails": .array([])])
+        }
+        let before = transport.queries.count
+        transport.engineSends(["type": .string("event"), "topic": .string("library"), "rev": .number(2), "cause": .string("edit"),
+                               "changed": .array([.object(["object": .string("library"), "paths": .array([.string("sectionHues.chorus")])])])])
+        XCTAssertEqual(Array(transport.queries.dropFirst(before)), ["catalog"])
+    }
+
     /// Spec 10 §6 as corrected 2026-12-06 (Area 24) — "The grid asks `thumbnails` for it with `changes` (§3) beside
     /// the full one, for the same lists and after the same `library` events, and keeps asking for the full one as before".
     func test_withChangesOnlyOnItAsksForBothKindsOfEveryListItHolds() throws {

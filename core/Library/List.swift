@@ -55,22 +55,33 @@ public struct CueTrigger: Codable, Equatable, Sendable {
 /// Spec 1 §2 — Cue (child of List): `uuid`, `label`, `section`, `note`,
 /// `trigger`, `advanceAfterMs`, `commands`. "Cue numbers are positions, not
 /// stored; see section 4." Each command may carry a `when` guard, "reserved
-/// on cues" (Spec 1 §6), kept and flagged but never run.
+/// on cues" (Spec 1 §6), kept and flagged but never run. Spec 1 §2 as
+/// corrected 2026-12-07 (Area 25) — "`sectionUuid` and `sectionHue` (each
+/// optional: the section's identity, and its own hue, one of Spec 7 §2's
+/// eight names; Spec 7 §2)".
 public struct Cue: Codable, Equatable, Sendable {
     public var uuid: UUID
     public var label: String
     public var section: String?
+    /// Spec 7 §2 — the section's identity, kept on every one of its cues.
+    public var sectionUuid: UUID?
+    /// Spec 7 §2 — the section's own hue, as written: "An unknown name, from a
+    /// newer app, counts as none and is kept as written" (`SectionHue(name:)`).
+    public var sectionHue: String?
     public var note: String
     public var trigger: CueTrigger
     public var advanceAfterMs: Int?
     public var commands: [GuardedCommand]
     public var extra: [String: JSONValue]
 
-    public init(uuid: UUID, label: String = "", section: String? = nil, note: String = "", trigger: CueTrigger = .go,
-                advanceAfterMs: Int? = nil, commands: [GuardedCommand] = [], extra: [String: JSONValue] = [:]) {
+    public init(uuid: UUID, label: String = "", section: String? = nil, sectionUuid: UUID? = nil, sectionHue: String? = nil,
+                note: String = "", trigger: CueTrigger = .go, advanceAfterMs: Int? = nil, commands: [GuardedCommand] = [],
+                extra: [String: JSONValue] = [:]) {
         self.uuid = uuid
         self.label = label
         self.section = section
+        self.sectionUuid = sectionUuid
+        self.sectionHue = sectionHue
         self.note = note
         self.trigger = trigger
         self.advanceAfterMs = advanceAfterMs
@@ -79,19 +90,23 @@ public struct Cue: Codable, Equatable, Sendable {
     }
 
     /// A cue from plain commands, none guarded.
-    public init(uuid: UUID, label: String = "", section: String? = nil, note: String = "", trigger: CueTrigger = .go,
-                advanceAfterMs: Int? = nil, commands: [Command]) {
-        self.init(uuid: uuid, label: label, section: section, note: note, trigger: trigger, advanceAfterMs: advanceAfterMs,
-                  commands: commands.map { GuardedCommand($0) })
+    public init(uuid: UUID, label: String = "", section: String? = nil, sectionUuid: UUID? = nil, sectionHue: String? = nil,
+                note: String = "", trigger: CueTrigger = .go, advanceAfterMs: Int? = nil, commands: [Command]) {
+        self.init(uuid: uuid, label: label, section: section, sectionUuid: sectionUuid, sectionHue: sectionHue, note: note,
+                  trigger: trigger, advanceAfterMs: advanceAfterMs, commands: commands.map { GuardedCommand($0) })
     }
 
-    private enum CodingKeys: String, CodingKey, CaseIterable { case uuid, label, section, note, trigger, advanceAfterMs, commands }
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case uuid, label, section, sectionUuid, sectionHue, note, trigger, advanceAfterMs, commands
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         uuid = try c.uuid(.uuid)
         label = try c.value(.label, default: "")
         section = try c.decodeIfPresent(String.self, forKey: .section)
+        sectionUuid = try c.uuidIfPresent(.sectionUuid)
+        sectionHue = try c.decodeIfPresent(String.self, forKey: .sectionHue)
         note = try c.value(.note, default: "")
         trigger = try c.value(.trigger, default: .go)
         advanceAfterMs = try c.decodeIfPresent(Int.self, forKey: .advanceAfterMs)
@@ -105,6 +120,10 @@ public struct Cue: Codable, Equatable, Sendable {
         try c.encode(uuid: uuid, forKey: .uuid)
         try c.encode(label, forKey: .label)
         try c.encodeNullable(section, forKey: .section)
+        // Spec 1 §5 as corrected 2026-12-07 — "written only when set (Spec 7 §2), so a list ... that uses none of them
+        // saves as it did."
+        if let sectionUuid { try c.encode(uuid: sectionUuid, forKey: .sectionUuid) }
+        if let sectionHue { try c.encode(sectionHue, forKey: .sectionHue) }
         try c.encode(note, forKey: .note)
         try c.encode(trigger, forKey: .trigger)
         try c.encodeNullable(advanceAfterMs, forKey: .advanceAfterMs)

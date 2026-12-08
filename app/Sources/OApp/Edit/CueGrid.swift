@@ -304,16 +304,6 @@ public struct CueGridCell: Equatable, Sendable {
     }
 }
 
-/// Spec 11 §4, "The section band" — "over each run of cues that share a
-/// section, the section's name under a rule of its color".
-public struct CueGridRun: Equatable, Sendable {
-    public var name: String
-    public var hue: Int?
-    /// The run's first cue, from 0, and how many cues it spans.
-    public var first: Int
-    public var count: Int
-}
-
 /// Spec 11 §4, "The cue grid" — "the list's cues across, in order, and the
 /// channels down, read from left to right as the list plays".
 public struct CueGridModel: Equatable, Sendable {
@@ -323,7 +313,9 @@ public struct CueGridModel: Equatable, Sendable {
     public var title = ""
     public var cueCount = 0
     public var version: Int?
-    public var runs: [CueGridRun] = []
+    /// Spec 11 §4 as corrected 2026-12-07 (Area 25) — "The section band: over each section (Spec 7 §2), a rule of its
+    /// color".
+    public var runs: [SectionSpan] = []
     /// One per cue: its number, label, trigger, thumbnail and live dot, as the show grid's cell has them (Spec 10 §6).
     public var headers: [CueCell] = []
     public var rows: [CueGridRow] = []
@@ -355,7 +347,7 @@ public struct CueGridModel: Equatable, Sendable {
         model.cueCount = list.cues.count
         model.version = list.version
         model.headers = section?.cells ?? []
-        model.runs = runs(of: list)
+        model.runs = SectionSpan.of(list.cues, names: catalog.info?.sectionHues ?? [:])
 
         // The rows: the channels, then the numbers the cues name that no channel has.
         let known = Set(channels.map(\.number))
@@ -454,20 +446,6 @@ public struct CueGridModel: Equatable, Sendable {
         return body.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? body
     }
 
-    private static func runs(of list: List) -> [CueGridRun] {
-        var runs: [CueGridRun] = []
-        var open: String?
-        for (index, cue) in list.cues.enumerated() {
-            let section = cue.section.flatMap { $0.isEmpty ? nil : $0 }
-            if let section, section == open, !runs.isEmpty {
-                runs[runs.count - 1].count += 1
-            } else if let section {
-                runs.append(CueGridRun(name: section, hue: SectionHue.index(for: section), first: index, count: 1))
-            }
-            open = section
-        }
-        return runs
-    }
 }
 
 extension Command {

@@ -25,14 +25,19 @@ public struct UndoStep: Equatable, Sendable {
     public var inverses: [Command]
     /// The documents the edits changed, for "A reload drops steps".
     public var documents: Set<DocumentRef>
+    /// Spec 9 §5 as corrected 2026-12-07 (Area 25) — "for a group a `section`
+    /// verb made (Spec 5 §4), that verb's": the verb the step is named by, when
+    /// it isn't its first command.
+    public var name: Command?
 
     public init(group: GroupID, source: CommandSource, commands: [Command] = [], inverses: [Command] = [],
-                documents: Set<DocumentRef> = []) {
+                documents: Set<DocumentRef> = [], name: Command? = nil) {
         self.group = group
         self.source = source
         self.commands = commands
         self.inverses = inverses
         self.documents = documents
+        self.name = name
     }
 
     /// Spec 5 §8 — the media index entries the step names: "The media walk
@@ -61,12 +66,13 @@ public struct UndoStep: Equatable, Sendable {
     }
 
     /// Spec 9 §5 — the step as the `history` topic names it: "`text` is the
-    /// group's first command in its canonical form, `commands` how many it
-    /// has, and `source` where it came from".
+    /// group's first command in its canonical form, or, for a group a
+    /// `section` verb made (Spec 5 §4), that verb's ... `commands` is how many
+    /// it has, and `source` where it came from" (as corrected 2026-12-07).
     public var json: JSONValue {
         var members: [String: JSONValue] = ["group": .string(group.rawValue), "commands": .number(Double(commands.count))]
         if let encoded = try? JSONCoding.encode(source) { members["source"] = encoded }
-        if let first = commands.first { members["text"] = .string(CommandText.print(first) ?? first.cmd) }
+        if let named = name ?? commands.first { members["text"] = .string(CommandText.print(named) ?? named.cmd) }
         return .object(members)
     }
 }
@@ -106,6 +112,13 @@ public struct UndoHistory: Equatable, Sendable {
         }
         undo.append(UndoStep(group: group, source: source, commands: [command], inverses: [inverse], documents: documents))
         if undo.count > Self.depth { undo.removeFirst(undo.count - Self.depth) }
+    }
+
+    /// Spec 9 §5 as corrected 2026-12-07 — the step on top, when `group` made
+    /// it and a section verb was its first edit, is named by that verb.
+    public mutating func name(group: GroupID, as command: Command) {
+        guard let top = undo.indices.last, undo[top].group == group, undo[top].name == nil else { return }
+        undo[top].name = command
     }
 
     /// Spec 5 §5 — "Typing ... The engine then writes one log line and pushes

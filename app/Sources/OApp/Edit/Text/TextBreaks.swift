@@ -113,7 +113,9 @@ public enum TextBreaks {
             fields["body"] = below
             write = ChannelWrite(channel: .number(channel), content: .text(fields: fields))
         }
-        var cue = TextEdits.newCue(uuid: uuid, label: side.cue.label, section: side.cue.section, write: write)
+        // Spec 11 §5 as corrected 2026-12-07 — "the label and section copied, the section's identity and hue with it".
+        var cue = TextEdits.newCue(uuid: uuid, label: side.cue.label, section: side.cue.section, sectionUuid: side.cue.sectionUuid,
+                                   sectionHue: side.cue.sectionHue, write: write)
         if write == nil { cue.commands = [GuardedCommand(.channelClear(channel: .number(channel)))] }
         let commands = (first?.commands ?? []) + [TextEdits.insert(cue, at: index + 1, list: list)]
         return Split(sending: Sending(commands), cue: cue, above: above, below: below)

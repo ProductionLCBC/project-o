@@ -1239,6 +1239,10 @@ final class MenuBar: NSObject, NSMenuDelegate {
                  enabled: { [weak self] in !(self?.model?.settings.isCompact ?? true) }) { [weak self] in
                 self?.model?.change { $0.changesOnly.toggle() }
             },
+            // Spec 10 §4 as corrected at Area 25's approval (2026-12-07, G-86) — "Section Names (§6, Area 25)".
+            item(.menuSectionNames, state: { [weak self] in self?.model?.settings.showsSectionNames ?? true }) { [weak self] in
+                self?.model?.change { $0.showsSectionNames.toggle() }
+            },
             item(.menuLargerCues, key: "+", enabled: { [weak self] in self?.model?.canEnlargeCues ?? false }) { [weak self] in
                 self?.model?.largerCues()
             },

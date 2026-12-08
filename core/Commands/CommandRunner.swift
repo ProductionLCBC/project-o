@@ -507,6 +507,8 @@ struct Runner {
         }
         var editing = self.editing
         editing.state = state
+        // Spec 9 §5 as corrected 2026-12-07 — a group whose first edit is a section verb is named by the verb.
+        let opensStep = history.undoTop?.group != group
         switch LibraryEditor.apply(edit, library: context.library, machine: context.machine, context: editing, makeUUID: makeUUID) {
         case .success(let outcomes):
             var fire = fire
@@ -521,6 +523,7 @@ struct Runner {
                 remember(line, before: before)
                 fire = nil
             }
+            if case .section = edit.action, opensStep, !replaying { history.name(group: group, as: .edit(edit)) }
         case .failure(let rejection):
             guard source.kind.holdsEdits else {
                 refused = rejection

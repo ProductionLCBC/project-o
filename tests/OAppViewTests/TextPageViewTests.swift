@@ -114,9 +114,12 @@ final class TextPageViewTests: XCTestCase {
         let views = chunks(rig)
         XCTAssertEqual(views.map(\.cue), c)
         XCTAssertEqual(views.map(\.rule.number.stringValue), ["1", "2", "3", "4"])
-        XCTAssertEqual(views.map(\.margin.isHidden), [false, true, true, false])
-        XCTAssertEqual(views[0].margin.stringValue, "Verse 1")
-        XCTAssertEqual(views[3].margin.stringValue, "Chorus")
+        // Spec 11 §5 as corrected 2026-12-07 (Area 25) — "at each section's first chunk ... its name in a tag of its
+        // color ..., and a 3-point bar of that color ... beside the section's chunks", drawn from each chunk's mark.
+        XCTAssertEqual(views.map { $0.mark?.starts }, [true, false, false, true])
+        XCTAssertEqual(views.map { $0.mark?.ends }, [false, false, true, true])
+        XCTAssertEqual(views.map { $0.mark?.name }, ["Verse 1", "Verse 1", "Verse 1", "Chorus"])
+        XCTAssertEqual(views.map { $0.mark?.hue }, [SectionHue.teal.index, SectionHue.teal.index, SectionHue.teal.index, SectionHue.violet.index])
         XCTAssertEqual(views[1].text.string, "There is no shadow\nof turning with Thee")
         XCTAssertEqual(views.map(\.rule.dot.isHidden), [false, true, true, true], "the live cue's rule carries the live dot")
         XCTAssertEqual(views[1].text.accessibilityLabel(), "Cue 2, Verse 1")
@@ -543,7 +546,8 @@ final class TextPageViewTests: XCTestCase {
         redraw(rig)
         let views = chunks(rig)
         XCTAssertEqual(views.map(\.cue), [made(1), made(2)], "the song shows before the engine answers")
-        XCTAssertEqual(views.map(\.margin.stringValue), ["Verse 1", "Chorus"])
+        XCTAssertEqual(views.map { $0.mark?.name }, ["Verse 1", "Chorus"])
+        XCTAssertEqual(views.map { $0.mark?.starts }, [true, true])
         XCTAssertTrue(rig.window.window.firstResponder === views[1].text, "the caret goes on at the end of the last cue")
         XCTAssertEqual(views[1].text.selectedRange().location, ("My chains are gone" as NSString).length)
     }

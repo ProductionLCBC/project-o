@@ -392,6 +392,47 @@ final class LookRenderTests: XCTestCase {
 
     // MARK: - Edit mode (Spec 11 §2–§9)
 
+    /// Spec 10 §6 and Spec 11 §4–§5 as corrected 2026-12-07 (Area 25), drawn as `docs/mockups/sections.mockup.html`
+    /// has them: list 42 with its Chorus duplicated, so a Chorus and its copy stand side by side, each with its start;
+    /// in the show grid (pictures, Compact, Compact without chips), on the cue grid's band, with the inspector's color
+    /// button, and in the text editor's document and sheet view.
+    func test_sectionsDraw() throws {
+        let rig = try Rig()
+        let view = rig.view
+        var answer = try ShowWindowTests.Rig.load("list-42")
+        var list = try XCTUnwrap(ListDocument(answer: answer)).list
+        var copy = list.cues[3]
+        copy.uuid = UUID(uuidString: "5ec70000-0000-4000-8000-000000000099") ?? UUID()
+        copy.sectionUuid = UUID(uuidString: "5ec70000-0000-4000-8000-000000000001")
+        list.cues.append(copy)
+        answer["list"] = try JSONCoding.encode(list)
+        rig.store.apply(list: answer)
+        refreshed(rig)
+        try region(view, view.grid, "sections-grid")
+        if let cell = view.grid.document.cells.first(where: { $0.cell.startsSection && $0.cell.number == 5 }) { try region(view, cell, "sections-cell-start", pad: 6) }
+        rig.model.change { $0.showsThumbnails = false }
+        refreshed(rig)
+        try region(view, view.grid, "sections-grid-compact")
+        rig.model.change { $0.showsChips = false }
+        refreshed(rig)
+        try region(view, view.grid, "sections-grid-compact-nochips")
+        rig.model.change { $0.showsChips = true; $0.showsThumbnails = true }
+
+        rig.view.enterEdit()
+        rig.model.editing.click(cue: 4, row: .header)
+        refreshed(rig)
+        try region(view, view.workspace, "sections-band")
+        try region(view, view.inspector, "sections-inspector")
+        rig.model.editing.show(page: .text)
+        refreshed(rig)
+        try shoot(view, "sections-text")
+        try region(view, view.workspace, "sections-text-document")
+        rig.model.editing.text.setSheet(true)
+        refreshed(rig)
+        try region(view, view.workspace, "sections-sheet")
+        rig.model.editing.text.setSheet(false)
+    }
+
     func test_editModesPagesAndPopoversDraw() throws {
         let rig = try Rig()
         rig.view.enterEdit()
