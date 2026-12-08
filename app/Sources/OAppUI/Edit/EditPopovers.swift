@@ -417,7 +417,7 @@ enum EditPopovers {
             represent?(content(model: model, machineRoot: machineRoot, draft: draft, represent: represent))
         }
         // "While the write has no item yet ..., the chooser opens first: Choose opens the popover on the item, and Cancel
-        // leaves the cell as it was" (G-89).
+        // leaves the cell as it was" (G-103).
         if draft.kind == .media, draft.media == nil {
             let held = HeldPanel()
             let (chooser, _) = MediaChooser.panel(model: model, machineRoot: machineRoot, selected: nil, kinds: [.video, .image, .audio]) { id in

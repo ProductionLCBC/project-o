@@ -96,7 +96,7 @@ final class MediaInspectorViewTests: XCTestCase {
         XCTAssertEqual(rig.commands.filter { !$0.isEmpty }.count, 1, "Escape sent nothing")
     }
 
-    /// Spec 11 §4 as corrected 2026-12-07 (G-94 to G-99) — "Thumbnail, in Defaults… alone, between Out and At the end ...
+    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail, in Defaults… alone, between Out and At the end ...
     /// Set Thumbnail ...; a small mark ... on the scrubber"; T and ⌥T; "Save sends it as `defaults.thumbnailMs` in the
     /// panel's one group".
     func test_theThumbnailRowInDefaultsSetsTheItemsThumbnailFrame() throws {
@@ -146,7 +146,7 @@ final class MediaInspectorViewTests: XCTestCase {
         XCTAssertFalse(KeyTap.inInspector(rig.view.grid))
     }
 
-    /// "A still shows itself, asked for once" with its controls disabled, each saying why (G-90).
+    /// "A still shows itself, asked for once" with its controls disabled, each saying why (G-104).
     func test_aStillsControlsAreDisabledAndSayWhy() throws {
         let rig = try Rig()
         try XCTUnwrap(try rig.tile("cross.png").menuNow?.entry("Defaults…")).choose()

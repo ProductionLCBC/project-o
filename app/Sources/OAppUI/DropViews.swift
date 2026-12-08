@@ -217,7 +217,7 @@ final class ImportRowView: Surface {
 }
 
 /// A number field with its unit after it, 96 points wide as the media inspector's fields are (Spec 10 §6 as corrected
-/// 2026-12-07, G-85: "gain in dB and the offset in ms after their fields"). Return in it saves the panel.
+/// 2026-12-07, G-99: "gain in dB and the offset in ms after their fields"). Return in it saves the panel.
 @MainActor
 final class UnitFieldRow: Surface {
     let field = ShowField(kind: .edit)
@@ -300,7 +300,7 @@ extension Prompts {
         return formatter.number(from: text)?.doubleValue ?? Double(text)
     }
 
-    /// A number field with its unit after it, for a row of Defaults… (G-85: "the units after the fields").
+    /// A number field with its unit after it, for a row of Defaults… (G-99: "the units after the fields").
     private static func unitField(_ panel: PromptView, _ label: String, _ value: String, unit: String) -> ShowField {
         let row = UnitFieldRow(unit: unit)
         row.field.stringValue = value
@@ -351,7 +351,7 @@ extension Prompts {
             }
             // Loop as the checkbox shows it.
             session.change { $0.loop = looped; return nil }
-            // The Thumbnail field's time, typed and not yet applied (G-94).
+            // The Thumbnail field's time, typed and not yet applied (G-108).
             if inspector.thumbnailField.stringValue != (session.inspector.thumbnailMs.map { TrimClock.text(ms: $0) } ?? ""),
                let refused = session.change({ $0.type(thumbnail: inspector.thumbnailField.stringValue) }) {
                 return .invalid(MediaInspectorView.words(refused))

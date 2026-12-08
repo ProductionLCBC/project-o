@@ -73,7 +73,7 @@ final class GradeFrameReaderTests: XCTestCase {
         }
     }
 
-    /// Spec 11 §3 as corrected 2026-12-07 (G-93) — a reader opened again starts "a quarter of a second before the
+    /// Spec 11 §3 as corrected 2026-12-07 (G-107) — a reader opened again starts "a quarter of a second before the
     /// time, or two of the video's frames where they are longer", never before the item's start; its frame is the one
     /// a reader from the item's start shows.
     func test_aReaderStartsAQuarterSecondBeforeTheTime() throws {
@@ -88,7 +88,7 @@ final class GradeFrameReaderTests: XCTestCase {
         XCTAssertEqual(reader.opened, 3)
     }
 
-    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — "the answer then also gives that frame's start and the next frame's
+    /// Spec 11 §3 as corrected 2026-12-07 (G-106) — "the answer then also gives that frame's start and the next frame's
     /// on the item's timeline, `frameMs` and `nextFrameMs` (null past the last frame), in milliseconds with their
     /// fractions". At 30 fps frame 45 starts at 1500 and frame 46 at 1533.33; the four-second clip's last, 119, at 3966.67.
     func test_itSaysWhereItsFrameAndTheNextOneStart() throws {

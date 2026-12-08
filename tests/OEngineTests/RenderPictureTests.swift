@@ -378,7 +378,7 @@ final class RenderPictureTests: XCTestCase {
         XCTAssertEqual(service.gradeFrames.opened, 3, "a still opens no reader")
     }
 
-    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — a video's frame at a time names where it and the next frame start;
+    /// Spec 11 §3 as corrected 2026-12-07 (G-106) — a video's frame at a time names where it and the next frame start;
     /// a still, a picture without `atMs` and a missing file name none; a video no frame of which can be decoded says
     /// `poster: true`, the poster standing in.
     func test_aVideosFrameAtATimeIsNamedAndAPosterStandInSaysSo() throws {

@@ -32,7 +32,7 @@ public struct FrameGrid: Equatable, Sendable {
     public func count(lengthMs: Int) -> Int { max(1, Int((Double(lengthMs) * perMs).rounded())) }
 }
 
-/// Spec 11 §4 as corrected 2026-12-07 (G-84) — "a point as a clock to the hundredth ("0:12.38") ..., seconds or
+/// Spec 11 §4 as corrected 2026-12-07 (G-98) — "a point as a clock to the hundredth ("0:12.38") ..., seconds or
 /// minutes and seconds ("12.5", "0:12.50"), with the Mac's decimal mark".
 public enum TrimClock {
     public static func text(ms: Int) -> String {
@@ -96,13 +96,13 @@ public struct InOutInspector: Equatable, Sendable {
         case pastEnd(Int)
         /// What was typed isn't a time.
         case notATime
-        /// "A still has no in or out" (G-90).
+        /// "A still has no in or out" (G-104).
         case still
         /// Spec 8 §5 — "only a video has one" (a thumbnail frame).
         case notVideo
     }
 
-    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — where the frame `render` drew starts and where the next one starts.
+    /// Spec 11 §3 as corrected 2026-12-07 (G-106) — where the frame `render` drew starts and where the next one starts.
     public struct Span: Equatable, Sendable {
         public var startMs: Double
         public var nextMs: Double?
@@ -126,7 +126,7 @@ public struct InOutInspector: Equatable, Sendable {
     public private(set) var frame: Span?
     /// "Where the poster stood in for a frame that couldn't be decoded".
     public private(set) var posterStoodIn = false
-    /// Spec 11 §4 as corrected 2026-12-07 (G-94 to G-99) — the item's thumbnail frame, in Defaults… alone; nil for the
+    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — the item's thumbnail frame, in Defaults… alone; nil for the
     /// poster's frame.
     public private(set) var thumbnailMs: Int?
 
@@ -197,7 +197,7 @@ public struct InOutInspector: Equatable, Sendable {
         if point == .in { return TrimClock.text(ms: fallback(.in) ?? 0) }
         return (fallback(.out) ?? lengthMs).map { TrimClock.text(ms: $0) } ?? ""
     }
-    /// "Loop ... on an item that loops by default it shows checked and disabled" (G-91).
+    /// "Loop ... on an item that loops by default it shows checked and disabled" (G-105).
     public var loopsByDefault: Bool { purpose == .write && itemDefaults.loop }
     public var showsLoop: Bool { loop || loopsByDefault }
     /// "A pair a later edit of the item's defaults broke opens with both fields outlined in red".
@@ -244,7 +244,7 @@ public struct InOutInspector: Equatable, Sendable {
     }
 
     /// "← and → (with ⌥ too) move the head a frame": from the engine's frame when it has said, else the nominal grid;
-    /// "with no frame rate ... the arrows stepping a hundredth of a second" (G-79).
+    /// "with no frame rate ... the arrows stepping a hundredth of a second" (G-93).
     public mutating func step(frames n: Int) {
         guard isTimed, hasLength, n != 0 else { return }
         if let frame {
@@ -350,7 +350,7 @@ public struct InOutInspector: Equatable, Sendable {
     }
 
     /// Checks a point, then stores it: "In at the start, or Out at the end, writes nothing where nothing else is in
-    /// force there" (G-82).
+    /// force there" (G-96).
     private mutating func store(_ point: Point, _ ms: Int) -> Refusal? {
         if point == .in {
             guard ms < outForce else { return .inAtOrAfterOut(outForce) }
@@ -365,7 +365,7 @@ public struct InOutInspector: Equatable, Sendable {
         return nil
     }
 
-    // MARK: - The thumbnail frame (Spec 11 §4 as corrected 2026-12-07, G-94 to G-99)
+    // MARK: - The thumbnail frame (Spec 11 §4 as corrected 2026-12-07, G-108 to G-113)
 
     /// "Thumbnail, in Defaults… alone": shown for any item there, disabled where it can't be set.
     public var showsThumbnail: Bool { purpose == .defaults }

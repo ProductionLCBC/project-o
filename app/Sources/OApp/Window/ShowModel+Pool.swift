@@ -123,7 +123,7 @@ extension ShowModel {
         if new.grade != old.grade { set("grade", number(new.grade)) }
         if new.syncOffsetMs != old.syncOffsetMs { set("syncOffsetMs", number(new.syncOffsetMs)) }
         if new.defaultChannel != old.defaultChannel { set("defaultChannel", number(new.defaultChannel)) }
-        // Spec 10 §6 as corrected 2026-12-07 (G-94) — the thumbnail frame, "sent in the same group".
+        // Spec 10 §6 as corrected 2026-12-07 (G-108) — the thumbnail frame, "sent in the same group".
         if new.thumbnailMs != old.thumbnailMs { set("thumbnailMs", number(new.thumbnailMs)) }
         let isMaster = store.media.first { $0.id == id }?.index == "library"
         return commit(commands.isEmpty ? nil : Sending(commands), master: isMaster, at: .pool)

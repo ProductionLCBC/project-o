@@ -112,7 +112,7 @@ final class TransportPanelTests: XCTestCase {
         XCTAssertEqual(TransportPanel.jump(from: 55_000, by: 10_000, durationMs: 60_000), 59_999, "held inside the media, so it never ends it")
     }
 
-    /// Spec 10 §7 as corrected 2026-12-07 (G-73) — "Back and Ahead step by the station's seek step, 5, 10, 15, 30 or
+    /// Spec 10 §7 as corrected 2026-12-07 (G-87) — "Back and Ahead step by the station's seek step, 5, 10, 15, 30 or
     /// 60 seconds, ten at first"; "a value not in the list reads as ten seconds". Each held at the start and a
     /// millisecond short of the end.
     func test_backAndAheadStepByEachSeekStepHeldInsideTheMedia() {

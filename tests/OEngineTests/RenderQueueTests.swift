@@ -142,7 +142,7 @@ final class RenderQueueTests: XCTestCase {
         for key in ["frameMs", "nextFrameMs", "poster"] { XCTAssertNil(answer[key], "\(key): only for a video's frame at a time") }
     }
 
-    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — "the answer then also gives that frame's start and the next frame's
+    /// Spec 11 §3 as corrected 2026-12-07 (G-106) — "the answer then also gives that frame's start and the next frame's
     /// on the item's timeline, `frameMs` and `nextFrameMs` (null past the last frame), in milliseconds with their
     /// fractions, and `poster: true` when the frame couldn't be decoded and the poster stood in".
     func test_aVideosFrameIsNamedInTheAnswer() throws {

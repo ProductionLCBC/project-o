@@ -225,7 +225,7 @@ public struct ViewSettings: Codable, Equatable, Sendable {
     public var dismissedRestoreRun: String?
     /// Spec 10 §2 — "an output kept with §11's Keep, which the app remembers in `view.json`": by the output's uuid.
     public var keptOutputs: [String] = []
-    /// Spec 10 §4 and §7 as corrected 2026-12-07 (G-73, G-74) — "the Transport tab's seek step", "the seek step ten
+    /// Spec 10 §4 and §7 as corrected 2026-12-07 (G-87, G-88) — "the Transport tab's seek step", "the seek step ten
     /// seconds" at first; "a value not in the list reads as ten seconds".
     public var seekStepMs = SeekStep.standard
     /// Spec 11 §2 — "`view.json` (Spec 10 §4) also keeps the last page, each

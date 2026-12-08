@@ -53,7 +53,7 @@ extension ThumbnailService {
             let item = PixelSize(width: max(1, resolved.entry.width ?? 16), height: max(1, resolved.entry.height ?? 9))
             let size = ThumbnailService.pictureSize(width: width, of: item)
             // G-43 — "for a video with `atMs`, its frame at that time ..., where a still ignores it"; as corrected
-            // 2026-12-07 (G-92), the answer names where that frame and the next start, or says the poster stood in.
+            // 2026-12-07 (G-106), the answer names where that frame and the next start, or says the poster stood in.
             var frame: TextureHandle?
             var shown: RenderedFrame?
             var posterStoodIn = false
@@ -280,7 +280,7 @@ extension ThumbnailService {
     /// is (premultiplied sRGB BGRA, its alpha kept when the item has it) into
     /// a texture kept for the next frame of that size; nil when there is no
     /// frame. The reader is looked at again once it may have gone unused.
-    /// As corrected 2026-12-07 (G-92), with where that frame and the next start.
+    /// As corrected 2026-12-07 (G-106), with where that frame and the next start.
     private func videoFrame(_ resolved: MediaResolution, atMs: Int, size: PixelSize) -> (texture: TextureHandle, frame: RenderedFrame)? {
         guard let location = resolved.location, let url = mediaFolders.url(for: location),
               let read = gradeFrames.read(url, atMs: atMs) else { return nil }

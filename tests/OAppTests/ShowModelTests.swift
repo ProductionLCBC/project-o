@@ -361,7 +361,7 @@ final class ShowModelTests: XCTestCase {
         XCTAssertEqual(rig.sent.count, 0, "it's a UI action, not a command")
     }
 
-    /// Spec 10 §4 as corrected 2026-12-07 (G-76) — "View ▸ Reset Layout puts the defaults back for what is layout, and
+    /// Spec 10 §4 as corrected 2026-12-07 (G-90) — "View ▸ Reset Layout puts the defaults back for what is layout, and
     /// leaves what the operator chose that isn't ...: the window's frame, the last thing browsed, recently used media,
     /// the run whose restore banner was dismissed, the kept outputs (§9) and the seek step."
     func test_resetLayoutLeavesTheSeekStepAndWhatIsNotLayout() throws {
@@ -383,7 +383,7 @@ final class ShowModelTests: XCTestCase {
         XCTAssertEqual(rig.model.settings.keptOutputs, ["0d7d"])
     }
 
-    /// Spec 10 §7 as corrected 2026-12-07 (G-74) — "Choosing one sets the step for both buttons at once, in place":
+    /// Spec 10 §7 as corrected 2026-12-07 (G-88) — "Choosing one sets the step for both buttons at once, in place":
     /// only the Transport tab is told, and nothing is sent; a value not in the list changes nothing.
     func test_choosingASeekStepTellsTheTransportTabAloneAndSendsNothing() throws {
         let rig = try Rig()

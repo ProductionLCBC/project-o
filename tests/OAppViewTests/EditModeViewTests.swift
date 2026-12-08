@@ -492,7 +492,7 @@ final class EditModeViewTests: XCTestCase {
         let before = count(rig)
         inspector.stateControl.segments[0].press()
         XCTAssertEqual(count(rig), before, "Write on a held cell writes nothing until something is chosen")
-        // Spec 11 §4 as corrected 2026-12-07 (G-89) — "While the write has no item yet ..., the chooser opens first:
+        // Spec 11 §4 as corrected 2026-12-07 (G-103) — "While the write has no item yet ..., the chooser opens first:
         // Choose opens the popover on the item".
         let chooser = try XCTUnwrap(rig.view.prompt, "the media chooser")
         XCTAssertEqual(chooser.heading.stringValue, "Choose Media")

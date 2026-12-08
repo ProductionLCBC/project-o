@@ -21,7 +21,7 @@ final class GradeFrameReader: @unchecked Sendable {
     static let jumpMs = 2000.0
     /// "it closes after ten seconds unused".
     static let idleNs: Int64 = 10_000_000_000
-    /// Spec 11 §3 as corrected 2026-12-07 (G-93) — a reader opened again starts "a quarter of a second before the
+    /// Spec 11 §3 as corrected 2026-12-07 (G-107) — a reader opened again starts "a quarter of a second before the
     /// time, or two of the video's frames where they are longer, since the first frame a reader decodes carries the
     /// time it started at rather than its own".
     static let prerollMs = 250.0
@@ -31,7 +31,7 @@ final class GradeFrameReader: @unchecked Sendable {
         var ms: Double
     }
 
-    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — the frame showing at a time, "that frame's start and the next
+    /// Spec 11 §3 as corrected 2026-12-07 (G-106) — the frame showing at a time, "that frame's start and the next
     /// frame's on the item's timeline ... (null past the last frame), in milliseconds with their fractions".
     struct Read {
         var buffer: CVPixelBuffer
@@ -62,7 +62,7 @@ final class GradeFrameReader: @unchecked Sendable {
         read(url, atMs: atMs, nowNs: nowNs)?.buffer
     }
 
-    /// Spec 11 §3 as corrected 2026-12-07 (G-92) — the frame of the video at `url` showing at `atMs`, with where it
+    /// Spec 11 §3 as corrected 2026-12-07 (G-106) — the frame of the video at `url` showing at `atMs`, with where it
     /// and the next frame start: the next is the frame read past it, none once the reader has reached the end.
     func read(_ url: URL, atMs: Int, nowNs: Int64 = MonotonicClock.now().nanoseconds) -> Read? {
         lastUsedNs = nowNs
@@ -127,7 +127,7 @@ final class GradeFrameReader: @unchecked Sendable {
     /// A reader from a quarter of a second before `time`, or two of the
     /// video's frames where they are longer, so the frame showing at `time`
     /// is never the first decoded, whose stamp is the range's start (Spec 11
-    /// §3 as corrected 2026-12-07, G-93); a time past the end reads the end.
+    /// §3 as corrected 2026-12-07, G-107); a time past the end reads the end.
     private func open(_ url: URL, at time: Double) -> Bool {
         close()
         guard let asset = try? AssetLoading.loaded(url),

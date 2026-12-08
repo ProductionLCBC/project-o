@@ -63,7 +63,7 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertEqual(inspector.headMs, 62_530, "never past the last frame")
     }
 
-    /// Spec 11 §4 (G-92) — "`render` says where the frame it drew starts and where the next one starts, so Set In stores
+    /// Spec 11 §4 (G-106) — "`render` says where the frame it drew starts and where the next one starts, so Set In stores
     /// the head frame's start and Set Out the next frame's ...; → asks for the next frame at its start rounded up, and ←
     /// for the one before at a millisecond under the head frame's start rounded up." A file whose frames are off its
     /// nominal grid lands on the frame shown.
@@ -171,7 +171,7 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertEqual(defaults.placeholder(.out), "1:02.56")
     }
 
-    /// "In at the start, or Out at the end, writes nothing where nothing else is in force there" (G-82); on a write whose
+    /// "In at the start, or Out at the end, writes nothing where nothing else is in force there" (G-96); on a write whose
     /// item has a default, the start is written, overriding it.
     func test_theStartAndTheEndWriteNothingWhereNothingElseIsInForce() {
         var plain = write(MediaContent(ref: "sha256:aa", inMs: 5_000))
@@ -199,7 +199,7 @@ final class InOutInspectorTests: XCTestCase {
     }
 
     /// "An item with no frame rate, audio or a video whose file gives none, has its head and points on any
-    /// millisecond, the arrows stepping a hundredth of a second" (G-79); no length leaves the length unchecked.
+    /// millisecond, the arrows stepping a hundredth of a second" (G-93); no length leaves the length unchecked.
     func test_audioAndAVideoWithNoFrameRateStandOnAnyMillisecond() {
         var audio = InOutInspector(write: MediaContent(ref: "sha256:aa"), entry: entry(.audio, lengthMs: 192_400, fps: nil))
         XCTAssertEqual(audio.kind, .audio)
@@ -218,8 +218,8 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertEqual(unknown.outMs, 300_000)
     }
 
-    /// "A still shows itself, asked for once" with its controls disabled (G-90); "Loop ... on an item that loops by
-    /// default it shows checked and disabled" (G-91).
+    /// "A still shows itself, asked for once" with its controls disabled (G-104); "Loop ... on an item that loops by
+    /// default it shows checked and disabled" (G-105).
     func test_aStillHasNoPointsAndAnItemThatLoopsByDefaultShowsLoopChecked() {
         var still = InOutInspector(write: MediaContent(ref: "sha256:aa"), entry: entry(.image, lengthMs: nil, fps: nil))
         XCTAssertEqual(still.kind, .still)
@@ -249,14 +249,14 @@ final class InOutInspectorTests: XCTestCase {
         XCTAssertEqual(other.media, MediaContent(ref: "sha256:bb"))
     }
 
-    /// The edit of a write whose item loops by default leaves the write's own loop as it was (G-91).
+    /// The edit of a write whose item loops by default leaves the write's own loop as it was (G-105).
     func test_aWriteWhoseItemLoopsByDefaultKeepsItsOwnLoop() {
         var inspector = write(MediaContent(ref: "sha256:aa"), entry(defaults: MediaDefaults(loop: true)))
         inspector.loop = true
         XCTAssertFalse(inspector.media.loop, "the checkbox is disabled: the write is left as it was")
     }
 
-    /// Spec 11 §4 as corrected 2026-12-07 (G-94 to G-99) — "Thumbnail, in Defaults… alone ...: the field, as In's and
+    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail, in Defaults… alone ...: the field, as In's and
     /// Out's, empty for the poster's frame with that time as its placeholder, then Set Thumbnail, which makes the frame at
     /// the head the item's thumbnail frame ..., stored as that frame's start rounded down to the millisecond, any frame of
     /// the item"; T and ⌥T.

@@ -24,7 +24,7 @@ final class TrimScrubberView: NSView {
     var outMs = 0 { didSet { needsDisplay = true } }
     var inIsOwn = true { didSet { needsDisplay = true } }
     var outIsOwn = true { didSet { needsDisplay = true } }
-    /// Spec 11 §4 as corrected 2026-12-07 (G-94) — "a small mark in the dim color on the scrubber stands where it is".
+    /// Spec 11 §4 as corrected 2026-12-07 (G-108) — "a small mark in the dim color on the scrubber stands where it is".
     var thumbnailMs: Int? { didSet { needsDisplay = true } }
     var isBroken = false { didSet { needsDisplay = true } }
     var isEnabled = true { didSet { needsDisplay = true } }
@@ -157,7 +157,7 @@ final class TrimScrubberView: NSView {
     override func accessibilityPerformDecrement() -> Bool { stepped?(.head, -1); return isEnabled }
     override func accessibilityChildren() -> [Any]? { isEnabled ? handles : [] }
 
-    /// In or Out to VoiceOver: a slider with its time, stepping a second (G-88).
+    /// In or Out to VoiceOver: a slider with its time, stepping a second (G-102).
     /// VoiceOver asks on the main thread, where the scrubber lives.
     final class Slider: NSAccessibilityElement {
         nonisolated(unsafe) private weak var owner: TrimScrubberView?
@@ -226,9 +226,9 @@ final class MediaInspectorView: Surface {
     static let fieldWidth: CGFloat = 96
     static let timeWidth: CGFloat = 52
     static let height: CGFloat = pictureHeight + 4 * (Kit.rowGap + Kit.Height.regular)
-    /// Its height: and in Defaults… the Thumbnail row (G-94).
+    /// Its height: and in Defaults… the Thumbnail row (G-108).
     var wantedHeight: CGFloat { Self.height + (session.inspector.showsThumbnail ? Kit.rowGap + Kit.Height.regular : 0) }
-    /// "its reason in red where the length stands for three seconds" (G-83).
+    /// "its reason in red where the length stands for three seconds" (G-97).
     static let refusalSeconds: TimeInterval = 3
 
     /// The label column: its words and 8 points, at least 84, so the inspector's fields and the panel's rows under it
@@ -263,7 +263,7 @@ final class MediaInspectorView: Surface {
     let setOut = FlatButton(Strings.text(.inspectorSetOut))
     let length = Kit.label("", .secondary, color: Palette.dimText, digits: .tabular)
     let loop = KitToggle(Strings.text(.editContentFormLoop))
-    /// Spec 11 §4 as corrected 2026-12-07 (G-94 to G-99) — "Thumbnail, in Defaults… alone ...: the field ..., then Set
+    /// Spec 11 §4 as corrected 2026-12-07 (G-108 to G-113) — "Thumbnail, in Defaults… alone ...: the field ..., then Set
     /// Thumbnail".
     let thumbnailLabel = Kit.label(Strings.text(.inspectorThumbnail), .secondary, color: Palette.dimText)
     let thumbnailField = TrimField(kind: .edit)
@@ -334,7 +334,7 @@ final class MediaInspectorView: Surface {
             case .out: return TrimClock.text(ms: min(self.inspector.outForce, self.inspector.lengthMs ?? 0))
             }
         }
-        // VoiceOver's step: a second (G-88).
+        // VoiceOver's step: a second (G-102).
         scrubber.stepped = { [weak self] part, n in
             guard let self else { return }
             switch part {
@@ -364,7 +364,7 @@ final class MediaInspectorView: Surface {
                 self?.window?.makeFirstResponder(self?.scrubber)
             }
         }
-        // The Thumbnail row (G-94): Set Thumbnail, and its field as In's and Out's.
+        // The Thumbnail row (G-108): Set Thumbnail, and its field as In's and Out's.
         setThumbnail.onPress = { [weak self] in self?.say(self?.session.change { $0.setThumbnail() }) }
         let thumbnailReturned = ClosureTarget { [weak self] in
             guard let self else { return }
@@ -421,7 +421,7 @@ final class MediaInspectorView: Surface {
         default:
             break
         }
-        // "in Defaults… T sets the thumbnail frame and ⌥T puts the poster's back" (G-99).
+        // "in Defaults… T sets the thumbnail frame and ⌥T puts the poster's back" (G-113).
         if letter == "t", flags.isEmpty || flags == [.option], inspector.showsThumbnail {
             if flags == [.option] { session.change { $0.clearThumbnail(); return nil } } else { say(session.change { $0.setThumbnail() }) }
             return true

@@ -81,7 +81,7 @@ final class TransportView: Surface {
             case .none: return nil
             }
         } }
-        // Spec 10 §7 as corrected 2026-12-07 (G-73, G-74) — "Back and Ahead step by the station's seek step"; "A
+        // Spec 10 §7 as corrected 2026-12-07 (G-87, G-88) — "Back and Ahead step by the station's seek step"; "A
         // secondary click on either ... opens a menu of the five ..., the one in force checked, and presses nothing".
         back.onPress = { [weak self] in self?.jump(forward: false) }
         ahead.onPress = { [weak self] in self?.jump(forward: true) }
@@ -138,7 +138,7 @@ final class TransportView: Surface {
         model.send(Actions.seek(channel: channel, to: TransportPanel.jump(from: position, by: forward ? step : -step, durationMs: duration)))
     }
 
-    /// Spec 10 §7 as corrected 2026-12-07 (G-77) — the menu of the five, "5 Seconds" to "60 Seconds", the one in force
+    /// Spec 10 §7 as corrected 2026-12-07 (G-91) — the menu of the five, "5 Seconds" to "60 Seconds", the one in force
     /// checked; choosing one sets the station's step.
     private func stepMenu() -> NSMenu {
         let menu = NSMenu()

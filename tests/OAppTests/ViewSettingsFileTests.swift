@@ -163,7 +163,7 @@ final class ViewSettingsFileTests: XCTestCase {
         XCTAssertTrue(compact.changesOnly)
     }
 
-    /// Spec 10 §7 as corrected 2026-12-07 (G-73, G-74) — "`view.json` keeps the step (§4); a value not in the list
+    /// Spec 10 §7 as corrected 2026-12-07 (G-87, G-88) — "`view.json` keeps the step (§4); a value not in the list
     /// reads as ten seconds", ten at first.
     func test_theSeekStepReadsAsOneOfTheFiveOrTenSeconds() throws {
         XCTAssertEqual(ViewSettings().seekStepMs, 10_000)
@@ -289,7 +289,7 @@ final class ViewSettingsFileTests: XCTestCase {
         expected.lastBrowsedList = Recorded.list42
         expected.dismissedRestoreRun = "51e2"
         expected.keptOutputs = ["0d7d0000-0000-4000-8000-000000000002"]
-        // Spec 10 §4 as corrected 2026-12-07 (G-76) — nor is the seek step.
+        // Spec 10 §4 as corrected 2026-12-07 (G-90) — nor is the seek step.
         expected.seekStepMs = 30_000
         XCTAssertEqual(rig.model.settings, expected)
         XCTAssertEqual(rig.model.poolFilter.sort, .name)
