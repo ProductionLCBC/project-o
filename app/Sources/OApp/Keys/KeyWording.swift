@@ -63,7 +63,7 @@ public enum KeyWording {
         case .systemClearAll: return Strings.text(.commandClearAll)
         case .systemPreflight: return Strings.text(.commandPreflight)
         case .systemSnapshot: return Strings.text(.commandSnapshot)
-        case .channelClear(let channel): return target(channel, .commandChannelClear, all: .commandChannelClearAll)
+        case .channelClear(let channel, _): return target(channel, .commandChannelClear, all: .commandChannelClearAll)
         case .channelReset(let channel): return target(channel, .commandChannelReset, all: .commandChannelResetAll)
         case .channelTransport(let channel, let mode):
             switch mode {
@@ -78,7 +78,7 @@ public enum KeyWording {
             case .number(let number): return Strings.text(.commandChannelSeek, number, position)
             case .all: return Strings.text(.commandChannelSeekAll, position)
             }
-        case .channelEndBehavior(.number(let channel), let mode):
+        case .channelEndBehavior(.number(let channel), let mode, _, _):
             switch mode {
             case .loop: return Strings.text(.commandChannelEndLoop, channel)
             case .hold: return Strings.text(.commandChannelEndHold, channel)

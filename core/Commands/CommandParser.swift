@@ -259,6 +259,11 @@ struct CommandParser {
                 try parseArgument(arg, into: &object)
             }
         }
+        // Spec 2 §3 as corrected 2026-12-08 (Area 27) — "`transition` and `offset` only after `clear`".
+        if row.cmd == "channel.endBehavior", object["mode"]?.stringValue != "clear",
+           object["transition"] != nil || object["offsetMs"] != nil {
+            throw reject(.badArgument, "only end clear takes a transition and an offset")
+        }
 
         // Spec 3 §3 rule 2 — a standalone attribute write is always tracked.
         if row.standaloneAttribute, let w = peekWordLower() {
@@ -336,6 +341,16 @@ struct CommandParser {
                 throw reject(.badArgument, "\(word) needs a number of seconds, not \(t.described)")
             }
             object[arg.key] = .number((seconds * 1000).rounded())
+        case .clearTransition:
+            // Spec 2 §3 as corrected 2026-12-08 — `[transition R [DURATION]]`, with no scope.
+            guard peekWordLower() == "transition" else { return }
+            advance()
+            object[arg.key] = try clearTransitionValue()
+        case .optionalKeywordDuration(let word, _):
+            // Spec 2 §3 as corrected 2026-12-08 — `[offset DURATION]`.
+            guard peekWordLower() == word else { return }
+            advance()
+            object[arg.key] = .number(Double(try keywordDurationMs(word)))
         case .flag(let word):
             // Spec 2 §2 — "case is ignored for keywords"; absent means false.
             guard peekWordLower() == word else { return }
@@ -401,10 +416,66 @@ struct CommandParser {
         return false
     }
 
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 27) — after the word `transition`: a transition's number and an
+    /// optional duration, as `{ref, ms}` with no scope.
+    mutating func clearTransitionValue() throws -> JSONValue {
+        var value: [String: JSONValue] = ["ref": .number(Double(try intToken(what: "transition needs a transition's number")))]
+        if let t = peek(), !isScopeWord(t), let ms = durationMs(t) {
+            advance()
+            value["ms"] = .number(Double(ms))
+        }
+        return .object(value)
+    }
+
+    /// The duration after a keyword (`offset`), which it requires.
+    mutating func keywordDurationMs(_ word: String) throws -> Int {
+        guard let t = next() else { throw reject(.missingArgument, "\(word) needs a duration (seconds or MM:SS)") }
+        guard let ms = durationMs(t) else { throw reject(.badArgument, "\(word) needs a duration (seconds or MM:SS), not \(t.described)") }
+        return ms
+    }
+
+    /// Spec 2 §2 as corrected 2026-12-08 (Area 27) — "`transition REF [DURATION]` right after `end clear`, with no scope
+    /// after it, is the end action's transition; with a scope it is the rider".
+    func transitionIsTheEnds() -> Bool {
+        guard peekWordLower() == "transition" else { return false }
+        if let t = token(at: 2), isScopeWord(t) { return false }
+        if let t = token(at: 2), durationMs(t) != nil, let after = token(at: 3), isScopeWord(after) { return false }
+        return true
+    }
+
+    /// Spec 2 §2 as corrected 2026-12-08 (Area 27) — a media write's `end hold` or `end clear [transition REF
+    /// [DURATION]] [offset DURATION]`, as the `end` object of Spec 1 §6.
+    mutating func parseEnd() throws -> JSONValue {
+        guard let t = next() else { throw reject(.missingArgument, "end needs hold or clear") }
+        guard case .word(let w) = t else { throw reject(.badArgument, "end needs hold or clear, not \(t.described)") }
+        var end: [String: JSONValue] = [:]
+        switch w.lowercased() {
+        case "hold":
+            end["action"] = .string("hold")
+            if peekWordLower() == "offset" { throw reject(.badArgument, "only end clear takes an offset") }
+        case "clear":
+            end["action"] = .string("clear")
+            if transitionIsTheEnds() {
+                advance()
+                end["transition"] = try clearTransitionValue()
+            }
+            if peekWordLower() == "offset" {
+                advance()
+                end["offsetMs"] = .number(Double(try keywordDurationMs("offset")))
+            }
+        case "loop":
+            throw reject(.badArgument, "a write loops with loop, not end loop")
+        default:
+            throw reject(.badArgument, "end needs hold or clear, not \(w)")
+        }
+        return .object(end)
+    }
+
     // MARK: - Spec 2 §2, content expressions
 
-    /// `media sha256:... [in DURATION] [out DURATION] [loop] [gain DECIBELS]
-    /// [sync MS]`, `text "..."`, `text body "..." title "..."`,
+    /// `media sha256:... [in DURATION] [out DURATION] [loop | end hold | end
+    /// clear [transition REF [DURATION]] [offset DURATION]] [gain DECIBELS]
+    /// [sync MS]` (the end action as corrected 2026-12-08), `text "..."`, `text body "..." title "..."`,
     /// `slide:<uuid> [build N]`, `input N`, or `empty`.
     mutating func parseWrite(into object: inout [String: JSONValue]) throws {
         guard let t = next() else { throw reject(.missingArgument, "write needs content: media, text, slide:, input or empty") }
@@ -446,6 +517,11 @@ struct CommandParser {
                 guard content["loop"] == nil else { throw reject(.duplicateOption, "loop given twice") }
                 advance()
                 content["loop"] = .bool(true)
+            case "end":
+                // Spec 2 §2 as corrected 2026-12-08 — `loop | end hold | end clear …`; both are validation's to refuse (§8).
+                guard content["end"] == nil else { throw reject(.duplicateOption, "end given twice") }
+                advance()
+                content["end"] = try parseEnd()
             case "gain":
                 // Area 3 plan, decision 3: `gain DB` followed by a scope is the rider.
                 guard case .number(let lexeme)? = token(at: 1) else { break loop }

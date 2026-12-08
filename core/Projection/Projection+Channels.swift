@@ -123,15 +123,19 @@ extension Fold {
             // indexes' `replaced` maps, then the machine index first (Spec 1
             // §7). The expression's `loop` can ask for a loop, not refuse the
             // pool's (`end hold` does that).
+            //
+            // Spec 3 §4 as corrected 2026-12-08 — "The end action is the expression's own, `loop`, `end hold` or
+            // `end clear` (Spec 2 §2), else the pool item's, `defaults.loop` and else `defaults.end` (Spec 1 §7),
+            // else `hold`. ... `loop` is true when it is Loop. A Clear's settings fall back part by part".
             let found = context.media(m.ref)
             let pool = found.entry?.defaults
-            let loop = m.loop || (pool?.loop ?? false)
+            let end = Self.endAction(write: m, item: pool)
             restart = current.media?.ref == m.ref
             newContent = .media(MediaInstance(
-                ref: m.ref, inMs: m.inMs ?? pool?.trimInMs, outMs: m.outMs ?? pool?.trimOutMs, loop: loop,
+                ref: m.ref, inMs: m.inMs ?? pool?.trimInMs, outMs: m.outMs ?? pool?.trimOutMs, loop: end.behavior == .loop,
                 gainOverride: m.gain ?? pool?.gain, syncOffsetMs: m.syncOffsetMs ?? pool?.syncOffsetMs,
                 startedAtFrame: frame, transport: .playing,
-                endBehavior: loop ? .loop : .hold, missing: found.missing))
+                endBehavior: end.behavior, endTransition: end.transition, endOffsetMs: end.offsetMs, missing: found.missing))
         case .text(let fields):
             // Spec 3 §4 — Text: "If the fields and the provenance are identical
             // to the current ones, the result is `noop` ... Identical fields
@@ -213,12 +217,41 @@ extension Fold {
         return acted
     }
 
+    /// Spec 3 §4 as corrected 2026-12-08 — a media write's end action: the expression's own, else the pool item's
+    /// `defaults.loop`, else its `defaults.end`, else `hold`; a Clear's transition and offset each fall back on their
+    /// own (G-123), the expression's, else the item's, else none.
+    static func endAction(write m: MediaContent, item pool: MediaDefaults?)
+        -> (behavior: EndBehavior, transition: TransitionSetting?, offsetMs: Int?) {
+        let behavior: EndBehavior
+        if m.loop {
+            behavior = .loop
+        } else if let own = m.end {
+            behavior = own.action.endBehavior
+        } else if pool?.loop == true {
+            behavior = .loop
+        } else if let item = pool?.end {
+            behavior = item.action.endBehavior
+        } else {
+            behavior = .hold
+        }
+        // The item's settings stand behind the write's only when the item's own end is a Clear: a Hold's are
+        // refused by validation and never written (Spec 2 §8, Spec 8 §5).
+        let item = pool?.end?.action == .clear ? pool?.end : nil
+        let own = m.end?.action == .clear ? m.end : nil
+        return (behavior, own?.transition ?? item?.transition, own?.offsetMs ?? item?.offsetMs)
+    }
+
     // MARK: - Clear and reset
 
     /// Spec 3 §3 rule 5 — "`channel N clear` writes `empty` and leaves every
     /// attribute as it was ... The clear itself dissolves to transparent using
     /// the channel's current transition attribute."
-    mutating func clear(_ number: Int, command: Command, source: CommandSource) -> Bool {
+    ///
+    /// As corrected 2026-12-08 for Area 27 — "or with a transition of its own: `channel N clear transition R
+    /// [DURATION]` uses that transition, at that length or its own, for this clear alone, and changes no attribute,
+    /// `once` values included; its sound goes with the channel's audio transition". A transition of its own that is
+    /// missing degrades to the channel's transition attribute (Spec 1 §8).
+    mutating func clear(_ number: Int, transition own: TransitionSetting? = nil, command: Command, source: CommandSource) -> Bool {
         guard var channel = state.channels[number] else { return false }
         if isBlocked(channel, source: source) {
             effects.append(.blocked(channel: number, command: command))
@@ -226,7 +259,10 @@ extension Fold {
         }
         let current = channel.content
         guard !current.isEmpty else { return false }
-        let transition = selectTransition(rider: nil, attribute: channel.attributes.transition, channel: number)
+        let rider = own.flatMap { t in
+            context.library.transition(t.ref) == nil ? nil : TransitionRider(ref: t.ref, ms: t.ms, scope: .once)
+        }
+        let transition = selectTransition(rider: rider, attribute: channel.attributes.transition, channel: number)
         let audio = selectAudioTransition(rider: nil, attribute: channel.attributes.audioTransition, channel: number)
         let delay = pictureDelayMs(audioOffsetMs: audio.offsetMs, from: current, to: .empty)
         _ = replaceContent(of: &channel, number: number, with: .empty, transitionMs: transition.ms + delay, restart: false)
@@ -353,11 +389,21 @@ extension Fold {
         return true
     }
 
-    /// Spec 3 §4 — "`end loop | hold | clear` sets `endBehavior`. These are
-    /// `noop` on non-media content."
-    mutating func endBehavior(_ number: Int, _ mode: EndBehavior, command: Command) -> Bool {
-        guard var channel = state.channels[number], var media = channel.content.media, media.endBehavior != mode else { return false }
+    /// Spec 3 §4 as corrected 2026-12-08 — "`end loop | hold | clear [transition R [DURATION]] [offset DURATION]`
+    /// sets the end action: `end clear` sets `endBehavior` to `clear` and the clear's settings whole, `endTransition`
+    /// and `endOffsetMs` to what it names and to none where it names nothing, so the command means the same whatever
+    /// came before; `end loop` and `end hold` set `endBehavior` and keep the clear's settings. Each is `applied`, or
+    /// `noop` when it changes nothing. ... These are `noop` on non-media content."
+    mutating func endBehavior(_ number: Int, _ mode: EndBehavior, transition: TransitionSetting?, offsetMs: Int?,
+                              command: Command) -> Bool {
+        guard var channel = state.channels[number], var media = channel.content.media else { return false }
+        let before = media
         media.endBehavior = mode
+        if mode == .clear {
+            media.endTransition = transition
+            media.endOffsetMs = offsetMs
+        }
+        guard media != before else { return false }
         channel.content = .media(media)
         state.channels[number] = channel
         effects.append(.applied(command))
