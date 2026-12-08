@@ -43,12 +43,44 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 25 | Sections: a start of their own, distinct copies, the start marked, changeable colors | `specs/7-cues-lists-and-playlists.md` | merged | Adam's `approved` on 2026-12-07, after his try of the branch's Release build ("Ok looks good"), given once one change was made, View ▸ Section Names (G-86, built on the branch first: 51fafed, 58c143d), with the brief's recommended answers; every spec correction on the branch before its code (f0baf4a, 810f767, 51fafed); `area/sections` merged into `main` with `--no-ff` (67fd3c4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
-| 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | in progress | Started 2026-12-08 on `area/command-log`, from `main` beside Area 27, plan approved with Adam's answers (every recommendation: a panel above the bar, 500 lines, the fire record tying a cue's lines to the line that fired it, notes behind a filter item, the `commands` query, every source's refusals live, a fader's burst folded, the topic made the log's lines); stop 1 answered the same day: the corrections, the drawing and all nineteen readings as written (G-140 to G-158), committed first on the branch (f493bd9), and the crash commands he added to the area (`system crash engine`, `system crash app`, `system hang engine`, the engine opening the app again; G-159 to G-167) in their own commit (286c40a); now core, then the engine. |
+| 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
 | 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; app only, its mockup stops for his look. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
+
+**Area 28, the command log, merged** (230b2fa, 2026-12-08) on Adam's `approved` ("Tested,
+worked well. Approved.") after his third try of its build, as built, with the recommended
+answers to its twelve readings (Spec interpretations, G-171 to G-180, G-183 and G-184).
+Every spec correction went on the branch before its code: at stop 1 (f493bd9, and 286c40a
+for the crash commands he added, with CLAUDE.md's one exception for them; Spec 11 §14's
+G-132 to G-167) and after each of his tries (d234e39, G-170; 014c899, G-181 and G-182).
+`main` now has, in the engine: the fire record's `by`, `cue` and `label`; the `commands`
+topic sending each log line once, as written, with notes and every source's refusals; the
+`commands` query, open to the LAN; the crash commands (`system crash engine`, `system crash
+app`, `system hang engine`); the engine opening the app again when its connection closes
+with neither `bye` nor `stop`, as soon as macOS has let the ended app go and trying again
+every half second for ten seconds while macOS refuses; and `last.json` keeping each
+channel's playhead, so a relaunch picks media up at most a second before the engine
+stopped. In the app: the command log over the bar at the top of the center, with Sources,
+the search and the count in its header, collapsing to its header, its height set by a
+divider, View ▸ Command Log; a cue's and a macro's lines under the line that fired them; a
+fader's burst folded into one line with a count; a click putting a line's command in the
+bar; the bar on the spacing rule at 76 points; one table of source words for the log, the
+strip and the announcements; the app naming itself with `app`, saying `bye` before it quits
+on its own, and ending a crash of its own quietly, with no macOS dialog and no crash report.
+His tries found four faults, all fixed before the merge: `system crash app` took the engine
+down too (a Swift check on the system's answer, ff36f5d); a relaunch started media from the
+top (bcb322b); the engine asked macOS to open the app five milliseconds after the crash,
+while macOS still held it, and gave up when refused; and macOS's own "quit unexpectedly"
+dialog was the only way back (ff4d09f). The burst benchmark, Release, ms of the app's main
+thread per second of a fader's OSC: bar off 27.9 before and 29.7 after, the log collapsed
+29.5 (the bar on, 29.3 before), the log open 44.5, the longest stall 2.03 ms against 4, idle
+as before. `scripts/ci-local.sh` went green on the merged tree (3,178 tests) and the branch's full hosted run on ff4d09f (its app build rerun after a queue cancel), and `main`'s hosted run is green on the merge. No soak: nothing on the render thread changed. The area's scratch
+(corrections, mockup parts, benches, logs) is kept in the main checkout's
+`.build/area-command-log-scratch/`; branch and worktree removed, task `shipped`, `main`'s
+Release build rebuilt.
 
 **Area 27, end actions with an offset, merged** (6904de4, 2026-12-08) on Adam's
 `approved` ("This looks good to me, approved."), as built, with the brief's recommended
@@ -78,31 +110,6 @@ names for the new commands. The approved mockup is `docs/mockups/end-actions.moc
 `main`'s Release build is rebuilt with the merge, and the Desktop's chooser lists it. The
 area's scratch (corrections, mockup parts, renders) is kept, uncommitted, in the main
 checkout's `.build/area-end-actions-scratch/`.
-
-**Area 28, the command log, in progress** (2026-12-08) on `area/command-log`, in its
-worktree `.claude/worktrees/area-command-log`, branched from `main` beside Area 27. The
-plan (`nimbalyst-local/plans/implement-tracker-item-build-17966487664-linked-gray.md`) is
-approved with Adam's answers in his form of 2026-12-08, every recommendation: the log a
-panel of its own above the command bar at the top of the center, newest line at its foot,
-collapsing to its header, its height set by a divider, shown only while the bar is on in
-show mode; 500 lines, as the engine keeps; a cue's lines tied to the line that fired them
-by three fields the fire record keeps at fire time (the firing line's `seq`, the cue's
-number and label), a macro's by the number its lines already carry; notes behind a Notes
-item of the source filter, off at first; a `commands` query, open to the LAN, for the run's
-kept lines up to the last one the topic has sent; every source's refusals sent live on the
-topic, never in the day's file; a fader's burst folded into one line with a count; the
-`commands` topic corrected to send each log line once, as written. Reading the code found
-the topic isn't the log's lines today (a typing edit goes out per keystroke, notes and
-refusals never go), hence that last correction. **Stop 1 answered** the same day: the
-mockup, the corrections and all nineteen readings as written (G-140 to G-158), the drawing
-to `docs/mockups/`, committed first on the branch (f493bd9). In the same form he asked for
-a command that crashes the app or the engine, to test each one's restart from the other,
-and then said to build it here: his answers (G-159 to G-162) are the engine opening the app
-again after it ends (new; nothing did), no guard, and `system hang engine` too; the crash
-commands' text and five readings (G-163 to G-167) as written, with CLAUDE.md's hard rule on
-`fatalError` naming them as its one exception, in their own commit (286c40a). Now core,
-then the engine, tests first. Area 27 merged first (6904de4), so this branch takes `main`
-into it before its brief.
 
 **Area 26, seek step and the in/out inspector, merged** (9df2984, 2026-12-08) on Adam's
 `approved`, given after his try of the revised brief's build: "Looks good menu wise,
@@ -232,9 +239,10 @@ its renders, mockups and benchmark tables are in `.build/area-look-scratch/` and
 
 ### Briefs waiting for approval
 
-None.
-
-Area 27's brief (the final message of its session, 2026-12-08) was answered "This looks
+None. Area 28's brief was answered "Tested, worked well. Approved." after Adam's third try
+of its build: approved as built, with the recommended answer to each of its twelve readings,
+which follow under Spec interpretations; Area 28 merged (230b2fa). Area 27's brief (the
+final message of its session, 2026-12-08) was answered "This looks
 good to me, approved.": approved as built, with the recommended answer to each of its six
 readings, which follow under Spec interpretations; Area 27 merged (6904de4). Area 26's revised brief (the final message of its session, 2026-12-08) was answered after
 his try of its build, approved once the cue thumbnails that went stale after a thumbnail
@@ -587,10 +595,13 @@ fix's on 2026-11-30.
 
 ### Spec interpretations made so far
 
-Area 27's, made while building the app after its stop 2, were answered with its `approved`
-on 2026-12-08, as built, with the brief's recommended answers; they are the first rows
-below, G-169 holding that number (Spec 11 §14's next is G-170 once Area 28's G-132 to
-G-167 are in). Its earlier ones were answered at its stops and are in the specs as merged
+Area 28's, made while building after its stop 1 and after Adam's tries, were answered with
+its `approved` on 2026-12-08, as built, with the brief's recommended answers; they are the
+first rows below, numbered G-171 to G-180, G-183 and G-184 (Spec 11 §14 holds his answers
+to its plan and stops, G-132 to G-167, and his answers after the tries, G-170, G-181 and
+G-182). Area 27's, made
+while building the app after its stop 2, were answered with its `approved` on 2026-12-08,
+as built, with the brief's recommended answers; they follow, G-169 holding that number. Its earlier ones were answered at its stops and are in the specs as merged
 (Spec 11 §14's G-120 to G-131 and G-168). Those made by Area 26's fix
 of the stale thumbnails, after Adam's `approved` of 2026-12-08, also wait for his word;
 they follow. Area 26's others, made while
@@ -636,6 +647,18 @@ on 2026-11-03, and Area 4's in 7032182.
 
 | Spec | Left open | Chosen | Alternative |
 | --- | --- | --- | --- |
+| Spec 10 §2 as corrected 2026-12-08, the engine opening the app again (G-171) | Whether a connection the engine itself drops, for falling too far behind, counts as the app ending | It doesn't: only a close by the app with neither `bye` nor `stop` opens it again; a dropped app connects again on its own (Area 28, approved as built) | Any close without `bye` opening the app, which would open a second copy beside the one still running |
+| Spec 10 §2 and §3 as corrected 2026-12-08, the reopen's note (G-172) | When "Opened the app again" is noted in the command log | Once the system says the app opened; an open that fails is an engine log line naming the path and the reason (Area 28, approved as built) | Noted when the open is asked for, whether or not it worked |
+| Spec 10 §3 as corrected 2026-12-08, `app` (G-173) | Which app names itself | Only Project O running from its `.app` bundle, with the bundle's path; a test host or a bare executable never does, so nothing reopens it (Area 28, approved as built) | Any client of the local socket with its executable's path |
+| Spec 10 §15, what the announcements count (G-174) | Whether refusals, now on the `commands` topic, count as commands that ran | The announcer counts only the lines that ran (`ok`); refusals show in the log, not in "N commands from …" (Area 28, approved as built) | Every line on the topic counted |
+| Spec 10 §9, the divider while the log is collapsed (G-175) | Whether it stays | Hidden while collapsed, back at the height it had when opened again (Area 28, approved as built) | Shown and disabled, a line with nothing to move |
+| Spec 10 §9, a log with few lines (G-176) | Where they sit | At the top of the list, as the mockup draws them, the newest at the foot once the list fills (Area 28, approved as built) | Pinned to the foot, by the bar, with empty rows above |
+| Spec 10 §9, the header in a narrow window (G-177) | What gives way first | The search shrinks to 100 points, then the count's words are cut (Area 28, approved as built) | The count's words cut first, the search kept at its width |
+| Spec 10 §9, Sources (G-178) | Its control and how it closes | A pull-down at body size, its menu closing after each pick, as every menu in the app does (Area 28, approved as built) | A menu that stays open for several picks, which AppKit menus don't do without a view of their own |
+| Spec 10 §4 and §9, G-150, the grid's least height (G-179) | What a row of cells needs above it | Its header, the list's top margin, a section's name, the list header and the gap, then one row and the inset, so the first row shows whole; the pool divider reaches 22 points less than before (Area 28, approved as built) | The old allowance, which cut the first row by about 10 points |
+| Spec 9 §4 as corrected 2026-12-08, playheads of untimed media (G-180) | Media whose length isn't known, with no out-point and no duration in the index | No playhead kept, as the `channels` topic gives it no position: it starts again from its in-point (Area 28, approved as built) | Its raw media time kept, which the topic's count doesn't define |
+| Spec 10 §2 as corrected 2026-12-08 after Adam's try, G-181 (G-183) | Where the ten seconds start, and an app macOS still counts as running when they end | From the first look at macOS, the wait for it to let go among them (some fifteen milliseconds in his try); an app still running at their end hasn't ended (its connection closed and it lives on), so it is left as it is, with a line in the engine log and no note (Area 28, approved as built) | Ten seconds of tries after macOS lets go, however long that takes; an open at the end anyway, which would only bring the running app forward and note an opening that didn't happen |
+| Spec 10 §2 as corrected 2026-12-08 after Adam's try, G-182 (G-184) | Which crashes end quietly | Every signal a crash raises (an abort, a Swift trap, a bad memory access or instruction, an arithmetic fault, a bad system call), the main thread's stack overflow among them on a stack of the handler's own; an overflow on another thread still ends by its signal, with macOS's report and dialog, and an end macOS forces, as for memory, is macOS's own (Area 28, approved as built) | A stack for the handler on every thread the app starts, which AppKit's and Dispatch's own threads don't allow |
 | Spec 11 §4 as corrected 2026-12-08, Clear with on a cue whose item's own Clear names a transition (G-169) | Whether "Channel's Transition" can be chosen there, when Spec 1 §2's write `end` with no transition falls back to the item's, so the format can't say "the channel's" over the item's | Shown and disabled, saying "The item's clear names a transition: a cue can choose another, not the channel's"; any other transition can be chosen (Area 27, approved as built) | A value in the write's `end` meaning the channel's transition (a Spec 1 §2 and Spec 3 §4 correction and a core change), so a cue can choose it |
 | Spec 10 §7 as corrected 2026-12-08, the strip's End Behavior ▸ Clear | Whether it sends the clear's settings, as the Transport tab's Clear does, or a bare `end clear` | The same as the Transport tab's: `channel N end clear` with the transition and offset the `channels` topic reports, so Hold then Clear from either place brings back the write's fade (Area 27, approved as built) | A bare `end clear`, which would drop the clear's own transition and offset |
 | Spec 10 §7 and Spec 11 §4, the clear's form, "An offset longer than Out less In is refused in place" | What the form measures and says, the tab's clock starting at 0:00 at In | An offset past the media's length as the topic reports it is refused under the form's rows as "It would start before In (0:00.00)", the inspector's words; nothing is sent (Area 27, approved as built) | Words naming the length ("It is longer than the media (2:00)") |
@@ -887,7 +910,7 @@ Found while planning Area 24 (2026-12-06), not fixed there:
 
 **Area 29, every command in the command browser** (branch `area/command-browser`), in its
 own Nimbalyst worktree session: the next area in `docs/build-order.md` that can start, with
-Area 27 merged and Area 28 in progress. App only; its plan asks Adam
+Areas 27 and 28 merged. App only; its plan asks Adam
 the open points its block names, and its mockup stops for his look before any correction
 or code. Its prompt, verbatim from `docs/build-order.md`:
 
@@ -939,11 +962,10 @@ browser, and every form's command round-tripping through the printer and the par
 from every source (Spec 5 §2).
 ```
 
-**Beside it:** Areas 22 to 27 have merged. Area 28 (the command log, `area/command-log`) is
-in progress in its own session (Now); Area 27 merged first, so it takes `main` into its
-branch before its brief. Area 29 adds to the command browser, which Area 27 gave new
-command forms (`channel N end clear transition R DURATION offset DURATION`, `channel N
-clear transition R`), now on `main` for it to take in. Area 21, output performance and quality
+**Beside it:** Areas 22 to 28 have merged. Area 29 adds to the command browser, which
+Area 27 gave new command forms (`channel N end clear transition R DURATION offset
+DURATION`, `channel N clear transition R`) and Area 28 three more (`system crash engine`,
+`system crash app`, `system hang engine`), all on `main` for it to take in. Area 21, output performance and quality
 (`area/output-performance`, engine only), whenever Adam sets the bench Mac aside; its
 first measuring run is the soak Area 17 owes, and nothing in it runs unattended. Besides the areas, each on Adam's word:
 

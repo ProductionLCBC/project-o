@@ -20,7 +20,7 @@ A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church fo
 | Stage | Areas | State |
 | --- | --- | --- |
 | v1: run a Sunday at one campus from a linked playlist | 1–19 | shipped |
-| Before the pilot: changes from hands-on tries | 20–29 | 20, 22, 23, 24, 25, 26 and 27 shipped; 28 in progress; 21 and 29 not started |
+| Before the pilot: changes from hands-on tries | 20–29 | 20 and 22 to 28 shipped; 21 and 29 not started |
 | v1.5: after the pilot | — | specs to write |
 | v2 | — | deferred |
 
