@@ -10,7 +10,7 @@ A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church fo
 - **One command vocabulary.** Keys, cues, macros, OSC, the API and every control in the app send the same commands. Each prints in one canonical text form and is logged with its source.
 - **Cues, lists and playlists.** Write, clear and hold; Go and Time triggers; sections, each with its own color and its start marked in the grid; linked items; a live pointer and Next. Channel attributes track from cue to cue, as on a lighting console. Macros are command lists.
 - **Presets and text.** Stacks of boxes with text styles, variables for the time, the date, timers and popups, and captions over OSC.
-- **The media pool.** Media is identified by content hash, imported by copy and given poster frames. An item can have a thumbnail frame of its own, and its in and out points are set in an inspector that shows the frame at the playhead. Missing media shows as missing instead of breaking the show.
+- **The media pool.** Media is identified by content hash, imported by copy and given poster frames. An item can have a thumbnail frame of its own, and its in and out points are set in an inspector that shows the frame at the playhead. At its end it loops, holds its last frame or clears, a clear taking a transition of its own and starting before the out-point so the picture fades out as the media ends. Missing media shows as missing instead of breaking the show.
 - **Saving.** Every change is saved as it happens. The command log records each command's source, and snapshots are taken at launch and every ten minutes. Edits can be undone and redone, and after a crash the engine comes back with the last state.
 - **The operator app.** Show mode has the cue grid, the strip, the preview and multiviewer, the tabs and keyboard control. Edit mode has the cue grid with tracking lanes, the inspector, editors for stacks, channels, presets, grades, transitions and macros, and a text editor for a list's words with a cue at each break. Then there are the Settings window and an operator lock whose passcode lives in the Keychain.
 - **The API.** The app talks to the engine over a local socket. Other tools use a WebSocket API on the LAN, with a token and Bonjour, or OSC.
@@ -20,11 +20,11 @@ A Metal-native macOS presenter with DeckLink SDI output, built by LCBC Church fo
 | Stage | Areas | State |
 | --- | --- | --- |
 | v1: run a Sunday at one campus from a linked playlist | 1–19 | shipped |
-| Before the pilot: changes from hands-on tries | 20–29 | 20, 22, 23, 24, 25 and 26 shipped; 27 in review; 28 in progress; 21 and 29 not started |
+| Before the pilot: changes from hands-on tries | 20–29 | 20, 22, 23, 24, 25, 26 and 27 shipped; 28 in progress; 21 and 29 not started |
 | v1.5: after the pilot | — | specs to write |
 | v2 | — | deferred |
 
-- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (shipped); end actions with an offset; a command log beside the command bar; every command in the command browser.
+- **Before the pilot:** UI performance (shipped); output performance and quality; a written design reference with every view moved onto it (shipped); tracking lanes per channel (shipped); cue tiles showing what each cue changes (shipped); sections with their own identity and colors (shipped); a seek step and an in/out inspector (shipped); end actions with an offset (shipped); a command log beside the command bar; every command in the command browser.
 - **v1.5:** runtime undo, library mode and local copies, NDI output, live inputs, audio transitions, a pre-flight report, optimize on import, macro guards and a scheduler, lookahead polish, distribution between campuses, and export and import.
 - **v2:** a slide designer, timelines and clocks (LTC, MTC, Art-Net), custom transitions, CCLI reporting.
 
