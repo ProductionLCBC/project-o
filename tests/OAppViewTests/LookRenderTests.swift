@@ -455,6 +455,64 @@ final class LookRenderTests: XCTestCase {
         }
     }
 
+    // MARK: - Area 27, the end action (Spec 10 §7, Spec 11 §4)
+
+    /// Drawn as `docs/mockups/end-actions.mockup.html` has them: the Transport tab under Clear (its line and ramp), under
+    /// Hold, and with several channels; the clear's form; Defaults… and a cue's content popover with Clear chosen.
+    func test_theEndActionsDraw() throws {
+        let rig = try Rig()
+        let view = rig.view
+        view.frame = NSRect(x: 0, y: 0, width: 1440, height: 1100)
+        view.tabs.show(.transport)
+        rig.model.selectOnly(1)
+        func channel1(_ end: String, offsetMs: JSONValue) {
+            rig.store.apply(event: "channels", ["topic": .string("channels"), "channel": .number(1), "state": .string("playing"),
+                                                "content": .object(["kind": .string("media"), "ref": .string("sha256:a"), "label": .string("long.mov"),
+                                                                    "missing": .bool(false), "hasPicture": .bool(true), "hasAudio": .bool(false),
+                                                                    "loop": .bool(false), "endBehavior": .string(end), "durationMs": .number(120_000),
+                                                                    "positionMs": .number(70_000), "endTransition": .object(["ref": .number(2), "ms": .number(5_000)]),
+                                                                    "endOffsetMs": offsetMs, "endStartMs": .number(85_000)])],
+                            now: rig.clock.now)
+            refreshed(rig)
+        }
+        channel1("clear", offsetMs: .null)
+        try region(view, view.tabs, "region-transport-clear")
+        if let form = view.tabs.transport.openClearForm() {
+            form.panel.finish()
+            try alone(form.panel, "popover-clear-form")
+        }
+        view.closePrompt()
+        channel1("hold", offsetMs: .number(3_000))
+        try region(view, view.tabs, "region-transport-hold")
+        rig.model.selectAll()
+        refreshed(rig)
+        try region(view, view.tabs, "region-transport-several-line")
+
+        // Defaults… with Clear chosen and a transition of its own.
+        try XCTUnwrap(try rig.tile("mountains.mp4").menuNow?.entry("Defaults…")).choose()
+        if let made = view.defaultsPanel {
+            let inspector = made.inspector
+            inspector.endAction.selectItem(withTitle: "Clear")
+            _ = inspector.endAction.sendAction(inspector.endAction.action, to: inspector.endAction.target)
+            inspector.clearTransition.selectItem(withTitle: "3 Fade through black")
+            _ = inspector.clearTransition.sendAction(inspector.clearTransition.action, to: inspector.clearTransition.target)
+            inspector.startsField.stringValue = "4"
+            inspector.applyClear(inspector.startsField)
+            try alone(made.panel, "popover-media-defaults-clear")
+        }
+        view.closePrompt()
+        // A cue's content popover: Item's Default, then Clear with the item's transition drawn dim.
+        let mountains = try rig.tile("mountains.mp4").tile.id
+        let content = EditPopovers.content(model: rig.model, machineRoot: view.machineRoot,
+                                           draft: ContentDraft(kind: .media, fields: [("body", "")], media: MediaContent(ref: mountains)))
+        try alone(content, "popover-media-write-end-default")
+        if let inspector = content.subviews.compactMap({ $0 as? MediaInspectorView }).first {
+            inspector.endAction.selectItem(withTitle: "Clear")
+            _ = inspector.endAction.sendAction(inspector.endAction.action, to: inspector.endAction.target)
+            try alone(content, "popover-media-write-end-clear")
+        }
+    }
+
     // MARK: - Edit mode (Spec 11 §2–§9)
 
     /// Spec 10 §6 and Spec 11 §4–§5 as corrected 2026-12-07 (Area 25), drawn as `docs/mockups/sections.mockup.html`

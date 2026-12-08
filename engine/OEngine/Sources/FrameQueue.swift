@@ -90,6 +90,8 @@ public final class FrameQueue: @unchecked Sendable {
     /// Spec 4 §6 — end of media reached: nothing more will be pushed.
     public func markEnded() { ended.store(true, ordering: .releasing) }
     public var isEnded: Bool { ended.load(ordering: .acquiring) }
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — Hold to Loop after the end: frames come again.
+    public func resume() { ended.store(false, ordering: .releasing) }
 
     /// Producer side: drop everything (Spec 4 §11, "stop flushes the ring").
     public func flush() {

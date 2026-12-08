@@ -119,6 +119,9 @@ extension ShowModel {
         if new.trimInMs != old.trimInMs { set("trimInMs", number(new.trimInMs)) }
         if !outFirst, new.trimOutMs != old.trimOutMs { set("trimOutMs", number(new.trimOutMs)) }
         if new.loop != old.loop { set("loop", .bool(new.loop)) }
+        // Spec 10 §6 as corrected 2026-12-08 (Area 27) — "Defaults… sends `defaults.end` in its group": the end action
+        // object, or null for none (Spec 8 §5).
+        if new.end != old.end { set("end", new.end.flatMap { try? JSONCoding.encode($0) } ?? .null) }
         if new.gain != old.gain { set("gain", new.gain.map(JSONValue.number) ?? .null) }
         if new.grade != old.grade { set("grade", number(new.grade)) }
         if new.syncOffsetMs != old.syncOffsetMs { set("syncOffsetMs", number(new.syncOffsetMs)) }

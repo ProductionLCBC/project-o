@@ -16,7 +16,13 @@ public enum EndBehavior: String, Codable, Equatable, Sendable {
 
 /// Spec 3 §2 — the `media` content instance. "`startedAtFrame` is the engine
 /// frame on which playback began; the playhead is derived from it by the
-/// engine, never stored."
+/// engine, never stored." As corrected 2026-12-08 (Area 27): "`loop` is whether
+/// the write began as a loop; `endBehavior` and the two after it are the end
+/// action in force, which `channel N end` changes", `endTransition` ("a
+/// transition and an optional length, or none for the channel's") and
+/// `endOffsetMs` ("or none for the clear's transition's length"), "each
+/// optional, so an older state reads". Synthesized `Codable` leaves a none out
+/// and reads a missing key as none.
 public struct MediaInstance: Codable, Equatable, Sendable {
     /// Spec 1 §4 — `sha256:` followed by 64 lowercase hex characters.
     public var ref: String
@@ -28,11 +34,16 @@ public struct MediaInstance: Codable, Equatable, Sendable {
     public var startedAtFrame: Int
     public var transport: Transport
     public var endBehavior: EndBehavior
+    /// Spec 3 §2 as corrected 2026-12-08 — a Clear's own transition; none for the channel's at the clear's start.
+    public var endTransition: TransitionSetting?
+    /// Spec 3 §2 as corrected 2026-12-08 — how long before the out-point a Clear starts; none for its transition's length.
+    public var endOffsetMs: Int?
     public var missing: Bool
 
     public init(ref: String, inMs: Int? = nil, outMs: Int? = nil, loop: Bool = false,
                 gainOverride: Double? = nil, syncOffsetMs: Int? = nil, startedAtFrame: Int,
-                transport: Transport = .playing, endBehavior: EndBehavior = .hold, missing: Bool = false) {
+                transport: Transport = .playing, endBehavior: EndBehavior = .hold,
+                endTransition: TransitionSetting? = nil, endOffsetMs: Int? = nil, missing: Bool = false) {
         self.ref = ref
         self.inMs = inMs
         self.outMs = outMs
@@ -42,6 +53,8 @@ public struct MediaInstance: Codable, Equatable, Sendable {
         self.startedAtFrame = startedAtFrame
         self.transport = transport
         self.endBehavior = endBehavior
+        self.endTransition = endTransition
+        self.endOffsetMs = endOffsetMs
         self.missing = missing
     }
 }

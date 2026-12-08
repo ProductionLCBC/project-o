@@ -151,6 +151,11 @@ class PickerPopUp: NSPopUpButton {
             needsDisplay = true
         }
     }
+    /// Words drawn in place of the chosen item's title: what a fallback stands for, as Spec 11 §4's Clear with pop-up
+    /// shows the item's transition while "Item's Default" is chosen (Area 27).
+    var shownTitle: String? { didSet { needsDisplay = true } }
+    /// The words dim, as a fallback's are (Spec 11 §4: "its words are dim while they are the item's").
+    var dimsTitle = false { didSet { needsDisplay = true } }
 
     /// A pull-down shows its first item, the title its owner keeps, and opens a menu whose items it never chooses
     /// among (the command log's Sources, whose items are checkable).
@@ -162,8 +167,8 @@ class PickerPopUp: NSPopUpButton {
         if pullsDown { (cell as? NSPopUpButtonCell)?.altersStateOfSelectedItem = false }
     }
 
-    /// What it shows: the chosen item's title, or a pull-down's first.
-    private var shownTitle: String { pullsDown ? (itemArray.first?.title ?? "") : (titleOfSelectedItem ?? "") }
+    /// Its own title: the chosen item's, or a pull-down's first; what its width is measured by.
+    private var ownTitle: String { pullsDown ? (itemArray.first?.title ?? "") : (titleOfSelectedItem ?? "") }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
@@ -185,7 +190,7 @@ class PickerPopUp: NSPopUpButton {
 
     /// The width its chosen value and chevron need.
     var fitting: NSSize {
-        let words = (shownTitle as NSString).size(withAttributes: [.font: AppFonts.font(textSize, .medium)]).width
+        let words = (ownTitle as NSString).size(withAttributes: [.font: AppFonts.font(textSize, .medium)]).width
         return NSSize(width: ceil(words) + 10 + 22, height: Kit.Height.small)
     }
 
@@ -199,8 +204,9 @@ class PickerPopUp: NSPopUpButton {
             path.lineWidth = drawn.edgeWidth
             path.stroke()
         }
-        let attributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(textSize, .medium), .foregroundColor: drawn.words]
-        let title = shownTitle as NSString
+        let words = isEnabled && dimsTitle ? Palette.dimText : drawn.words
+        let attributes: [NSAttributedString.Key: Any] = [.font: AppFonts.font(textSize, .medium), .foregroundColor: words]
+        let title = (shownTitle ?? ownTitle) as NSString
         let size = title.size(withAttributes: attributes)
         let room = NSRect(x: 10, y: (bounds.height - size.height) / 2, width: max(0, bounds.width - 32), height: size.height)
         title.draw(with: room, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: attributes)

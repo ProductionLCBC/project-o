@@ -13,7 +13,9 @@ public enum MediaKind: String, Codable, Equatable, Sendable {
 /// `defaultChannel` (number or null)". Null means none, which is what a media
 /// write falls through to (Spec 3 §4). As corrected 2026-12-07 (Area 26), and
 /// `thumbnailMs`: "a video's thumbnail frame in ms, or null for its poster's"
-/// (Spec 8 §5), written only where it is set.
+/// (Spec 8 §5), written only where it is set. As corrected 2026-12-08 (Area
+/// 27), `end`: "null, or an end action other than the loop, the same object a
+/// media write's `end` is ... `loop` wins over it", written only when set.
 public struct MediaDefaults: Codable, Equatable, Sendable {
     public var trimInMs: Int?
     public var trimOutMs: Int?
@@ -24,10 +26,14 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
     public var defaultChannel: Int?
     /// Spec 8 §5 as corrected 2026-12-07 (Area 26) — the thumbnail frame: the item's picture in the app, not on air.
     public var thumbnailMs: Int?
+    /// Spec 1 §7 as corrected 2026-12-08 (Area 27) — the item's Hold or Clear; none is Hold, and `loop` wins (Spec 3 §4).
+    public var end: EndAction?
     public var extra: [String: JSONValue]
 
     public init(trimInMs: Int? = nil, trimOutMs: Int? = nil, loop: Bool = false, gain: Double? = nil, grade: Int? = nil,
-                syncOffsetMs: Int? = nil, defaultChannel: Int? = nil, thumbnailMs: Int? = nil, extra: [String: JSONValue] = [:]) {
+                syncOffsetMs: Int? = nil, defaultChannel: Int? = nil, thumbnailMs: Int? = nil, end: EndAction? = nil,
+                extra: [String: JSONValue] = [:]) {
+        self.end = end
         self.thumbnailMs = thumbnailMs
         self.trimInMs = trimInMs
         self.trimOutMs = trimOutMs
@@ -39,7 +45,9 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
         self.extra = extra
     }
 
-    private enum CodingKeys: String, CodingKey, CaseIterable { case trimInMs, trimOutMs, loop, gain, grade, syncOffsetMs, defaultChannel, thumbnailMs }
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case trimInMs, trimOutMs, loop, gain, grade, syncOffsetMs, defaultChannel, thumbnailMs, end
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -51,6 +59,7 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
         syncOffsetMs = try c.decodeIfPresent(Int.self, forKey: .syncOffsetMs)
         defaultChannel = try c.decodeIfPresent(Int.self, forKey: .defaultChannel)
         thumbnailMs = try c.decodeIfPresent(Int.self, forKey: .thumbnailMs)
+        end = try c.decodeIfPresent(EndAction.self, forKey: .end)
         extra = try decoder.unknownKeys(besides: CodingKeys.known)
     }
 
@@ -66,6 +75,8 @@ public struct MediaDefaults: Codable, Equatable, Sendable {
         try c.encodeNullable(defaultChannel, forKey: .defaultChannel)
         // Written only where it is set, so an index written before it reads, and writes, as it was.
         try c.encodeIfPresent(thumbnailMs, forKey: .thumbnailMs)
+        // Spec 8 §5 as corrected 2026-12-08 — "It is written only when set".
+        try c.encodeIfPresent(end, forKey: .end)
     }
 }
 

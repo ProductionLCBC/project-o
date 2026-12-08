@@ -68,7 +68,7 @@ public enum OSCMapping {
               let object = (try? JSONCoding.encode(command))?.objectValue else { return nil }
         let head = CommandPrinter.head(row, object)
         let address = prefix + "/" + head.joined(separator: "/")
-        if row.travelsAsText {
+        if row.travelsAsText(object) {
             let pieces = text.split(separator: " ", maxSplits: head.count, omittingEmptySubsequences: true)
             let remainder = pieces.count > head.count ? String(pieces[head.count]) : ""
             return OSCMessage(address, [.string(remainder)])
@@ -93,7 +93,7 @@ public enum OSCMapping {
             case .flag(let word):
                 // Spec 2 §6 — "`up` follows as `s:"up"`".
                 if value.boolValue == true { arguments.append(.string(word)) }
-            case .write, .edit, .body, .word:
+            case .write, .edit, .body, .word, .clearTransition, .optionalKeywordDuration:
                 break
             }
         }

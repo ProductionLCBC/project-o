@@ -186,14 +186,21 @@ public enum Identity {
         for m in library.macros.indices { rewrite(&library.macros[m].commands) }
         for m in machine.macros.indices { rewrite(&machine.macros[m].commands) }
         for k in machine.keys.indices { machine.keys[k].command = machine.keys[k].command.mapReferences(transform) }
-        // Index defaults (Spec 1 §7).
+        // Index defaults (Spec 1 §7); an item's `defaults.end` transition among them (Spec 1 §4 as corrected
+        // 2026-12-08 for Area 27).
         for e in library.mediaIndex.entries.indices {
             if let g = library.mediaIndex.entries[e].defaults.grade { library.mediaIndex.entries[e].defaults.grade = number(g, .grade) }
             if let ch = library.mediaIndex.entries[e].defaults.defaultChannel { library.mediaIndex.entries[e].defaults.defaultChannel = number(ch, .channel) }
+            if let t = library.mediaIndex.entries[e].defaults.end?.transition?.ref {
+                library.mediaIndex.entries[e].defaults.end?.transition?.ref = number(t, .transition)
+            }
         }
         for e in machine.mediaLocal.entries.indices {
             if let g = machine.mediaLocal.entries[e].defaults.grade { machine.mediaLocal.entries[e].defaults.grade = number(g, .grade) }
             if let ch = machine.mediaLocal.entries[e].defaults.defaultChannel { machine.mediaLocal.entries[e].defaults.defaultChannel = number(ch, .channel) }
+            if let t = machine.mediaLocal.entries[e].defaults.end?.transition?.ref {
+                machine.mediaLocal.entries[e].defaults.end?.transition?.ref = number(t, .transition)
+            }
         }
         // Stacks (Spec 1 §3).
         for s in machine.stacks.indices {

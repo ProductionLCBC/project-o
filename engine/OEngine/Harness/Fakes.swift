@@ -15,6 +15,8 @@ public final class FakeSource: ContentSource, @unchecked Sendable {
     private let lock = NSLock()
     public private(set) var released = false
     public private(set) var picks = 0
+    /// Whether the source loops now: the request's, then what `setLoop` set (Spec 4 §6, Loops).
+    public private(set) var loops: Bool
     /// Scripted frame times, for frame-selection tests; empty means "always a frame".
     public var framesMs: [Double] = []
     private var lastPicked: Double = -1
@@ -24,6 +26,13 @@ public final class FakeSource: ContentSource, @unchecked Sendable {
         self.layout = layout
         self.size = size
         ticksUntilReady = readyAfterTicks
+        loops = request.loop
+    }
+
+    public func setLoop(_ loop: Bool) {
+        lock.lock()
+        loops = loop
+        lock.unlock()
     }
 
     public var isReady: Bool {

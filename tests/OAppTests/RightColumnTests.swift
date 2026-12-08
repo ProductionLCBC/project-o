@@ -263,6 +263,35 @@ final class StripCellModelTests: XCTestCase {
         XCTAssertEqual(cell("playing")?.soundFailed, false)
     }
 
+    /// Spec 10 §18 as corrected 2026-12-08 (Area 27) — "after `end hold` on a looping clip the cell stops saying "loops"
+    /// and the position stops wrapping": the end action in force is the instance's `endBehavior`, not the write's loop.
+    func test_aLoopingClipHeldAtItsEndCountsDownAndStopsWrapping() throws {
+        let held = ChannelContent(kind: .media(ref: "sha256:a", missing: false, loop: true, endBehavior: "hold"), label: "dawn.mp4", hasPicture: true,
+                                  hasAudio: false, durationMs: 2_000, positionMs: 1_500)
+        XCTAssertEqual(held.endBehavior, .hold)
+        XCTAssertFalse(held.loops)
+        var catalog = Catalog()
+        catalog.channels = [Channel(number: 1, label: "Background")]
+        func cell(_ content: ChannelContent, elapsed: Int = 0) -> StripCell? {
+            StripCell.cells(view: .all, selection: StripSelection(), catalog: catalog, channels: [1: ChannelStatus(number: 1, state: "playing", content: content)],
+                            stackStatus: [:], media: [], lists: [:]) { _ in elapsed }.first
+        }
+        XCTAssertEqual(cell(held)?.remaining, .counting(ms: 500), "no longer \"loops\"")
+        XCTAssertEqual(cell(held)?.endBehavior, .hold, "what End Behavior ▸ checks")
+        XCTAssertEqual(cell(held, elapsed: 1_000)?.remaining, .counting(ms: 0), "held at the end, not wrapped to the start")
+        let looping = ChannelContent(kind: .media(ref: "sha256:a", missing: false, loop: true, endBehavior: "loop"), label: "dawn.mp4", hasPicture: true,
+                                     hasAudio: false, durationMs: 2_000, positionMs: 1_500)
+        XCTAssertEqual(cell(looping)?.remaining, .loops)
+        XCTAssertEqual(cell(looping)?.endBehavior, .loop)
+        // An engine that sends no `endBehavior` reads as its loop flag says.
+        let older = ChannelContent(kind: .media(ref: "sha256:a", missing: false, loop: true, endBehavior: ""), label: "dawn.mp4", hasPicture: true,
+                                   hasAudio: false, durationMs: 2_000, positionMs: 0)
+        XCTAssertEqual(older.endBehavior, .loop)
+        let cleared = ChannelContent(kind: .media(ref: "sha256:a", missing: false, loop: false, endBehavior: "clear"), label: "dawn.mp4", hasPicture: true,
+                                     hasAudio: false, durationMs: 2_000, positionMs: 0)
+        XCTAssertEqual(cell(cleared)?.endBehavior, .clear)
+    }
+
     /// Spec 10 §7 as corrected 2026-11-30 — "a red "No sound" while its clip plays on silent because its sound couldn't
     /// be read (`soundFailed`)".
     func test_aClipWhoseSoundFailedSaysNoSound() {

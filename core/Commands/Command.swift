@@ -94,7 +94,10 @@ public struct ChannelWrite: Equatable, Sendable {
 public enum Command: Codable, Equatable, Sendable {
     // Channels
     case channelWrite(ChannelWrite)
-    case channelClear(channel: Target)
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 27) — `channel N clear [transition R [DURATION]]` (`channel.clear`):
+    /// "with `transition`, this clear alone goes with that transition, at that length or its own, and no attribute
+    /// changes" (Spec 3 §3 rule 5).
+    case channelClear(channel: Target, transition: TransitionSetting? = nil)
     case channelReset(channel: Target)
     case channelTransition(channel: Target, ref: Int, ms: Int?)
     case channelAudioTransition(channel: Target, ref: Int, ms: Int?)
@@ -104,7 +107,11 @@ public enum Command: Codable, Equatable, Sendable {
     /// Spec 2 §3 as corrected 2026-11-30 — `channel N seek DURATION` (`channel.seek`): the playhead to a position in
     /// ms past the in-point.
     case channelSeek(channel: Target, ms: Int)
-    case channelEndBehavior(channel: Target, mode: EndBehavior)
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 27) — `channel N end loop`, `hold`, `clear [transition R [DURATION]]
+    /// [offset DURATION]` (`channel.endBehavior`): "`clear` sets the clear whole, its transition and offset as named,
+    /// else the channel's transition at the start and that transition's length; `loop` and `hold` change the action and
+    /// keep the clear's settings". `transition` and `offsetMs` only with `clear`.
+    case channelEndBehavior(channel: Target, mode: EndBehavior, transition: TransitionSetting? = nil, offsetMs: Int? = nil)
     case channelLock(channel: Target, locked: Bool)
     case channelFreeze(channel: Target, state: SwitchState)
     case channelTrack(channel: Target, direction: TrackDirection)
@@ -333,7 +340,10 @@ public enum Command: Codable, Equatable, Sendable {
                 riders.build = nil
             }
             self = .channelWrite(ChannelWrite(channel: try target("channel"), content: content, riders: riders))
-        case "channel.clear": self = .channelClear(channel: try target("channel"))
+        case "channel.clear":
+            // Spec 2 §4 as corrected 2026-12-08 — "A clear's own transition is a `transition` field `{ref, ms}` with no `scope`".
+            self = .channelClear(channel: try target("channel"),
+                                 transition: try c.decodeIfPresent(TransitionSetting.self, forKey: Key("transition")))
         case "channel.reset": self = .channelReset(channel: try target("channel"))
         case "channel.transition":
             self = .channelTransition(channel: try target("channel"), ref: try int("ref"), ms: try intIf("ms"))
@@ -349,8 +359,16 @@ public enum Command: Codable, Equatable, Sendable {
         case "channel.seek":
             self = .channelSeek(channel: try target("channel"), ms: try int("ms"))
         case "channel.endBehavior":
-            self = .channelEndBehavior(channel: try target("channel"),
-                                       mode: try c.decode(EndBehavior.self, forKey: Key("mode")))
+            // Spec 2 §4 as corrected 2026-12-08 — "`channel.endBehavior` carries `mode` and, with `clear`, `transition`
+            // `{ref, ms}` and `offsetMs`"; either with `loop` or `hold` is a bad parameter, kept verbatim (Spec 1 §6).
+            let mode = try c.decode(EndBehavior.self, forKey: Key("mode"))
+            let transition = try c.decodeIfPresent(TransitionSetting.self, forKey: Key("transition"))
+            let offsetMs = try intIf("offsetMs")
+            if mode != .clear, transition != nil || offsetMs != nil {
+                throw DecodingError.dataCorruptedError(forKey: Key("mode"), in: c,
+                                                       debugDescription: "transition and offsetMs go only with clear")
+            }
+            self = .channelEndBehavior(channel: try target("channel"), mode: mode, transition: transition, offsetMs: offsetMs)
         case "channel.lock":
             self = .channelLock(channel: try target("channel"), locked: try c.decode(Bool.self, forKey: Key("locked")))
         case "channel.freeze":
@@ -432,7 +450,10 @@ public enum Command: Codable, Equatable, Sendable {
             try c.encodeIfPresent(w.riders.gain, forKey: Key("gain"))
             try c.encodeIfPresent(w.riders.chase, forKey: Key("chase"))
             try c.encodeIfPresent(w.riders.build, forKey: Key("build"))
-        case .channelClear(let ch), .channelReset(let ch):
+        case .channelClear(let ch, let transition):
+            try c.encode(ch, forKey: Key("channel"))
+            try c.encodeIfPresent(transition, forKey: Key("transition"))
+        case .channelReset(let ch):
             try c.encode(ch, forKey: Key("channel"))
         case .channelTransition(let ch, let ref, let ms), .channelAudioTransition(let ch, let ref, let ms),
              .channelGrade(let ch, let ref, let ms):
@@ -448,9 +469,11 @@ public enum Command: Codable, Equatable, Sendable {
         case .channelSeek(let ch, let ms):
             try c.encode(ch, forKey: Key("channel"))
             try c.encode(ms, forKey: Key("ms"))
-        case .channelEndBehavior(let ch, let mode):
+        case .channelEndBehavior(let ch, let mode, let transition, let offsetMs):
             try c.encode(ch, forKey: Key("channel"))
             try c.encode(mode, forKey: Key("mode"))
+            try c.encodeIfPresent(transition, forKey: Key("transition"))
+            try c.encodeIfPresent(offsetMs, forKey: Key("offsetMs"))
         case .channelLock(let ch, let locked):
             try c.encode(ch, forKey: Key("channel"))
             try c.encode(locked, forKey: Key("locked"))
@@ -530,9 +553,9 @@ public enum Command: Codable, Equatable, Sendable {
     public var channelTarget: Target? {
         switch self {
         case .channelWrite(let w): return w.channel
-        case .channelClear(let ch), .channelReset(let ch), .channelTransition(let ch, _, _), .channelAudioTransition(let ch, _, _),
+        case .channelClear(let ch, _), .channelReset(let ch), .channelTransition(let ch, _, _), .channelAudioTransition(let ch, _, _),
              .channelGrade(let ch, _, _), .channelGain(let ch, _), .channelTransport(let ch, _), .channelSeek(let ch, _),
-             .channelEndBehavior(let ch, _),
+             .channelEndBehavior(let ch, _, _, _),
              .channelLock(let ch, _), .channelFreeze(let ch, _), .channelTrack(let ch, _), .channelBuild(let ch, _):
             return ch
         default: return nil
@@ -576,8 +599,16 @@ public enum Command: Codable, Equatable, Sendable {
             if var r = w.riders.transition { r.ref = transform(.transition, r.ref); w.riders.transition = r }
             if var r = w.riders.audioTransition { r.ref = transform(.audioTransition, r.ref); w.riders.audioTransition = r }
             if var r = w.riders.grade { r.ref = transform(.grade, r.ref); w.riders.grade = r }
+            // Spec 1 §4 as corrected 2026-12-08 — "a transition named by a media write's `end` ... counts as a reference".
+            if case .media(var m) = w.content, var end = m.end, var t = end.transition {
+                t.ref = transform(.transition, t.ref)
+                end.transition = t
+                m.end = end
+                w.content = .media(m)
+            }
             return .channelWrite(w)
-        case .channelClear(let ch): return .channelClear(channel: target(.channel, ch))
+        case .channelClear(let ch, let transition):
+            return .channelClear(channel: target(.channel, ch), transition: transition.map { TransitionSetting(ref: transform(.transition, $0.ref), ms: $0.ms) })
         case .channelReset(let ch): return .channelReset(channel: target(.channel, ch))
         case .channelTransition(let ch, let ref, let ms):
             return .channelTransition(channel: target(.channel, ch), ref: transform(.transition, ref), ms: ms)
@@ -588,7 +619,10 @@ public enum Command: Codable, Equatable, Sendable {
         case .channelGain(let ch, let db): return .channelGain(channel: target(.channel, ch), db: db)
         case .channelTransport(let ch, let mode): return .channelTransport(channel: target(.channel, ch), mode: mode)
         case .channelSeek(let ch, let ms): return .channelSeek(channel: target(.channel, ch), ms: ms)
-        case .channelEndBehavior(let ch, let mode): return .channelEndBehavior(channel: target(.channel, ch), mode: mode)
+        case .channelEndBehavior(let ch, let mode, let transition, let offsetMs):
+            return .channelEndBehavior(channel: target(.channel, ch), mode: mode,
+                                       transition: transition.map { TransitionSetting(ref: transform(.transition, $0.ref), ms: $0.ms) },
+                                       offsetMs: offsetMs)
         case .channelLock(let ch, let locked): return .channelLock(channel: target(.channel, ch), locked: locked)
         case .channelFreeze(let ch, let state): return .channelFreeze(channel: target(.channel, ch), state: state)
         case .channelTrack(let ch, let direction): return .channelTrack(channel: target(.channel, ch), direction: direction)

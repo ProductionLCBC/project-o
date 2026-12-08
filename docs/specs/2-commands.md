@@ -1,6 +1,6 @@
 # Spec 2: Commands
 
-2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 28 (§3 and §6, `system crash` and `system hang`; §8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
+2026-10-25 · @Adam Granby · Status: accepted 2026-10-25; corrected 2026-11-30 on Adam's word (§3 and §6, `channel N seek`, Spec 10 choice U-5), and 2026-12-07 on his answers for Area 25 (§3, the nearest section), and 2026-12-08 on his answers for Area 27 (§2, a media write's end action; §3, a clear's own transition and `channel N end`'s clear settings; §4, their object forms; §5, the end action's clear from the `engine`; §6, their OSC; §8, their checks) and for Area 28 (§3 and §6, `system crash` and `system hang`; §8, a refusal sent on the `commands` topic; §9, the fire record's `by`, `cue` and `label`, and the topic as the log's lines; §10, their tests) · Builds on Spec 1 (objects and format); Spec 3 (channel state and projection) defines what channel commands do to state
 
 ## 1. Purpose and scope
 
@@ -49,9 +49,9 @@ Some verbs have no target number (`next`, `previous`, `undo`), and a few targets
 | json | a JSON object or array: a structured value (Spec 5 §4) or a recorded inverse (Spec 8 §2) | `{…}` |
 | keyword | an unquoted word from a fixed set | `on`, `off`, `toggle`, `loop`, `once`, `track` |
 
-**Content expressions** follow `write`: `media sha256:... [in DURATION] [out DURATION] [loop] [gain DECIBELS] [sync MS]`, `text "..."` for a body-only write or `text body "..." title "..."` for several fields, `slide:<uuid> [build N]`, `input N`, or `empty`. Hashes may be abbreviated to their first 12 hex characters in the command bar and are expanded on parse; stored and logged forms are always full.
+**Content expressions** follow `write`: `media sha256:... [in DURATION] [out DURATION] [loop | end hold | end clear [transition REF [DURATION]] [offset DURATION]] [gain DECIBELS] [sync MS]` (the end action added 2026-12-08 for Area 27; Spec 3 §4), `text "..."` for a body-only write or `text body "..." title "..."` for several fields, `slide:<uuid> [build N]`, `input N`, or `empty`. Hashes may be abbreviated to their first 12 hex characters in the command bar and are expanded on parse; stored and logged forms are always full.
 
-**Riders** sit at the end of a write in any order, each ending in its scope. `once` applies to this write only; `track` holds until something writes the attribute again. A rider without a scope is an error, not a default, so the two meanings never get confused in a cue. Inside a media write, `gain DECIBELS` with no scope after it is the content's gain override; with a scope it is the rider. A standalone attribute write (`channel N transition`, `audiotransition`, `grade`, `gain`) is always tracked (Spec 3 §3 rule 2): the parser accepts a trailing `track`, rejects `once`, and prints neither.
+**Riders** sit at the end of a write in any order, each ending in its scope. `once` applies to this write only; `track` holds until something writes the attribute again. A rider without a scope is an error, not a default, so the two meanings never get confused in a cue. Inside a media write, `gain DECIBELS` with no scope after it is the content's gain override; with a scope it is the rider. Likewise `transition REF [DURATION]` right after `end clear`, with no scope after it, is the end action's transition; with a scope it is the rider, so `end clear transition 3 1.0 once` is a Clear with the channel's transition and a `once` rider (Area 27). A standalone attribute write (`channel N transition`, `audiotransition`, `grade`, `gain`) is always tracked (Spec 3 §3 rule 2): the parser accepts a trailing `track`, rejects `once`, and prints neither.
 
 **Examples**
 
@@ -83,7 +83,7 @@ The complete runtime vocabulary for v1. **Lock** says what happens when the targ
 | Text form | Object | Effect | Lock | Undo |
 | --- | --- | --- | --- | --- |
 | `channel N write CONTENT [riders]` | `channel.write` | Writes content; riders write attributes once or tracked | blocked | runtime |
-| `channel N clear` | `channel.clear` | Writes empty content; attributes untouched | blocked | runtime |
+| `channel N clear [transition R [DURATION]]` | `channel.clear` | Writes empty content; attributes untouched; with `transition`, this clear alone goes with that transition, at that length or its own, and no attribute changes (Spec 3 §3 rule 5; added 2026-12-08 for Area 27) | blocked | runtime |
 | `channel N reset` | `channel.reset` | Tracked attributes back to channel defaults; content untouched | passes | runtime |
 | `channel N transition R [DURATION]` | `channel.transition` | Tracked transition write | blocked | runtime |
 | `channel N audiotransition R [DURATION]` | `channel.audioTransition` | Tracked audio transition write | blocked | runtime |
@@ -91,7 +91,7 @@ The complete runtime vocabulary for v1. **Lock** says what happens when the targ
 | `channel N gain DECIBELS` | `channel.gain` | Tracked gain write | blocked | runtime |
 | `channel N play`, `pause`, `stop` | `channel.transport` | Transport on the instance; stop is pause and rewind, poster frame stays | passes | runtime |
 | `channel N seek DURATION` | `channel.seek` | Moves the instance's playhead to DURATION past its in-point, held inside the media; a stopped instance is left paused there (added 2026-11-30, Spec 10 choice U-5) | passes | runtime |
-| `channel N end loop`, `hold`, `clear` | `channel.endBehavior` | What the instance does when media ends | passes | runtime |
+| `channel N end loop`, `hold`, `clear [transition R [DURATION]] [offset DURATION]` | `channel.endBehavior` | The instance's end action (Spec 3 §4, Spec 4 §6): `clear` sets the clear whole, its transition and offset as named, else the channel's transition at the start and that transition's length; `loop` and `hold` change the action and keep the clear's settings (corrected 2026-12-08 for Area 27) | passes | runtime |
 | `channel N lock`, `unlock` | `channel.lock` | Operator state, outside tracking | passes | none |
 | `channel N freeze on`, `off` | `channel.freeze` | Live sources only (v1.5) | passes | runtime |
 | `channel N skip`, `back` | `channel.track` | Audio sets only (v1.5) | passes | runtime |
@@ -160,8 +160,8 @@ The object form is what is stored (Spec 1) and sent over the API; the text form 
 
 - `cmd` is `target.verb` in camelCase; the target's number becomes a field named after the target (`"channel": 2`, `"output": 1`, `"timer": 1`). Two-number commands name both (`"item": 4, "cue": 3`).
 - Keyword arguments become enum strings (`"state": "on"`, `"mode": "stop"`); numeric arguments keep their names from the vocabulary table (`"stack": 4`, `"db": -6`).
-- Durations are written in text as `MM:SS` or seconds and stored as integer `ms`. Every spelling parses in every field; printing is canonical per field: in and out points and timers print clock style (`0:02`, `5:00`, `1:02:03` from an hour, `0:01.5` for a fraction), transition, audio transition and grade durations print seconds with a decimal point (`1.0`, `0.25`). Timecode stays a string.
-- Content expressions become the `content` object defined in Spec 1 section 6; riders become the `transition`, `audioTransition`, `grade`, `gain`, `chase` and `build` fields with `scope`.
+- Durations are written in text as `MM:SS` or seconds and stored as integer `ms`. Every spelling parses in every field; printing is canonical per field: in and out points and timers print clock style (`0:02`, `5:00`, `1:02:03` from an hour, `0:01.5` for a fraction), transition, audio transition and grade durations, and an end action's offset, print seconds with a decimal point (`1.0`, `0.25`). Timecode stays a string.
+- Content expressions become the `content` object defined in Spec 1 section 6; riders become the `transition`, `audioTransition`, `grade`, `gain`, `chase` and `build` fields with `scope`. A clear's own transition is a `transition` field `{ref, ms}` with no `scope`; `channel.endBehavior` carries `mode` and, with `clear`, `transition` `{ref, ms}` and `offsetMs`; each part is left out when it isn't named, `ms` too (added 2026-12-08 for Area 27).
 - Strings are JSON strings in both forms; the text form escapes them the same way JSON does.
 - Printing is canonical: lowercase keywords, one space between tokens, full hashes, riders in the fixed order transition, audiotransition, grade, gain, chase, build. Any accepted spelling parses; only the canonical spelling is printed.
 
@@ -199,7 +199,7 @@ Every command enters through one of these paths and is tagged with its source fo
 | `api` | WebSocket clients on the local network (Spec 10 §2) | Section 9 |
 | `restore` | Undo and history restores | Pass lock; show as "restored" in provenance |
 
-One more source, `engine`, covers commands the engine issues to itself: the end-of-media `clear` from Spec 4, fallback and recovery actions. They are logged like any other, pass lock, and are never user-visible as buttons.
+One more source, `engine`, covers commands the engine issues to itself: an end action's clear, `channel N clear transition R DURATION` with the clear's transition and length (Spec 4 §6; corrected 2026-12-08 for Area 27), fallback and recovery actions. They are logged like any other, pass lock, and are never user-visible as buttons.
 
 **Selection expansion.** `selected` is a UI token, never a command argument. When the operator presses a button that acts on the selection, the UI expands it to one command per selected channel at that moment (`channel 2 clear`, `channel 5 clear`) and submits them as a group, so the log shows exactly what happened and a macro recorded from the UI contains absolute numbers. Stack selection and channel selection are independent tokens with the same rule.
 
@@ -218,6 +218,8 @@ The OSC address is the text form with slashes: `/o/TARGET/NUMBER/VERB`, and the 
 | `channel 2 grade 5` | `/o/channel/2/grade` `i:5` |
 | `channel 2 write media sha256:... loop transition 2 1.0 once` | `/o/channel/2/write` `s:"media sha256:... loop transition 2 1.0 once"` |
 | `channel 2 clear` | `/o/channel/2/clear` (no arguments) |
+| `channel 2 clear transition 2 5.0` | `/o/channel/2/clear` `s:"transition 2 5.0"` (Area 27) |
+| `channel 2 end clear transition 2 5.0 offset 5.0` | `/o/channel/2/end` `s:"clear transition 2 5.0 offset 5.0"`; `end hold` is `s:"hold"` (Area 27) |
 | `channel 2 seek 1:30` | `/o/channel/2/seek` `s:"1:30"`, `i:90` or `f:90.5` (seconds) |
 | `output 1 stack 4` | `/o/output/1/stack` `i:4` |
 | `stack 2 blackout toggle` | `/o/stack/2/blackout` `s:"toggle"` |
@@ -284,7 +286,7 @@ Guards are evaluated at the moment the command would run, inside the macro's gro
 
 A command passes through four stages: parse, validate, execute, log. The first two can reject; the last two cannot fail silently.
 
-**Validate** checks, in order: the target number exists (or is `all`); referenced objects exist (a preset, a transition, a macro); arguments are in range (gain within ±60 dB, offsets within ±1000 ms, opacity 0–1); content references resolve in the media index (a missing file is allowed and produces the missing state, an unknown id is rejected); macro depth and cycles. A group validates as a whole, each command against the state the commands before it leave, so `playlist "TITLE"` then `item N cue M` fires a cue of that playlist (Spec 10 §6): one bad command rejects the group, and the rejection names the command and the reason.
+**Validate** checks, in order: the target number exists (or is `all`); referenced objects exist (a preset, a transition, a macro); arguments are in range (gain within ±60 dB, offsets within ±1000 ms, opacity 0–1); a media write says `loop` or `end`, never both, and an end action's or a clear's transition applies to pixels (Spec 1 §2), each refused `badValue` otherwise (added 2026-12-08 for Area 27); content references resolve in the media index (a missing file is allowed and produces the missing state, an unknown id is rejected); macro depth and cycles. A group validates as a whole, each command against the state the commands before it leave, so `playlist "TITLE"` then `item N cue M` fires a cue of that playlist (Spec 10 §6): one bad command rejects the group, and the rejection names the command and the reason.
 
 **Lock.** A channel's lock blocks `write`, `clear` and tracked attribute writes whose source is `cue` or `timeline`. The blocked command is logged with result `blocked` and the cue still counts as fired; its other channels run. Every other source passes. Lock never enters tracking and is never restored by undo. An edit held by a cue, macro, key binding or scheduler entry that operator lock, library mode or a library changed since its holder was saved refuses at run time is logged `blocked` the same way, and the rest of its group runs (Spec 5 §2).
 

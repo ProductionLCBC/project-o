@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>End actions with an offset (Area 27)</title>
+<style>
+/* The mockup's own chrome: the switches over the drawing. Not part of the design. */
+html, body { margin: 0; background: #000; }
+body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; color: #ECEEF2; }
+.mk-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #2a2d33;
+          border-bottom: 1px solid #3a3e46; font-size: 13px; }
+.mk-bar b { font-weight: 600; }
+.mk-bar .mk-sw { display: inline-flex; background: #15171B; border-radius: 6px; padding: 2px; gap: 2px; }
+.mk-bar .mk-sw > span { padding: 4px 10px; border-radius: 4px; color: #9AA0AB; cursor: pointer; white-space: nowrap; }
+.mk-bar .mk-sw > span.on { background: #4a4f5a; color: #fff; font-weight: 600; }
+.mk-bar .mk-note { color: #9AA0AB; font-size: 12px; margin-left: auto; text-align: right; }
+body.mode-asis .proposed, body.mode-proposed .asis { display: none !important; }
+body.mode-asis .only-proposed { visibility: hidden; }
+.mk-page { padding: 16px; }
+.mk-h { font-size: 15px; font-weight: 600; margin: 20px 0 8px; color: #ECEEF2; }
+.mk-h:first-child { margin-top: 0; }
+.mk-p { font-size: 13px; color: #b9bec7; margin: 0 0 12px; max-width: 980px; line-height: 1.45; }
+.mk-cap { font-size: 12px; color: #9AA0AB; margin: 6px 0 14px; }
+.fit { position: relative; width: 100%; overflow: hidden; }
+.fit > * { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.mk-shot { display: block; max-width: 100%; height: auto; border: 1px solid #2a2d33; }
+.mk-shots { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.mk-shots figure { margin: 0; }
+.mk-shots figcaption { font-size: 12px; color: #9AA0AB; margin-top: 6px; max-width: 520px; }
+
+/* Area 22 — the proposed design reference (draft Spec 10 §4) as CSS, shared by the four look mockups. */
+:root {
+  --gut: #060708; --panel: #15171B; --raised: #1E2127; --raised-hover: #252830;
+  --strong: #282C34; --strong-hover: #2E323B; --strong-pressed: #343944;
+  --well: #08090B; --picture: #000000;
+  --hairline: rgba(255,255,255,0.07); --hairline-strong: rgba(255,255,255,0.13);
+  --text: #ECEEF2; --dim: #9AA0AB; --faint: #626975;
+  --red: #F2453D; --red-tint: rgba(242,69,61,0.14); --red-edge: rgba(242,69,61,0.5); --red-text: #FF8D87;
+  --green: #30C36B; --green-tint: rgba(48,195,107,0.14); --green-edge: rgba(48,195,107,0.5); --green-text: #5BD88E;
+  --amber: #F5A623; --amber-tint: rgba(245,166,35,0.18); --amber-edge: rgba(245,166,35,0.5); --amber-text: #F3C06B;
+  --blue: #4C8DFF; --blue-tint: rgba(76,141,255,0.16); --blue-wash: rgba(76,141,255,0.06); --blue-text: #8DB6FF;
+  --s-verse: #2CB5A9; --s-chorus: #8B6CF6; --s-bridge: #D45DB5; --s-pre: #5B74E8; --s-tag: #9BC53D; --s-intro: #3BB6DE; --s-outro: #7A8BA8; --s-other: #B07CC6;
+  --r-sm: 4px; --r: 6px;
+  --h-lg: 40px; --h: 28px; --h-sm: 24px; --h-pill: 20px; --h-tag: 16px;
+  /* The recommended scale: macOS's own, body 13. */
+  --fs-small: 11px; --fs-sec: 12px; --fs-body: 13px; --fs-title: 16px; --fs-mark: 11px;
+}
+/* Adam's cue-grid drawing's scale: body 12, with 10 for marks that are not words. */
+body.scale-b { --fs-small: 11px; --fs-sec: 11px; --fs-body: 12px; --fs-title: 15px; --fs-mark: 10px; }
+/* Increase Contrast. */
+body.more-contrast { --hairline: rgba(255,255,255,0.20); --hairline-strong: rgba(255,255,255,0.28); }
+
+.k { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; font-size: var(--fs-body); line-height: 1.35; color: var(--text); }
+.k * { box-sizing: border-box; }
+.tnum { font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); } .faint { color: var(--faint); } .sec { font-size: var(--fs-sec); } .small { font-size: var(--fs-small); }
+.spacer { flex: 1; }
+.is-focus, .k :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Panels */
+.k-panel { background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.k-phead { height: 36px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--hairline); }
+.k-ptitle { font-weight: 600; white-space: nowrap; }
+.k-pbody { flex: 1; min-height: 0; overflow: auto; }
+.k-sect { font-size: var(--fs-small); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+
+/* Buttons */
+.k-btn { height: var(--h); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; flex: none;
+         font-family: inherit; font-size: var(--fs-body); font-weight: 500; color: var(--text); background: var(--raised);
+         border: 1px solid var(--hairline); border-radius: var(--r); white-space: nowrap; cursor: default; }
+.k-btn:hover, .k-btn.is-hover { background: var(--raised-hover); }
+.k-btn:active, .k-btn.is-pressed { background: var(--strong); }
+.k-btn.strong { background: var(--strong); font-weight: 600; }
+.k-btn.strong:hover, .k-btn.strong.is-hover { background: var(--strong-hover); }
+.k-btn.strong:active, .k-btn.strong.is-pressed { background: var(--strong-pressed); }
+.k-btn.danger { background: var(--red-tint); border-color: var(--red-edge); color: var(--red-text); font-weight: 600; }
+.k-btn.danger:hover, .k-btn.danger.is-hover { background: rgba(242,69,61,0.22); }
+.k-btn.danger:active, .k-btn.danger.is-pressed { background: rgba(242,69,61,0.30); }
+.k-btn.amber { background: var(--amber-tint); border-color: transparent; color: var(--amber-text); }
+.k-btn.amber:hover, .k-btn.amber.is-hover { background: rgba(245,166,35,0.26); }
+.k-btn.amber:active, .k-btn.amber.is-pressed { background: rgba(245,166,35,0.34); }
+.k-btn.bare { background: none; border-color: transparent; }
+.k-btn.bare:hover, .k-btn.bare.is-hover { background: var(--raised); }
+.k-btn.bare:active, .k-btn.bare.is-pressed { background: var(--raised-hover); }
+.k-btn.lit { background: var(--red); border-color: var(--red); color: var(--gut); font-weight: 600; } /* a lit Clears tile: a state; gut words, 5.5:1 */
+.k-btn.some { border-color: var(--red); border-width: 1.5px; }
+.k-btn.icon { width: var(--h); padding: 0; }
+.k-btn.sm { height: var(--h-sm); padding: 0 10px; } .k-btn.sm.icon { width: var(--h-sm); padding: 0; }
+.k-btn.lg { height: var(--h-lg); padding: 0 20px; font-size: var(--fs-title); font-weight: 600; }
+.k-btn.lg.icon { width: var(--h-lg); padding: 0; }
+.k-btn.wide { padding: 0 20px; }
+.k-btn:disabled, .k-btn.is-disabled { color: var(--faint); border-color: transparent; background: var(--raised); }
+.k-btn.bare:disabled, .k-btn.bare.is-disabled { background: none; }
+.k-btn svg { display: block; }
+
+/* Segmented control: the tab bar, Show and Edit, the three-way control, the end behavior */
+.k-seg { height: var(--h); display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border-radius: var(--r); flex: none; }
+.k-seg.sm { height: var(--h-sm); }
+.k-seg > span { display: grid; place-items: center; padding: 0 12px; border-radius: var(--r-sm); color: var(--dim); font-weight: 500; white-space: nowrap; cursor: default; }
+.k-seg > span:hover, .k-seg > span.is-hover { background: var(--raised); color: var(--text); }
+.k-seg > span.on { background: var(--strong); color: var(--text); font-weight: 600; }
+.k-seg > span.is-disabled { color: var(--faint); background: none; }
+.k-seg.fill { display: flex; width: 100%; } .k-seg.fill > span { flex: 1; padding: 0 6px; }
+
+/* Fields */
+.k-field { height: var(--h); display: flex; align-items: center; gap: 6px; padding: 0 8px; min-width: 0; background: var(--well);
+           border: 1px solid var(--hairline-strong); border-radius: var(--r); white-space: nowrap; overflow: hidden; }
+.k-field.sm { height: var(--h-sm); }
+.k-field .ph { color: var(--faint); }
+.k-field.num { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.k-field svg { color: var(--dim); flex: none; }
+.k-field.is-hover { border-color: rgba(255,255,255,0.22); }
+.k-field.is-disabled { color: var(--faint); border-color: var(--hairline); }
+.k-field.is-error { border-color: var(--red); }
+
+/* Picker button: the chosen value and a chevron */
+.k-picker { height: var(--h); display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; background: var(--raised); border: 1px solid var(--hairline);
+            border-radius: var(--r); color: var(--text); font-weight: 500; white-space: nowrap; flex: none; justify-content: space-between; }
+.k-picker.sm { height: var(--h-sm); }
+.k-picker:hover, .k-picker.is-hover { background: var(--raised-hover); }
+.k-picker.is-pressed { background: var(--strong); }
+.k-picker.is-disabled { color: var(--faint); border-color: transparent; }
+.k-picker svg { color: var(--dim); flex: none; }
+
+/* Checkbox */
+.k-check { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.k-check i { width: 14px; height: 14px; flex: none; border-radius: var(--r-sm); background: var(--well); border: 1px solid var(--hairline-strong); display: grid; place-items: center; }
+.k-check.on i { background: var(--blue); border-color: var(--blue); }
+.k-check.on i::after { content: ""; width: 7px; height: 4px; border-left: 1.8px solid #fff; border-bottom: 1.8px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.k-check.is-hover i { border-color: rgba(255,255,255,0.28); }
+.k-check.is-disabled { color: var(--faint); } .k-check.is-disabled i { border-color: var(--hairline); }
+.k-check.is-focus { outline: none; } .k-check.is-focus i { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* The scrubber, and every slider */
+.k-scrub { position: relative; height: 24px; flex: 1; min-width: 60px; cursor: pointer; touch-action: none; }
+.k-scrub .track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--strong-pressed); }
+.k-scrub .played { position: absolute; left: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--text); }
+.k-scrub .head { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text);
+                 box-shadow: 0 0 0 2px var(--panel); transition: width .08s, height .08s, margin .08s, top .08s; }
+.k-scrub:hover .head, .k-scrub.is-hover .head, .k-scrub.held .head { width: 18px; height: 18px; margin-left: -9px; top: 3px; }
+.k-scrub.is-focus { outline: none; } .k-scrub.is-focus .head { outline: 2px solid var(--blue); outline-offset: 2px; }
+.k-scrub.is-disabled .played, .k-scrub.is-disabled .head { background: var(--faint); }
+.k-scrubrow { display: flex; align-items: center; gap: 10px; }
+.k-scrubrow .t { font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; flex: none; min-width: 38px; }
+.k-scrubrow .t.r { text-align: right; }
+
+/* List rows */
+.k-row { height: 26px; padding: 0 12px; display: flex; gap: 8px; align-items: center; white-space: nowrap; cursor: default; }
+.k-row:hover, .k-row.is-hover { background: var(--raised); }
+.k-row.sel { background: var(--blue-tint); box-shadow: inset 2px 0 0 var(--blue); }
+.k-row .num { color: var(--dim); font-variant-numeric: tabular-nums; }
+.k-row .tri { width: 10px; color: var(--dim); font-size: var(--fs-mark); flex: none; }
+.k-row.is-disabled { color: var(--faint); }
+
+/* Chips (Spec 10 §6's legend), pills, tags, dots */
+.k-chip { position: relative; height: var(--h-tag); min-width: 18px; padding: 0 4px; border-radius: var(--r-sm); display: inline-grid; place-items: center;
+          font-size: var(--fs-small); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.k-chip.new { background: var(--blue); color: var(--gut); }
+.k-chip.held { border: 1px solid var(--dim); color: var(--dim); }
+.k-chip.redundant { background: repeating-linear-gradient(135deg, rgba(245,166,35,0.42) 0 3px, rgba(245,166,35,0.16) 3px 6px); color: var(--amber-text); }
+.k-chip.clear { border: 1px solid var(--dim); color: var(--dim); text-decoration: line-through; }
+.k-chip .attr { position: absolute; top: -2px; right: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--raised); }
+.k-pill { height: var(--h-pill); display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; flex: none; border-radius: 999px; background: var(--raised);
+          color: var(--dim); font-size: var(--fs-small); font-weight: 500; white-space: nowrap; }
+.k-pill.set { color: var(--text); } .k-pill.live { background: var(--red-tint); color: var(--red-text); } .k-pill.ok { background: var(--green-tint); color: var(--green-text); }
+.k-tag { height: var(--h-tag); display: inline-flex; align-items: center; padding: 0 5px; border-radius: var(--r-sm); font-size: var(--fs-small); font-weight: 500;
+         white-space: nowrap; flex: none; background: var(--strong); color: var(--dim); }
+.k-tag.red { background: var(--red-tint); color: var(--red-text); }
+.k-tag.amber { background: var(--amber-tint); color: var(--amber-text); }
+.k-tag.dashed { background: rgba(242,69,61,0.10); color: var(--red-text); outline: 1px dashed var(--red); outline-offset: -1px; }
+.k-tag.btn:hover, .k-tag.is-hover { filter: brightness(1.25); }
+.k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; display: inline-block; }
+.k-dot.ok { background: var(--green); } .k-dot.blue { background: var(--blue); }
+.k-dot.hollow { background: none; box-shadow: inset 0 0 0 1.5px var(--red); }
+.k-dot.hollow.amber { box-shadow: inset 0 0 0 1.5px var(--amber); } .k-dot.hollow.gray { box-shadow: inset 0 0 0 1.5px var(--faint); }
+
+/* Meter and the transition bar */
+.k-meter { width: 4px; height: 36px; border-radius: 2px; background: var(--strong); position: relative; overflow: hidden; flex: none; }
+.k-meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, var(--green) 0 70%, var(--amber) 70% 90%, var(--red) 90%); }
+.k-tbar { position: absolute; left: 0; bottom: 0; height: 3px; background: rgba(236,238,242,0.6); border-radius: 0 2px 2px 0; }
+
+</style>
+</head>
+<body class="k">
+<div class="mk-bar"><b>End actions with an offset (Area 27)</b><span class="mk-note">End actions with an offset: Spec 11 §4’s At the end, Spec 10 §6’s Defaults… and Spec 10 §7’s Transport tab and strip (Area 27).</span></div>
+<style>
+  /* A popover, as the app draws one (PromptView on Spec 10 §4's panel): the panel fill, a strong hairline, 10-point
+     corners, its arrow on the side of the anchor (the media popovers open beside it, preferredEdge .maxX; the clear's
+     form opens under the Transport tab's line). */
+  .k .pop { box-sizing: content-box; }
+  .pop { position: relative; background: var(--panel); border: 1px solid var(--hairline-strong); border-radius: 10px;
+         box-shadow: 0 14px 40px rgba(0,0,0,0.6); flex: none; }
+  .pop::before { content: ""; position: absolute; left: -7px; top: 40px; width: 12px; height: 12px; background: var(--panel);
+                 border-left: 1px solid var(--hairline-strong); border-bottom: 1px solid var(--hairline-strong); transform: rotate(45deg); }
+  .pop.noarrow::before { display: none; }
+  .pop.up { z-index: 4; }
+  .pop.up::before { left: var(--ax, 40px); top: -7px; border-bottom: none; border-top: 1px solid var(--hairline-strong); }
+  .pop .abs, .tpanel .abs { position: absolute; }
+  .pop h3 { position: absolute; margin: 0; font-size: var(--fs-title); font-weight: 600; line-height: 20px; white-space: nowrap; }
+  .pop .lab { position: absolute; font-size: var(--fs-sec); color: var(--dim); line-height: 28px; white-space: nowrap; }
+  .pop .val { position: absolute; line-height: 28px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pop .val .dim { margin-right: 6px; }
+  .pop input.k-field { position: absolute; font: inherit; font-variant-numeric: tabular-nums; color: var(--text); outline: none; text-align: right; }
+  .pop input.k-field::placeholder { color: var(--faint); }
+  .pop input.k-field:focus { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--blue); }
+  .pop input.k-field:disabled { color: var(--faint); border-color: var(--hairline); }
+  .pop input.k-field:disabled::placeholder { color: rgba(98,105,117,0.55); }
+  .pop .unit { position: absolute; font-size: var(--fs-sec); color: var(--dim); line-height: 28px; white-space: nowrap; }
+  .pop .unit.off { color: var(--faint); }
+  .pop .setb { min-width: 72px; }
+
+  /* A pop-up (PickerPopUp, Spec 10 §4's picker button): 12-point medium words, the chevron 22 points from the far edge;
+     words drawn dim are a write's fallback, as Area 26's dim handles are. */
+  .popup { box-sizing: border-box; font-size: var(--fs-sec); outline: none; cursor: default; }
+  .popup .w { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .popup.fb .w { color: var(--dim); }
+  .popup.is-disabled { background: var(--raised); }
+  .popup.is-disabled .w { color: var(--faint); } .popup.is-disabled svg { color: var(--faint); }
+  .popup:focus-visible { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--blue); }
+
+  /* The picture: the frame at the head, 16:9, fitted on the picture black (Spec 10 §4's Picture). */
+  .ipic { position: absolute; background: var(--picture); border-radius: var(--r-sm); overflow: hidden; }
+  .ipic canvas { display: block; width: 100%; height: 100%; }
+  .ipic .glyph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
+  .ipic .glyph span { display: block; text-align: center; font-size: var(--fs-sec); margin-top: 6px; }
+
+  /* The trim scrubber (Area 26's), with the thumbnail's two ticks and the clear's ramp: a wedge in the dim color at 35%,
+     nothing at the clear's start and 10 points at Out, standing on the track behind the handles. */
+  .tscrub { position: absolute; height: 28px; cursor: pointer; touch-action: none; outline: none; }
+  .ramp { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+  .ramp polygon { fill: rgba(154,160,171,0.35); }
+  .tscrub .track { position: absolute; left: 0; right: 0; top: 12px; height: 4px; border-radius: 2px; background: var(--strong-pressed); }
+  .tscrub .range { position: absolute; top: 12px; height: 4px; background: var(--text); }
+  .tscrub .tk { position: absolute; width: 2px; height: 5px; border-radius: 1px; background: var(--dim); }
+  .tscrub .h { position: absolute; top: 3px; width: 8px; height: 22px; }
+  .tscrub .h::before { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; background: var(--text); border-radius: 1px; }
+  .tscrub .h::after { content: ""; position: absolute; top: 0; bottom: 0; width: 6px; border-top: 2.5px solid var(--text); border-bottom: 2.5px solid var(--text); box-sizing: border-box; }
+  .tscrub .h.in { margin-left: -1.5px; } .tscrub .h.in::before { left: 0; } .tscrub .h.in::after { left: 0; }
+  .tscrub .h.out { margin-left: -6.5px; } .tscrub .h.out::before { right: 0; } .tscrub .h.out::after { right: 0; }
+  .tscrub .h.fb::before { background: var(--dim); } .tscrub .h.fb::after { border-color: var(--dim); }
+  .tscrub .h.bad::before { background: var(--red); } .tscrub .h.bad::after { border-color: var(--red); }
+  .tscrub .h.held { top: 1px; height: 26px; } .tscrub .h.held::before { width: 4px; }
+  .tscrub .head { position: absolute; top: 7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--text);
+                  box-shadow: 0 0 0 2px var(--panel); transition: width .08s, height .08s, margin .08s, top .08s; }
+  .tscrub:hover .head, .tscrub .head.held { width: 18px; height: 18px; margin-left: -9px; top: 5px; }
+  .tscrub:focus .head { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .k .tscrub:focus-visible { outline: none; }
+  .ttime { position: absolute; font-size: var(--fs-sec); color: var(--dim); font-variant-numeric: tabular-nums; line-height: 28px; white-space: nowrap; }
+  .ttime.r { text-align: right; }
+  .ttime.off { color: var(--faint); }
+
+  /* A tooltip, as macOS draws one in the dark appearance. */
+  .tip { position: absolute; z-index: 7; padding: 3px 7px; background: #2C2E33; border: 1px solid rgba(255,255,255,0.14); border-radius: 5px;
+         font-size: 11px; color: #ECEEF2; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.5); pointer-events: none; }
+
+  /* Menus, drawn as macOS draws a dark menu (Area 24's), with separators and submenus. */
+  .menu { position: absolute; z-index: 6; min-width: 148px; padding: 5px; background: #282A30; border: 1px solid rgba(255,255,255,0.12);
+          border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.55); font-size: 13px; color: #ECEEF2; box-sizing: border-box; }
+  .menu .mi { height: 22px; display: flex; align-items: center; padding: 0 22px 0 22px; border-radius: 4px; position: relative; white-space: nowrap; cursor: default; }
+  .menu .mi:hover, .menu .mi.hi { background: #3d6fd6; }
+  .menu .mi.checked::before { content: "✓"; position: absolute; left: 7px; font-size: 12px; }
+  .menu .mi.sub::after { content: "›"; position: absolute; right: 8px; font-size: 16px; line-height: 22px; color: rgba(236,238,242,0.7); }
+  .menu .sep { height: 1px; margin: 5px 10px; background: rgba(255,255,255,0.12); }
+
+  /* The Transport tab, as TransportView lays it out: 12, the tab bar 28, 12, the title 20, 12, the scrubber 28, 12, the
+     buttons 40, 12, the end behavior 28, 12, the clear's line 28, 12. 40 points taller than today's. */
+  .twrap { position: relative; width: 376px; box-sizing: content-box; }
+  .tpanel { position: relative; box-sizing: content-box !important; width: 374px; height: 256px; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--r); }
+  .tpanel .tt { position: absolute; left: 12px; top: 52px; font-weight: 600; line-height: 20px; }
+  .tpanel .k-scrub { position: absolute; }
+  .tpanel .k-scrub .ramp { top: 0; }
+  .tpanel .tb { position: absolute; top: 124px; }
+  .tpanel .tb.k-btn.lg.icon svg { width: 20px; height: 20px; }
+  .tpanel .endrow { position: absolute; left: 12px; right: 12px; top: 176px; height: 28px; display: flex; align-items: center; gap: 12px; }
+  .tpanel .endrow .k-seg { flex: 1; } .tpanel .endrow .k-seg > span { flex: 1; }
+  .tpanel .endrow .k-seg > span.is-disabled:hover { background: none; color: var(--faint); }
+
+  .smenu { position: relative; width: 340px; height: 200px; }
+  .say { min-height: 18px; font-size: 12px; color: #9AA0AB; margin-top: 8px; max-width: 504px; }
+  .say b { color: #ECEEF2; font-weight: 600; }
+  .ktab { border-collapse: collapse; font-size: 13px; color: #b9bec7; margin: 0 0 14px; }
+  .ktab td { padding: 4px 18px 4px 0; vertical-align: top; } .ktab td:first-child { color: #ECEEF2; white-space: nowrap; }
+  figure .lbl { font-size: 12px; color: #9AA0AB; margin-bottom: 8px; max-width: 504px; }
+</style>
+
+<div class="mk-page">
+
+<p class="mk-p">Adam’s note of 2026-12-07: replace the inspector’s Loop checkbox with an end-action menu, Loop among them, or at least put the
+transition out there. Area 27 gives a clear a transition and a start: it begins at Out less its offset, so the picture and its sound have gone by
+the time the media would end. The
+proposed drawings work: open the pop-ups, choose a transition, type a length or a start and press Return or Tab, drag the handles; on the Transport
+tab, choose Loop, Hold or Clear and click the clear’s line. The synthetic clip runs at 29.97 frames a second and carries its frame number.</p>
+
+<!-- 1. The content popover -->
+<h2 class="mk-h">1 · The content popover: a cue’s media write (Spec 11 §4)</h2>
+
+<div class="proposed">
+  <p class="mk-p">At the end is a pop-up: <b>Item’s Default (Loop)</b>, the parenthesis naming what the item does, a separator, then
+  <b>Loop</b>, <b>Hold</b> and <b>Clear</b>. Nothing is disabled for an item that loops: a write may override it either way. Two rows follow, always
+  there and disabled unless a clear is in force, so the popover never changes size: <b>Clear with</b>, the transition’s pop-up
+  (<b>Item’s Default</b> and a separator, then <b>Channel’s Transition</b>, a separator, the library’s transitions) and its length; <b>Starts</b>,
+  how long before the end the clear begins. An empty field is no override, its placeholder the item’s value; a pop-up’s words drawn dim are the
+  item’s, and its Item’s Default takes back the transition and its length alone, the start kept. The scrubber’s ramp runs from the
+  clear’s start to Out. The popover grows 80 points, to 726.</p>
+  <div class="mk-shots">
+    <figure><div class="lbl">A write with its own clear: 2 Dissolve, 5.0 s, starting 0:03.00 before Out</div><div id="pop-own"></div><div class="say" id="say-own"></div></figure>
+    <figure><div class="lbl">A write on the item’s default: Clear, 3 Fade through black, 0:02.00 before the end</div><div id="pop-item"></div><div class="say" id="say-item"></div></figure>
+  </div>
+</div>
+
+<!-- 2. Defaults… -->
+<h2 class="mk-h">2 · Defaults…, from a pool tile in show mode or the Browser’s Media tab in edit mode (Spec 10 §6)</h2>
+
+<div class="proposed">
+  <p class="mk-p">The item’s own lists have no default entry: <b>Loop</b>, <b>Hold</b>, <b>Clear</b>, where Hold is no end default. The Clear rows
+  are the same, the transition’s list starting at Channel’s Transition; their empty fields are the transition’s length and “that length before the end”. The popover grows 80 points, to 806. Drawn with
+  the pop-up open, as a click leaves it.</p>
+  <div class="mk-shots"><figure><div class="lbl">Defaults of “dawn.mp4”: Clear, 2 Dissolve at 5.0 s, starting its length before the end</div><div id="pop-defaults"></div><div class="say" id="say-defaults"></div></figure></div>
+</div>
+
+<!-- 3. States -->
+<div class="proposed">
+<h2 class="mk-h">3 · The end rows’ states</h2>
+  <p class="mk-p">Each is the inspector alone, as either popover holds it. A disabled control says why in its tooltip and to VoiceOver, never in
+  words drawn on the panel.</p>
+  <div class="mk-shots">
+    <figure><div class="lbl">Loop, the item’s default: the write’s list open; the Clear rows disabled</div><div id="st-loop"></div></figure>
+    <figure><div class="lbl">Hold, the write’s own (tooltip shown): no ramp</div><div id="st-hold"></div></figure>
+  </div>
+  <div class="mk-shots" style="margin-top:16px">
+    <figure><div class="lbl">Clear with the channel’s transition: no ramp, “Its length” (tooltip shown)</div><div id="st-channel"></div></figure>
+    <figure><div class="lbl">Clear, 2 Dissolve, 5.0 s, 0:03.00 before the end: the transition’s list open</div><div id="st-dissolve"></div></figure>
+  </div>
+  <div class="mk-shots" style="margin-top:16px">
+    <figure><div class="lbl">The same clear on an audio item: its sound takes the channel’s audio transition, so the pop-up and length are disabled (tooltip shown); Starts stays</div><div id="st-audio"></div></figure>
+  </div>
+</div>
+
+<!-- 4. The Transport tab -->
+<h2 class="mk-h">4 · The Transport tab: the clear in force (Spec 10 §7)</h2>
+
+<div class="proposed">
+  <p class="mk-p">The segmented control stays. Under it, one more row: the clear’s line, full width and with no label, naming the clear and
+  where it starts (“Dissolve 5.0 s · from 1:25”). A click opens its form: Clear with, Starts, Cancel and Set; Set sends
+  <code>channel 1 end clear transition 2 5.0 offset 3.0</code>, leaving out a part that is empty. The scrubber draws the same ramp from the clear’s
+  start to the end. In Loop and Hold the line stays where it is, disabled, still naming the clear the channel keeps, so the tab never changes
+  height and Clear brings back what the line says; with several channels it is disabled and reads “–”. The tab grows 40 points.</p>
+  <div class="mk-shots">
+    <figure><div class="lbl">Clear in force; the line clicked, its form open with 0:03.00 typed into Starts</div><div id="transport"></div><div class="say" id="transport-say"></div></figure>
+    <figure><div class="lbl">Loop in force: the line disabled, the kept clear named (tooltip shown); no ramp</div><div id="transport-loop"></div><div class="say" id="transport-loop-say"></div></figure>
+  </div>
+  <div class="mk-shots" style="margin-top:16px">
+    <figure><div class="lbl">The channel’s transition, known here (2 Dissolve, 0.5 s): the line gives the start</div><div id="transport-channel"></div><div class="say" id="transport-channel-say"></div></figure>
+    <figure><div class="lbl">Three channels: the end row and the line disabled, the line “–”</div><div id="transport-several"></div><div class="say" id="transport-several-say"></div></figure>
+  </div>
+</div>
+
+<!-- 5. The strip -->
+<h2 class="mk-h">5 · The strip’s End Behavior ▸ (Spec 10 §7)</h2>
+
+<div class="proposed">
+  <p class="mk-p">The same three, the one in force checked. Clear sends <code>channel N end clear</code>, as today.</p>
+  <div class="mk-shots"><figure><div class="lbl">Channel 1’s menu, with its clear in force</div><div class="smenu" id="strip-menu"></div></figure></div>
+</div>
+
+</div>
+
+<script>
+// Area 27 mockup — end actions with an offset: the inspector's "At the end" pop-up with a clear's transition and start,
+// Defaults…, the Transport tab's clear line and its form, and the strip's End Behavior menu. Every place is laid out with
+// the app's numbers: 12 from every edge, rows 12 apart, controls 8 (Spec 10 §4, Spacing).
+(function () {
+  'use strict';
+  const NTSC = { num: 30000, den: 1001 };       // 29.97 frames a second
+  const W = 504, P = 12, INNER = 480, PIC_H = 270, ROW = 28, GAP = 12, CGAP = 8, LABEL = 84, FIELD = 96, TIMEW = 52;
+  // The picture, then the scrubber, In, Out, Thumbnail, At the end, Clear with and Starts: 270 + 7 × 40 = 550.
+  const INSPECTOR_H = PIC_H + 7 * (GAP + ROW);
+  const TRANSITIONS = [{ n: 1, label: 'Cut', ms: 0 }, { n: 2, label: 'Dissolve', ms: 500 }, { n: 3, label: 'Fade through black', ms: 1000 }];
+  const tr = n => TRANSITIONS.find(t => t.n === n);
+  const ACTION = { loop: 'Loop', hold: 'Hold', clear: 'Clear' };
+  const CHANNELS = 'Channel’s Transition';
+  const ONLY_CLEAR = 'Only a clear has a transition and a start';
+  const AUDIO_WHY = 'A clear’s sound takes the channel’s audio transition';
+  const CH_LEN_WHY = 'The channel’s transition sets its length';
+  const NOT_VIDEO = 'Only a video has a thumbnail frame';
+  const CHEV = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 3.5l3 3 3-3"/></svg>';
+
+  // ---- The frame arithmetic (Area 26's: In and Out are frame boundaries; frame k starts at k × den/num seconds) ----
+  const F = {
+    start: (k, r) => k * 1000 * r.den / r.num,
+    at: (t, r) => Math.floor(t * r.num / (1000 * r.den) + 1e-9),
+    stored: (k, r) => Math.floor(k * 1000 * r.den / r.num + 1e-9),
+    nearest: (t, r) => Math.round(t * r.num / (1000 * r.den)),
+    count: (len, r) => Math.round(len * r.num / (1000 * r.den)),
+  };
+
+  function clock(ms) {                       // "0:12.37": a clock to the hundredth, tabular digits
+    if (ms == null) return '';
+    const h = Math.round(ms / 10), m = Math.floor(h / 6000), cs = h % 6000;
+    return m + ':' + String(Math.floor(cs / 100)).padStart(2, '0') + '.' + String(cs % 100).padStart(2, '0');
+  }
+  function mss(ms) { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function secs(ms) { const t = String(ms / 1000); return t.includes('.') ? t : t + '.0'; }       // a command's seconds: 5.0, 0.5, 1.25
+  function parse(text) {                     // seconds ("12.5") or m:ss.ss ("0:12.37"), the Mac's decimal mark; '' is empty
+    const t = text.trim().replace(',', '.');
+    if (!t) return '';
+    let m = /^(\d+):(\d{1,2}(?:\.\d*)?)$/.exec(t);
+    if (m) { const s = parseFloat(m[2]); return s >= 60 ? null : Math.round((parseInt(m[1], 10) * 60 + s) * 1000); }
+    if (/^\d+(?:\.\d*)?$/.test(t)) return Math.round(parseFloat(t) * 1000);
+    return null;
+  }
+  function el(tag, cls, style, html) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (style) Object.assign(e.style, style);
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  const px = n => n + 'px';
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  function svg(tag, attrs) { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+  // ---- Synthetic pictures ----
+  function mix(a, b, f) { return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(',') + ')'; }
+  function drawClip(canvas, k, frames, ms) {
+    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height, f = frames > 1 ? k / (frames - 1) : 0;
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, mix([46, 35, 80], [58, 112, 196], f));
+    g.addColorStop(0.5, mix([169, 74, 107], [126, 172, 222], f));
+    g.addColorStop(1, mix([232, 148, 90], [246, 222, 168], f));
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = mix([255, 214, 140], [255, 246, 214], f);
+    c.beginPath(); c.arc(w * (0.18 + 0.64 * f), h * (0.86 - 0.52 * f), h * 0.075, 0, Math.PI * 2); c.fill();
+    c.fillStyle = mix([28, 20, 40], [44, 66, 58], f);
+    c.beginPath(); c.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) c.lineTo(x, h * 0.78 - Math.sin(x / w * 5.2 + 0.6) * h * 0.06 - Math.sin(x / w * 13) * h * 0.018);
+    c.lineTo(w, h); c.fill();
+    c.font = '600 ' + Math.round(h * 0.05) + 'px -apple-system, "SF Pro Text", sans-serif';
+    const words = 'frame ' + k + ' · ' + clock(ms);
+    const tw = c.measureText(words).width;
+    c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(h * 0.03, h * 0.03, tw + h * 0.04, h * 0.08);
+    c.fillStyle = '#fff'; c.fillText(words, h * 0.05, h * 0.095);
+  }
+  const AUDIO_GLYPH = '<svg width="44" height="34" viewBox="0 0 44 34" fill="currentColor">' +
+    [4, 10, 16, 22, 28, 34, 40].map((x, i) => { const hh = [10, 22, 30, 16, 26, 12, 18][i]; return '<rect x="' + (x - 1.5) + '" y="' + (17 - hh / 2) + '" width="3" height="' + hh + '" rx="1.5"/>'; }).join('') + '</svg>';
+
+  // ---- Pop-ups and their menus (Spec 10 §4's picker button, PickerPopUp: 12-point medium words, the chevron at the far edge) ----
+  function popup(x, y, w) {
+    const b = el('div', 'k-picker abs popup', { left: px(x), top: px(y), width: px(w) }, '<span class="w"></span>' + CHEV);
+    b.tabIndex = 0;
+    b.setAttribute('role', 'button');
+    b.words = t => { b.querySelector('.w').textContent = t; };
+    return b;
+  }
+  // A menu as macOS opens a pop-up's: over the button, the item in force checked and lying on the button's words (the
+  // menu's 5-point padding, 22-point items, 11-point separators, the words 27 points in), at least the button's width.
+  function menuAt(parent, x, yButton, width, items, chosen, onPick) {
+    let above = 5;
+    for (const it of items) { if (it !== '-' && it.key === chosen) break; above += it === '-' ? 11 : 22; }
+    const m = el('div', 'menu', { left: px(x + 10 - 27), top: px(yButton + (ROW - 22) / 2 - above), minWidth: px(width + 17) });
+    for (const it of items) {
+      if (it === '-') { m.appendChild(el('div', 'sep')); continue; }
+      const mi = el('div', 'mi' + (it.key === chosen ? ' checked' : ''));
+      mi.textContent = it.words;
+      mi.addEventListener('pointerdown', ev => ev.stopPropagation());
+      mi.addEventListener('click', ev => { ev.stopPropagation(); onPick(it.key); });
+      m.appendChild(mi);
+    }
+    parent.appendChild(m);
+    return m;
+  }
+  function tip(parent, x, y, words) { const t = el('div', 'tip', { left: px(x), top: px(y) }); t.textContent = words; parent.appendChild(t); return t; }
+
+  // ---- The inspector ----
+  // o: { kind: 'video' | 'audio', lengthMs, forWrite, inMs, outMs, fbIn, fbOut, thumbMs, fbThumb, head (a frame, or ms for audio),
+  //      end: a write's own action ('loop' | 'hold' | 'clear', null for the item's default) or an item's (null is Hold, no default),
+  //      itemEnd: the item's default under a write ('loop' | 'clear' | null), itemClear and clear: { tr: null | 'ch' | n, lenMs, offMs },
+  //      open: 'end' | 'tr' (a menu drawn open), tipOn: 'len' | 'tr', say: element }
+  function Inspector(o) {
+    const s = Object.assign({ forWrite: true, inMs: null, outMs: null, fbIn: null, fbOut: null, thumbMs: null, fbThumb: 1500, head: 0,
+      end: null, itemEnd: 'loop' }, o);
+    s.itemClear = Object.assign({ tr: null, lenMs: null, offMs: null }, o.itemClear);
+    s.clear = Object.assign({ tr: null, lenMs: null, offMs: null }, o.clear);
+    const rate = s.kind === 'video' ? NTSC : null, len = s.lengthMs, frames = rate ? F.count(len, rate) : null;
+    const audio = s.kind === 'audio', L = LABEL;
+    const TRW = INNER - L - FIELD - CGAP;            // the transition's pop-up: the length field after it ends the row at 480
+    let flash = null, flashTimer = null, menu = null;
+
+    const root = el('div', 'abs', { left: px(0), top: px(0), width: px(INNER), height: px(INSPECTOR_H) });
+    const pic = el('div', 'ipic', { left: px(0), top: px(0), width: px(INNER), height: px(PIC_H) });
+    const canvas = el('canvas'); canvas.width = INNER * 2; canvas.height = PIC_H * 2;
+    pic.appendChild(canvas);
+    if (audio) { canvas.style.display = 'none'; pic.appendChild(el('div', 'glyph', null, '<div>' + AUDIO_GLYPH + '<span>Audio · ' + clock(len) + '</span></div>')); }
+    root.appendChild(pic);
+
+    const y = i => PIC_H + GAP + i * (ROW + GAP);    // 0 the scrubber, 1 In, 2 Out, 3 Thumbnail, 4 At the end, 5 Clear with, 6 Starts
+    const left = el('span', 'ttime', { left: px(0), top: px(y(0)), width: px(TIMEW) });
+    const right = el('span', 'ttime r', { left: px(INNER - TIMEW), top: px(y(0)), width: px(TIMEW) });
+    const trackX = TIMEW + CGAP, trackW = INNER - 2 * (TIMEW + CGAP);
+    const scrub = el('div', 'tscrub', { left: px(trackX), top: px(y(0)), width: px(trackW) });
+    scrub.tabIndex = 0;
+    scrub.setAttribute('role', 'slider');
+    // The clear's ramp: a quiet wedge from the clear's start (nothing) to Out (10 points), behind the track and the handles.
+    const rampSvg = svg('svg', { class: 'ramp', width: trackW, height: 28, viewBox: '0 0 ' + trackW + ' 28' });
+    const ramp = svg('polygon', { points: '' });
+    rampSvg.appendChild(ramp);
+    const track = el('div', 'track'), range = el('div', 'range');
+    const tk1 = el('div', 'tk', { top: px(5) }), tk2 = el('div', 'tk', { top: px(18) });   // the thumbnail's mark, two 2 × 5 ticks
+    const hIn = el('div', 'h in'), hOut = el('div', 'h out'), head = el('div', 'head');
+    scrub.append(rampSvg, track, range, tk1, tk2, hIn, hOut, head);
+    root.append(left, scrub, right);
+
+    function rowLabel(text, i) { const l = el('span', 'lab', { left: px(0), top: px(y(i)), width: px(L) }); l.textContent = text; root.appendChild(l); return l; }
+    rowLabel('In', 1); rowLabel('Out', 2); rowLabel('Thumbnail', 3); rowLabel('At the end', 4); rowLabel('Clear with', 5); rowLabel('Starts', 6);
+    const field = (i, x) => el('input', 'k-field', { left: px(x ?? L), top: px(y(i)), width: px(FIELD) });
+    const button = (i, words) => { const b = el('button', 'k-btn abs setb', { left: px(L + FIELD + CGAP), top: px(y(i)) }); b.textContent = words; return b; };
+    const fIn = field(1), fOut = field(2), fThumb = field(3);
+    const bIn = button(1, 'Set In'), bOut = button(2, 'Set Out'), bThumb = button(3, 'Set Thumbnail');
+    const tail = el('span', 'val', { left: px(L + FIELD + CGAP + 72 + GAP), top: px(y(2)) });
+    const endPop = popup(L, y(4), INNER - L);
+    const trPop = popup(L, y(5), TRW);
+    const fLen = field(5, L + TRW + CGAP);
+    const fStart = field(6);
+    const before = el('span', 'unit', { left: px(L + FIELD + CGAP), top: px(y(6)) }); before.textContent = 'before the end';
+    root.append(fIn, fOut, fThumb, bIn, bOut, bThumb, tail, endPop, trPop, fLen, fStart, before);
+    if (audio) { fThumb.disabled = true; bThumb.disabled = true; fThumb.title = bThumb.title = NOT_VIDEO; }
+
+    // What is in force: the write's own, else the item's default, else the start, the end, Hold, the channel's transition.
+    const headMs = () => rate ? F.start(s.head, rate) : s.head;
+    const inEff = () => s.inMs ?? s.fbIn ?? 0;
+    const outEff = () => s.outMs ?? s.fbOut ?? len;
+    const action = () => s.end ?? (s.forWrite ? (s.itemEnd ?? 'hold') : 'hold');
+    const fromItem = () => s.forWrite && s.itemEnd === 'clear';        // the item's clear stands behind the write's empty parts
+    const trEff = () => s.clear.tr ?? (fromItem() ? s.itemClear.tr : null) ?? 'ch';
+    const lenFallback = () => {
+      const t = trEff();
+      if (audio || t === 'ch') return null;
+      return fromItem() && s.clear.tr == null && s.itemClear.lenMs != null ? s.itemClear.lenMs : tr(t).ms;
+    };
+    const lenEff = () => audio || trEff() === 'ch' ? null : (s.clear.lenMs ?? lenFallback());
+    const offFallback = () => fromItem() && s.itemClear.offMs != null ? s.itemClear.offMs : lenEff();   // null: "Its length"
+    const offEff = () => s.clear.offMs ?? offFallback();
+    const startMs = () => action() === 'clear' && offEff() != null ? Math.max(inEff(), outEff() - offEff()) : null;
+    const toX = ms => Math.max(0, Math.min(trackW, ms / len * trackW));
+    const say = words => { if (s.say) s.say.innerHTML = words; };
+    const trWords = t => t === 'ch' ? CHANNELS : t + ' ' + tr(t).label;
+
+    function saves() {                       // what Save would write of the end, in words
+      const a = action();
+      if (s.forWrite && s.end == null) return 'Save writes no end action: the write takes the item’s default, ' + ACTION[s.itemEnd ?? 'hold'];
+      if (!s.forWrite && a === 'hold') return 'Save writes no end default: Hold';
+      if (a !== 'clear') return 'Save writes ' + ACTION[a];
+      const c = s.clear, parts = [];
+      if (audio) parts.push('the channel’s audio transition');
+      else if (c.tr != null) parts.push(c.tr === 'ch' ? 'the channel’s transition' : tr(c.tr).label + (c.lenMs != null ? ' ' + secs(c.lenMs) + ' s' : ''));
+      else if (c.lenMs != null) parts.push(secs(c.lenMs) + ' s');
+      if (c.offMs != null) parts.push('starting ' + clock(c.offMs) + ' before the end');
+      const st = startMs();
+      return 'Save writes Clear' + (parts.length ? ', ' + parts.join(', ') : '') + (fromItem() && (c.tr == null || c.offMs == null) ? '; the rest from the item’s default' : '') +
+        '. The clear starts ' + (st != null ? 'at <b>' + clock(st) + '</b>' : 'its length before Out, the channel’s transition’s length');
+    }
+
+    function render() {
+      const broken = inEff() >= outEff();
+      left.textContent = clock(headMs()); right.textContent = clock(len);
+      if (rate) drawClip(canvas, s.head, frames, F.start(s.head, rate));
+      const xi = toX(inEff()), xo = toX(outEff()), xh = toX(headMs());
+      for (const [h, x, own] of [[hIn, xi, s.inMs != null], [hOut, xo, s.outMs != null]]) {
+        h.style.left = px(x);
+        h.classList.toggle('fb', s.forWrite && !own);
+        h.classList.toggle('bad', broken);
+      }
+      range.style.display = broken ? 'none' : '';
+      range.style.left = px(xi); range.style.width = px(Math.max(0, xo - xi));
+      head.style.left = px(xh);
+      const th = s.thumbMs ?? s.fbThumb;
+      for (const t of [tk1, tk2]) { t.style.left = px(toX(th) - 1); t.style.display = rate ? '' : 'none'; }
+      if (document.activeElement !== fIn) fIn.value = s.inMs != null ? clock(s.inMs) : '';
+      if (document.activeElement !== fOut) fOut.value = s.outMs != null ? clock(s.outMs) : '';
+      if (document.activeElement !== fThumb) fThumb.value = rate && s.thumbMs != null ? clock(s.thumbMs) : '';
+      fIn.placeholder = clock(s.forWrite ? (s.fbIn ?? 0) : 0);
+      fOut.placeholder = clock(s.forWrite ? (s.fbOut ?? len) : len);
+      fThumb.placeholder = rate ? clock(s.fbThumb) : '';
+      fIn.classList.toggle('is-error', broken); fOut.classList.toggle('is-error', broken);
+      if (flash || broken) tail.innerHTML = '<span style="color:var(--red-text)">' + (flash || 'In is after Out') + '</span>';
+      else tail.innerHTML = '<span class="dim sec">Length</span>' + clock(outEff() - inEff());
+      bIn.title = 'Set In (I)'; bOut.title = 'Set Out (O)'; if (rate) bThumb.title = 'Set Thumbnail (T)';
+
+      // At the end: the action's pop-up, then the clear's transition, length and start, disabled (not hidden) unless Clear is in force.
+      const a = action(), on = a === 'clear';
+      endPop.words(s.forWrite && s.end == null ? 'Item’s Default (' + ACTION[s.itemEnd ?? 'hold'] + ')' : ACTION[a]);
+      const t = trEff();
+      trPop.words(audio ? CHANNELS : trWords(t));
+      trPop.classList.toggle('fb', s.forWrite && s.clear.tr == null && !audio);
+      trPop.classList.toggle('is-disabled', !on || audio);
+      trPop.title = audio ? AUDIO_WHY : !on ? ONLY_CLEAR : '';
+      fLen.disabled = !on || audio || t === 'ch';
+      if (document.activeElement !== fLen) fLen.value = !audio && t !== 'ch' && s.clear.lenMs != null ? clock(s.clear.lenMs) : '';
+      fLen.placeholder = lenFallback() != null ? clock(lenFallback()) : '';
+      fLen.title = audio ? AUDIO_WHY : !on ? ONLY_CLEAR : t === 'ch' ? CH_LEN_WHY : '';
+      fStart.disabled = !on;
+      if (document.activeElement !== fStart) fStart.value = s.clear.offMs != null ? clock(s.clear.offMs) : '';
+      fStart.placeholder = offFallback() != null ? clock(offFallback()) : 'Its length';
+      fStart.title = on ? '' : ONLY_CLEAR;
+      before.classList.toggle('off', !on);
+      const st = startMs();
+      if (st != null && outEff() > st && !broken) {
+        const x0 = toX(st), x1 = toX(outEff());
+        ramp.setAttribute('points', x0 + ',12 ' + x1 + ',12 ' + x1 + ',2');
+        rampSvg.style.display = '';
+      } else rampSvg.style.display = 'none';
+      scrub.setAttribute('aria-valuetext', clock(headMs()));
+    }
+
+    function refuse(words) {
+      flash = words;
+      clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => { flash = null; render(); }, 3000);
+      say('Refused in place: <b>' + words + '</b>');
+      render();
+    }
+    function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+    function openEnd() {
+      closeMenu();
+      const items = s.forWrite
+        ? [{ key: 'item', words: 'Item’s Default (' + ACTION[s.itemEnd ?? 'hold'] + ')' }, '-', { key: 'loop', words: 'Loop' }, { key: 'hold', words: 'Hold' }, { key: 'clear', words: 'Clear' }]
+        : [{ key: 'loop', words: 'Loop' }, { key: 'hold', words: 'Hold' }, { key: 'clear', words: 'Clear' }];
+      const chosen = s.forWrite ? (s.end ?? 'item') : (s.end ?? 'hold');
+      menu = menuAt(root, L, y(4), INNER - L, items, chosen, key => {
+        closeMenu();
+        if (s.forWrite && key === 'item') { s.end = null; s.clear = { tr: null, lenMs: null, offMs: null }; }   // the item's default, whole
+        else s.end = !s.forWrite && key === 'hold' ? null : key;
+        render();
+        say('<b>At the end</b>: ' + saves());
+      });
+    }
+    function openTr() {
+      if (trPop.classList.contains('is-disabled')) return;
+      closeMenu();
+      // On a write, Item's Default first: the transition and its length back to the item's, the start kept (part by part).
+      const items = (s.forWrite ? [{ key: 'item', words: 'Item’s Default' }, '-'] : [])
+        .concat([{ key: 'ch', words: CHANNELS }, '-'], TRANSITIONS.map(t => ({ key: t.n, words: t.n + ' ' + t.label })));
+      menu = menuAt(root, L, y(5), TRW, items, s.forWrite && s.clear.tr == null ? 'item' : trEff(), key => {
+        closeMenu();
+        if (key === 'item') { s.clear.tr = null; s.clear.lenMs = null; render(); say('<b>Clear with</b>: ' + saves()); return; }
+        s.clear.tr = key;
+        if (key === 'ch') s.clear.lenMs = null;          // the channel's transition sets its length
+        if (s.forWrite && s.end == null) s.end = 'clear'; // a part typed or chosen makes the write's own clear
+        render();
+        say('<b>Clear with</b>: ' + saves());
+      });
+    }
+    endPop.addEventListener('click', e => { e.stopPropagation(); if (menu) return closeMenu(); openEnd(); });
+    trPop.addEventListener('click', e => { e.stopPropagation(); if (menu) return closeMenu(); openTr(); });
+    root.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target) && e.target !== endPop && e.target !== trPop && !endPop.contains(e.target) && !trPop.contains(e.target)) closeMenu(); });
+
+    // The clear's two fields: a time, or empty for none (the placeholder showing what is in force then).
+    function applyPart(f, which, saving) {
+      const typed = parse(f.value), own = s.clear[which];
+      if (typed === null) { refuse('Type a time, as 5 or 0:05.00'); f.value = own != null ? clock(own) : ''; return; }
+      if (typed !== '' && which === 'offMs' && typed > outEff() - inEff()) {
+        refuse('It would start before In (' + clock(inEff()) + ')'); f.value = own != null ? clock(own) : ''; return;
+      }
+      s.clear[which] = typed === '' ? null : typed;
+      if (typed !== '' && s.forWrite && s.end == null) s.end = 'clear';
+      flash = null;
+      render();
+      say((saving ? '<b>Return</b>: ' : '<b>Tab</b>: ') + saves());
+    }
+    for (const [f, w] of [[fLen, 'lenMs'], [fStart, 'offMs']]) {
+      f.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); applyPart(f, w, true); }
+        else if (e.key === 'Escape') { e.preventDefault(); f.value = s.clear[w] != null ? clock(s.clear[w]) : ''; f.blur(); scrub.focus(); }
+      });
+      f.addEventListener('change', () => applyPart(f, w, false));
+    }
+
+    // In, Out and the thumbnail, as Area 26 made them.
+    function storeIn(ms) {
+      if (ms >= outEff()) return refuse('In would be at or after Out (' + clock(outEff()) + ')');
+      flash = null; s.inMs = ms === 0 && (!s.forWrite || s.fbIn == null) ? null : ms; render(); return true;
+    }
+    function storeOut(ms) {
+      if (ms > len) return refuse('Out would be past the end (' + clock(len) + ')');
+      if (ms <= inEff()) return refuse('Out would be at or before In (' + clock(inEff()) + ')');
+      flash = null;
+      const atEnd = rate ? ms >= F.stored(frames, rate) : ms >= len;
+      s.outMs = atEnd && (!s.forWrite || s.fbOut == null) ? null : ms; render(); return true;
+    }
+    const frameWords = () => rate ? ' (frame ' + s.head + ')' : '';
+    const startWords = () => action() === 'clear' ? (startMs() != null ? '; the clear starts at ' + clock(startMs()) : '') : '';
+    function setIn() { if (storeIn(rate ? F.stored(s.head, rate) : s.head) === true) say('<b>I</b>: In is ' + clock(inEff()) + frameWords()); }
+    function setOut() {
+      const ms = rate ? Math.min(len, F.stored(s.head + 1, rate)) : s.head;
+      if (storeOut(ms) === true) say('<b>O</b>: Out is ' + clock(outEff()) + frameWords() + startWords());
+    }
+    function setThumb(clear) {
+      if (!rate) return;
+      s.thumbMs = clear ? null : F.stored(s.head, rate); render();
+      say(clear ? '<b>⌥T</b>: the thumbnail falls back to ' + clock(s.fbThumb) : '<b>T</b>: the thumbnail is ' + clock(s.thumbMs) + frameWords());
+    }
+    function moveHead(ms) {
+      s.head = rate ? Math.max(0, Math.min(frames - 1, F.at(ms, rate))) : Math.max(0, Math.min(len, Math.round(ms)));
+      render();
+    }
+    function step(n, second) {
+      if (second) moveHead(headMs() + 1000 * n + (rate ? 0.001 : 0));
+      else if (rate) { s.head = Math.max(0, Math.min(frames - 1, s.head + n)); render(); }
+      else moveHead(s.head + 10 * n);
+      say('The head at ' + clock(headMs()) + frameWords());
+    }
+    function dragHandle(which, ms) {
+      if (rate) {
+        if (which === 'in') {
+          const k = Math.max(0, Math.min(F.nearest(outEff(), rate) - 1, F.nearest(ms, rate)));
+          s.inMs = k === 0 && (!s.forWrite || s.fbIn == null) ? null : F.stored(k, rate); s.head = k;
+        } else {
+          const k = Math.max(F.nearest(inEff(), rate) + 1, Math.min(frames, F.nearest(ms, rate)));
+          s.outMs = k >= frames && (!s.forWrite || s.fbOut == null) ? null : Math.min(len, F.stored(k, rate)); s.head = k - 1;
+        }
+      } else if (which === 'in') { s.inMs = Math.max(0, Math.min(outEff() - 10, Math.round(ms))); s.head = s.inMs; }
+      else { s.outMs = Math.max(inEff() + 10, Math.min(len, Math.round(ms))); s.head = s.outMs; }
+      render();
+    }
+    scrub.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      scrub.focus();
+      const box = scrub.getBoundingClientRect(), scale = box.width / trackW;
+      const x = (e.clientX - box.left) / scale;
+      const near = hx => Math.abs(x - hx) <= 7;
+      let held = near(toX(outEff())) && x >= toX(outEff()) - 2 ? 'out' : near(toX(inEff())) ? 'in' : near(toX(outEff())) ? 'out' : 'head';
+      const at = cx => ((cx - box.left) / scale) / trackW * len;
+      const move = ev => { if (held === 'head') moveHead(at(ev.clientX)); else dragHandle(held, at(ev.clientX)); };
+      hIn.classList.toggle('held', held === 'in'); hOut.classList.toggle('held', held === 'out'); head.classList.add('held');
+      move(e);
+      scrub.setPointerCapture(e.pointerId);
+      const up = () => {
+        hIn.classList.remove('held'); hOut.classList.remove('held'); head.classList.remove('held');
+        scrub.removeEventListener('pointermove', move); scrub.removeEventListener('pointerup', up);
+        say(held === 'head' ? 'The head at ' + clock(headMs()) + frameWords() : (held === 'in' ? 'In' : 'Out') + ' dragged to ' + clock(held === 'in' ? inEff() : outEff()) + startWords());
+      };
+      scrub.addEventListener('pointermove', move); scrub.addEventListener('pointerup', up);
+    });
+    bIn.addEventListener('click', () => { setIn(); scrub.focus(); });
+    bOut.addEventListener('click', () => { setOut(); scrub.focus(); });
+    bThumb.addEventListener('click', () => { setThumb(false); scrub.focus(); });
+    root.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.code;
+      if (k === 'KeyI' && !e.metaKey) { e.preventDefault(); e.altKey ? (s.inMs = null, render()) : setIn(); }
+      else if (k === 'KeyO' && !e.metaKey) { e.preventDefault(); e.altKey ? (s.outMs = null, render()) : setOut(); }
+      else if (k === 'KeyT' && !e.metaKey) { e.preventDefault(); setThumb(e.altKey); }
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); step(k === 'ArrowLeft' ? -1 : 1, e.shiftKey); }
+      else if (k === 'Space' && (e.target === endPop || e.target === trPop)) { e.preventDefault(); (e.target === endPop ? openEnd : openTr)(); }
+      else if (k === 'Enter') { e.preventDefault(); say('<b>Return</b>: Save. ' + saves()); }
+      else if (k === 'Escape') { e.preventDefault(); if (menu) closeMenu(); else say('<b>Escape</b>: Cancel, nothing sent'); }
+    });
+    // A tooltip drawn where the pointer would leave it, clear of the Starts field it would otherwise hide.
+    if (s.tipOn === 'len') tip(root, L + FIELD + CGAP + 64, y(5) + ROW + 4, CH_LEN_WHY);
+    if (s.tipOn === 'tr') tip(root, L + FIELD + CGAP + 4, y(5) + ROW + 4, audio ? AUDIO_WHY : ONLY_CLEAR);
+    render();
+    say(saves());
+    if (s.open === 'end') openEnd();
+    if (s.open === 'tr') openTr();
+    return { root, focus: () => scrub.focus({ preventScroll: true }) };
+  }
+
+  // ---- The popovers ----
+  function popover(width, height, arrow) {
+    const p = el('div', 'pop', { width: px(width), height: px(height) });
+    if (arrow === false) p.classList.add('noarrow');
+    if (arrow === 'up') p.classList.add('up');
+    return p;
+  }
+  function heading(p, words) { const h = el('h3', null, { left: px(P), top: px(P) }); h.textContent = words; p.appendChild(h); }
+  function buttons(p, y, words, width) {
+    const row = el('div', 'abs', { right: px(P), top: px(y), display: 'flex', gap: px(CGAP) });
+    const made = words.map(w => { const b = el('button', 'k-btn'); b.textContent = w; row.appendChild(b); return b; });
+    p.appendChild(row);
+    return made;
+  }
+  function place(p, inspector, y) { inspector.root.style.left = px(P); inspector.root.style.top = px(y); p.appendChild(inspector.root); }
+
+  function contentPopover(host, o) {
+    const pickY = P + 20 + GAP + ROW + GAP;
+    const h = pickY + ROW + GAP + INSPECTOR_H + GAP + ROW + P;     // 726
+    const p = popover(W, h, true);
+    heading(p, 'Cue 2 · channel 1 Background');
+    p.appendChild(el('span', 'k-seg fill abs', { left: px(P), top: px(P + 20 + GAP), width: px(INNER) }, '<span>Text</span><span class="on">Media</span>'));
+    p.appendChild(el('div', 'k-picker abs', { left: px(P), top: px(pickY), width: px(INNER) },
+      '<span>dawn.mp4 · Video · ' + clock(o.lengthMs) + ' · 29.97 fps</span>' + CHEV));
+    const inspector = Inspector(o);
+    place(p, inspector, pickY + ROW + GAP);
+    buttons(p, pickY + ROW + GAP + INSPECTOR_H + GAP, ['Cancel', 'Save']);
+    host.appendChild(p);
+    return inspector;
+  }
+
+  function defaultsPopover(host, o) {
+    const rowsY = P + 20 + GAP + INSPECTOR_H + GAP;
+    const h = rowsY + 4 * (ROW + GAP) + ROW + P;                  // 806
+    const p = popover(W, h, true);
+    heading(p, 'Defaults of “dawn.mp4”');
+    const inspector = Inspector(Object.assign({ forWrite: false }, o));
+    place(p, inspector, P + 20 + GAP);
+    const rows = [['Gain', 'field', '-3', 'dB'], ['Grade', 'picker', '1 Warm'], ['Sound offset', 'field', '40', 'ms'], ['Drop channel', 'picker', '1 Background']];
+    rows.forEach(([label, kind, value, unit], i) => {
+      const y = rowsY + i * (ROW + GAP);
+      const l = el('span', 'lab', { left: px(P), top: px(y), width: px(LABEL) }); l.textContent = label; p.appendChild(l);
+      if (kind === 'field') {
+        const f = el('input', 'k-field', { left: px(P + LABEL), top: px(y), width: px(FIELD) }); f.placeholder = '0'; f.value = value; p.appendChild(f);
+        const u = el('span', 'unit', { left: px(P + LABEL + FIELD + CGAP), top: px(y) }); u.textContent = unit; p.appendChild(u);
+      } else {
+        const b = popup(P + LABEL, y, INNER - LABEL); b.words(value); p.appendChild(b);
+      }
+    });
+    buttons(p, rowsY + 4 * (ROW + GAP), ['Cancel', 'Save']);
+    host.appendChild(p);
+    return inspector;
+  }
+
+  function alonePanel(host, o) {
+    const p = popover(W, P + INSPECTOR_H + P, false);
+    p.style.borderRadius = '6px';
+    const inspector = Inspector(o);
+    place(p, inspector, P);
+    host.appendChild(p);
+    return inspector;
+  }
+
+  // ---- The Transport tab: the end row, then the clear's line under it (one layout in every state) ----
+  const ICON = {
+    start: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="2.2" height="10" rx="0.6"/><path d="M14 3.4v9.2a.6.6 0 0 1-.9.5L5.6 8.5a.6.6 0 0 1 0-1l7.5-4.6a.6.6 0 0 1 .9.5z"/></svg>',
+    play: '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M6 3.6v12.8a.8.8 0 0 0 1.2.7l10-6.4a.8.8 0 0 0 0-1.4l-10-6.4A.8.8 0 0 0 6 3.6z"/></svg>',
+    pause: '<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4.5" y="3" width="4" height="14" rx="1"/><rect x="11.5" y="3" width="4" height="14" rx="1"/></svg>',
+    stop: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="3" width="10" height="10" rx="1.5"/></svg>',
+  };
+  function seekSymbol(n, forward) {
+    const g = forward ? ' transform="translate(20,0) scale(-1,1)"' : '';
+    return '<svg width="20" height="20" viewBox="-1 -1 22 22"><g' + g + ' fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M10 2 A8 8 0 1 1 4.34 4.34"/><path d="M11.6 -0.2 L9.3 2 L11.6 4.2"/></g>' +
+      '<text x="10" y="13.3" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" font-family="-apple-system, SF Pro Text, sans-serif">' + n + '</text></svg>';
+  }
+  const TW = 374, TH = 256, LINE_Y = 216;          // the tab 40 points taller than today's 216: the line's row and its gap
+  // o: { state: 'loop' | 'hold' | 'clear', several, clear: { tr: 'ch' | n, lenMs, offMs }, form: { tr, lenMs, offMs } (drawn open), tip }
+  function transport(host, sayEl, o) {
+    const LEN = 90000, HEAD = 52000, CH_TR = 2;      // ocean.mp4, 1:30.00, untrimmed, the head at 0:52; channel 1's transition is 2 Dissolve
+    const s = Object.assign({ state: 'clear', several: false }, o);
+    s.clear = Object.assign({ tr: 2, lenMs: 5000, offMs: null }, o.clear);
+    const pad = o.form ? 34 : 0;                     // room for the form, centered on the line, to stand out past the tab's left
+    const box = el('div', 'twrap', { paddingLeft: px(pad), height: px(TH + 2 + (o.form ? 10 + 164 + 2 : o.tip ? 30 : 0)) });
+    const t = el('div', 'tpanel', { height: px(TH) });
+    box.appendChild(t);
+    t.appendChild(el('span', 'k-seg fill abs', { left: px(P), top: px(P), width: px(TW - 2 * P - ROW - CGAP) },
+      '<span class="on">Transport</span><span>Clears</span><span>Macros</span><span>Popups</span>'));
+    t.appendChild(el('button', 'k-btn bare icon abs', { left: px(TW - P - ROW), top: px(P) }, '–'));
+    t.appendChild(el('div', 'tt', null, s.several ? '3 channels' : '1 Background · ocean.mp4'));
+    const sw = TW - 2 * P - 2 * (TIMEW + CGAP);
+    t.appendChild(el('span', 'ttime' + (s.several ? ' off' : ''), { left: px(P), top: px(84), width: px(TIMEW) }, s.several ? '–:––' : mss(HEAD)));
+    const sc = el('div', 'k-scrub abs', { left: px(P + TIMEW + CGAP), top: px(86), width: px(sw) });
+    const rampSvg = svg('svg', { class: 'ramp', width: sw, height: 24, viewBox: '0 0 ' + sw + ' 24' });
+    const ramp = svg('polygon', { points: '' });
+    rampSvg.appendChild(ramp);
+    sc.appendChild(rampSvg);
+    sc.appendChild(el('div', 'track'));
+    if (!s.several) {
+      sc.appendChild(el('div', 'played', { width: (HEAD / LEN * 100) + '%' }));
+      sc.appendChild(el('div', 'head', { left: (HEAD / LEN * 100) + '%' }));
+    }
+    t.appendChild(sc);
+    t.appendChild(el('span', 'ttime r' + (s.several ? ' off' : ''), { left: px(TW - P - TIMEW), top: px(84), width: px(TIMEW) }, s.several ? '–:––' : '−' + mss(LEN - HEAD)));
+    const names = s.several ? ['start', 'play', 'pause', 'stop'] : ['start', 'back', 'pause', 'ahead', 'stop'];
+    const widths = s.several ? [40, 56, 56, 40] : [40, 40, 56, 40, 40], row = widths.reduce((a, b) => a + b) + (widths.length - 1) * CGAP;
+    let x = P + Math.floor((TW - 2 * P - row) / 2);
+    names.forEach((name, i) => {
+      const b = el('button', 'k-btn lg icon tb' + (name === 'pause' || name === 'play' ? ' strong' : ''), { left: px(x), width: px(widths[i]) });
+      b.innerHTML = name === 'back' || name === 'ahead' ? seekSymbol(10, name === 'ahead') : ICON[name];
+      x += widths[i] + CGAP; t.appendChild(b);
+    });
+    const end = el('div', 'endrow', null, '<span class="dim sec">At the end</span>');
+    const seg = el('span', 'k-seg');
+    const segs = {};
+    for (const k of ['loop', 'hold', 'clear']) { const sp = el('span', s.several ? 'is-disabled' : ''); sp.textContent = ACTION[k]; segs[k] = sp; seg.appendChild(sp); }
+    end.appendChild(seg);
+    t.appendChild(end);
+    // The clear's line: full width, no label; it names the clear and opens its form.
+    const line = popup(P, LINE_Y, TW - 2 * P);
+    line.classList.add('cline');
+    t.appendChild(line);
+
+    const chLen = tr(CH_TR).ms;
+    const lenOf = c => c.tr === 'ch' ? chLen : (c.lenMs ?? tr(c.tr).ms);
+    const startOf = c => LEN - (c.offMs ?? lenOf(c));
+    const words = c => (c.tr === 'ch' ? 'Channel’s transition' : tr(c.tr).label + ' ' + (lenOf(c) / 1000).toFixed(1) + ' s') + ' · from ' + mss(startOf(c));
+    function render() {
+      const on = !s.several && s.state === 'clear';
+      for (const k in segs) segs[k].classList.toggle('on', !s.several && s.state === k);
+      line.words(s.several ? '–' : words(s.clear));
+      line.classList.toggle('is-disabled', !on);
+      line.title = !s.several && !on ? ONLY_CLEAR : '';
+      if (on) {
+        const x0 = startOf(s.clear) / LEN * sw;
+        ramp.setAttribute('points', x0 + ',10 ' + sw + ',10 ' + sw + ',2');
+        rampSvg.style.display = '';
+      } else rampSvg.style.display = 'none';
+    }
+    let form = null;
+    function closeForm() { if (form) { form.remove(); form = null; } }
+    function openForm(start) {
+      closeForm();
+      const f = Object.assign({}, start || s.clear);
+      const FW = 440, CW = FW - 2 * P, TRW = CW - LABEL - FIELD - CGAP;   // the pop-up 228: "3 Fade through black" longer needs 217
+      const p = popover(FW, 164, 'up');
+      p.style.position = 'absolute'; p.style.left = px(0); p.style.top = px(1 + LINE_Y + ROW + 10);
+      p.style.setProperty('--ax', px(pad + 1 + P + (TW - 2 * P) / 2 - 7));   // the arrow on the line's middle
+      heading(p, 'Clear · 1 Background');
+      const lab = (words, yy) => { const l = el('span', 'lab', { left: px(P), top: px(yy), width: px(LABEL) }); l.textContent = words; p.appendChild(l); };
+      const y1 = P + 20 + GAP, y2 = y1 + ROW + GAP, y3 = y2 + ROW + GAP;
+      lab('Clear with', y1); lab('Starts', y2);
+      const pop = popup(P + LABEL, y1, TRW);
+      const fl = el('input', 'k-field', { left: px(P + LABEL + TRW + CGAP), top: px(y1), width: px(FIELD) });
+      const fs = el('input', 'k-field', { left: px(P + LABEL), top: px(y2), width: px(FIELD) });
+      const be = el('span', 'unit', { left: px(P + LABEL + FIELD + CGAP), top: px(y2) }); be.textContent = 'before the end';
+      p.append(pop, fl, fs, be);
+      const [cancel, set] = buttons(p, y3, ['Cancel', 'Set']);
+      let menu = null;
+      const sync = () => {
+        pop.words(trWordsT(f.tr));
+        fl.disabled = f.tr === 'ch';
+        fl.title = f.tr === 'ch' ? CH_LEN_WHY : '';
+        if (document.activeElement !== fl) fl.value = f.tr !== 'ch' && f.lenMs != null ? clock(f.lenMs) : '';
+        fl.placeholder = f.tr === 'ch' ? '' : clock(tr(f.tr).ms);
+        if (document.activeElement !== fs) fs.value = f.offMs != null ? clock(f.offMs) : '';
+        fs.placeholder = clock(lenOf(f));
+      };
+      const command = () => 'channel 1 end clear' + (f.tr !== 'ch' ? ' transition ' + f.tr + ' ' + secs(f.lenMs ?? tr(f.tr).ms) : '') + (f.offMs != null ? ' offset ' + secs(f.offMs) : '');
+      pop.addEventListener('click', e => {
+        e.stopPropagation();
+        if (menu) { menu.remove(); menu = null; return; }
+        const items = [{ key: 'ch', words: CHANNELS }, '-'].concat(TRANSITIONS.map(t => ({ key: t.n, words: t.n + ' ' + t.label })));
+        menu = menuAt(p, P + LABEL, y1, TRW, items, f.tr, key => { menu.remove(); menu = null; f.tr = key; if (key === 'ch') f.lenMs = null; sync(); });
+      });
+      const part = (input, which) => {
+        const v = parse(input.value);
+        if (v === null) { input.value = f[which] != null ? clock(f[which]) : ''; sayEl.innerHTML = 'Refused in place: <b>Type a time, as 5 or 0:05.00</b>'; return false; }
+        f[which] = v === '' ? null : v; sync(); return true;
+      };
+      const doSet = () => {
+        if (!part(fl, 'lenMs') || !part(fs, 'offMs')) return;
+        s.clear = Object.assign({}, f); s.state = 'clear';
+        closeForm(); render();
+        sayEl.innerHTML = '<b>Set</b>: <code>' + command() + '</code>; the line reads “' + words(s.clear) + '”';
+      };
+      for (const [input, which] of [[fl, 'lenMs'], [fs, 'offMs']]) {
+        input.addEventListener('change', () => part(input, which));
+        input.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); doSet(); }
+          else if (e.key === 'Escape') { e.preventDefault(); closeForm(); sayEl.innerHTML = '<b>Escape</b>: Cancel, nothing sent'; }
+        });
+      }
+      set.addEventListener('click', doSet);
+      cancel.addEventListener('click', () => { closeForm(); sayEl.innerHTML = '<b>Cancel</b>: nothing sent'; });
+      p.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target) && !pop.contains(e.target)) { menu.remove(); menu = null; } });
+      sync();
+      box.appendChild(p);
+      form = p;
+      sayEl.innerHTML = 'The line’s form, opened by a click on it: <b>Set</b> sends <code>' + command() + '</code>';
+      fs.addEventListener('input', () => { const v = parse(fs.value); if (v !== null) { const g = Object.assign({}, f, { offMs: v === '' ? null : v }); sayEl.innerHTML = '<b>Set</b> would send <code>' + commandOf(g) + '</code>'; } });
+    }
+    const trWordsT = t => t === 'ch' ? CHANNELS : t + ' ' + tr(t).label;
+    const commandOf = g => 'channel 1 end clear' + (g.tr !== 'ch' ? ' transition ' + g.tr + ' ' + secs(g.lenMs ?? tr(g.tr).ms) : '') + (g.offMs != null ? ' offset ' + secs(g.offMs) : '');
+    line.addEventListener('click', () => {
+      if (line.classList.contains('is-disabled')) return;
+      if (form) closeForm(); else openForm();
+    });
+    for (const k in segs) segs[k].addEventListener('click', () => {
+      if (s.several) return;
+      s.state = k; if (k !== 'clear') closeForm(); render();
+      sayEl.innerHTML = '<b>' + ACTION[k] + '</b>: <code>channel 1 end ' + k + '</code>' + (k === 'clear' ? '; the line names the clear it brings back: “' + words(s.clear) + '”' : '; the line stays, disabled, naming the clear the channel keeps');
+    });
+    render();
+    if (o.tip) tip(box, P + 40, 1 + LINE_Y + ROW + 4, ONLY_CLEAR);
+    if (o.form) openForm(o.form);
+    host.appendChild(box);
+  }
+
+  // ---- The strip's channel menu, End Behavior ▸ open (static) ----
+  function stripMenu(host) {
+    const m = el('div', 'menu', { left: px(0), top: px(0), width: px(214) });
+    const items = [['Clear'], ['Lock'], ['Reset Attributes'], ['End Behavior', true, true], ['Grade', true], ['Transition', true], '-', ['Select Only This Channel']];
+    for (const it of items) {
+      if (it === '-') { m.appendChild(el('div', 'sep')); continue; }
+      const mi = el('div', 'mi' + (it[1] ? ' sub' : '') + (it[2] ? ' hi' : ''));
+      mi.textContent = it[0];
+      m.appendChild(mi);
+    }
+    const sub = el('div', 'menu', { left: px(210), top: px(66 - 5), width: px(120) });
+    for (const [w, checked] of [['Loop'], ['Hold'], ['Clear', true]]) { const mi = el('div', 'mi' + (checked ? ' checked' : '')); mi.textContent = w; sub.appendChild(mi); }
+    host.append(m, sub);
+  }
+
+  // ---- Build the page ----
+  const sayIn = id => document.getElementById(id);
+  const LEN = 62563;   // dawn.mp4: 1,875 frames at 29.97
+  const OUT = F.stored(1740, NTSC), IN = F.stored(371, NTSC);
+  const own = contentPopover(sayIn('pop-own'), { kind: 'video', lengthMs: LEN, inMs: IN, outMs: OUT, head: 1200,
+    end: 'clear', itemEnd: 'loop', clear: { tr: 2, lenMs: 5000, offMs: 3000 }, say: sayIn('say-own') });
+  contentPopover(sayIn('pop-item'), { kind: 'video', lengthMs: LEN, fbIn: F.stored(60, NTSC), fbOut: F.stored(1738, NTSC), head: 900,
+    end: null, itemEnd: 'clear', itemClear: { tr: 3, offMs: 2000 }, say: sayIn('say-item') });
+  defaultsPopover(sayIn('pop-defaults'), { kind: 'video', lengthMs: LEN, inMs: F.stored(60, NTSC), outMs: F.stored(1738, NTSC), head: 60,
+    end: 'clear', clear: { tr: 2, lenMs: 5000 }, open: 'end', say: sayIn('say-defaults') });
+  alonePanel(sayIn('st-loop'), { kind: 'video', lengthMs: LEN, inMs: IN, outMs: OUT, head: 371, end: null, itemEnd: 'loop', open: 'end' });
+  alonePanel(sayIn('st-hold'), { kind: 'video', lengthMs: LEN, inMs: IN, outMs: OUT, head: 371, end: 'hold', itemEnd: 'loop', tipOn: 'tr' });
+  alonePanel(sayIn('st-channel'), { kind: 'video', lengthMs: LEN, inMs: IN, outMs: OUT, head: 1700, end: 'clear', itemEnd: 'loop', clear: { tr: 'ch' }, tipOn: 'len' });
+  alonePanel(sayIn('st-dissolve'), { kind: 'video', lengthMs: LEN, inMs: IN, outMs: OUT, head: 1200, end: 'clear', itemEnd: 'loop',
+    clear: { tr: 2, lenMs: 5000, offMs: 3000 }, open: 'tr' });
+  alonePanel(sayIn('st-audio'), { kind: 'audio', lengthMs: 64000, inMs: 4250, head: 30000, end: 'clear', itemEnd: null, clear: { offMs: 3000 }, tipOn: 'tr' });
+  transport(sayIn('transport'), sayIn('transport-say'), { state: 'clear', clear: { tr: 2, lenMs: 5000, offMs: null }, form: { tr: 2, lenMs: 5000, offMs: 3000 } });
+  transport(sayIn('transport-loop'), sayIn('transport-loop-say'), { state: 'loop', clear: { tr: 2, lenMs: 5000, offMs: null }, tip: true });
+  transport(sayIn('transport-channel'), sayIn('transport-channel-say'), { state: 'clear', clear: { tr: 'ch', lenMs: null, offMs: null } });
+  transport(sayIn('transport-several'), sayIn('transport-several-say'), { several: true, state: 'clear' });
+  stripMenu(sayIn('strip-menu'));
+  own.focus();
+})();
+
+</script>
+<script>
+// Area 22 mockups — the switches: As it is / Proposed, and the two type scales; and fitting a 1440-point window to the view.
+(function () {
+  const body = document.body;
+  function set(name, value) {
+    document.querySelectorAll('[data-switch="' + name + '"] > span').forEach(s => s.classList.toggle('on', s.dataset.v === value));
+    if (name === 'mode') { body.classList.toggle('mode-asis', value === 'asis'); body.classList.toggle('mode-proposed', value === 'proposed'); }
+    if (name === 'scale') { body.classList.toggle('scale-b', value === 'b'); }
+    if (name === 'contrast') { body.classList.toggle('more-contrast', value === 'on'); }
+    fit();
+  }
+  document.querySelectorAll('[data-switch] > span').forEach(s => s.addEventListener('click', () => set(s.parentElement.dataset.switch, s.dataset.v)));
+  // A fixed-size drawing (data-w by data-h points) scaled to the width it has, never above 1.
+  function fit() {
+    document.querySelectorAll('.fit').forEach(box => {
+      const inner = box.firstElementChild;
+      if (!inner) return;
+      const w = Number(box.dataset.w), h = Number(box.dataset.h);
+      const scale = Math.min(1, box.clientWidth / w);
+      inner.style.width = w + 'px';
+      inner.style.height = h + 'px';
+      inner.style.transform = 'scale(' + scale + ')';
+      box.style.height = (h * scale) + 'px';
+    });
+  }
+  window.addEventListener('resize', fit);
+  window.lookFit = fit;
+  set('mode', 'proposed');
+  set('scale', 'a');
+})();
+
+</script>
+</body>
+</html>

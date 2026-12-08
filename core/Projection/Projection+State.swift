@@ -6,8 +6,10 @@ extension Fold {
     /// of §7 folded through the cue before it. Each channel those cues touched
     /// takes that state's content and tracked attributes with a cut
     /// (zero-duration `transition` effects and `attribute` effects); a channel
-    /// already playing the same media (ref, in, out and loop) keeps playing
-    /// it; a locked channel is left as it is (§8). A channel the list never
+    /// already playing the same media (ref, in and out) keeps playing it and
+    /// takes the end action and settings that state has for it (corrected
+    /// 2026-12-08 for Area 27 ... G-120); a locked channel is left as it is
+    /// (§8). A channel the list never
     /// touched before the cue keeps what is live. Then the cue fires as above,
     /// its writes with their own transitions ... The other commands of the
     /// cues before it don't run. The first cue of a list takes up nothing."
@@ -45,9 +47,22 @@ extension Fold {
                 let from = channel.content
                 var to = taken.content
                 if let clip = to.media {
-                    if let playing = from.media, playing.ref == clip.ref, playing.inMs == clip.inMs, playing.outMs == clip.outMs,
-                       playing.loop == clip.loop {
-                        to = from
+                    if var playing = from.media, playing.ref == clip.ref, playing.inMs == clip.inMs, playing.outMs == clip.outMs {
+                        // Keeps playing; takes the clip's end action, as `channel N end` would set it, `loop` left as
+                        // the write began (Spec 3 §2).
+                        playing.endBehavior = clip.endBehavior
+                        playing.endTransition = clip.endTransition
+                        playing.endOffsetMs = clip.endOffsetMs
+                        to = .media(playing)
+                        if to != from {
+                            channel.content = to
+                            let clear = clip.endBehavior == .clear
+                            effects.append(.applied(.channelEndBehavior(
+                                channel: .number(number), mode: clip.endBehavior,
+                                transition: clear ? clip.endTransition : nil, offsetMs: clear ? clip.endOffsetMs : nil)))
+                        }
+                        state.channels[number] = channel
+                        continue
                     } else {
                         // The cue view was folded at frame 0: the clip starts now, from its in-point.
                         var now = clip
@@ -75,7 +90,7 @@ extension Fold {
             let target: Target
             switch entry.command {
             case .channelWrite(let write): target = write.channel
-            case .channelClear(let channel): target = channel
+            case .channelClear(let channel, _): target = channel
             default: continue
             }
             switch target {

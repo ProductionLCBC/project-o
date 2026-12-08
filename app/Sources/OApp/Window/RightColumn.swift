@@ -133,7 +133,8 @@ public enum TransportPanel: Equatable, Sendable {
         let reported = content.positionMs ?? 0
         guard playing else { return min(reported, duration) }
         let now = reported + max(0, elapsedMs)
-        if case .media(_, _, let loop, _) = content.kind, loop { return now % duration }
+        // Spec 10 §7 as corrected 2026-12-08 — round again only while the end action in force is Loop.
+        if content.loops { return now % duration }
         return min(now, duration)
     }
 }
@@ -323,6 +324,8 @@ public struct StripCell: Equatable, Sendable {
     /// Spec 10 §7 as corrected 2026-11-30 — "a red "No sound" while its clip plays on silent because its sound couldn't
     /// be read (`soundFailed`)".
     public var soundFailed = false
+    /// Spec 10 §7 as corrected 2026-12-08 (Area 27) — "End Behavior ▸ checks the one in force"; nil without media.
+    public var endBehavior: EndBehavior?
     /// "the meter when its content has sound".
     public var hasMeter: Bool
     public var dots: [StackDot]
@@ -347,7 +350,7 @@ public struct StripCell: Equatable, Sendable {
                     let body = fields["body"] ?? fields.sorted { $0.key < $1.key }.map(\.value).joined(separator: "\n")
                     cell.picture = .text(channel.textThumbnail == .firstLine ? String(body.split(separator: "\n", omittingEmptySubsequences: true).first ?? "") : body)
                     cell.buttons = [.clear]
-                case .media(let ref, let missing, let loop, _):
+                case .media(let ref, let missing, _, _):
                     let entry = media.first { $0.id == ref }?.entry
                     switch entry?.kind {
                     case .video: cell.kind = .video
@@ -362,8 +365,9 @@ public struct StripCell: Equatable, Sendable {
                     if content.isTimed, let duration = content.durationMs {
                         let playing = status.state == "playing"
                         let left = max(0, duration - TransportPanel.position(of: content, playing: playing, elapsedMs: elapsedMs(number)))
-                        cell.remaining = loop ? .loops : (status.state == "paused" ? .paused(ms: left) : .counting(ms: left))
+                        cell.remaining = content.loops ? .loops : (status.state == "paused" ? .paused(ms: left) : .counting(ms: left))
                     }
+                    cell.endBehavior = content.endBehavior
                 case .slide:
                     cell.kind = .slide
                     cell.picture = content.hasPicture ? .live : .none

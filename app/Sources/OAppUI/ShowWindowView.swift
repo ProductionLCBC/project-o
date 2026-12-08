@@ -167,6 +167,7 @@ final class ShowWindowView: Surface, NSPopoverDelegate {
         left.host = self
         grid.host = self
         pool.host = self
+        tabs.transport.host = self
         // The digits waiting, the command bar's lines and the table the overlay lists.
         keys.onChange = { [weak self] in self?.keysChanged() }
         topBar.onKeys = { [weak self] in self?.toggleKeys() }

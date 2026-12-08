@@ -50,7 +50,10 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
     public let url: URL
     public let inMs: Double
     public let outMs: Double?
-    public let loop: Bool
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — whether the source loops now: read by the decode thread at
+    /// each pass's switch, set by the control side when the end action changes (`setLoop`).
+    public var loop: Bool { loopFlag.load(ordering: .relaxed) }
+    private let loopFlag: Atomic<Bool>
     /// Spec 4 §6 as corrected 2026-11-30, Seeking — where the first pass starts, past the in-point; nil starts at the
     /// in-point. Later passes of a loop start at the in-point.
     public let startMs: Double?
@@ -99,7 +102,7 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
         self.url = url
         self.inMs = max(0, inMs)
         self.outMs = outMs
-        self.loop = loop
+        loopFlag = Atomic(loop)
         self.startMs = startMs
         self.device = device
         self.demuxer = demuxer
@@ -144,6 +147,13 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
     public func release() {
         releasedFlag.store(true, ordering: .releasing)
         running.store(false, ordering: .releasing)
+    }
+
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — "Loop to Hold or Clear ends at the current pass's
+    /// out-point ...; Hold to Loop goes on into the next pass". A reader that has already reached its end goes on into
+    /// the next pass when the flag comes back while it waits there.
+    public func setLoop(_ loop: Bool) {
+        loopFlag.store(loop, ordering: .relaxed)
     }
 
     // MARK: - The decode thread (Spec 4 §3: "Decode, one per playing instance ... user-initiated")
@@ -234,6 +244,15 @@ public final class VideoFileSource: ContentSource, @unchecked Sendable {
         }
 
         while running.load(ordering: .relaxed) {
+            // Spec 4 §6 as corrected 2026-12-08, Loops — whether to loop is read at each pass, as the end action stands.
+            let loop = self.loop
+            // Hold to Loop after this reader reached its end: on into the next pass, timed after this one.
+            if atEnd, loop, loopLength > 0, !isFailed {
+                atEnd = false
+                queue.resume()
+                reader = switchReader(from: reader, standby: &standby, loopLength: loopLength)
+                (prerolling, prerollStart) = (true, MonotonicClock.now().nanoseconds)
+            }
             // Hand over what the queue has room for.
             while let next = pending.first, queue.hasRoom {
                 queue.push(next)

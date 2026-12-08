@@ -90,6 +90,7 @@ struct Checker {
         try targets(command)
         try references(command)
         try ranges(command)
+        try endActions(command)
         try media(command)
         try macros(command)
         if let condition { try check(condition) }
@@ -213,6 +214,10 @@ struct Checker {
             if case .input(let n) = write.content, !context.portable {
                 guard machine.input(n) != nil else { throw reject(.noSuchReference, "input \(n) does not exist") }
             }
+            // Spec 1 §4 as corrected 2026-12-08 — a transition a media write's `end` names is a reference.
+            if case .media(let m) = write.content, let t = m.end?.transition { try transition(t.ref) }
+        case .channelClear(_, let t?), .channelEndBehavior(_, _, let t?, _):
+            try transition(t.ref)
         case .channelTransition(_, let ref, _):
             try transition(ref)
         case .channelAudioTransition(_, let ref, _):
@@ -267,6 +272,8 @@ struct Checker {
                 }
                 if let v = m.inMs { try nonNegative(v, "the in point") }
                 if let v = m.outMs { try nonNegative(v, "the out point") }
+                if let v = m.end?.transition?.ms { try nonNegative(v, "the end's transition duration") }
+                if let v = m.end?.offsetMs { try nonNegative(v, "the end's offset") }
             case .slide(_, let build?):
                 try nonNegative(build, "build")
             default:
@@ -274,6 +281,11 @@ struct Checker {
             }
         case .channelTransition(_, _, let ms?), .channelAudioTransition(_, _, let ms?), .channelGrade(_, _, let ms?):
             try nonNegative(ms, "the duration")
+        case .channelClear(_, let transition):
+            if let ms = transition?.ms { try nonNegative(ms, "the clear's transition duration") }
+        case .channelEndBehavior(_, _, let transition, let offsetMs):
+            if let ms = transition?.ms { try nonNegative(ms, "the clear's transition duration") }
+            if let ms = offsetMs { try nonNegative(ms, "the offset") }
         case .channelBuild(_, let build):
             try nonNegative(build, "build")
         case .timerSet(_, let ms, _):
@@ -293,6 +305,34 @@ struct Checker {
 
     func nonNegative(_ value: Int, _ what: String) throws {
         guard value >= 0 else { throw reject(.outOfRange, "\(what) \(value) is below 0") }
+    }
+
+    // MARK: - Spec 2 §8 as corrected 2026-12-08, end actions
+
+    /// Spec 2 §8 as corrected 2026-12-08 (Area 27) — "a media write says `loop` or `end`, never both, and an end
+    /// action's or a clear's transition applies to pixels (Spec 1 §2), each refused `badValue` otherwise". Spec 1 §6 —
+    /// "`transition` and `offsetMs` only with `clear`".
+    func endActions(_ command: Command) throws {
+        switch command {
+        case .channelWrite(let write):
+            guard case .media(let m) = write.content, let end = m.end else { return }
+            if m.loop { throw reject(.badValue, "a media write says loop or end, never both") }
+            guard end.isWellFormed else { throw reject(.badValue, "only end clear has a transition and an offset") }
+            if let t = end.transition { try pixels(t.ref) }
+        case .channelClear(_, let t?), .channelEndBehavior(_, _, let t?, _):
+            try pixels(t.ref)
+        default:
+            break
+        }
+    }
+
+    /// Spec 1 §2 as corrected 2026-12-08 — "A clear with its own transition, a media write's end action and an item's
+    /// ... name one that applies to pixels". A transition that doesn't exist is the reference check's.
+    func pixels(_ ref: Int) throws {
+        guard let transition = library.transition(ref) else { return }
+        guard transition.type.appliesToPixels else {
+            throw reject(.badValue, "transition \(ref) applies to text only; a clear needs one that applies to pixels")
+        }
     }
 
     // MARK: - "content references resolve in the media index"

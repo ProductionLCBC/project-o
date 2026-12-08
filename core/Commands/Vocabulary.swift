@@ -85,6 +85,12 @@ struct VocabularyRow: Sendable {
         case keyword([String])
         /// `[clearafter SECONDS]`: a keyword then whole or decimal seconds, stored as ms.
         case optionalKeywordSeconds(String)
+        /// Spec 2 §3 as corrected 2026-12-08 (Area 27) — `[transition R [DURATION]]` on a clear and on `end clear`: the
+        /// word `transition`, a transition's number and an optional duration, stored as `{ref, ms}` with no scope.
+        case clearTransition
+        /// Spec 2 §3 as corrected 2026-12-08 (Area 27) — `[offset DURATION]`: a keyword then a duration, stored as ms
+        /// and printed in the style given (an end action's offset, seconds with a decimal point; Spec 2 §4).
+        case optionalKeywordDuration(String, DurationText.Style)
         /// Spec 2 §3 as Spec 6 §10 corrected it — `timer N set DURATION [up]`:
         /// a bare keyword that sets a boolean, written to the object only when
         /// true (Spec 1 §5) and sent over OSC as `s:"up"` (Spec 2 §6).
@@ -166,6 +172,19 @@ struct VocabularyRow: Sendable {
     var addressWordCount: Int {
         1 + (hasNumber ? 1 : 0) + (hasVerb ? 1 : 0)
     }
+
+    /// Spec 2 §6 as corrected 2026-12-08 (Area 27) — a clear's transition and an end action's offset are keyword groups
+    /// (`transition 2 5.0`, `offset 5.0`): a command that has one travels as one string, the rest of its text form
+    /// (`/o/channel/2/end` `s:"clear transition 2 5.0 offset 5.0"`), as a write does.
+    func travelsAsText(_ object: [String: JSONValue]) -> Bool {
+        if travelsAsText { return true }
+        return args.contains { arg in
+            switch arg.kind {
+            case .clearTransition, .optionalKeywordDuration: return object[arg.key] != nil
+            default: return false
+            }
+        }
+    }
 }
 
 /// Spec 2 §3 — the complete runtime vocabulary for v1, one row per object.
@@ -178,7 +197,9 @@ enum Vocabulary {
         // Channels
         VocabularyRow("channel.write", target: "channel", number: .target("channel"), verb: .word("write"),
                       args: [Arg("content", .write)], lock: .blocked, undo: .runtime),
-        VocabularyRow("channel.clear", target: "channel", number: .target("channel"), verb: .word("clear"), lock: .blocked, undo: .runtime),
+        // Spec 2 §3 as corrected 2026-12-08 (Area 27) — `channel N clear [transition R [DURATION]]`.
+        VocabularyRow("channel.clear", target: "channel", number: .target("channel"), verb: .word("clear"),
+                      args: [Arg("transition", .clearTransition)], lock: .blocked, undo: .runtime),
         VocabularyRow("channel.reset", target: "channel", number: .target("channel"), verb: .word("reset"), lock: .passes, undo: .runtime),
         VocabularyRow("channel.transition", target: "channel", number: .target("channel"), verb: .word("transition"),
                       args: [Arg("ref", .int), Arg("ms", .optionalDuration(.seconds))], lock: .blocked, undo: .runtime, standaloneAttribute: true),
@@ -194,8 +215,11 @@ enum Vocabulary {
         // prints clock style (`DurationText`).
         VocabularyRow("channel.seek", target: "channel", number: .target("channel"), verb: .word("seek"),
                       args: [Arg("ms", .duration(.clock))], lock: .passes, undo: .runtime),
+        // Spec 2 §3 as corrected 2026-12-08 (Area 27) — `channel N end loop`, `hold`, `clear [transition R [DURATION]]
+        // [offset DURATION]`; the offset prints as seconds with a decimal point (Spec 2 §4, G-128).
         VocabularyRow("channel.endBehavior", target: "channel", number: .target("channel"), verb: .word("end"),
-                      args: [Arg("mode", .keyword(["loop", "hold", "clear"]))], lock: .passes, undo: .runtime),
+                      args: [Arg("mode", .keyword(["loop", "hold", "clear"])), Arg("transition", .clearTransition),
+                             Arg("offsetMs", .optionalKeywordDuration("offset", .seconds))], lock: .passes, undo: .runtime),
         VocabularyRow("channel.lock", target: "channel", number: .target("channel"), verb: .lock("locked"), lock: .passes, undo: .none),
         VocabularyRow("channel.freeze", target: "channel", number: .target("channel"), verb: .word("freeze"),
                       args: [Arg("state", .keyword(onOffToggle))], lock: .passes, undo: .runtime),

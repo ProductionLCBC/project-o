@@ -78,6 +78,10 @@ public struct MediaRuntime: Sendable {
     /// Spec 4 §12 as corrected 2026-11-30 — the file's sound couldn't be read: the picture plays on, silent, on the
     /// tick's media clock, and the channel reports `soundFailed` (Spec 10 §3) until another write.
     public var soundFailed = false
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — "Loop to Hold or Clear ends at the current pass's
+    /// out-point": how far the media clock, which keeps rising across a loop's passes, runs ahead of the position in
+    /// the pass that played when the loop ended. Zero for an instance that never looped, and from its next reader on.
+    public var passOffsetMs: Double = 0
 
     public var isStill: Bool { entry?.kind == .image }
     public var loops: Bool { endBehavior == .loop && outMs.isFinite }

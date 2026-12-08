@@ -477,6 +477,188 @@ final class ProjectionTableTests: XCTestCase {
         XCTAssertEqual(all.filter { if case .seek = $0 { return true } else { return false } }, [.seek(channel: 1, ms: 0), .seek(channel: 3, ms: 0)])
     }
 
+    // MARK: - Rows 27 to 38 (Spec 3 §9 as corrected 2026-12-08, Area 27: end actions)
+
+    /// A pool item with its defaults, in a copy of the library (Spec 8 §2: a write falls back to them).
+    private static let itemA = "sha256:" + String(repeating: "a1", count: 32)
+
+    private func library(itemDefaults defaults: MediaDefaults) -> Library {
+        var library = F.library
+        _ = library.mediaIndex.add(MediaEntry(id: Self.itemA, path: "a.mp4", kind: .video, size: 1, durationMs: 60_000, defaults: defaults))
+        return library
+    }
+
+    private func writeA(_ end: EndAction? = nil, loop: Bool = false) -> Command {
+        write(Self.itemA, end: end, loop: loop)
+    }
+
+    private func write(_ ref: String, end: EndAction?, loop: Bool = false) -> Command {
+        .channelWrite(ChannelWrite(channel: .number(1), content: .media(MediaContent(ref: ref, loop: loop, end: end))))
+    }
+
+    /// Row 27 — Fresh, frame 100: `channel 1 write media A end clear transition 2 5.0 offset 3.0`. Content A;
+    /// `endBehavior` clear, `endTransition` {2, 5000}, `endOffsetMs` 3000, `loop` false; `transition` effect as in row 1.
+    func test_row27_aWriteNamesItsClear() {
+        let end = EndAction(action: .clear, transition: TransitionSetting(ref: 2, ms: 5000), offsetMs: 3000)
+        let (state, effects) = run(F.fresh(), [write(F.mediaA, end: end)], frame: 100)
+        let expected = ContentInstance.media(MediaInstance(ref: F.mediaA, startedAtFrame: 100, endBehavior: .clear,
+                                                           endTransition: TransitionSetting(ref: 2, ms: 5000), endOffsetMs: 3000))
+        XCTAssertEqual(channel(1, in: state).content, expected)
+        XCTAssertEqual(channel(1, in: state).content.media?.loop, false)
+        XCTAssertEqual(effects, [.transition(TransitionEffect(
+            channel: 1, from: .empty, to: expected, transition: 1, ms: 0, audioTransition: 1, audioMs: 0))])
+    }
+
+    /// Row 28 — Item A loops by default: `channel 1 write media A end hold`. `endBehavior` hold, `loop` false.
+    func test_row28_aWritesHoldRefusesTheItemsLoop() {
+        let (state, _) = run(F.fresh(), [writeA(EndAction(action: .hold))], frame: 100, library: library(itemDefaults: MediaDefaults(loop: true)))
+        XCTAssertEqual(channel(1, in: state).content.media?.endBehavior, .hold)
+        XCTAssertEqual(channel(1, in: state).content.media?.loop, false)
+    }
+
+    /// Row 29 — Item A's `defaults.end` is clear, transition 2, `offsetMs` 2000: `channel 1 write media A`.
+    /// `endBehavior` clear, `endTransition` {2, none}, `endOffsetMs` 2000.
+    func test_row29_aWriteTakesTheItemsEnd() {
+        let item = library(itemDefaults: MediaDefaults(end: EndAction(action: .clear, transition: TransitionSetting(ref: 2), offsetMs: 2000)))
+        let (state, _) = run(F.fresh(), [writeA()], frame: 100, library: item)
+        let media = channel(1, in: state).content.media
+        XCTAssertEqual(media?.endBehavior, .clear)
+        XCTAssertEqual(media?.endTransition, TransitionSetting(ref: 2))
+        XCTAssertEqual(media?.endOffsetMs, 2000)
+        XCTAssertEqual(media?.loop, false)
+    }
+
+    /// Row 30 — As 29: `channel 1 write media A end clear offset 1.0`. `endTransition` {2, none} (the item's),
+    /// `endOffsetMs` 1000: a Clear's settings fall back part by part (G-123).
+    func test_row30_aClearsSettingsFallBackPartByPart() {
+        let item = library(itemDefaults: MediaDefaults(end: EndAction(action: .clear, transition: TransitionSetting(ref: 2), offsetMs: 2000)))
+        let (state, _) = run(F.fresh(), [writeA(EndAction(action: .clear, offsetMs: 1000))], frame: 100, library: item)
+        XCTAssertEqual(channel(1, in: state).content.media?.endTransition, TransitionSetting(ref: 2))
+        XCTAssertEqual(channel(1, in: state).content.media?.endOffsetMs, 1000)
+    }
+
+    /// Row 31 — Item A loops by default and has a `defaults.end`: `channel 1 write media A`. `endBehavior` loop,
+    /// `loop` true: the item's loop wins.
+    func test_row31_theItemsLoopWinsOverItsEnd() {
+        let item = library(itemDefaults: MediaDefaults(loop: true, end: EndAction(action: .clear, offsetMs: 2000)))
+        let (state, _) = run(F.fresh(), [writeA()], frame: 100, library: item)
+        XCTAssertEqual(channel(1, in: state).content.media?.endBehavior, .loop)
+        XCTAssertEqual(channel(1, in: state).content.media?.loop, true)
+    }
+
+    /// Row 32 — Any: `channel 1 write media A loop end hold`. Rejected `badValue` by validation (Spec 2 §8); nothing
+    /// changes.
+    func test_row32_loopAndEndAreRefused() {
+        let command = writeA(EndAction(action: .hold), loop: true)
+        let rejection = CommandValidator.validate(command, context: ValidationContext(library: library(itemDefaults: MediaDefaults()),
+                                                                                      machine: F.machine))
+        XCTAssertEqual(rejection?.reason, .badValue)
+    }
+
+    /// Row 33 — Channel 1 playing A; transition 1 tracked; audio transition 3 `once` with shadow 1; grade 5 tracked:
+    /// `channel 1 clear transition 2 5.0`. Content empty; `transition` effect to empty with ref 2, 5000 ms, audio
+    /// transition 3; every attribute unchanged, the `once` audio transition and its shadow included. (The fixture's audio
+    /// transitions are 1 and 2, so 2 stands for the table's 3.)
+    func test_row33_aClearWithItsOwnTransitionChangesNoAttribute() {
+        var before = F.fresh()
+        before.channels[1]?.content = media(F.mediaA, startedAt: 100)
+        before.channels[1]?.attributes.transition = Tracked(value: TransitionSetting(ref: 1), origin: .tracked)
+        before.channels[1]?.attributes.audioTransition = Tracked(value: TransitionSetting(ref: 2), origin: .once,
+                                                                  shadow: TransitionSetting(ref: 1))
+        before.channels[1]?.attributes.grade = Tracked(value: 5, origin: .tracked)
+        let attributes = before.channels[1]?.attributes
+        let (state, effects) = run(before, [.channelClear(channel: .number(1), transition: TransitionSetting(ref: 2, ms: 5000))], frame: 300)
+        XCTAssertEqual(channel(1, in: state).content, .empty)
+        XCTAssertEqual(channel(1, in: state).attributes, attributes)
+        XCTAssertEqual(transitions(in: effects).map(\.transition), [2])
+        XCTAssertEqual(transitions(in: effects).map(\.ms), [5000])
+        XCTAssertEqual(transitions(in: effects).map(\.audioTransition), [2])
+        XCTAssertEqual(transitions(in: effects).map(\.to), [.empty])
+        // At its own length when it names none; a clear of an empty channel is a noop as before.
+        let (_, ownLength) = run(before, [.channelClear(channel: .number(1), transition: TransitionSetting(ref: 3))], frame: 300)
+        XCTAssertEqual(transitions(in: ownLength).map(\.ms), [1000])
+        let (_, none) = run(F.fresh(), [.channelClear(channel: .number(1), transition: TransitionSetting(ref: 2))], frame: 300)
+        XCTAssertEqual(none, [.noop(.channelClear(channel: .number(1), transition: TransitionSetting(ref: 2)))])
+    }
+
+    /// Row 34 — Channel 1 playing A, `endBehavior` hold: `channel 1 end clear`. `endBehavior` clear, `endTransition`
+    /// none, `endOffsetMs` none; `applied`.
+    func test_row34_endClearAloneTakesTheChannelsTransition() {
+        var before = F.fresh()
+        before.channels[1]?.content = media(F.mediaA, startedAt: 100)
+        let command = Command.channelEndBehavior(channel: .number(1), mode: .clear)
+        let (state, effects) = run(before, [command], frame: 300)
+        XCTAssertEqual(channel(1, in: state).content, .media(MediaInstance(ref: F.mediaA, startedAtFrame: 100, endBehavior: .clear)))
+        XCTAssertEqual(effects, [.applied(command)])
+    }
+
+    /// Row 35 — Channel 1 playing A after `channel 1 end clear transition 2 5.0 offset 3.0`: `channel 1 end hold`, then
+    /// `channel 1 end clear transition 3`. After the first: `endBehavior` hold, `endTransition` {2, 5000} and
+    /// `endOffsetMs` 3000 kept. After the second: `endBehavior` clear, `endTransition` {3, none}, `endOffsetMs` none.
+    func test_row35_holdKeepsTheSettingsAndClearSetsThemWhole() {
+        var before = F.fresh()
+        before.channels[1]?.content = media(F.mediaA, startedAt: 100)
+        let (cleared, _) = run(before, [.channelEndBehavior(channel: .number(1), mode: .clear, transition: TransitionSetting(ref: 2, ms: 5000),
+                                                            offsetMs: 3000)], frame: 300)
+        let (held, _) = run(cleared, [.channelEndBehavior(channel: .number(1), mode: .hold)], frame: 310)
+        XCTAssertEqual(channel(1, in: held).content.media?.endBehavior, .hold)
+        XCTAssertEqual(channel(1, in: held).content.media?.endTransition, TransitionSetting(ref: 2, ms: 5000))
+        XCTAssertEqual(channel(1, in: held).content.media?.endOffsetMs, 3000)
+        let (again, _) = run(held, [.channelEndBehavior(channel: .number(1), mode: .clear, transition: TransitionSetting(ref: 3))], frame: 320)
+        XCTAssertEqual(channel(1, in: again).content.media?.endBehavior, .clear)
+        XCTAssertEqual(channel(1, in: again).content.media?.endTransition, TransitionSetting(ref: 3))
+        XCTAssertNil(channel(1, in: again).content.media?.endOffsetMs)
+    }
+
+    /// Row 36 — As 35's end; a text channel; an empty channel: `channel 1 end clear transition 3`; the same to the
+    /// other two. `noop` each.
+    func test_row36_endIsNoopWhenItChangesNothing() {
+        var before = F.fresh()
+        before.channels[1]?.content = .media(MediaInstance(ref: F.mediaA, startedAtFrame: 100, endBehavior: .clear,
+                                                           endTransition: TransitionSetting(ref: 3)))
+        before.channels[2]?.content = text("y")
+        let commands = (1...3).map { Command.channelEndBehavior(channel: .number($0), mode: .clear, transition: TransitionSetting(ref: 3)) }
+        let (state, effects) = run(before, commands, frame: 300)
+        XCTAssertEqual(state, before)
+        XCTAssertEqual(effects, commands.map { Effect.noop($0) })
+    }
+
+    /// Row 37 — Channel 1 playing A with `endBehavior` hold, set live; the write's own was clear: `channel 1 write media
+    /// A`. Restarts A; `endBehavior` from the write: the item's, else hold.
+    func test_row37_aRewriteTakesItsWritesEndAction() {
+        let (playing, _) = run(F.fresh(), [writeA(EndAction(action: .clear)), .channelEndBehavior(channel: .number(1), mode: .hold)],
+                               frame: 100, library: library(itemDefaults: MediaDefaults()))
+        XCTAssertEqual(channel(1, in: playing).content.media?.endBehavior, .hold)
+        let (plain, _) = run(playing, [writeA()], frame: 400, library: library(itemDefaults: MediaDefaults()))
+        XCTAssertEqual(channel(1, in: plain).content.media?.startedAtFrame, 400)
+        XCTAssertEqual(channel(1, in: plain).content.media?.endBehavior, .hold, "no item default: hold")
+        let (fromItem, _) = run(playing, [writeA()], frame: 400,
+                                library: library(itemDefaults: MediaDefaults(end: EndAction(action: .clear))))
+        XCTAssertEqual(channel(1, in: fromItem).content.media?.endBehavior, .clear, "the item's")
+    }
+
+    /// Row 38 — Cue 1 writes A on channel 1 with `end clear transition 2`; channel 1 plays A (same in and out) with
+    /// `endBehavior` hold: `cue 2 state`. Channel 1 keeps playing A with no transition, and takes `endBehavior` clear and
+    /// `endTransition` {2, none}; `applied` (G-120).
+    func test_row38_firingWithStateKeepsTheClipAndTakesItsEndAction() {
+        let list = List(uuid: F.listUuid(9), number: 9, title: "Ends", cues: [
+            F.cue(list: 9, 1, commands: [write(F.mediaA, end: EndAction(action: .clear, transition: TransitionSetting(ref: 2)))]),
+            F.cue(list: 9, 2, commands: [F.write(2, text: "y")]),
+        ])
+        var library = F.library
+        library.lists.append(list)
+        let (fired, _) = run(F.fresh(), [.listCue(list: 9, cue: 1), .channelEndBehavior(channel: .number(1), mode: .hold)],
+                             frame: 100, library: library)
+        XCTAssertEqual(channel(1, in: fired).content.media?.endBehavior, .hold)
+        let (state, effects) = run(fired, [.listCue(list: 9, cue: 2, state: true)], frame: 400, library: library)
+        let media = channel(1, in: state).content.media
+        XCTAssertEqual(media?.startedAtFrame, 100, "keeps playing")
+        XCTAssertEqual(media?.endBehavior, .clear)
+        XCTAssertEqual(media?.endTransition, TransitionSetting(ref: 2))
+        XCTAssertEqual(transitions(in: effects).filter { $0.channel == 1 }, [], "no transition")
+        XCTAssertTrue(effects.contains(.applied(.channelEndBehavior(channel: .number(1), mode: .clear, transition: TransitionSetting(ref: 2)))))
+    }
+
     /// Row 24 — Any state and context: same inputs twice. Identical outputs.
     func test_row24_determinism() {
         var before = F.fresh()

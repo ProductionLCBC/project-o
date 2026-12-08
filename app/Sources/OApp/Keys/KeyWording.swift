@@ -46,12 +46,46 @@ public enum KeyWording {
     /// the table has none for it: every form with a duration, a rider or a
     /// guard, the edits and the media commands (Area 13 reading: a plain
     /// name never says less than the command does).
-    public static func plain(_ command: Command) -> String {
-        sentence(command) ?? CommandText.print(command) ?? command.cmd
+    /// `transitions` names a clear's own transition where the library has it (Spec 10 §15 as corrected 2026-12-08:
+    /// "Clear channel 2 with Dissolve over 5 seconds"); without it the transition is its number.
+    public static func plain(_ command: Command, transitions: [Transition] = []) -> String {
+        sentence(command, transitions: transitions) ?? CommandText.print(command) ?? command.cmd
     }
 
-    private static func sentence(_ command: Command) -> String? {
+    /// Spec 10 §15 — "a span, as "5 seconds"": whole seconds counted, others with their fraction.
+    static func seconds(ms: Int) -> String {
+        if ms % 1000 == 0 { return Strings.counted(.timeSecondsCount, ms / 1000) }
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 3
+        return Strings.text(.timeSecondsWords, formatter.string(from: NSNumber(value: Double(ms) / 1000)) ?? "\(Double(ms) / 1000)")
+    }
+
+    /// A clear's own transition in a sentence: its name, or its number, and its length when it names one.
+    static func transition(_ setting: TransitionSetting, transitions: [Transition]) -> String {
+        let named = transitions.first { $0.number == setting.ref }.flatMap { $0.label.isEmpty ? nil : $0.label }
+        let words = named ?? Strings.text(.commandTransitionNumber, setting.ref)
+        return setting.ms.map { Strings.text(.commandTransitionOver, words, seconds(ms: $0)) } ?? words
+    }
+
+    private static func sentence(_ command: Command, transitions: [Transition]) -> String? {
         switch command {
+        // Spec 10 §15 as corrected 2026-12-08 (Area 27) — "A form with parts has a sentence for each: a clear with its
+        // own transition ... and each end action".
+        case .channelClear(let channel, let setting?):
+            let words = transition(setting, transitions: transitions)
+            switch channel {
+            case .number(let number): return Strings.text(.commandChannelClearWith, number, words)
+            case .all: return Strings.text(.commandChannelClearAllWith, words)
+            }
+        case .channelEndBehavior(.number(let channel), .clear, let setting, let offset) where setting != nil || offset != nil:
+            let words = setting.map { transition($0, transitions: transitions) }
+            switch (words, offset) {
+            case (let words?, let offset?): return Strings.text(.commandChannelEndClearWithStarting, channel, words, seconds(ms: offset))
+            case (let words?, nil): return Strings.text(.commandChannelEndClearWith, channel, words)
+            case (nil, let offset?): return Strings.text(.commandChannelEndClearStarting, channel, seconds(ms: offset))
+            case (nil, nil): return nil
+            }
         case .next: return Strings.text(.commandNext)
         case .previous: return Strings.text(.commandPrevious)
         case .cue(let cue, _): return Strings.text(.commandCue, cue)
@@ -63,7 +97,7 @@ public enum KeyWording {
         case .systemClearAll: return Strings.text(.commandClearAll)
         case .systemPreflight: return Strings.text(.commandPreflight)
         case .systemSnapshot: return Strings.text(.commandSnapshot)
-        case .channelClear(let channel): return target(channel, .commandChannelClear, all: .commandChannelClearAll)
+        case .channelClear(let channel, _): return target(channel, .commandChannelClear, all: .commandChannelClearAll)
         case .channelReset(let channel): return target(channel, .commandChannelReset, all: .commandChannelResetAll)
         case .channelTransport(let channel, let mode):
             switch mode {
@@ -78,7 +112,7 @@ public enum KeyWording {
             case .number(let number): return Strings.text(.commandChannelSeek, number, position)
             case .all: return Strings.text(.commandChannelSeekAll, position)
             }
-        case .channelEndBehavior(.number(let channel), let mode):
+        case .channelEndBehavior(.number(let channel), let mode, _, _):
             switch mode {
             case .loop: return Strings.text(.commandChannelEndLoop, channel)
             case .hold: return Strings.text(.commandChannelEndHold, channel)

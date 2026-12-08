@@ -146,7 +146,7 @@ public struct CueInspector: Equatable, Sendable {
                 let kept = command.isUnknown || command.isInvalid
                 var warning: CueCommandLine.Warning?
                 if kept { warning = .keptVerbatim } else if case .edit = command { warning = .changesLibrary }
-                return CueCommandLine(position: row.position, name: kept ? command.cmd : KeyWording.plain(command), warning: warning,
+                return CueCommandLine(position: row.position, name: kept ? command.cmd : KeyWording.plain(command, transitions: catalog.transitions), warning: warning,
                                       canEdit: !kept, canMoveUp: index > 0, canMoveDown: index < rows.count - 1)
             }
         }

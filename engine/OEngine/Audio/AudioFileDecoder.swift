@@ -26,7 +26,10 @@ public final class AudioFileDecoder: @unchecked Sendable {
     public let url: URL
     public let inMs: Double
     public let outMs: Double?
-    public let loop: Bool
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — whether the sound loops now: read at each pass's switch, set
+    /// by the control side when the end action changes (`setLoop`), so picture and sound end or go on together.
+    public var loop: Bool { loopFlag.load(ordering: .relaxed) }
+    private let loopFlag: Atomic<Bool>
     /// One ring per device, in the order the audio system asked for them.
     public let rings: [AudioRing]
     public let channels: Int
@@ -49,7 +52,7 @@ public final class AudioFileDecoder: @unchecked Sendable {
         self.url = url
         self.inMs = max(0, inMs)
         self.outMs = outMs
-        self.loop = loop
+        loopFlag = Atomic(loop)
         let channels = max(1, min(2, channels))
         self.channels = channels
         self.log = log
@@ -73,6 +76,12 @@ public final class AudioFileDecoder: @unchecked Sendable {
 
     public func stop() {
         running.store(false, ordering: .releasing)
+    }
+
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — "Loop to Hold or Clear ends at the current pass's
+    /// out-point, picture and sound together ...; Hold to Loop goes on into the next pass". Control side.
+    public func setLoop(_ loop: Bool) {
+        loopFlag.store(loop, ordering: .relaxed)
     }
 
     private func openReader(from start: Double? = nil) throws -> (AVAssetReader, AVAssetReaderTrackOutput, Double) {
@@ -158,7 +167,25 @@ public final class AudioFileDecoder: @unchecked Sendable {
         var pending: [Float] = []
         // Frames of `pending` each ring has taken.
         var cursors = [Int](repeating: 0, count: rings.count)
+        // Each ring's frame count where the pass being read began, while the device may still be playing the one before.
+        var passStarts: [Int64]?
         while running.load(ordering: .relaxed) {
+            // Spec 4 §6 as corrected 2026-12-08, Loops — the next pass's reader, opened once the sound loops, so a
+            // change to Loop during the pass still swaps without a gap.
+            if loop, next == nil, !isFailed { next = prepareNext() }
+            // "Loop to Hold or Clear ends at the current pass's out-point, picture and sound together": read ahead into
+            // the next pass while the device still plays this one, the sound ends where this pass does. Loop again
+            // before that is heard plays on from there.
+            if !loop, let starts = passStarts {
+                if zip(rings, starts).allSatisfy({ $0.framesRead < $1 }) {
+                    for (ring, start) in zip(rings, starts) { ring.end(atFrame: start) }
+                    while running.load(ordering: .relaxed), !loop { Thread.sleep(forTimeInterval: 0.005) }
+                    guard running.load(ordering: .relaxed) else { break }
+                    for ring in rings { ring.lift() }
+                    continue
+                }
+                passStarts = nil
+            }
             if !pending.isEmpty {
                 let total = pending.count / channels
                 var allDone = true
@@ -185,6 +212,8 @@ public final class AudioFileDecoder: @unchecked Sendable {
                     case .success(let reader)?:
                         current = reader
                         next = prepareNext()
+                        // Everything before this pass is written: where it starts in each ring.
+                        passStarts = rings.map(\.framesWritten)
                         continue
                     case .failure(let error)?:
                         next = nil
@@ -195,7 +224,13 @@ public final class AudioFileDecoder: @unchecked Sendable {
                     }
                 }
                 for ring in rings { ring.markEnded() }
-                break
+                // Spec 4 §6 as corrected 2026-12-08, Loops — at its end the reader waits, so Hold to Loop before the
+                // picture reaches the out-point goes on into the next pass with it; a failed reopen ends for good.
+                current.0.cancelReading()
+                while running.load(ordering: .relaxed), !loop || isFailed { Thread.sleep(forTimeInterval: 0.005) }
+                guard running.load(ordering: .relaxed) else { break }
+                for ring in rings { ring.resume() }
+                continue
             }
             pending = autoreleasepool { AudioFileDecoder.samples(of: sample) }
             framesDecoded.add(Int64(pending.count / channels), ordering: .relaxed)

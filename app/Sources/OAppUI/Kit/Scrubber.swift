@@ -198,8 +198,25 @@ final class ScrubberView: NSView {
         return NSPoint(x: bar.minX + share * bar.width, y: bounds.midY)
     }
 
+    /// Spec 10 §7 as corrected 2026-12-08 (Area 27) — "With Clear in force the scrubber draws the clear's ramp from its
+    /// start to the end (§4)": the position the clear starts at, or nil for none.
+    var rampStartMs: Int? { didSet { if rampStartMs != oldValue { needsDisplay = true } } }
+
     override func draw(_ dirtyRect: NSRect) {
         let bar = track
+        // The ramp: Spec 10 §4's wedge in the dim color at 35%, 8 points tall here, under the track and the head.
+        if durationMs > 0, let ramp = rampStartMs {
+            let from = bar.minX + CGFloat(TransportPanel.fraction(positionMs: ramp, durationMs: durationMs)) * bar.width
+            if bar.maxX > from {
+                let wedge = NSBezierPath()
+                wedge.move(to: NSPoint(x: from, y: bar.minY))
+                wedge.line(to: NSPoint(x: bar.maxX, y: bar.minY))
+                wedge.line(to: NSPoint(x: bar.maxX, y: bar.minY - 8))
+                wedge.close()
+                Palette.ramp.setFill()
+                wedge.fill()
+            }
+        }
         Palette.strongPressed.setFill()
         NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
         guard durationMs > 0 else { return }

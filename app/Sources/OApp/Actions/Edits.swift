@@ -20,7 +20,7 @@ public struct CueSays: Equatable, Sendable {
             switch entry.command {
             case .channelWrite(let write) where write.channel == .number(channel):
                 state = .write(write.content, write.riders)
-            case .channelClear(.number(let number)) where number == channel:
+            case .channelClear(.number(let number), _) where number == channel:
                 state = .clear
             case let command where command.isStandaloneAttribute(channel: channel):
                 attributes.append(command)
