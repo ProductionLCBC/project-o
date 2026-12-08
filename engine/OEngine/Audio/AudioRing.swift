@@ -14,6 +14,9 @@ public final class AudioRing: @unchecked Sendable {
     private let head = Atomic<Int64>(0)   // frames written
     private let tail = Atomic<Int64>(0)   // frames read
     private let ended = Atomic<Bool>(false)
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — the frame the sound ends at, short of what is written: the
+    /// next pass's samples already in the ring when a loop became Hold or Clear before its out-point was heard.
+    private let limit = Atomic<Int64>(Int64.max)
 
     public init(channels: Int, capacityFrames: Int = 12_000) {
         self.channels = max(1, channels)
@@ -26,7 +29,9 @@ public final class AudioRing: @unchecked Sendable {
         samples.deallocate()
     }
 
-    public var framesAvailable: Int { Int(head.load(ordering: .acquiring) - tail.load(ordering: .relaxed)) }
+    public var framesAvailable: Int {
+        Int(max(0, min(head.load(ordering: .acquiring), limit.load(ordering: .acquiring)) - tail.load(ordering: .relaxed)))
+    }
     public var framesFree: Int { capacityFrames - Int(head.load(ordering: .relaxed) - tail.load(ordering: .acquiring)) }
     public var isEnded: Bool { ended.load(ordering: .acquiring) }
 
@@ -52,7 +57,7 @@ public final class AudioRing: @unchecked Sendable {
     @inline(__always)
     public func readFrame(into out: UnsafeMutablePointer<Float>) -> Bool {
         let t = tail.load(ordering: .relaxed)
-        guard t < head.load(ordering: .acquiring) else {
+        guard t < head.load(ordering: .acquiring), t < limit.load(ordering: .acquiring) else {
             for c in 0..<channels { out[c] = 0 }
             return false
         }
@@ -65,18 +70,36 @@ public final class AudioRing: @unchecked Sendable {
     /// Consumer: skip frames without reading them.
     public func skip(frames: Int) {
         let t = tail.load(ordering: .relaxed)
-        let h = head.load(ordering: .acquiring)
-        tail.store(min(h, t + Int64(frames)), ordering: .releasing)
+        let h = min(head.load(ordering: .acquiring), limit.load(ordering: .acquiring))
+        tail.store(max(t, min(h, t + Int64(frames))), ordering: .releasing)
     }
 
     public func markEnded() { ended.store(true, ordering: .releasing) }
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — Hold to Loop after the reader's end: samples come again.
+    public func resume() { ended.store(false, ordering: .releasing) }
+
+    /// Spec 4 §6 as corrected 2026-12-08 (Area 27), Loops — producer side: the sound ends at `frame` (a pass's end),
+    /// whatever was written after it. A frame the consumer has passed ends it where it is.
+    public func end(atFrame frame: Int64) {
+        limit.store(frame, ordering: .releasing)
+        ended.store(true, ordering: .releasing)
+    }
+
+    /// Producer side: Hold to Loop again before the end was heard: what was written after it plays on.
+    public func lift() {
+        limit.store(Int64.max, ordering: .releasing)
+        ended.store(false, ordering: .releasing)
+    }
 
     /// Producer side: drop everything (Spec 4 §11, "stop flushes the ring").
     public func flush() {
         let h = head.load(ordering: .relaxed)
         tail.store(h, ordering: .releasing)
+        limit.store(Int64.max, ordering: .releasing)
         ended.store(false, ordering: .relaxed)
     }
 
     public var framesRead: Int64 { tail.load(ordering: .relaxed) }
+    /// Producer side: the frames written so far.
+    public var framesWritten: Int64 { head.load(ordering: .relaxed) }
 }

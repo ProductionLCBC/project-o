@@ -76,6 +76,14 @@ enum ApiEvents {
                 fields["durationMs"] = .number(Double(timing.durationMs))
                 fields["positionMs"] = .number(Double(timing.positionMs))
             }
+            // Spec 10 §3 as corrected 2026-12-08 (Area 27) — "its clear's settings: `endTransition` (`{ref, ms}`, or null
+            // for the channel's transition), `endOffsetMs` (or null for the transition's length) and `endStartMs` ...
+            // null where the media has no length".
+            fields["endTransition"] = media.endTransition.map { t in
+                .object(["ref": .number(Double(t.ref)), "ms": t.ms.map { .number(Double($0)) } ?? .null])
+            } ?? .null
+            fields["endOffsetMs"] = media.endOffsetMs.map { .number(Double($0)) } ?? .null
+            fields["endStartMs"] = timing?.endStartMs.map { .number(Double($0)) } ?? .null
             // Spec 10 §3 as corrected 2026-11-30 — "`soundFailed` while its sound couldn't be read (Spec 4 §12)".
             if timing?.soundFailed == true { fields["soundFailed"] = .bool(true) }
             return .object(fields)
@@ -188,6 +196,9 @@ final class ApiTopics {
         var durationMs: Int?
         var playing: Bool
         var soundFailed = false
+        /// Spec 10 §3 as corrected 2026-12-08 — where the clear starts moves with the channel's transitions and an edit
+        /// to one's length, not only with the channel's state.
+        var endStartMs: Int?
     }
 
     private var primed = false
@@ -245,7 +256,8 @@ final class ApiTopics {
             let entry = content.media.flatMap { MediaResolver.resolve($0.ref, library: snapshot.library, machine: snapshot.machine)?.entry }
             let key = ChannelKey(state: state, label: OSCFeedbackDeriver.label(of: content, library: snapshot.library, machine: snapshot.machine),
                                  picture: entry.map { $0.kind == .video || $0.kind == .image } ?? false, sound: entry?.hasAudio ?? false,
-                                 durationMs: timing?.durationMs, playing: timing?.playing ?? false, soundFailed: timing?.soundFailed ?? false)
+                                 durationMs: timing?.durationMs, playing: timing?.playing ?? false, soundFailed: timing?.soundFailed ?? false,
+                                 endStartMs: timing?.endStartMs)
             // "once a second while timed media plays": when the whole second its position is in changes.
             let second = timing.flatMap { $0.playing ? $0.positionMs / 1000 : nil }
             let said = once[number] ?? ApiEvents.ChannelOnce()

@@ -39,7 +39,7 @@
       }
     },
     "channel": 1,
-    "content": { "durationMs": 2000, "endBehavior": "loop", "hasAudio": false, "hasPicture": true, "kind": "media", "label": "dawn.mp4", "loop": true, "missing": false, "positionMs": 0, "ref": "sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527" },
+    "content": { "durationMs": 2000, "endBehavior": "loop", "endOffsetMs": null, "endStartMs": 1000, "endTransition": null, "hasAudio": false, "hasPicture": true, "kind": "media", "label": "dawn.mp4", "loop": true, "missing": false, "positionMs": 0, "ref": "sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527" },
     "lock": true,
     "provenance": { "cue": "11aa0000-0000-4000-8000-000000000001", "kind": "cue", "list": "a9f00000-0000-4000-8000-00000000002a" },
     "seq": 0,
@@ -62,7 +62,7 @@
       }
     },
     "channel": 1,
-    "content": { "durationMs": 2000, "endBehavior": "loop", "hasAudio": false, "hasPicture": true, "kind": "media", "label": "dawn.mp4", "loop": true, "missing": false, "positionMs": 0, "ref": "sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527" },
+    "content": { "durationMs": 2000, "endBehavior": "loop", "endOffsetMs": null, "endStartMs": 1000, "endTransition": null, "hasAudio": false, "hasPicture": true, "kind": "media", "label": "dawn.mp4", "loop": true, "missing": false, "positionMs": 0, "ref": "sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527" },
     "lock": false,
     "provenance": { "cue": "11aa0000-0000-4000-8000-000000000001", "kind": "cue", "list": "a9f00000-0000-4000-8000-00000000002a" },
     "seq": 0,
