@@ -175,6 +175,9 @@ final class MacroRunTests: XCTestCase {
         XCTAssertEqual(outcome.executed.map(\.command), [.macro(90), .listCue(list: 12, cue: 3), .macro(60)])
         XCTAssertEqual(outcome.executed.last?.result, .noop)
         XCTAssertEqual(outcome.executed.last?.refusal?.message, "macro 60 nests 8 macros deep; 6 levels of the 8 are left here")
+        // Spec 2 §9 as corrected 2026-12-08 (Area 28) — a cue fired inside a macro: `by` names the macro's `list 12 cue 3`.
+        XCTAssertEqual(outcome.executed.map(\.fire), [nil, nil, FireRecord(listTitle: "Depth", ccli: "", cue: 3, label: "L12 cue 3", firedBy: 1)])
+        XCTAssertEqual(LogEntry.entries(for: outcome, firstSeq: 40, ts: Self.ts).map(\.fire?.by), [nil, nil, 41])
         let (projected, _) = project(F.fresh(), [.macro(90)],
                                      context: F.context(frame: 100, source: .key, library: Self.wholeLibrary, machine: Self.machine))
         XCTAssertEqual(outcome.state, projected)
@@ -259,7 +262,8 @@ final class MacroRunTests: XCTestCase {
         ])
         XCTAssertEqual(lines[3].source, CommandSource(kind: .cue, list: F.listUuid(8), cue: F.cueUuid(list: 8, cue: 1), macro: 2))
         XCTAssertEqual(lines.map(\.group.rawValue), ["g-1", "g-2", "g-2", "g-2"])
-        XCTAssertEqual(lines.map(\.fire), [nil, FireRecord(listTitle: "Macro list", ccli: ""), nil, nil])
+        // Spec 2 §9 as corrected 2026-12-08 (Area 28) — `by`, the `seq` of the line that fired the cue; `cue`; `label`.
+        XCTAssertEqual(lines.map(\.fire), [nil, FireRecord(listTitle: "Macro list", ccli: "", by: 1, cue: 1, label: "L8 cue 1"), nil, nil])
         XCTAssertEqual(lines.map(\.undo), [.runtime, .none, .none, .runtime])
         XCTAssertEqual(lines.map(\.result), [.ok, .ok, .ok, .ok])
 
@@ -269,6 +273,7 @@ final class MacroRunTests: XCTestCase {
         let second = CommandSource(kind: .cue, list: F.listUuid(8), cue: F.cueUuid(list: 8, cue: 2))
         XCTAssertEqual(next.map(\.text), ["next", "macro 30", "stack 1 blackout on", "channel 3 write text \"machine\""])
         XCTAssertEqual(next.map(\.source), [CommandSource(kind: .osc), second, second.inMacro(30), second.inMacro(30)])
+        XCTAssertEqual(next.map(\.fire), [nil, FireRecord(listTitle: "Macro list", ccli: "", by: 1, cue: 2, label: "L8 cue 2"), nil, nil])
     }
 
     /// Spec 3 §8 — lock still applies inside a macro a cue runs, and the

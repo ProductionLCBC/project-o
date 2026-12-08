@@ -1,0 +1,143 @@
+{
+  "lines": [
+    {
+      "kind": "note",
+      "note": { "app": "0.1.0", "event": "start", "machine": "7a7a0000-0000-4000-8000-000000000001", "previous": "unclean", "run": "…" },
+      "seq": 0,
+      "source": { "kind": "engine" },
+      "text": "Engine 0.1.0 started",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event"
+    },
+    {
+      "kind": "note",
+      "note": { "event": "snapshot", "id": "2026-10-30-100000", "reason": "launch" },
+      "seq": 0,
+      "source": { "kind": "engine" },
+      "text": "Snapshot 2026-10-30-100000 taken (launch)",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event"
+    },
+    {
+      "command": { "cmd": "playlist.load", "title": "Sunday" },
+      "group": "…",
+      "kind": "runtime",
+      "result": "ok",
+      "seq": 0,
+      "source": { "kind": "ui" },
+      "text": "playlist \"Sunday\"",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event",
+      "undo": "none"
+    },
+    {
+      "command": { "cmd": "playlist.goto", "cue": 1, "item": 2 },
+      "group": "…",
+      "kind": "runtime",
+      "result": "ok",
+      "seq": 0,
+      "source": { "kind": "ui" },
+      "text": "item 2 cue 1",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event",
+      "undo": "runtime"
+    },
+    {
+      "command": {
+        "channel": 1,
+        "cmd": "channel.write",
+        "content": { "kind": "media", "loop": true, "ref": "sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527" },
+        "transition": { "ms": 1000, "ref": 2, "scope": "once" }
+      },
+      "fire": { "by": 0, "ccli": "18723", "cue": 1, "label": "Verse 1", "listTitle": "Great Is Thy Faithfulness" },
+      "group": "…",
+      "kind": "runtime",
+      "result": "ok",
+      "seq": 0,
+      "source": { "cue": "11aa0000-0000-4000-8000-000000000001", "kind": "cue", "list": "a9f00000-0000-4000-8000-00000000002a", "playlist": "b1a70000-0000-4000-8000-000000000001" },
+      "text": "channel 1 write media sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527 loop transition 2 1.0 once",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event",
+      "undo": "runtime"
+    },
+    {
+      "command": {
+        "channel": 2,
+        "cmd": "channel.write",
+        "content": {
+          "fields": { "body": "Great is Thy faithfulness,\nO God my Father" },
+          "kind": "text"
+        }
+      },
+      "group": "…",
+      "kind": "runtime",
+      "result": "ok",
+      "seq": 0,
+      "source": { "cue": "11aa0000-0000-4000-8000-000000000001", "kind": "cue", "list": "a9f00000-0000-4000-8000-00000000002a", "playlist": "b1a70000-0000-4000-8000-000000000001" },
+      "text": "channel 2 write text \"Great is Thy faithfulness,\\nO God my Father\"",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event",
+      "undo": "runtime"
+    },
+    {
+      "command": { "clearAfterMs": 30000, "cmd": "popup.set", "popup": 1, "text": "Nursery 14" },
+      "group": "…",
+      "kind": "runtime",
+      "result": "ok",
+      "seq": 0,
+      "source": { "kind": "ui" },
+      "text": "popup 1 set \"Nursery 14\" clearafter 30",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event",
+      "undo": "runtime"
+    },
+    {
+      "command": { "cmd": "timer.set", "ms": 300000, "timer": 1 },
+      "group": "…",
+      "kind": "runtime",
+      "result": "ok",
+      "seq": 0,
+      "source": { "kind": "ui" },
+      "text": "timer 1 set 5:00",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event",
+      "undo": "none"
+    },
+    {
+      "command": { "cmd": "stack.blackout", "stack": 2, "state": "on" },
+      "group": "…",
+      "kind": "runtime",
+      "result": "ok",
+      "seq": 0,
+      "source": { "kind": "ui" },
+      "text": "stack 2 blackout on",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event",
+      "undo": "runtime"
+    },
+    {
+      "command": { "audio": 1, "cmd": "audio.mute", "state": "on" },
+      "group": "…",
+      "kind": "runtime",
+      "result": "ok",
+      "seq": 0,
+      "source": { "kind": "ui" },
+      "text": "audio 1 mute on",
+      "topic": "commands",
+      "ts": "…",
+      "type": "event",
+      "undo": "runtime"
+    }
+  ],
+  "run": "…",
+  "type": "answer"
+}

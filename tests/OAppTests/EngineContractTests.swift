@@ -90,6 +90,8 @@ final class EngineContractTests: XCTestCase {
         try RecordedAPI.check("versions-42", try answer("versions", ["list": .number(42)]))
         try RecordedAPI.check("snapshots", try answer("snapshots"))
         try RecordedAPI.check("thumbnails-42", try answer("thumbnails", ["list": .number(42)]))
+        // Spec 10 §3 as corrected 2026-12-08 (Area 28) — the `commands` query: the lines kept, as the topic sent them.
+        try RecordedAPI.check("commands", try answer("commands"))
     }
 
     func test_theTopicsSendAsRecorded() throws {
@@ -110,6 +112,15 @@ final class EngineContractTests: XCTestCase {
         try keep("channels.text", "channels") { $0["content"]?.objectValue?["kind"] == .string("text") }
         try keep("channels.media", "channels") { $0["content"]?.objectValue?["kind"] == .string("media") }
         try keep("commands.navigation", "commands") { $0["command"]?.objectValue?["cmd"] == .string("playlist.goto") }
+        // Spec 2 §9 as corrected 2026-12-08 (Area 28) — the cue's first line carries the fire record, with `by`, `cue`
+        // and `label`; a refusal goes on the topic with its reason and no `kind`; a note is a line of its own.
+        try keep("commands.fire", "commands") { $0["fire"] != nil }
+        let refused = try client.ask(.command(try parse("channel 9 clear"), source: .ui)).outcome
+        XCTAssertEqual(refused?.kind, .rejected)
+        try keep("commands.refused", "commands") { $0["result"] == .string("rejected") && $0["kind"] == nil }
+        let note = try client.ask(.note(["event": .string("browse"), "list": .number(42)], text: "Browsed Great Is Thy Faithfulness")).outcome
+        XCTAssertEqual(note?.kind, .ok)
+        try keep("commands.note", "commands") { $0["kind"] == .string("note") && $0["note"]?.objectValue?["event"] == .string("browse") }
         try run("item 2 cue 3")
         try keep("live.armed", "live") { $0["armed"] != .null && $0["armed"] != nil }
         try run("disarm")

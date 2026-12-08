@@ -263,6 +263,23 @@ public final class ControlLoop: @unchecked Sendable {
     /// the group a typing run folded them into). A group the engine parked
     /// is here in the build it finishes in. Reset every build.
     public private(set) var lastResults: [GroupResult] = []
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — `system crash engine`
+    /// "answers `ok`, writes its line and sends it on the `commands` topic,
+    /// and half a second later aborts on its control thread": when, on
+    /// engine time. The engine ends the process once a build finishes past it.
+    public private(set) var crashDue: MonotonicTime?
+    /// Spec 2 §3 as corrected 2026-12-08 — `system crash app` ran in this
+    /// build: "the engine sends `crash` to each connection that named the
+    /// app". Reset every build.
+    public private(set) var lastCrashApp = false
+    /// Spec 2 §3 as corrected 2026-12-08 — `system hang engine` ran: once
+    /// this build has answered and sent, "its control loop and its API stop
+    /// for good".
+    public private(set) var hangRequested = false
+    /// Spec 10 §3 as corrected 2026-12-08 — whether a connection has named
+    /// the app (`app`): `system crash app` is `noop` "when no app is
+    /// connected". The engine sets it to its hub's.
+    public var appConnected: (@Sendable () -> Bool)?
     public private(set) var lastPlan: FramePlan?
     public private(set) var rejections: [Rejection] = []
     public private(set) var textLateThisBuild = 0
@@ -489,6 +506,22 @@ public final class ControlLoop: @unchecked Sendable {
         return commandLog.note(note, text: text, source: CommandSource(kind: .engine), ts: variables.timestamp())
     }
 
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — "half a second later".
+    public static let crashDelayNanoseconds: Int64 = 500_000_000
+
+    /// Spec 2 §8 as corrected 2026-12-08 (Area 28) — a command refused before
+    /// it reached the queue (an OSC message that didn't parse): stamped now
+    /// and sent on the `commands` topic after the lines before it, never
+    /// written. Any thread.
+    public func refuse(_ source: CommandSource, command: Command?, text: String, _ rejection: Rejection) {
+        let ts = variables.timestamp()
+        if let command {
+            commandLog.refuse(CommandRefusal(ts: ts, source: source, command: command, rejection: rejection))
+        } else {
+            commandLog.refuse(CommandRefusal(ts: ts, source: source, text: text, rejection: rejection))
+        }
+    }
+
     /// Spec 5 §2 — "The engine writes a changed document": the roots the
     /// library and machine were loaded from, with the snapshots they were
     /// loaded from, so the writer knows what the files hold. Called once,
@@ -556,6 +589,7 @@ public final class ControlLoop: @unchecked Sendable {
         pendingReplacement = []
         lastRejected = []
         lastResults = []
+        lastCrashApp = false
         lastLibraryEvents = []
         lastLockAnswers = []
         lastMediaEvents = []
@@ -937,7 +971,11 @@ public final class ControlLoop: @unchecked Sendable {
         let settler = GroupSettler(timers: timers, clears: pendingClears, frame: frame, rate: pacing.masterRate,
                                    popupSlots: variables.popupSlots)
         switch CommandRunner.run(group, state: model.state, context: context, editing: editing,
-                                 settle: { command, _, result in settler.settle(command, result: result) },
+                                 settle: { [appConnected] command, _, result in
+                                     // Spec 2 §3 as corrected 2026-12-08 (Area 28) — "`noop` when no app is connected".
+                                     if case .systemCrash(.app) = command, appConnected?() != true { return .noop }
+                                     return settler.settle(command, result: result)
+                                 },
                                  media: { [unowned self] command, source in prepareMedia(command, source: source) },
                                  moved: moved, parking: mediaPark != nil, history: history, restores: restoreInputs(materials),
                                  snapshot: snapshot ?? (snapshots == nil ? .unavailable : .pending)) {
@@ -960,6 +998,9 @@ public final class ControlLoop: @unchecked Sendable {
         if let client = group.client { commandLog.closeRun(of: client) }
         rejections.append(rejection)
         lastRejected.append(RejectedGroup(id: group.id, source: group.source, rejection: rejection))
+        // Spec 2 §8 as corrected 2026-12-08 (Area 28) — sent on the `commands` topic, each of its commands, never written.
+        let ts = variables.timestamp()
+        for refusal in CommandRefusal.group(group, rejection, ts: ts) { commandLog.refuse(refusal) }
         log.warning("rejected \(group.source.kind.rawValue) group: \(rejection.message)")
     }
 
@@ -971,6 +1012,13 @@ public final class ControlLoop: @unchecked Sendable {
     func absorb(_ outcome: RunOutcome, client: String?, frame: Int64, now: MonotonicTime) {
         lastExecuted.append(contentsOf: outcome.executed)
         let logged = commandLog.record(outcome.executed, client: client, now: now, ts: variables.timestamp())
+        // Spec 2 §9 as corrected 2026-12-08 (Area 28) — a held edit of a fired cue is logged in a later run: its fire's
+        // `by` is the firing line's `seq` in this one.
+        var outcome = outcome
+        if let first = logged.first, !first.folded {
+            outcome.parked = outcome.parked.map { $0.resolvingFire(firstSeq: first.seq) }
+            outcome.snapshots = outcome.snapshots.map { $0.resolvingFire(firstSeq: first.seq) }
+        }
         // Spec 2 §9 — the result of the group as it was sent: its first line is the first command's, under the id it came with.
         if let sent = outcome.executed.first?.group { lastResults.append(GroupResult(id: sent, lines: logged)) }
         // Spec 5 §8 — the stacks as the run left them. Spec 5 §5 — a typing run is "one undo step, whose
@@ -1026,6 +1074,22 @@ public final class ControlLoop: @unchecked Sendable {
             }
             // Spec 8 §3 and §4 — an import's job and a rebuild's walk start once their group applied.
             if case .media(let media) = executed.command, executed.result == .ok { startMediaWork(media, job: executed.job) }
+            // Spec 2 §3 as corrected 2026-12-08 (Area 28) — the crash commands act once their line is logged.
+            if executed.result == .ok {
+                switch executed.command {
+                case .systemCrash(.engine):
+                    crashDue = crashDue ?? now.advanced(by: Self.crashDelayNanoseconds)
+                    log.error("system crash engine from \(executed.source.kind.rawValue): the engine ends by an abort in half a second")
+                case .systemCrash(.app):
+                    lastCrashApp = true
+                    log.warning("system crash app from \(executed.source.kind.rawValue): crash sent to the app")
+                case .systemHang:
+                    hangRequested = true
+                    log.error("system hang engine from \(executed.source.kind.rawValue): the control loop and the API stop after this build")
+                default:
+                    break
+                }
+            }
             // Spec 5 §2 — a held edit that was refused "yields `blocked` with its reason"; Spec 8 §2 —
             // "any refusal of a media command is `blocked` with its reason and logged".
             // Spec 9 §3 — "When a playlist is loaded (`playlist "TITLE"`, Spec 7 §3), the v1 stand-in for a service start".

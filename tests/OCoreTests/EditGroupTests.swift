@@ -154,7 +154,10 @@ final class EditGroupTests: XCTestCase {
         XCTAssertEqual(outcome.library.list(number: 42)?.title, "Great Is Thy Faithfulness (sung)")
         let cue = outcome.executed.filter { $0.source.kind == .cue }
         XCTAssertEqual(cue.map(\.command.cmd), ["channel.write", "channel.write", "edit.set"], "the edit runs after the cue's commands")
-        XCTAssertEqual(cue.first?.fire, FireRecord(listTitle: "Great Is Thy Faithfulness", ccli: "18723"), "the fire record reads the fire's library")
+        XCTAssertEqual(cue.first?.fire?.listTitle, "Great Is Thy Faithfulness", "the fire record reads the fire's library")
+        XCTAssertEqual(cue.first?.fire?.ccli, "18723")
+        XCTAssertEqual(cue.first?.fire?.cue, 1)
+        XCTAssertEqual(cue.first?.fire?.firedBy, 0, "the line that fired the cue: `list 42 cue 1`")
         XCTAssertNil(cue.last?.fire)
         XCTAssertEqual(cue.last?.inverse, .edit(EditCommand(.list(42), .set(path: "title", value: .string("Great Is Thy Faithfulness")))))
         XCTAssertEqual(Set(cue.map(\.group)).count, 1, "the cue's own group")
@@ -180,6 +183,8 @@ final class EditGroupTests: XCTestCase {
         let outcome = try run(["list 42 cue 2"], source: .ui).get()
         XCTAssertEqual(outcome.executed.last?.command.cmd, "edit.set")
         XCTAssertEqual(outcome.executed.last?.fire?.listTitle, "Great Is Thy Faithfulness")
+        XCTAssertEqual(outcome.executed.last?.fire?.cue, 2)
+        XCTAssertEqual(outcome.executed.last?.fire?.firedBy, 0)
     }
 
     /// "Lookahead never edits. The projection passes edits through untouched".

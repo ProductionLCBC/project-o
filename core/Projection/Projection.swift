@@ -167,7 +167,7 @@ struct Fold {
         // Pass-through: no ShowState in them.
         case .timerSet, .timerStart, .timerPause, .timerReset,
              .audioMute, .undo, .redo, .historyJump,
-             .systemPreflight, .systemSnapshot, .systemRestoreList, .systemRestoreSnapshot, .edit, .media:
+             .systemPreflight, .systemSnapshot, .systemCrash, .systemHang, .systemRestoreList, .systemRestoreSnapshot, .edit, .media:
             // Spec 3 §6 as Spec 8 corrected it — "Commands that do not touch state (`timer`, `history`,
             // `system preflight`, `system snapshot`, `edit`, `media`) pass through". Spec 5 §9 — "A
             // restore changes the library and never what ShowState holds", so the restore commands pass too.

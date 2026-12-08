@@ -27,6 +27,45 @@ final class ApiQueryTests: XCTestCase {
         XCTAssertEqual(answer["reason"]?.stringValue?.hasPrefix(code + ": "), true, "\(answer["reason"] ?? .null)", file: file, line: line)
     }
 
+    // MARK: - commands
+
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 28) — `commands`: "The lines
+    /// of this run the engine keeps (Spec 9 §2), up to 500, oldest first, each
+    /// as the `commands` topic sends it, up to the last line the topic has
+    /// sent on this connection: `{"run": "51e2…", "lines": [ … ]}`. No refusal
+    /// is among them; they go only live. A LAN client may ask, as it may
+    /// subscribe".
+    func test_commandsAnswersTheLinesKeptAsTheTopicSentThem() throws {
+        let api = try ApiFixture()
+        let client = api.local()
+        client.send("subscribe", ["topics": .array([.string("commands")])])
+        api.tick()
+        _ = client.next()
+        try api.engine.send("playlist \"Sunday\"", source: .osc).map { throw $0 }
+        try api.engine.send("next", source: .osc).map { throw $0 }
+        api.engine.send(CommandGroup(id: GroupID.random(), source: CommandSource(kind: .osc), commands: [.channelClear(channel: .number(9))]))
+        api.tick()
+        let sent = client.next().events("commands")
+        XCTAssertTrue(sent.contains { $0["result"] == .string("rejected") }, "a refusal went live")
+
+        let answer = try ask(api, client, "commands")
+        XCTAssertEqual(answer["type"], .string("answer"))
+        XCTAssertEqual(answer["run"], .string(api.engine.engine.run.uuidString.lowercased()))
+        let lines = try XCTUnwrap(answer["lines"]?.arrayValue)
+        let kept = api.engine.control.commandLog.lines.compactMap(CommandLog.event)
+        XCTAssertEqual(lines, kept, "every line kept this run, oldest first, as the topic sends it: the launch's notes among them")
+        XCTAssertEqual(lines.first?.objectValue?["seq"], .number(1))
+        for event in sent where event["result"] != .string("rejected") {
+            XCTAssertTrue(lines.contains(.object(event)), "the line the topic sent, the same: \(event["text"] ?? .null)")
+        }
+        XCTAssertFalse(lines.contains { $0.objectValue?["result"] == .string("rejected") }, "no refusal")
+
+        // "A LAN client may ask, as it may subscribe."
+        let lan = api.lan()
+        let asked = try ask(api, lan, "commands")
+        XCTAssertEqual(asked["lines"]?.arrayValue, lines)
+    }
+
     // MARK: - state
 
     func test_stateCarriesShowStateTheTimersAndEveryTopicsEventsNow() throws {

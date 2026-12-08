@@ -102,6 +102,28 @@ public final class Engine: @unchecked Sendable {
     /// Called on the control thread after every plan is built: the process
     /// derives OSC feedback from what ran (Spec 2 §6).
     public var afterBuild: (@Sendable (ControlLoop) -> Void)?
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) and CLAUDE.md's one
+    /// exception — how `system crash engine` ends the process, on the control
+    /// thread, never the render thread: `abort()`, "so macOS writes a crash
+    /// report and the run doesn't end clean". A test's own records the call.
+    public var crashEngine: @Sendable () -> Void = { abort() }
+    /// Spec 2 §3 as corrected 2026-12-08 — how `system hang engine` stops
+    /// the control thread for good: it sleeps until the engine is ended, while
+    /// the render thread reuses the last plan (Spec 4 §12). A test's own returns.
+    public var hangControl: @Sendable () -> Void = { while true { sleep(3600) } }
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — "When the app ends ...
+    /// the engine opens it again from the path it gave": what opens it. The
+    /// process sets the system's; nil opens nothing (the harness).
+    public var openApp: AppReopener.Open? {
+        get { reopener.open }
+        set { reopener.open = newValue }
+    }
+    /// Spec 10 §2 as corrected 2026-12-08 — the cadence of opening the app again (G-164).
+    public let reopener = AppReopener()
+    /// `system hang engine` has stopped the control side.
+    public private(set) var isHung = false
+    /// The engine has begun to stop: its connections closing now are its own doing.
+    public var isStopping: Bool { stopped.load(ordering: .relaxed) }
     /// Spec 4 §10 — the thumbnail job, when the process or the harness built
     /// one over the Metal backend: it answers to memory pressure and waits on
     /// the render thread's pressure reading; the live list warms it.
@@ -199,6 +221,17 @@ public final class Engine: @unchecked Sendable {
         publisher.publish(current: SavingStatus().event(seq: 0))
         api.engine = self
         attachOutputChanges()
+        // Spec 2 §3 as corrected 2026-12-08 (Area 28) — `system crash app` is `noop` with no app connected.
+        control.appConnected = { [weak api] in api?.hasApp ?? false }
+        // Spec 10 §2 as corrected 2026-12-08 — the app ended: opened again, each time noted in the command log.
+        let control = self.control
+        reopener.note = { path in
+            control.note("appReopened", ["path": .string(path)], text: "Opened the app again after it ended")
+        }
+        api.appEnded = { [weak self] path in
+            guard let self, !self.isStopping else { return }
+            self.reopener.appEnded(path: path)
+        }
     }
 
     /// Spec 9 §6, "Picking one" — the `versions` and `snapshots` queries,
@@ -317,6 +350,11 @@ public final class Engine: @unchecked Sendable {
         // Spec 10 §3 — one order per connection: the results of the groups that ran, then the build's events, then
         // the answers to the requests this build took (at the end, below).
         api.deliverResults(control)
+        // Spec 2 §9 as corrected 2026-12-08 (Area 28) — "A build's lines go first among its events".
+        ApiTopics.publishCommands(control, to: publisher)
+        // Spec 2 §3 as corrected 2026-12-08 — `system crash app`: "the engine sends `crash` to each connection that
+        // named the app", once the command's result and its line have gone.
+        if control.lastCrashApp { api.sendCrash() }
         afterBuild?(control)
         // Spec 10 §2 — "when a channel is removed, a message names it and the app drops its surfaces", and the
         // surfaces are sent again "whenever a stack's surfaces are made again" and "when a channel is added or
@@ -354,6 +392,26 @@ public final class Engine: @unchecked Sendable {
         // (Area 18 reading), so its client sees the station unlocked before its `ok`.
         for answer in control.lastLockAnswers { answer() }
         api.takeRequests(self, snapshot: snapshot)
+        endIfAsked(now: now)
+    }
+
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — after a build has
+    /// answered and sent: `system crash engine` ends the process "half a
+    /// second later ... on its control thread, never the render thread", its
+    /// line written first; `system hang engine` stops the control loop and the
+    /// API "for good, `ping` included".
+    private func endIfAsked(now: MonotonicTime) {
+        if let due = control.crashDue, now >= due {
+            log.error("system crash engine: ending by an abort on \(Thread.current.name ?? "the control thread")")
+            logs?.waitUntilIdle()
+            crashEngine()
+        }
+        if control.hangRequested, !isHung {
+            isHung = true
+            log.error("system hang engine: the control loop and the API stop for good on \(Thread.current.name ?? "the control thread")")
+            api.hang()
+            hangControl()
+        }
     }
 
     /// Spec 10 §3 — the `preview` topic's own state: when it last sent.

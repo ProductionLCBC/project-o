@@ -55,7 +55,8 @@ public final class ApiHub: @unchecked Sendable {
 
     /// Spec 10 §3 — the requests "the local socket takes ... On the LAN they
     /// are rejected with `localOnly`."
-    static let localOnly: Set<String> = ["ping", "stop", "releaseScreen", "retakeScreen", "passcode", "unlock", "resetPasscode", "token", "newToken"]
+    static let localOnly: Set<String> = ["ping", "stop", "releaseScreen", "retakeScreen", "passcode", "unlock", "resetPasscode", "token", "newToken",
+                                         "app", "bye"]
 
     struct Request {
         var connection: ApiConnection
@@ -121,6 +122,13 @@ public final class ApiHub: @unchecked Sendable {
     /// Spec 10 §12 — told when `newToken` made a new token, so a LAN listener
     /// closed because the old one couldn't be read opens; the process sets it.
     public var tokenRenewed: (@Sendable () -> Void)?
+    /// Spec 10 §2 as corrected 2026-12-08 (Area 28) — told, with the path it
+    /// gave, when a connection that named the app closes with neither `bye`
+    /// nor `stop` before it; the engine opens the app again.
+    var appEnded: (@Sendable (String) -> Void)?
+    /// Spec 2 §3 as corrected 2026-12-08 — `system hang engine` has stopped
+    /// the API: nothing a client sends is taken or answered. Under `lock`.
+    private var hung = false
 
     init(publisher: EnginePublisher, log: EngineLog) {
         self.publisher = publisher
@@ -176,6 +184,40 @@ public final class ApiHub: @unchecked Sendable {
         inbox.removeAll { $0.connection === connection }
         sealed.removeAll { $0.connection === connection }
         pending = pending.filter { $0.value.connection !== connection }
+        // Spec 10 §2 as corrected 2026-12-08 (Area 28) — the app closed with neither `bye` nor `stop`: it ended.
+        // A connection the engine dropped for falling behind didn't (Area 28 reading).
+        let ended = connection.leaving || connection.wasDroppedByEngine ? nil : connection.appPath
+        let appEnded = self.appEnded
+        lock.unlock()
+        if let ended {
+            log.warning("the app at \(ended) closed its connection without bye or stop: it ended")
+            appEnded?(ended)
+        }
+    }
+
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 28) — whether a connection open now has named the app.
+    public var hasApp: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return connections.values.contains { $0.appPath != nil }
+    }
+
+    /// Spec 2 §3 as corrected 2026-12-08 — `system crash app`: "the engine
+    /// sends `crash` to each connection that named the app".
+    func sendCrash() {
+        lock.lock()
+        let apps = connections.keys.sorted().compactMap { connections[$0] }.filter { $0.appPath != nil }
+        lock.unlock()
+        for connection in apps { connection.send(.object(["type": .string("crash")])) }
+    }
+
+    /// Spec 2 §3 as corrected 2026-12-08 — `system hang engine`: from now on
+    /// nothing a client sends is taken or answered, `ping` included.
+    func hang() {
+        lock.lock()
+        hung = true
+        inbox = []
+        sealed = []
         lock.unlock()
     }
 
@@ -196,6 +238,11 @@ public final class ApiHub: @unchecked Sendable {
     /// One line from a client. A command goes to the engine's queue at once;
     /// anything else waits for the next build to start.
     public func receive(_ line: Data, from connection: ApiConnection) {
+        // Spec 2 §3 as corrected 2026-12-08 (Area 28) — a hung engine's API takes nothing.
+        lock.lock()
+        let stopped = hung
+        lock.unlock()
+        guard !stopped else { return }
         guard let value = try? JSONValue.parse(line), let members = value.objectValue else {
             place(Request(connection: connection, id: .null, type: "", members: [:],
                           ready: Self.rejected(.null, Rejection(reason: .malformed, message: "a request is one JSON object on a line"))))
@@ -235,6 +282,7 @@ public final class ApiHub: @unchecked Sendable {
     /// §8); its result is this request's answer. A refusal here is one the
     /// request itself earns, before anything is queued.
     private func submit(_ members: [String: JSONValue], id: JSONValue, type: String, from connection: ApiConnection) -> Rejection? {
+        let sent = type == "command" ? members["command"].map { [$0] } ?? [] : members["commands"]?.arrayValue ?? []
         // Spec 10 §2 — "The app names each command's source ... and the engine takes it from this socket only; a LAN
         // client's commands are always `api`."
         let kind: SourceKind
@@ -242,7 +290,7 @@ public final class ApiHub: @unchecked Sendable {
             kind = .api
         } else if let named = members["source"] {
             guard let name = named.stringValue, let known = Self.localSources[name] else {
-                return Rejection(reason: .badValue, message: "source is ui, key or commandbar")
+                return refused(Rejection(reason: .badValue, message: "source is ui, key or commandbar"), sent: sent, request: members, kind: .ui)
             }
             kind = known
         } else {
@@ -250,18 +298,22 @@ public final class ApiHub: @unchecked Sendable {
         }
         let objects: [JSONValue]
         if type == "command" {
-            guard let one = members["command"] else { return Rejection(reason: .missingArgument, message: "a command request carries its command") }
+            guard let one = members["command"] else {
+                return refused(Rejection(reason: .missingArgument, message: "a command request carries its command"), sent: sent, request: members, kind: kind)
+            }
             objects = [one]
         } else {
             guard let many = members["commands"]?.arrayValue, !many.isEmpty else {
-                return Rejection(reason: .missingArgument, message: "a commands request carries at least one command")
+                return refused(Rejection(reason: .missingArgument, message: "a commands request carries at least one command"),
+                               sent: sent, request: members, kind: kind)
             }
             objects = many
         }
         var commands: [GuardedCommand] = []
         for (index, object) in objects.enumerated() {
             guard let command = try? JSONCoding.decode(GuardedCommand.self, from: object) else {
-                return Rejection(reason: .malformed, message: "command \(index + 1) of \(objects.count) isn't a command object", index: index)
+                return refused(Rejection(reason: .malformed, message: "command \(index + 1) of \(objects.count) isn't a command object", index: index),
+                               sent: objects, request: members, kind: kind)
             }
             commands.append(command)
         }
@@ -286,6 +338,28 @@ public final class ApiHub: @unchecked Sendable {
             for group in groups { engine.enqueue(group) }
         }
         return nil
+    }
+
+    /// Spec 2 §8 and §9 as corrected 2026-12-08 (Area 28) — a command request
+    /// refused as it arrived goes on the `commands` topic too, each command it
+    /// sent with the request's reason: with `command` and `text` when it reads
+    /// as a command, else "an API command that didn't read as its JSON"; a
+    /// request that sent none, as its JSON. Returns `rejection`, the sender's answer.
+    private func refused(_ rejection: Rejection, sent: [JSONValue], request: [String: JSONValue], kind: SourceKind) -> Rejection {
+        guard let control = engine?.control else { return rejection }
+        let ts = control.variables.timestamp()
+        let source = CommandSource(kind: kind)
+        var asSent = request
+        asSent["id"] = nil
+        let objects = sent.isEmpty ? [JSONValue.object(asSent)] : sent
+        for object in objects {
+            if let command = try? JSONCoding.decode(GuardedCommand.self, from: object) {
+                control.commandLog.refuse(CommandRefusal(ts: ts, source: source, command: command.command, rejection: rejection))
+            } else {
+                control.commandLog.refuse(CommandRefusal(ts: ts, source: source, text: JSONCanonical.line(object), rejection: rejection))
+            }
+        }
+        return rejection
     }
 
     // MARK: - The build boundary (the control side)
@@ -368,7 +442,28 @@ public final class ApiHub: @unchecked Sendable {
             // Spec 9 §2 — "the engine stamps `ts`, `seq` and the client's source".
             connection.send(publisher.request(.object(request.members), source: CommandSource(kind: sourceKind(of: request)), client: connection.client))
         case "stop":
+            // Spec 10 §2 as corrected 2026-12-08 (Area 28) — a connection that sent `stop` isn't opened again.
+            lock.lock()
+            connection.leaving = true
+            lock.unlock()
             stop(request, engine: engine)
+        case "app":
+            // Spec 10 §3 as corrected 2026-12-08 — "Names the connection as the operator app, with its bundle's path".
+            guard let path = request.members["path"]?.stringValue, path.hasPrefix("/") else {
+                connection.send(Self.rejected(request.id, Rejection(reason: .badValue, message: "app names its bundle's path as \"path\"")))
+                return
+            }
+            lock.lock()
+            connection.appPath = path
+            connection.leaving = false
+            lock.unlock()
+            connection.send(.object(["id": request.id, "type": .string("result"), "result": .string("ok")]))
+        case "bye":
+            // Spec 10 §3 as corrected 2026-12-08 — "Says the app is quitting on purpose, so the engine doesn't open it again".
+            lock.lock()
+            connection.leaving = true
+            lock.unlock()
+            connection.send(.object(["id": request.id, "type": .string("result"), "result": .string("ok")]))
         case "releaseScreen":
             screen(request, engine: engine, putBack: false)
         case "retakeScreen":
@@ -491,6 +586,18 @@ public final class ApiHub: @unchecked Sendable {
                                               geometry: geometry, answer: { [weak connection] message in connection?.send(message) })
                     if let refusal = renders.submit(job) { connection.send(Self.rejected(id, refusal)) }
                 }
+            }
+            return
+        }
+        // Spec 10 §3 as corrected 2026-12-08 (Area 28) — `commands`: the lines kept, "up to the last line the topic has
+        // sent on this connection", read here on the control side, where that point is, and encoded on a worker.
+        if what == "commands" {
+            let lines = engine.control.commandLog.sentLines
+            let run = engine.run.uuidString.lowercased()
+            let place = connection.reserve()
+            workers.async {
+                connection.fill(place, with: .object(["id": id, "type": .string("answer"), "run": .string(run),
+                                                      "lines": .array(lines.compactMap(CommandLog.event))]))
             }
             return
         }

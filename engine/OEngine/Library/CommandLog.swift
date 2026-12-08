@@ -20,6 +20,15 @@ import OCore
 ///
 /// Spec 9 §2 — notes share the lines' `seq`: "the engine stamps `ts`, `seq`
 /// and the client's source, writes the line, and answers `ok` with the `seq`".
+///
+/// Spec 2 §9 as corrected 2026-12-08 (Area 28) — "The `commands` topic sends
+/// each line of the command log once, as it is written to the day's file
+/// (Spec 9 §2), with its own `seq` and `ts` ... It also sends each refusal,
+/// from any source, as it happens". Every line also waits here for the topic,
+/// apart from the lines kept, so a group of more lines than the log keeps
+/// still goes out whole; a refusal waits in its place among them and is
+/// never kept or handed to the file. A build takes what waits
+/// (`takeUnsent`).
 public final class CommandLog: @unchecked Sendable {
     public static let defaultCapacity = 500
     /// Spec 5 §5 — "closes one second later", on engine time.
@@ -56,9 +65,54 @@ public final class CommandLog: @unchecked Sendable {
         var closesAt: MonotonicTime
     }
 
+    /// Spec 2 §9 — what waits for the `commands` topic, in the order it
+    /// happened: a line as written, or a refusal after the lines before it.
+    public enum Outgoing: Equatable, Sendable {
+        case line(LogLine)
+        case refusal(CommandRefusal)
+
+        public var line: LogLine? {
+            if case .line(let line) = self { return line }
+            return nil
+        }
+
+        public var refusal: CommandRefusal? {
+            if case .refusal(let refusal) = self { return refusal }
+            return nil
+        }
+
+        /// A line's own `seq`, or the last line's before a refusal.
+        public var seq: Int {
+            switch self {
+            case .line(let line): return line.seq
+            case .refusal(let refusal): return refusal.seq
+            }
+        }
+
+        /// The `commands` event: the line as written with `type` and `topic`,
+        /// or the refusal's (Spec 2 §9).
+        public var event: JSONValue? {
+            switch self {
+            case .line(let line): return CommandLog.event(line)
+            case .refusal(let refusal): return refusal.event
+            }
+        }
+    }
+
+    /// Spec 2 §9 — a line as the `commands` topic sends it: as written, with
+    /// `type` and `topic`.
+    public static func event(_ line: LogLine) -> JSONValue? {
+        guard case .object(var members)? = line.object else { return nil }
+        members["type"] = .string("event")
+        members["topic"] = .string("commands")
+        return .object(members)
+    }
+
     public let capacity: Int
     private let lock = NSLock()
     private var kept: [LogLine] = []
+    private var unsent: [Outgoing] = []
+    private var sent = 0
     private var seq = 0
     private var runs: [String: TypingRun] = [:]
     private var limiter = NoteLimiter()
@@ -101,6 +155,48 @@ public final class CommandLog: @unchecked Sendable {
         return seq
     }
 
+    /// The `seq` of the last line the topic has taken (`takeUnsent`); 0 before the first.
+    public var sentSeq: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return sent
+    }
+
+    /// Spec 10 §3 as corrected 2026-12-08 (Area 28) — the `commands` query:
+    /// "The lines of this run the engine keeps ..., up to 500, oldest first,
+    /// each as the `commands` topic sends it, up to the last line the topic
+    /// has sent".
+    public var sentLines: [LogLine] {
+        lock.lock()
+        defer { lock.unlock() }
+        let last = sent
+        return kept.suffix(capacity).filter { $0.seq <= last }
+    }
+
+    /// Spec 2 §9 — what waits for the `commands` topic, taken: each line and
+    /// refusal goes once, in the order it happened.
+    public func takeUnsent() -> [Outgoing] {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !unsent.isEmpty else { return [] }
+        let taken = unsent
+        unsent.removeAll(keepingCapacity: true)
+        if let last = taken.last(where: { $0.line != nil }) { sent = last.seq }
+        return taken
+    }
+
+    /// Spec 2 §8 as corrected 2026-12-08 (Area 28) — a command refused, from
+    /// any source: it "goes to its sender and on the `commands` topic (§9),
+    /// and is never written to the log", with "the `seq` of the last line
+    /// logged before it". Any thread.
+    public func refuse(_ refusal: CommandRefusal) {
+        lock.lock()
+        var placed = refusal
+        placed.seq = seq
+        unsent.append(.refusal(placed))
+        lock.unlock()
+    }
+
     /// The clients with a typing run open.
     public var openRuns: Set<String> {
         lock.lock()
@@ -133,7 +229,10 @@ public final class CommandLog: @unchecked Sendable {
             return [Logged(executed: line, seq: seq, folded: true)]
         }
         if let client { closeRunLocked(client) }
+        // Spec 2 §9 as corrected 2026-12-08 (Area 28) — a fire's `by`, from the place the runner marked.
+        let firstSeq = seq + 1
         return executed.map { line in
+            let line = line.resolvingFire(firstSeq: firstSeq)
             append(.entry(LogEntry(line, seq: seq + 1, ts: ts)))
             return Logged(executed: line, seq: seq, folded: false)
         }
@@ -205,6 +304,7 @@ public final class CommandLog: @unchecked Sendable {
         seq = line.seq
         kept.append(line)
         batch.append(line)
+        unsent.append(.line(line))
         // Trimmed a quarter at a time, so a long run doesn't shift the array on every line.
         if kept.count > capacity + capacity / 4 { kept.removeFirst(kept.count - capacity) }
     }

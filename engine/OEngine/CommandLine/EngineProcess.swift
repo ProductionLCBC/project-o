@@ -278,6 +278,10 @@ public final class EngineProcess: @unchecked Sendable {
         blackBox?.status = engine.diskStatus
 
         server.queryHandler = { [weak self] address in self?.answer(query: address) }
+        // Spec 2 §8 as corrected 2026-12-08 (Area 28) — a message that didn't parse, on the `commands` topic.
+        server.refused = { [control = engine.control] command, text, rejection in
+            control.refuse(CommandSource(kind: .osc), command: command, text: text, rejection)
+        }
         // Spec 5 §2 — feedback reads the roots as the edits left them.
         engine.afterBuild = { [server] control in
             server.afterBuild(control, library: control.library, machine: control.machine)
@@ -395,6 +399,21 @@ public final class EngineProcess: @unchecked Sendable {
         }
         // Spec 10 §12 — a new token opens a listener that stayed closed because the old one couldn't be read.
         hub.tokenRenewed = { [weak self] in self?.lan?.tokenRenewed() }
+        // Spec 10 §2 as corrected 2026-12-08 (Area 28) — "the engine opens it again from the path it gave": through the
+        // system's workspace on the main thread, as the Finder opens an app; one that won't open is an engine log line.
+        let log = self.log
+        engine.openApp = { path, done in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    let configuration = NSWorkspace.OpenConfiguration()
+                    configuration.activates = true
+                    NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: configuration) { app, error in
+                        if let error { log.error("could not open the app again at \(path): \(error.localizedDescription)") }
+                        done(app != nil && error == nil)
+                    }
+                }
+            }
+        }
         let socket = LocalSocket(url: LocalSocket.url(machineRoot: roots.machineRoot), log: log) { transport in
             let connection = hub.accept(transport, origin: .local)
             transport.read(onLine: { [weak connection] line in

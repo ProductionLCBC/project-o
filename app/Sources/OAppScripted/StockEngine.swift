@@ -37,7 +37,7 @@ public final class StockEngine: @unchecked Sendable {
             return members
         }
         var answers: [String: [String: JSONValue]] = [:]
-        for name in ["state", "catalog", "media", "snapshots"] { answers[name] = try load(name) }
+        for name in ["state", "catalog", "media", "snapshots", "commands"] { answers[name] = try load(name) }
         for (file, what) in [("list-42", "list"), ("list-7", "list"), ("list-local", "list")] {
             let answer = try load(file)
             if let uuid = answer["list"]?.objectValue?["uuid"]?.stringValue { answers["\(what) \(uuid)"] = answer }
@@ -111,6 +111,9 @@ public final class StockEngine: @unchecked Sendable {
             return [result(["result": .string("ok")])]
         case "token", "newToken":
             return [result(["result": .string("ok"), "token": .string("stock-engine-token")])]
+        // Spec 10 §3 as corrected 2026-12-08 (Area 28) — the app names itself and says goodbye.
+        case "app", "bye":
+            return [result(["result": .string("ok")])]
         default:
             return [result(["result": .string("rejected"), "reason": .string("badValue: there is no \(type) request")])]
         }

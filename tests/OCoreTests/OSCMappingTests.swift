@@ -97,6 +97,11 @@ final class OSCMappingTests: XCTestCase {
         row(.systemClearAll, "/o/system/clearall"),
         row(.systemPreflight, "/o/system/preflight"),
         row(.systemSnapshot, "/o/system/snapshot"),
+        // Spec 2 §6 as corrected 2026-12-08 (Area 28) — "| `system crash engine` | `/o/system/crash` `s:"engine"`; `s:"app"` for
+        // the app |" and "| `system hang engine` | `/o/system/hang` `s:"engine"` |".
+        row(.systemCrash(target: .engine), "/o/system/crash", [s("engine")]),
+        row(.systemCrash(target: .app), "/o/system/crash", [s("app")]),
+        row(.systemHang, "/o/system/hang", [s("engine")]),
         // Spec 2 §6 as Spec 9 §9 corrected it — "| `system restore list 42 version 16` | `/o/system/restore` `s:"list 42 version 16"` |".
         row(.systemRestoreList(list: 42, version: 16), "/o/system/restore", [s("list 42 version 16")]),
         row(.systemRestoreSnapshot(id: "2026-11-08-085959"), "/o/system/restore", [s("snapshot \"2026-11-08-085959\"")]),
@@ -173,6 +178,12 @@ final class OSCMappingTests: XCTestCase {
         same(OSCMessage("/o/system/restore", [s("LIST 42 Version 16")]), OSCMessage("/o/System/Restore", [s("list 42 version 16")]))
         for refused in [OSCMessage("/o/system/restore"), OSCMessage("/o/system/restore", [s("list"), i(42), s("version"), i(16)]),
                         OSCMessage("/o/system/restore/list", [i(42)])] {
+            if case .success(let command) = OSCMapping.command(from: refused) { XCTFail("\(refused) was accepted as \(command)") }
+        }
+        // Area 28 — the crash commands' target is a keyword; the hang's word is part of its form.
+        same(OSCMessage("/o/system/crash", [s("ENGINE")]), OSCMessage("/o/system/crash", [s("engine")]))
+        for refused in [OSCMessage("/o/system/crash"), OSCMessage("/o/system/crash", [s("render")]), OSCMessage("/o/system/hang"),
+                        OSCMessage("/o/system/hang", [s("app")])] {
             if case .success(let command) = OSCMapping.command(from: refused) { XCTFail("\(refused) was accepted as \(command)") }
         }
         same(OSCMessage("/o/channel/2/write", [s("media \(Self.dawn) loop transition 2 1.0 once")]),

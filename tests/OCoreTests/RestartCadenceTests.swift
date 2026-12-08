@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import OApp
+@testable import OCore
 
 /// Spec 10 §2, choice U-7 — "The app starts it again every time it ends: at
 /// once for the first three ends within two minutes, then five seconds after

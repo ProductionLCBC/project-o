@@ -415,11 +415,16 @@ struct Runner {
                 own.append(contentsOf: replay.effects[start...])
             }
             own.append(pointer)
+            let firing = executed.count
             executed.append(ExecutedCommand(group: group, source: source, command: command, result: .ok, effects: own, fire: fire))
             state = replay.state
             let cueSource = CommandSource(kind: .cue, list: position.list.uuid, cue: position.cue.uuid, playlist: position.playlist?.uuid)
             let cueGroup = makeGroupID()
-            var cueFire: FireRecord? = FireRecord(listTitle: position.list.title, ccli: position.list.ccli)
+            // Spec 2 §9 as corrected 2026-12-08 (Area 28) — the fire also keeps the line that fired the cue (its place
+            // here, its `seq` once logged), the cue's number and its label.
+            let label = position.cue.label
+            var cueFire: FireRecord? = FireRecord(listTitle: position.list.title, ccli: position.list.ccli, cue: position.cueIndex + 1,
+                                                  label: label.isEmpty ? nil : label, firedBy: firing)
             let outermost = !deferring
             deferring = true
             let firstDeferred = deferred.count

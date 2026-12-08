@@ -99,6 +99,25 @@
     "transition": { "audioMs": 0, "audioOffsetMs": 0, "ms": 0 },
     "type": "event"
   },
+  "commands.fire": {
+    "command": {
+      "channel": 1,
+      "cmd": "channel.write",
+      "content": { "kind": "media", "loop": true, "ref": "sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527" },
+      "transition": { "ms": 1000, "ref": 2, "scope": "once" }
+    },
+    "fire": { "by": 0, "ccli": "18723", "cue": 1, "label": "Verse 1", "listTitle": "Great Is Thy Faithfulness" },
+    "group": "…",
+    "kind": "runtime",
+    "result": "ok",
+    "seq": 0,
+    "source": { "cue": "11aa0000-0000-4000-8000-000000000001", "kind": "cue", "list": "a9f00000-0000-4000-8000-00000000002a", "playlist": "b1a70000-0000-4000-8000-000000000001" },
+    "text": "channel 1 write media sha256:55c84469c37e1e6a72a9b8938422cd6536b302b583a5c127241c8304246f3527 loop transition 2 1.0 once",
+    "topic": "commands",
+    "ts": "…",
+    "type": "event",
+    "undo": "runtime"
+  },
   "commands.navigation": {
     "command": { "cmd": "playlist.goto", "cue": 1, "item": 2 },
     "group": "…",
@@ -111,6 +130,27 @@
     "ts": "…",
     "type": "event",
     "undo": "runtime"
+  },
+  "commands.note": {
+    "kind": "note",
+    "note": { "event": "browse", "list": 42 },
+    "seq": 0,
+    "source": { "kind": "ui" },
+    "text": "Browsed Great Is Thy Faithfulness",
+    "topic": "commands",
+    "ts": "…",
+    "type": "event"
+  },
+  "commands.refused": {
+    "command": { "channel": 9, "cmd": "channel.clear" },
+    "reason": "noSuchTarget: command 1 of 1 (channel 9 clear): channel 9 does not exist",
+    "result": "rejected",
+    "seq": 0,
+    "source": { "kind": "ui" },
+    "text": "channel 9 clear",
+    "topic": "commands",
+    "ts": "…",
+    "type": "event"
   },
   "engine": {
     "badges": [],

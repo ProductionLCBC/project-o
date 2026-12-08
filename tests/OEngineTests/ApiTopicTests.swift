@@ -163,18 +163,134 @@ final class ApiTopicTests: XCTestCase {
 
     // MARK: - commands
 
-    func test_theCommandsTopicStreamsEveryExecutedCommandWithItsSeq() throws {
+    /// The lines logged after `seq`, as the topic sends them.
+    func lines(after seq: Int, in api: ApiFixture) -> [JSONValue] {
+        api.engine.control.commandLog.lines.filter { $0.seq > seq }.compactMap(CommandLog.event)
+    }
+
+    /// Spec 2 §9 as corrected 2026-12-08 (Area 28) — "The `commands` topic
+    /// sends each line of the command log once, as it is written to the
+    /// day's file (Spec 9 §2), with its own `seq` and `ts` ... A build's lines
+    /// go first among its events"; the fire record's `by` names the line that
+    /// fired the cue.
+    func test_theCommandsTopicSendsEachLineOnceAsWritten() throws {
         let api = try ApiFixture()
-        let client = subscribed(api, to: ["commands"])
+        let client = subscribed(api, to: ["channels", "commands", "live"])
+        let before = api.engine.control.commandLog.lastSeq
         try api.engine.send("playlist \"Sunday\"", source: .osc).map { throw $0 }
         try api.engine.send("next", source: .osc).map { throw $0 }
         api.tick()
-        let events = client.next().events("commands")
-        let logged = api.entries
-        XCTAssertEqual(events.compactMap { $0["seq"]?.intValue }, logged.map(\.seq), "every line the build logged, the cue's commands included")
-        XCTAssertEqual(events.first?["command"], try JSONCoding.encode(try XCTUnwrap(logged.first).command), "the command object")
+        let messages = client.next()
+        let events = messages.events("commands")
+        let written = lines(after: before, in: api)
+        XCTAssertGreaterThan(written.count, 2)
+        XCTAssertEqual(events.map(JSONValue.object), written, "every line the build logged, as written: its own seq and ts")
+        XCTAssertEqual(Array(messages.events().prefix(events.count)), events, "the build's lines first among its events")
         XCTAssertEqual(events.first?["source"]?.objectValue?["kind"], .string("osc"))
         XCTAssertEqual(events.first?["result"], .string("ok"))
+        let next = try XCTUnwrap(events.first { $0["text"] == .string("next") })
+        let fired = try XCTUnwrap(events.first { $0["fire"] != nil })
+        XCTAssertEqual(fired["fire"]?.objectValue?["by"], next["seq"], "the cue's first line names the line that fired it")
+        XCTAssertEqual(fired["fire"]?.objectValue?["cue"], .number(1))
+
+        api.tick()
+        XCTAssertTrue(client.next().events("commands").isEmpty, "each line once")
+    }
+
+    /// Spec 2 §9 as corrected 2026-12-08 — "a typing run as its one line when
+    /// the run closes (Spec 5 §5)", nothing for its keystrokes; "and every
+    /// note", which goes with the next build's events.
+    func test_aTypingRunIsItsOneLineWhenItClosesAndNotesGoToo() throws {
+        let api = try ApiFixture()
+        let client = subscribed(api, to: ["commands"])
+        let app = api.local()
+        for text in ["G", "Gr", "Gre"] {
+            try api.send("edit list 42 title \"\(text)\"", from: app)
+            api.tick()
+        }
+        XCTAssertTrue(client.next().events("commands").isEmpty, "nothing while the run is open")
+        api.tick(60)
+        let closed = client.next().events("commands")
+        XCTAssertEqual(closed.count, 1, "the run's one line")
+        XCTAssertEqual(closed.first?["text"], .string("edit list 42 title \"Gre\""))
+        XCTAssertEqual(closed.first?["seq"]?.intValue, api.entries.last?.seq)
+
+        let note = app.send("note", ["note": .object(["event": .string("browse"), "list": .number(42)]), "text": .string("Browsed Great Is Thy Faithfulness")])
+        api.tick()
+        let seq = try XCTUnwrap(app.answer(to: note)?["seq"])
+        api.tick()
+        let notes = client.next().events("commands").filter { $0["kind"] == .string("note") }
+        XCTAssertEqual(notes.count, 1)
+        XCTAssertEqual(notes.first?["seq"], seq)
+        XCTAssertEqual(notes.first?["text"], .string("Browsed Great Is Thy Faithfulness"))
+    }
+
+    /// Spec 2 §8 and §9 as corrected 2026-12-08 — "It also sends each
+    /// refusal, from any source, as it happens: ... with `result: "rejected"`
+    /// and its `reason`, the `source` and `ts`, and the `seq` of the last line
+    /// logged before it, without `group`, `kind` or `undo`; with `command` and
+    /// `text` when it parsed, else `text` alone, what was sent (an OSC message
+    /// as its address and arguments, an API command that didn't read as its
+    /// JSON) ... A refusal is never written". Spec 10 §18 — "refusals from OSC
+    /// (one that didn't parse among them), the API and the command bar, each
+    /// once"; "A group refused whole is refused for each of its commands".
+    func test_refusalsFromOSCTheAPIAndTheBarGoOnTheTopicAndAreNeverWritten() throws {
+        let api = try ApiFixture()
+        let client = subscribed(api, to: ["commands"])
+        let control = api.engine.control
+        let server = OSCServer(port: 0, targets: [], mediaIDs: [], log: api.engine.log) { group in control.enqueue(group) }
+        server.transmit = { _, _ in 0 }
+        server.refused = { command, text, rejection in control.refuse(CommandSource(kind: .osc), command: command, text: text, rejection) }
+        let peer = OSCPeer(host: "192.0.2.7", port: 9000)
+        let lan = api.lan()
+        let app = api.local()
+        _ = client.next()
+        let before = control.commandLog.lastSeq
+
+        server.handle(OSCMessage("/o/chanel/2/clear").encoded(), from: peer)
+        server.handle(OSCMessage("/o/channel/9/clear").encoded(), from: peer)
+        lan.send("command", ["command": .object(["channel": .number(1), "verb": .string("clear")])])
+        lan.send("command", ["command": .object(["cmd": .string("channel.wobble"), "channel": .number(1)])])
+        try api.send("channel 9 clear", from: app, source: "commandbar")
+        app.send("commands", ["commands": .array([try api.command("channel 1 clear"), try api.command("channel 9 clear")])])
+        api.tick()
+
+        let events = client.next().events("commands")
+        let refusals = events.filter { $0["result"] == .string("rejected") }
+        XCTAssertEqual(refusals.count, 7, "\(refusals)")
+        for refusal in refusals {
+            XCTAssertEqual(refusal["seq"]?.intValue, before, "the last line logged before it")
+            XCTAssertNil(refusal["group"])
+            XCTAssertNil(refusal["kind"])
+            XCTAssertNil(refusal["undo"])
+            XCTAssertNotNil(refusal["ts"]?.stringValue)
+        }
+        let oscText = try XCTUnwrap(refusals.first { $0["text"] == .string("/o/chanel/2/clear") })
+        XCTAssertEqual(oscText["source"], .object(["kind": .string("osc")]))
+        XCTAssertNil(oscText["command"], "it didn't parse: what was sent, alone")
+        XCTAssertTrue(oscText["reason"]?.stringValue?.hasPrefix("unknownTarget: ") == true, "\(oscText)")
+        let oscParsed = try XCTUnwrap(refusals.first { $0["text"] == .string("channel 9 clear") && $0["source"]?.objectValue?["kind"] == .string("osc") })
+        XCTAssertNotNil(oscParsed["command"], "it parsed: the command and its text")
+        let lanRefusals = refusals.filter { $0["source"]?.objectValue?["kind"] == .string("api") }
+        XCTAssertEqual(lanRefusals.count, 2)
+        let unread = try XCTUnwrap(lanRefusals.first)
+        XCTAssertEqual(unread["text"], .string("{ \"channel\": 1, \"verb\": \"clear\" }"), "an API command that didn't read, as its JSON")
+        XCTAssertNil(unread["command"])
+        XCTAssertTrue(unread["reason"]?.stringValue?.hasPrefix("malformed: ") == true)
+        let unknown = try XCTUnwrap(lanRefusals.last)
+        XCTAssertEqual(unknown["command"], .object(["cmd": .string("channel.wobble"), "channel": .number(1)]), "it reads, outside the vocabulary")
+        XCTAssertEqual(unknown["text"], .string("{ \"channel\": 1, \"cmd\": \"channel.wobble\" }"), "no canonical text: its JSON")
+        XCTAssertTrue(unknown["reason"]?.stringValue?.hasPrefix("unknownCommand: ") == true)
+        let bar = refusals.filter { $0["source"]?.objectValue?["kind"] == .string("commandbar") }
+        XCTAssertEqual(bar.map { $0["text"] }, [.string("channel 9 clear")])
+        let group = refusals.filter { $0["source"]?.objectValue?["kind"] == .string("ui") }
+        XCTAssertEqual(group.map { $0["text"] }, [.string("channel 1 clear"), .string("channel 9 clear")], "a group refused for each of its commands")
+        XCTAssertEqual(Set(group.compactMap { $0["reason"]?.stringValue }).count, 1, "each with the group's reason")
+
+        XCTAssertEqual(control.commandLog.lastSeq, before, "no refusal is written")
+        XCTAssertFalse(control.commandLog.lines.contains { $0.entry?.result.name == "rejected" })
+        api.engine.settleLogs()
+        XCTAssertFalse(api.disk.commandLog().contains { $0.entry?.result.name == "rejected" }, "nor in the day's file")
     }
 
     // MARK: - engine

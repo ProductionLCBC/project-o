@@ -141,6 +141,10 @@ final class CommandTextTests: XCTestCase {
         row("system clearall", .systemClearAll),
         row("system preflight", .systemPreflight),
         row("system snapshot", .systemSnapshot),
+        // Spec 2 §3 as corrected 2026-12-08 (Area 28) — the crash commands.
+        row("system crash engine", .systemCrash(target: .engine)),
+        row("system crash app", .systemCrash(target: .app)),
+        row("system hang engine", .systemHang),
         // Spec 2 §3 as Spec 9 §9 corrected it — the two restore commands (Spec 9 §6).
         row("system restore list 42 version 16", .systemRestoreList(list: 42, version: 16)),
         row("system restore snapshot \"2026-11-08-085959\"", .systemRestoreSnapshot(id: "2026-11-08-085959")),
@@ -185,6 +189,36 @@ final class CommandTextTests: XCTestCase {
         XCTAssertEqual(reason("system restore list 42 version 16 17"), .unexpectedToken)
         XCTAssertEqual(reason("system restore snapshot"), .missingArgument)
         XCTAssertEqual(reason("system restore snapshot 2026-11-08-085959"), .badArgument, "the id is a quoted string")
+    }
+
+    /// Spec 2 §3 as corrected 2026-12-08 (Area 28) — "`system crash engine` |
+    /// `system.crash` `{target: "engine"}`", "`system crash app` |
+    /// `system.crash` `{target: "app"}`", "`system hang engine` |
+    /// `system.hang`"; each lock `passes`, undo `none`. Spec 10 §18 — "The
+    /// parser and printer round-trip `system crash engine`, `system crash
+    /// app` and `system hang engine`, over OSC too" (OSCMappingTests).
+    func test_theCrashCommandsObjectsAndWhatTheyRefuse() {
+        XCTAssertEqual(try JSONCoding.encode(Command.systemCrash(target: .engine)),
+                       .object(["cmd": .string("system.crash"), "target": .string("engine")]))
+        XCTAssertEqual(try JSONCoding.encode(Command.systemCrash(target: .app)),
+                       .object(["cmd": .string("system.crash"), "target": .string("app")]))
+        XCTAssertEqual(try JSONCoding.encode(Command.systemHang), .object(["cmd": .string("system.hang")]))
+        XCTAssertEqual(try JSONCoding.decode(Command.self, from: .object(["cmd": .string("system.crash"), "target": .string("app")])),
+                       .systemCrash(target: .app))
+        for command: Command in [.systemCrash(target: .engine), .systemCrash(target: .app), .systemHang] {
+            XCTAssertEqual(command.lockClass, .passes, "\(command)")
+            XCTAssertEqual(command.undoClass, .none, "\(command)")
+            XCTAssertEqual(command.logKind, .runtime, "\(command)")
+        }
+        check("SYSTEM Crash ENGINE", prints: "system crash engine")
+        func reason(_ text: String) -> RejectionReason? {
+            if case .failure(let rejection) = CommandText.parse(text) { return rejection.reason }
+            return nil
+        }
+        XCTAssertEqual(reason("system crash"), .missingArgument)
+        XCTAssertEqual(reason("system crash render"), .badArgument)
+        XCTAssertEqual(reason("system hang"), .missingArgument, "the word engine is part of the form")
+        XCTAssertEqual(reason("system hang app"), .badArgument, "only the engine hangs")
     }
 
     /// Spec 9 §6 — both are edit groups: "logged with kind `edit` and its
