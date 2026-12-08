@@ -63,8 +63,8 @@ Every session, whatever it works on, docs sessions included:
 
 `docs/STATUS.md` lives on `main` and is current on `main` after every session, even while
 an area's code waits on its branch. So the end-of-session commit goes to `main` and carries
-only status documents: `docs/STATUS.md`, `CHANGELOG.md`, `docs/build-order.md` and this
-file. A worktree session cannot check `main` out, so `/wrap-up` makes that commit through
+only status documents: `docs/STATUS.md`, `CHANGELOG.md`, `docs/build-order.md`,
+`README.md`'s progress (`/wrap-up` step 7) and this file. A worktree session cannot check `main` out, so `/wrap-up` makes that commit through
 the main checkout (its step 4). Code and tests stay on `area/<name>` until Adam writes
 `approved`. A session that ends without that commit on `main` is not finished.
 
