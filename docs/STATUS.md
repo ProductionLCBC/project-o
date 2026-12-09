@@ -44,11 +44,33 @@ State is one of `not started`, `in progress`, `brief waiting for approval`, `mer
 | 26 | Seek step and the in/out inspector | `specs/10-show-mode-ui.md` §7, `specs/11-edit-mode.md` §4 | merged | Adam's `approved` on 2026-12-08, after his try of the revised brief's build, given once the cue thumbnails that went stale after a thumbnail frame or a grade were fixed, with the brief's recommended answers; every spec correction on the branch before its code (2bcaf3e, 2c3ec7c, 962f681, 8316283, 8b0ac2e; Spec 11 §14's G-87 to G-114); `area/in-out` merged into `main` with `--no-ff` (9df2984), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 27 | End actions with an offset: a transition at the end, started before the out-point | `specs/4-render-pipeline.md` §6 | merged | Adam's `approved` on 2026-12-08 ("This looks good to me, approved."), as built, with the brief's recommended answers to its six readings; no soak, on his word at stop 2; every spec correction on the branch before its code (1c93719; Spec 11 §14's G-120 to G-131 and G-168); `area/end-actions` merged into `main` with `--no-ff` (6904de4), `scripts/ci-local.sh` green on the merged tree, pushed, branch and worktree removed, task `shipped`. |
 | 28 | The command log: every command the engine runs, from every source, in a log beside the command bar | `specs/10-show-mode-ui.md` §9 | merged | Merged 2026-12-08 (230b2fa) on Adam's `approved` after his third try of its build, as built, with the recommended answers to its twelve readings (G-171 to G-180, G-183, G-184); the four faults his tries found fixed first (G-170, G-181, G-182). |
-| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | not started | Added 2026-12-07 with Adam's answers to its scope. Can start since Area 22's merge; app only, its mockup stops for his look. |
+| 29 | Every command in the command browser: each command and each edit with a form, for macros and key bindings | `specs/11-edit-mode.md` §4 | in progress | Started 2026-12-08 on `area/command-browser`, from `main` after Areas 27 and 28 merged, plan approved with Adam's answers (every recommendation: edits by object in two groups, Library Edits and Machine Edits, each picking the object, the action and the field with a value control for its type; OCore's field tables made public as they are, the area's one change under `core/`; the later commands marked and not pickable, the inverses left out; a cue's palette without Channels and edits; the crash commands last in System with a Test tag, not in a cue's palette; Edit… on a command row opening the browser filled in); the mockup and the corrections' exact text first, then a stop for his look. |
 | v1.5 | After the pilot: runtime undo, library mode and local copies, NDI, live inputs, audio transitions, pre-flight report, optimize on import, macro guards and the scheduler, lookahead polish, distribution (Syncthing run by Project O, pausing a location's updates), export and import | `docs/build-order.md` | not started | Specs wait until the pilot is scheduled. Each row has its own task in the Build tracker; Distribution widened and Export and import added on 2026-12-02. |
 | v2 | Slide designer, timelines and clocks, custom transitions, CCLI reporting | `docs/build-order.md` | not started | Deferred. |
 
 ## Now
+
+**Area 29, every command in the command browser, in progress** (2026-12-08) on
+`area/command-browser`, in its worktree `.claude/worktrees/area-command-browser`, branched
+from `main` after Areas 27 and 28 merged. The plan
+(`nimbalyst-local/plans/implement-tracker-item-build-17966487893-adaptive-canyon.md`) is
+approved with Adam's answers in his form of 2026-12-08, every recommendation: the edits by
+object in two groups, Library Edits and Machine Edits, each object's form picking which one
+from what exists, then the action (Set a Field first, then New, Delete, Renumber, Swap,
+Duplicate and the object's own), then the field with a value control for its type, search
+finding fields too; OCore's edit field tables made public as they are, read-only, the area's
+one change under `core/`, with the app's own lists for the objects that have none; the later
+commands shown dimmed with their version and not pickable, media undelete and unreplace left
+out, and the fields v1 refuses or only reads left out of the menus; a cue's palette the
+macro's list without Channels and without edits; Area 28's crash and hang commands last in
+System with a quiet Test tag, in a macro's and a binding's browser only; Edit… on a command
+row opening the browser at its form, filled in. Reading the code found three faults in
+today's browser (an audit that checks a leaf the cue's palette doesn't have, the cue's and
+the macro's media choosers given no machine root, search not focused when the panel opens),
+which the area fixes. Next: the mockup (`nimbalyst-local/mockups/command-browser.mockup.html`)
+and the corrections' exact text with their readings from G-185
+(`nimbalyst-local/mockups/command-browser-corrections.md`), then stop 1 for his look;
+nothing in `core/` or a spec changes before his OK.
 
 **Area 28, the command log, merged** (230b2fa, 2026-12-08) on Adam's `approved` ("Tested,
 worked well. Approved.") after his third try of its build, as built, with the recommended
@@ -962,7 +984,8 @@ browser, and every form's command round-tripping through the printer and the par
 from every source (Spec 5 §2).
 ```
 
-**Beside it:** Areas 22 to 28 have merged. Area 29 adds to the command browser, which
+**Beside it:** Areas 22 to 28 have merged; Area 29 is in progress in its own session (Now).
+It adds to the command browser, which
 Area 27 gave new command forms (`channel N end clear transition R DURATION offset
 DURATION`, `channel N clear transition R`) and Area 28 three more (`system crash engine`,
 `system crash app`, `system hang engine`), all on `main` for it to take in. Area 21, output performance and quality
