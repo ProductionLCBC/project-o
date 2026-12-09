@@ -12,11 +12,17 @@
 import Foundation
 
 /// Spec 5 §6, checks 3 and 4 — one part of an object: what a value there
-/// must be, and what lies under it.
-indirect enum EditField: Sendable {
+/// must be, and what lies under it. Public and read-only for the command
+/// browser to list (Spec 11 §13 as corrected for Area 29): an app can walk a
+/// table's cases; the checks an edit meets stay OCore's.
+public indirect enum EditField: Sendable {
+    /// A string.
     case text
+    /// True or false.
     case flag
+    /// A whole number, in range when a bound is given.
     case whole(min: Int? = nil, max: Int? = nil)
+    /// A number, in range when a bound is given.
     case number(min: Double? = nil, max: Double? = nil)
     /// One of a set of words (`alignment`, `base`).
     case choice([String])
@@ -48,7 +54,8 @@ indirect enum EditField: Sendable {
     /// `version`, `builtIn` and `number` never are").
     case readOnly(EditField)
 
-    enum MapKeys: Sendable {
+    /// Spec 5 §3 — "map keys as written": what a map's keys may be.
+    public enum MapKeys: Sendable {
         /// Spec 1 §2 — "a map from stack number to a layout, plus one entry under `"*"`".
         case layout
         /// An OpenType axis tag (`wght`, `wdth`, `opsz`).
@@ -417,7 +424,12 @@ extension JSONValue {
 
 // MARK: - The objects (Spec 1 §2 and §3)
 
-enum EditFields {
+/// Spec 5 §3 and §6 — what an edit may name in each object, and what each part
+/// takes. Five members are public, read-only, for the command browser to list
+/// (Spec 11 §13 as corrected for Area 29): `table(for:)`, `machine`, `keys`,
+/// `library` and `neverEdited(in:)`. The engine checks every edit against
+/// these same tables.
+public enum EditFields {
     /// Spec 5 §6, check 3 — "`uuid`, `schema`, `app`, `kind`, `version`,
     /// `builtIn` and `number` never are" editable.
     static let neverEdited: Set<String> = ["uuid", "schema", "app", "kind", "version", "builtIn", "number"]
@@ -597,15 +609,18 @@ enum EditFields {
     /// Spec 1 §3 as corrected 2026-11-29 — a timer or popup slot, "each `{label}`".
     static let variableSlot: EditField = .record(["label": .text])
 
-    /// Spec 1 §3 — the key bindings document's array.
-    static let keys: EditField = .record(["bindings": .list(binding)])
+    /// Spec 1 §3 — the key bindings document's array. Spec 5 §3 — "`keys`
+    /// for the key bindings", and "a key binding, named by its device and
+    /// key: `keys keyboard "space"`", whose parts are a `bindings` item's.
+    public static let keys: EditField = .record(["bindings": .list(binding)])
 
     /// Spec 1 §3 — Machine settings, as Spec 10 §11's pages edit them. The
     /// parts v1 doesn't edit are refused by the machine's rules, not left
     /// out, so the path still reads as the schema's (Spec 10 §11, "What v1
     /// doesn't edit"); `uuid` is never edited (Spec 5 §6) and `apiToken`
     /// names where the token lives (Spec 10 §12), so both are read-only.
-    static let machine: EditField = .record([
+    /// Spec 5 §3 — "`machine` for the machine settings".
+    public static let machine: EditField = .record([
         "uuid": .readOnly(.text),
         "campusName": .text,
         "defaultRole": .choice(["editor", "operator", "librarian"]),
@@ -643,7 +658,7 @@ enum EditFields {
     /// key"; Spec 5 §6 — "A section hue is one of Spec 7 §2's eight names ...
     /// and a key in `library.json`'s `sectionHues` a name's key as Spec 7 §2
     /// makes it, never empty". The library's uuid and name are read-only.
-    static let library: EditField = .record([
+    public static let library: EditField = .record([
         "uuid": .readOnly(.text),
         "name": .readOnly(.text),
         "sectionHues": .map(.choice(SectionHue.allCases.map(\.rawValue)), keys: .sectionKey),
@@ -652,16 +667,21 @@ enum EditFields {
     /// Spec 5 §6, check 3 — the never-edited names as an object's own
     /// fields read them: "`kind`" is a document's header, and an output's
     /// or audio output's `kind` is a field of its own (corrected 2026-11-28).
-    static func neverEdited(in owner: NumberedType?) -> Set<String> {
+    /// Nil for a document with no number (the machine, the keys, the library).
+    public static func neverEdited(in owner: NumberedType?) -> Set<String> {
         switch owner {
         case .output?, .audioOutput?: return neverEdited.subtracting(["kind"])
         default: return neverEdited
         }
     }
 
-    /// The table for a numbered type edit mode and Settings edit; nil for
-    /// lists and inputs.
-    static func table(for type: NumberedType) -> EditField? {
+    /// Spec 5 §6, checks 3 and 4 — the parts of a numbered object an edit may
+    /// name, and what each takes: the path "exists in the object's JSON
+    /// Schema ... and is editable", the value "has the field's type and enum,
+    /// and it is in range". Nil for lists and inputs, which the editor checks
+    /// part by part. Read-only: the engine checks every edit against these
+    /// same tables.
+    public static func table(for type: NumberedType) -> EditField? {
         switch type {
         case .channel: return channel
         case .stack: return stack

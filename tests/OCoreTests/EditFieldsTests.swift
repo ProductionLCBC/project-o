@@ -180,6 +180,26 @@ final class EditFieldsTests: XCTestCase {
                        object(library, in: library), "library")
     }
 
+    /// Spec 11 §13 as corrected for Area 29 (G-186) — the tables the browser lists from are "the ones
+    /// the engine checks edits against, made public and read-only": each public name reads as the
+    /// table an edit is checked against (EditFieldsListingTests reads them from outside OCore).
+    func test_thePublicTablesAreTheOnesEditsAreCheckedAgainst() {
+        let checked: [NumberedType: EditField] = [
+            .channel: EditFields.channel, .stack: EditFields.stack, .preset: EditFields.preset,
+            .textStyle: EditFields.textStyle, .grade: EditFields.grade, .transition: EditFields.transition,
+            .audioTransition: EditFields.audioTransition, .macro: EditFields.macro, .output: EditFields.output,
+            .audioOutput: EditFields.audioOutput,
+        ]
+        for type in NumberedType.allCases {
+            guard let table = checked[type] else {
+                XCTAssertNil(EditFields.table(for: type), type.rawValue)
+                continue
+            }
+            XCTAssertEqual(EditFields.table(for: type).map(describe), describe(table), type.rawValue)
+        }
+        XCTAssertEqual(Set(checked.keys), Set(NumberedType.allCases).subtracting([.list, .input]))
+    }
+
     // MARK: - Paths
 
     private func json<T: Encodable>(_ value: T) throws -> JSONValue { try JSONCoding.encode(value) }
