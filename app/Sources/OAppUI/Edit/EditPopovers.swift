@@ -267,31 +267,6 @@ enum EditPopovers {
         return button
     }
 
-    // MARK: - The palette (Spec 11 §4, "The palette (E4)")
-
-    /// "Add Command offers, grouped by what they touch and only for what
-    /// exists ... Each opens a small form with pickers ...; Add inserts the
-    /// command after the selected one, or at the end." A command that needs
-    /// nothing asked is added at once.
-    /// A command's Edit: the command in the canonical text OCore's parser
-    /// reads (Spec 2 §4), in one field; Save sets it at its place.
-    static func command(heading: String, command: Command, options: ParseOptions, onSave: @escaping @MainActor (Command) -> Void) -> PromptView {
-        let panel = PromptView(heading: heading, width: 420)
-        let field = panel.text(Strings.text(.editFormCommand), CommandText.print(command) ?? "")
-        field.font = AppFonts.font(.secondary, .regular, digits: .mono)
-        panel.onSave = {
-            switch CommandText.parse(field.stringValue, options: options) {
-            case .success(let entry):
-                onSave(entry.command)
-                return nil
-            case .failure(let rejection):
-                return .invalid(Strings.text(.editFormInvalid, rejection.message))
-            }
-        }
-        panel.finish()
-        return panel
-    }
-
     // MARK: - A chip (Spec 11 §4, "Attribute chips")
 
     /// "A click opens a popover with the value (None or a grade; a

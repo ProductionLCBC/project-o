@@ -71,6 +71,10 @@ final class CommandPlainNameTests: XCTestCase {
         (.itemCue(item: 2, cue: 3), "Fire cue 3 of item 2"),
         (.itemSection(item: 2, section: "Chorus"), "Go to “Chorus” in item 2"),
         (.listCue(list: 42, cue: 3), "Fire cue 3 of list 42"),
+        // Spec 10 §15 as corrected 2026-12-08 for Area 29 — "a fire that takes up its list's state first".
+        (.cue(3, state: true), "Go to cue 3 with the state before it"),
+        (.itemCue(item: 4, cue: 2, state: true), "Fire cue 2 of item 4 with the state before it"),
+        (.listCue(list: 42, cue: 2, state: true), "Fire cue 2 of list 42 with the state before it"),
         (.playlistLoad(title: "Sunday"), "Make “Sunday” live"),
         (.disarm, "Hold the auto-advance"),
         (.systemClearAll, "Clear all channels (popups stay)"),
@@ -132,8 +136,8 @@ final class CommandPlainNameTests: XCTestCase {
         for (command, sentence) in Self.table {
             XCTAssertEqual(KeyWording.plain(command), sentence, CommandText.print(command) ?? command.cmd)
         }
-        XCTAssertEqual(Self.table.count, 61)
-        XCTAssertEqual(Set(Self.table.map(\.1)).count, 61, "no two commands share a sentence")
+        XCTAssertEqual(Self.table.count, 64)
+        XCTAssertEqual(Set(Self.table.map(\.1)).count, 64, "no two commands share a sentence")
     }
 
     /// Spec 10 §15 as corrected 2026-12-08 (Area 27) — "A form with parts has a sentence for each: a clear with its own

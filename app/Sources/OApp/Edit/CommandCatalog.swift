@@ -1,71 +1,128 @@
-// OApp — Spec 11 §4 and §9 as corrected 2026-11-25: the palette's command browser, a tree of the commands grouped by
-// what they touch, each with the fields of its small form and the command it builds; and what a macro's row says is
-// wrong with it.
+// OApp — Spec 11 §4 and §9 as corrected 2026-12-08 for Area 29: the palette's command browser, a tree of every command
+// and every edit grouped by what they touch, what each scope offers, what later versions bring, and the search; and
+// what a macro's row says is wrong with it.
 
 import Foundation
 import OCore
 
-/// One field of a command's small form.
-public struct CommandField: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable {
-        /// A pick among numbered things that exist, or a playlist's title or a pool item.
-        case pick(Pick)
-        /// On, off or toggle.
-        case state
-        case transport
-        case endBehavior
-        /// Lock or unlock.
-        case lock
-        /// A whole number typed: a cue's or an item's.
-        case number
-        case text
-        /// Seconds, as Spec 2's durations (`timer N set`); optional ones may be left empty.
-        case seconds
-        /// Milliseconds, empty for the object's own.
-        case ms
-        case decibels
-        /// A tick box (a timer's "counts up").
-        case flag
-    }
+/// Spec 11 §4 — the objects an edit names, a row each under Library Edits and Machine Edits, "grouped by the root that
+/// holds them (Spec 1 §5)".
+public enum EditObject: String, CaseIterable, Sendable {
+    case lists, cues, folders, channels, presets, textStyles, grades, transitions, audioTransitions, macros, mediaDefaults, sectionColors
+    case settings, playlists, items, stacks, slots, outputs, audioOutputs, keys, inputs
 
-    public enum Pick: Equatable, Sendable {
-        case channel, stack, output, audioOutput, timer, popup, list, playlist, media
-        /// A grade, or None.
-        case grade
-        case transition, audioTransition
-    }
+    /// Library Edits' rows, in the spec's order; Macros lists the machine's macros too (G-192).
+    public static let library: [EditObject] = [.lists, .cues, .folders, .channels, .presets, .textStyles, .grades, .transitions,
+                                               .audioTransitions, .macros, .mediaDefaults, .sectionColors]
+    /// Machine Edits' rows: the machine root's documents, its playlists among them (Spec 1 §5).
+    public static let machine: [EditObject] = [.settings, .playlists, .items, .stacks, .slots, .outputs, .audioOutputs, .keys, .inputs]
 
-    public var id: String
-    public var label: StringKey
-    public var kind: Kind
-    public var optional = false
+    /// Spec 11 §4, G-187 — "Input edits (v1.5)".
+    public var later: String? { self == .inputs ? "1.5" : nil }
+
+    @MainActor public var title: String {
+        switch self {
+        case .lists: return Strings.text(.editBrowserObjectLists)
+        case .cues: return Strings.text(.editBrowserObjectCues)
+        case .folders: return Strings.text(.editBrowserObjectFolders)
+        case .channels: return Strings.text(.editBrowserObjectChannels)
+        case .presets: return Strings.text(.editBrowserObjectPresets)
+        case .textStyles: return Strings.text(.editBrowserObjectTextStyles)
+        case .grades: return Strings.text(.editBrowserObjectGrades)
+        case .transitions: return Strings.text(.editBrowserObjectTransitions)
+        case .audioTransitions: return Strings.text(.editBrowserObjectAudioTransitions)
+        case .macros: return Strings.text(.editBrowserObjectMacros)
+        case .mediaDefaults: return Strings.text(.editBrowserObjectMediaDefaults)
+        case .sectionColors: return Strings.text(.editBrowserObjectSectionColors)
+        case .settings: return Strings.text(.editBrowserObjectSettings)
+        case .playlists: return Strings.text(.editBrowserObjectPlaylists)
+        case .items: return Strings.text(.editBrowserObjectItems)
+        case .stacks: return Strings.text(.editBrowserObjectStacks)
+        case .slots: return Strings.text(.editBrowserObjectSlots)
+        case .outputs: return Strings.text(.editBrowserObjectOutputs)
+        case .audioOutputs: return Strings.text(.editBrowserObjectAudioOutputs)
+        case .keys: return Strings.text(.editBrowserObjectKeys)
+        case .inputs: return Strings.text(.editBrowserObjectInputs)
+        }
+    }
 }
 
-/// A value a field holds.
-public enum CommandValue: Equatable, Sendable {
-    case int(Int)
-    case text(String)
-    case bool(Bool)
-}
-
-/// One command of the browser: its title, its form, and why it can't be added, if it can't.
+/// One row of the browser's tree: a command, or an object whose edits it offers.
 public struct CommandLeaf: Equatable, Sendable {
-    public enum Kind: Equatable, Sendable {
-        case next, previous, cue, listCue, itemCue, itemSection, playlist, disarm
-        case writeMedia, writeText, clear, reset, transport, seek, endBehavior, lock, freeze, grade, transition, audioTransition, gain
+    /// Every form the browser has, one per command of Spec 2 §3 (a write's media, text and nothing are one form, as the
+    /// content popover is; G-195), and one per object of the edits.
+    public enum Kind: Hashable, Sendable {
+        case next, previous, cue, listCue, itemCue, itemSection, playlist, disarm, historyJump
+        case write, clear, reset, transport, seek, endBehavior, lock, grade, transition, audioTransition, gain, freeze, track, build
         case outputStack, blackout, mute
         case audioMute
         case macro(Int)
         case timerSet, timerStart, timerPause, timerReset
         case popupSet, popupClear
-        case clearAll, preflight, snapshot, undo, redo
+        case mediaImport, mediaRebuild, mediaReplace, mediaDelete
+        case clearAll, preflight, snapshot, undo, redo, restoreList, restoreSnapshot, crashEngine, crashApp, hangEngine
+        case object(EditObject)
+    }
+
+    /// What a row says beside its title.
+    public enum Mark: Equatable, Sendable {
+        /// Spec 11 §4, G-187 — a later version's: dimmed with its version in a quiet tag, and can't be picked.
+        case later(String)
+        /// "one that would call the macro being edited again is marked Recursive and not offered".
+        case recursive
+        /// G-189 — the crash commands, "each with a quiet Test tag".
+        case test
     }
 
     public var kind: Kind
     public var title: String
-    public var fields: [CommandField]
-    /// Spec 11 §4 — a macro that would call the macro being edited again is "marked Recursive and not offered".
-    public var refused: String?
+    /// Dim beside the title: where a macro lives.
+    public var detail: String?
+    public var mark: Mark?
+    /// The fields the search found in an object, a row each under it (Spec 11 §4, "The search").
+    public var hits: [FieldHit] = []
+
+    public init(kind: Kind, title: String, detail: String? = nil, mark: Mark? = nil) {
+        self.kind = kind
+        self.title = title
+        self.detail = detail
+        self.mark = mark
+    }
+
+    /// A marked row can't be picked, but for the Test tag.
+    public var canPick: Bool { mark == nil || mark == .test }
+
+    /// The mark's words: "v1.5", "Recursive", "Test".
+    @MainActor public var tag: String? {
+        switch mark {
+        case .later(let version)?: return CommandCatalog.version(version)
+        case .recursive?: return Strings.text(.editCommandsTagRecursive)
+        case .test?: return Strings.text(.editBrowserTest)
+        case nil: return nil
+        }
+    }
+
+    /// Spec 11 §4 — "VoiceOver reads a marked row's title with its tag ("Freeze, v1.5, not available"), and a crash
+    /// command's with "Test"".
+    @MainActor public var accessibilityTitle: String {
+        let plain = title.replacingOccurrences(of: "…", with: "")
+        switch mark {
+        case .later?, .recursive?: return Strings.text(.editBrowserUnavailable, plain, tag ?? "")
+        case .test?: return Strings.text(.editBrowserTested, plain, tag ?? "")
+        case nil: return plain
+        }
+    }
+}
+
+/// A field the search found in an object: its path as Spec 5 writes it, and its words (G-193).
+public struct FieldHit: Equatable, Sendable {
+    public var path: String
+    public var words: String
+
+    public init(path: String, words: String) {
+        self.path = path
+        self.words = words
+    }
 }
 
 /// One group of the tree.
@@ -75,234 +132,169 @@ public struct CommandBranch: Equatable, Sendable {
 }
 
 /// What the browser picks a command for: a cue's commands (Spec 11 §4), a macro's (§9), or a key binding's (Spec 10
-/// §11 as corrected 2026-11-29). The one browser serves each, and whatever picks a command later (v1.5's MIDI and
-/// Stream Deck rows, the scheduler's) joins as a scope of its own.
+/// §11). The one browser serves each, and whatever picks a command later joins as a scope of its own.
 public enum CommandScope: Equatable, Sendable {
     case cue
     case macro(Int)
     case keyBinding
 
-    /// The Channels group: a macro's and a binding's; a cue's channels are the grid's rows.
-    var hasChannels: Bool { self != .cue }
-
     /// The macro whose callers are "marked Recursive and not offered".
     var macro: Int? { if case .macro(let number) = self { return number } else { return nil } }
 }
 
-/// Spec 11 §4 as corrected 2026-11-25 — "a tree of the commands, grouped by what they touch and offering only what
-/// exists", with the Channels group in a macro (§9) and a key binding (Spec 10 §11).
+/// Spec 11 §4 as corrected 2026-12-08 — "a search field over a tree of the commands ... each offering only what
+/// exists", in G-191's order.
 @MainActor
 public enum CommandCatalog {
-    /// The tree for a cue's commands, or for macro `macro`'s, which adds Channels and marks the recursive macros.
-    public static func groups(catalog: Catalog, macro: Int? = nil) -> [CommandBranch] {
-        groups(catalog: catalog, scope: macro.map(CommandScope.macro) ?? .cue)
+    /// "v1.5", "v2": a later version's quiet tag.
+    public static func version(_ version: String) -> String {
+        version == "2" ? Strings.text(.editBrowserLaterTwo) : Strings.text(.editBrowserLaterOneFive)
     }
 
-    /// The tree for `scope`.
-    public static func groups(catalog: Catalog, scope: CommandScope) -> [CommandBranch] {
-        let macro = scope.macro
+    /// The tree for `scope` over what exists.
+    public static func groups(context: BrowserContext, scope: CommandScope) -> [CommandBranch] {
+        let catalog = context.catalog
         let settings = catalog.settings ?? MachineSettings()
-        func field(_ id: String, _ label: StringKey, _ kind: CommandField.Kind, optional: Bool = false) -> CommandField {
-            CommandField(id: id, label: label, kind: kind, optional: optional)
+        let cue = scope == .cue
+        func leaf(_ kind: CommandLeaf.Kind, _ title: StringKey, mark: CommandLeaf.Mark? = nil) -> CommandLeaf {
+            CommandLeaf(kind: kind, title: Strings.text(title), mark: mark)
         }
-        func leaf(_ kind: CommandLeaf.Kind, _ title: StringKey, _ fields: [CommandField] = []) -> CommandLeaf {
-            CommandLeaf(kind: kind, title: Strings.text(title), fields: fields)
-        }
-        let channel = field("channel", .editFormChannel, .pick(.channel))
+        let lists = catalog.lists.contains { !$0.local }
         var groups: [CommandBranch] = []
-        func add(_ title: StringKey, _ leaves: [CommandLeaf]) {
-            if !leaves.isEmpty { groups.append(CommandBranch(title: Strings.text(title), leaves: leaves)) }
+        func add(_ title: StringKey, _ leaves: [CommandLeaf?]) {
+            let present = leaves.compactMap { $0 }
+            if !present.isEmpty { groups.append(CommandBranch(title: Strings.text(title), leaves: present)) }
         }
         add(.editBrowserPlayback, [
-            leaf(.next, .editBrowserNext), leaf(.previous, .editBrowserPrevious),
-            leaf(.cue, .editBrowserCue, [field("cue", .editBrowserCueNumber, .number)]),
-            catalog.lists.isEmpty ? nil : leaf(.listCue, .editBrowserListCue, [field("list", .editBrowserList, .pick(.list)),
-                                                                               field("cue", .editBrowserCueNumber, .number)]),
-            leaf(.itemCue, .editBrowserItemCue, [field("item", .editBrowserItem, .number), field("cue", .editBrowserCueNumber, .number)]),
-            leaf(.itemSection, .editBrowserItemSection, [field("item", .editBrowserItem, .number), field("section", .editBrowserSection, .text)]),
-            catalog.playlists.isEmpty ? nil : leaf(.playlist, .editBrowserPlaylist, [field("playlist", .editBrowserPlaylistName, .pick(.playlist))]),
+            leaf(.next, .editBrowserNext), leaf(.previous, .editBrowserPrevious), leaf(.cue, .editBrowserCue),
+            lists ? leaf(.listCue, .editBrowserListCue) : nil,
+            leaf(.itemCue, .editBrowserItemCue), leaf(.itemSection, .editBrowserItemSection),
+            catalog.playlists.isEmpty ? nil : leaf(.playlist, .editBrowserPlaylist),
             leaf(.disarm, .editBrowserDisarm),
-        ].compactMap { $0 })
-        if scope.hasChannels, !catalog.channels.isEmpty {
-            let ms = field("ms", .editFormMs, .ms, optional: true)
+            leaf(.historyJump, .editBrowserHistoryJump, mark: .later("1.5")),
+        ])
+        // "A cue's palette offers the same tree without Channels, which are the grid's rows" (G-188).
+        if !cue, !catalog.channels.isEmpty {
             add(.editPaletteChannels, [
-                leaf(.writeMedia, .editPaletteWriteMedia, [channel, field("media", .editFormMedia, .pick(.media))]),
-                leaf(.writeText, .editPaletteWriteText, [channel, field("body", .editContentFormBody, .text)]),
-                leaf(.clear, .editPaletteClear, [channel]),
-                leaf(.reset, .editPaletteReset, [channel]),
-                leaf(.transport, .editBrowserTransport, [channel, field("mode", .editBrowserMode, .transport)]),
-                // Spec 2 §3 as corrected 2026-11-30 — `channel N seek DURATION`.
-                leaf(.seek, .editBrowserSeek, [channel, field("position", .editBrowserPosition, .seconds)]),
-                leaf(.endBehavior, .editBrowserEndBehavior, [channel, field("mode", .editBrowserAtEnd, .endBehavior)]),
-                leaf(.lock, .editBrowserLock, [channel, field("locked", .editFormState, .lock)]),
-                leaf(.freeze, .editBrowserFreeze, [channel, field("state", .editFormState, .state)]),
-                catalog.grades.isEmpty ? nil : leaf(.grade, .editPaletteGrade, [channel, field("ref", .editFormGrade, .pick(.grade)), ms]),
-                catalog.transitions.isEmpty ? nil : leaf(.transition, .editPaletteTransition, [channel, field("ref", .editFormTransition, .pick(.transition)), ms]),
-                catalog.audioTransitions.isEmpty ? nil : leaf(.audioTransition, .editPaletteAudioTransition,
-                                                              [channel, field("ref", .editFormAudioTransition, .pick(.audioTransition)), ms]),
-                leaf(.gain, .editPaletteGain, [channel, field("db", .editFormGain, .decibels)]),
-            ].compactMap { $0 })
+                leaf(.write, .editBrowserWrite), leaf(.clear, .editPaletteClear), leaf(.reset, .editPaletteReset),
+                leaf(.transport, .editBrowserTransport), leaf(.seek, .editBrowserSeek), leaf(.endBehavior, .editBrowserEndBehavior),
+                leaf(.lock, .editBrowserLock),
+                catalog.grades.isEmpty ? nil : leaf(.grade, .editPaletteGrade),
+                catalog.transitions.isEmpty ? nil : leaf(.transition, .editPaletteTransition),
+                catalog.audioTransitions.isEmpty ? nil : leaf(.audioTransition, .editPaletteAudioTransition),
+                leaf(.gain, .editPaletteGain),
+                leaf(.freeze, .editBrowserFreeze, mark: .later("1.5")), leaf(.track, .editBrowserTrack, mark: .later("1.5")),
+                leaf(.build, .editBrowserBuild, mark: .later("2")),
+            ])
         }
         add(.editPaletteStacks, [
-            catalog.outputs.isEmpty || catalog.stacks.isEmpty ? nil : leaf(.outputStack, .editPaletteOutputStack,
-                                                                           [field("output", .editFormOutput, .pick(.output)), field("stack", .editFormStack, .pick(.stack))]),
-            catalog.stacks.isEmpty ? nil : leaf(.blackout, .editPaletteBlackout, [field("stack", .editFormStack, .pick(.stack)), field("state", .editFormState, .state)]),
-            catalog.stacks.isEmpty || catalog.channels.isEmpty ? nil : leaf(.mute, .editPaletteMute,
-                                                                            [field("stack", .editFormStack, .pick(.stack)), channel, field("state", .editFormState, .state)]),
-        ].compactMap { $0 })
-        add(.editBrowserAudio, catalog.audioOutputs.isEmpty ? [] : [
-            leaf(.audioMute, .editBrowserAudioMute, [field("audio", .editBrowserAudioOutput, .pick(.audioOutput)), field("state", .editFormState, .state)]),
+            catalog.outputs.isEmpty || catalog.stacks.isEmpty ? nil : leaf(.outputStack, .editPaletteOutputStack),
+            catalog.stacks.isEmpty ? nil : leaf(.blackout, .editPaletteBlackout),
+            catalog.stacks.isEmpty || catalog.channels.isEmpty ? nil : leaf(.mute, .editPaletteMute),
         ])
+        add(.editBrowserAudio, [catalog.audioOutputs.isEmpty ? nil : leaf(.audioMute, .editBrowserAudioMute)])
+        let machineMacros = Set(catalog.machineMacros.map(\.number))
         add(.editPaletteMacros, catalog.macros.map { item in
-            var leaf = CommandLeaf(kind: .macro(item.number), title: Strings.text(.editPaletteMacro, item.number, item.label), fields: [])
-            if let macro, MacroCheck.reaches(item.number, macro, macros: catalog.macros) { leaf.refused = Strings.text(.editCommandsTagRecursive) }
-            return leaf
+            var row = CommandLeaf(kind: .macro(item.number), title: Strings.text(.editPaletteMacro, item.number, item.label))
+            if machineMacros.contains(item.number) { row.detail = Strings.text(.editBrowserOnThisMac) }
+            if let macro = scope.macro, MacroCheck.reaches(item.number, macro, macros: catalog.macros) { row.mark = .recursive }
+            return row
         })
         add(.editPaletteTimers, settings.timers > 0 ? [
-            leaf(.timerSet, .editPaletteTimerSet, [field("timer", .editFormTimer, .pick(.timer)), field("duration", .editFormDuration, .seconds),
-                                                    field("up", .editFormCountsUp, .flag)]),
-            leaf(.timerStart, .editBrowserTimerStart, [field("timer", .editFormTimer, .pick(.timer))]),
-            leaf(.timerPause, .editBrowserTimerPause, [field("timer", .editFormTimer, .pick(.timer))]),
-            leaf(.timerReset, .editBrowserTimerReset, [field("timer", .editFormTimer, .pick(.timer))]),
+            leaf(.timerSet, .editPaletteTimerSet), leaf(.timerStart, .editBrowserTimerStart), leaf(.timerPause, .editBrowserTimerPause),
+            leaf(.timerReset, .editBrowserTimerReset),
         ] : [])
-        add(.editPalettePopups, settings.popups > 0 ? [
-            leaf(.popupSet, .editPalettePopupSet, [field("popup", .editFormPopup, .pick(.popup)), field("text", .editFormText, .text),
-                                                    field("after", .editFormClearAfter, .seconds, optional: true)]),
-            leaf(.popupClear, .editBrowserPopupClear, [field("popup", .editFormPopup, .pick(.popup))]),
-        ] : [])
+        add(.editPalettePopups, settings.popups > 0 ? [leaf(.popupSet, .editPalettePopupSet), leaf(.popupClear, .editBrowserPopupClear)] : [])
+        // G-205 — a cue's palette has no media replace or delete, which change the library as an edit does.
+        let pool = context.poolItems.count
+        add(.editBrowserMedia, [
+            leaf(.mediaImport, .editBrowserMediaImport), leaf(.mediaRebuild, .editBrowserMediaRebuild),
+            cue || pool < 2 ? nil : leaf(.mediaReplace, .editBrowserMediaReplace),
+            cue || pool < 1 ? nil : leaf(.mediaDelete, .editBrowserMediaDelete),
+        ])
+        // G-189 and G-205 — "and last, each with a quiet Test tag", none of them nor a restore in a cue's palette.
         add(.editPaletteSystem, [
             leaf(.clearAll, .clearsClearAll), leaf(.preflight, .editBrowserPreflight), leaf(.snapshot, .editBrowserSnapshot),
             leaf(.undo, .editBrowserUndo), leaf(.redo, .editBrowserRedo),
+            cue || !lists ? nil : leaf(.restoreList, .editBrowserRestoreList),
+            cue ? nil : leaf(.restoreSnapshot, .editBrowserRestoreSnapshot),
+            cue ? nil : leaf(.crashEngine, .editBrowserCrashEngine, mark: .test),
+            cue ? nil : leaf(.crashApp, .editBrowserCrashApp, mark: .test),
+            cue ? nil : leaf(.hangEngine, .editBrowserHangEngine, mark: .test),
         ])
+        if !cue {
+            func object(_ object: EditObject) -> CommandLeaf {
+                CommandLeaf(kind: .object(object), title: object.title, mark: object.later.map(CommandLeaf.Mark.later))
+            }
+            add(.editBrowserLibraryEdits, EditObject.library.map(object))
+            add(.editBrowserMachineEdits, EditObject.machine.map(object))
+        }
         return groups
     }
 
-    /// "a search field over a tree": the groups with only the commands whose title has the words typed, case and
-    /// accents ignored; empty, everything.
-    public static func filter(_ groups: [CommandBranch], _ query: String) -> [CommandBranch] {
+    /// The tree for a cue's commands, or for macro `macro`'s.
+    public static func groups(catalog: Catalog, macro: Int? = nil) -> [CommandBranch] {
+        groups(context: BrowserContext(catalog: catalog), scope: macro.map(CommandScope.macro) ?? .cue)
+    }
+
+    /// The tree for `scope` over the catalog alone.
+    public static func groups(catalog: Catalog, scope: CommandScope) -> [CommandBranch] {
+        groups(context: BrowserContext(catalog: catalog), scope: scope)
+    }
+
+    /// The words a leaf is also found by, besides its title and its group's.
+    static func searchWords(_ kind: CommandLeaf.Kind) -> String {
+        switch kind {
+        case .cue, .listCue, .itemCue: return Strings.text(.editBrowserWordsFire)
+        case .write: return Strings.text(.editBrowserWordsWrite)
+        case .endBehavior: return Strings.text(.editBrowserWordsEnd)
+        case .timerSet: return Strings.text(.editBrowserWordsTimer)
+        case .clearAll: return Strings.text(.editBrowserWordsPanic)
+        case .macro: return Strings.text(.editBrowserWordsMacro)
+        case .restoreList, .restoreSnapshot: return Strings.text(.editBrowserWordsRestore)
+        default: return ""
+        }
+    }
+
+    /// Spec 11 §4, "The search" — "filters the tree by the words typed, in a command's title, an object's actions and
+    /// its fields' words and paths, case and accents ignored: "operator lock" finds Settings' Operator Lock". A group's
+    /// name finds all of it; an object found by its fields shows them under it.
+    public static func filter(_ groups: [CommandBranch], _ query: String, context: BrowserContext? = nil) -> [CommandBranch] {
         let words = query.split(separator: " ").map { String($0) }
         guard !words.isEmpty else { return groups }
         func has(_ text: String) -> Bool {
             words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         }
         return groups.compactMap { group in
-            let leaves = has(group.title) ? group.leaves : group.leaves.filter { has($0.title) }
+            var leaves: [CommandLeaf] = []
+            for var leaf in group.leaves {
+                var text = group.title + " " + leaf.title + " " + (leaf.detail ?? "") + " " + searchWords(leaf.kind)
+                if case .object(let object) = leaf.kind, let context {
+                    text += " " + EditForms.actions(object).map { EditForms.title($0) }.joined(separator: " ")
+                    if has(text) {
+                        leaves.append(leaf)
+                    } else {
+                        leaf.hits = EditForms.fields(object, context: context)
+                            .filter { $0.canSet && has($0.searchText) }
+                            .map { FieldHit(path: $0.path, words: $0.words) }
+                        if !leaf.hits.isEmpty { leaves.append(leaf) }
+                    }
+                } else if has(text) {
+                    leaves.append(leaf)
+                }
+            }
             return leaves.isEmpty ? nil : CommandBranch(title: group.title, leaves: leaves)
         }
     }
 
-    /// A pick's choices, in number order: what the value is and how it reads.
-    public static func choices(_ pick: CommandField.Pick, catalog: Catalog, media: [MediaItem]) -> [(value: CommandValue, title: String)] {
-        func numbered(_ items: [(Int, String)]) -> [(value: CommandValue, title: String)] {
-            items.sorted { $0.0 < $1.0 }.map { (.int($0.0), EditModeWording.numbered($0.0, $0.1)) }
-        }
-        let settings = catalog.settings ?? MachineSettings()
-        switch pick {
-        case .channel: return numbered(catalog.channels.map { ($0.number, $0.label) })
-        case .stack: return numbered(catalog.stacks.map { ($0.number, $0.label) })
-        case .output: return numbered(catalog.outputs.map { ($0.number, $0.label) })
-        case .audioOutput: return numbered(catalog.audioOutputs.map { ($0.number, $0.label) })
-        // Spec 1 §3 as corrected 2026-11-29 — a slot by its number, its label beside it.
-        case .timer: return settings.timerSlots.enumerated().map { (.int($0.offset + 1), EditModeWording.numbered($0.offset + 1, $0.element.label)) }
-        case .popup: return settings.popupSlots.enumerated().map { (.int($0.offset + 1), EditModeWording.numbered($0.offset + 1, $0.element.label)) }
-        case .list: return numbered(catalog.lists.filter { !$0.local }.map { ($0.number, $0.title) })
-        case .playlist: return catalog.playlists.map { (.text($0.playlist.title), $0.playlist.title) }
-        case .media:
-            return media.filter { $0.presence == "ok" }.map { (.text($0.id), ($0.entry.path as NSString).lastPathComponent) }
-        case .grade: return [(.int(0), Strings.text(.editChipFormNone))] + numbered(catalog.grades.map { ($0.number, $0.label) })
-        case .transition: return numbered(catalog.transitions.map { ($0.number, $0.label) })
-        case .audioTransition: return numbered(catalog.audioTransitions.map { ($0.number, $0.label) })
-        }
-    }
-
-    /// The command a leaf builds from its form's values; nil while a field it needs is missing or doesn't read.
-    public static func build(_ kind: CommandLeaf.Kind, _ values: [String: CommandValue]) -> Command? {
-        func int(_ id: String) -> Int? { if case .int(let n)? = values[id] { return n } else { return nil } }
-        func text(_ id: String) -> String? { if case .text(let t)? = values[id] { return t } else { return nil } }
-        func flag(_ id: String) -> Bool { if case .bool(let b)? = values[id] { return b } else { return false } }
-        func state() -> SwitchState? { text("state").flatMap(SwitchState.init(rawValue:)) }
-        let channel = int("channel").map(Target.number)
-        switch kind {
-        case .next: return .next
-        case .previous: return .previous
-        case .cue: return int("cue").flatMap { $0 >= 1 ? .cue($0) : nil }
-        case .listCue:
-            guard let list = int("list"), let cue = int("cue"), cue >= 1 else { return nil }
-            return .listCue(list: list, cue: cue)
-        case .itemCue:
-            guard let item = int("item"), let cue = int("cue"), item >= 1, cue >= 1 else { return nil }
-            return .itemCue(item: item, cue: cue)
-        case .itemSection:
-            guard let item = int("item"), item >= 1, let section = text("section"), !section.isEmpty else { return nil }
-            return .itemSection(item: item, section: section)
-        case .playlist: return text("playlist").map { .playlistLoad(title: $0) }
-        case .disarm: return .disarm
-        case .writeMedia:
-            guard let channel, let ref = text("media") else { return nil }
-            return .channelWrite(ChannelWrite(channel: channel, content: .media(MediaContent(ref: ref))))
-        case .writeText:
-            guard let channel else { return nil }
-            return .channelWrite(ChannelWrite(channel: channel, content: .text(fields: ["body": text("body") ?? ""])))
-        case .clear: return channel.map { .channelClear(channel: $0) }
-        case .reset: return channel.map { .channelReset(channel: $0) }
-        case .transport:
-            guard let channel, let mode = text("mode").flatMap(TransportMode.init(rawValue:)) else { return nil }
-            return .channelTransport(channel: channel, mode: mode)
-        case .seek:
-            guard let channel, let ms = int("position") else { return nil }
-            return .channelSeek(channel: channel, ms: ms)
-        case .endBehavior:
-            guard let channel, let mode = text("mode").flatMap(EndBehavior.init(rawValue:)) else { return nil }
-            return .channelEndBehavior(channel: channel, mode: mode)
-        case .lock: return channel.map { .channelLock(channel: $0, locked: flag("locked")) }
-        case .freeze:
-            guard let channel, let state = state() else { return nil }
-            return .channelFreeze(channel: channel, state: state)
-        case .grade:
-            guard let channel, let ref = int("ref") else { return nil }
-            return .channelGrade(channel: channel, ref: ref, ms: int("ms"))
-        case .transition:
-            guard let channel, let ref = int("ref") else { return nil }
-            return .channelTransition(channel: channel, ref: ref, ms: int("ms"))
-        case .audioTransition:
-            guard let channel, let ref = int("ref") else { return nil }
-            return .channelAudioTransition(channel: channel, ref: ref, ms: int("ms"))
-        case .gain:
-            guard let channel, let db = text("db").flatMap(Double.init), (-60...60).contains(db) else { return nil }
-            return .channelGain(channel: channel, db: db)
-        case .outputStack:
-            guard let output = int("output"), let stack = int("stack") else { return nil }
-            return .outputStack(output: output, stack: stack)
-        case .blackout:
-            guard let stack = int("stack"), let state = state() else { return nil }
-            return .stackBlackout(stack: .number(stack), state: state)
-        case .mute:
-            guard let stack = int("stack"), let channel = int("channel"), let state = state() else { return nil }
-            return .stackMute(stack: stack, channel: channel, state: state)
-        case .audioMute:
-            guard let audio = int("audio"), let state = state() else { return nil }
-            return .audioMute(audio: .number(audio), state: state)
-        case .macro(let number): return .macro(number)
-        case .timerSet:
-            guard let timer = int("timer"), let ms = int("duration") else { return nil }
-            return .timerSet(timer: timer, ms: ms, up: flag("up"))
-        case .timerStart: return int("timer").map { .timerStart(timer: $0) }
-        case .timerPause: return int("timer").map { .timerPause(timer: $0) }
-        case .timerReset: return int("timer").map { .timerReset(timer: $0) }
-        case .popupSet:
-            guard let popup = int("popup") else { return nil }
-            return .popupSet(popup: popup, text: text("text") ?? "", clearAfterMs: int("after"))
-        case .popupClear: return int("popup").map { .popupClear(popup: $0) }
-        case .clearAll: return .systemClearAll
-        case .preflight: return .systemPreflight
-        case .snapshot: return .systemSnapshot
-        case .undo: return .undo
-        case .redo: return .redo
-        }
+    /// The first leaf of `kind` in the tree, as it is offered.
+    public static func leaf(_ kind: CommandLeaf.Kind, in groups: [CommandBranch]) -> CommandLeaf? {
+        for group in groups { if let leaf = group.leaves.first(where: { $0.kind == kind }) { return leaf } }
+        return nil
     }
 }
 
-/// Spec 11 §9 as corrected 2026-11-25 — what a macro's row says is wrong with it, in a short tag.
+/// Spec 11 §9 as corrected 2026-12-08 — what a macro's row says is wrong with it, in a short tag.
 public enum MacroCheck {
     /// Whether running macro `from` comes back to macro `target`: it is `target`, or a macro it calls does.
     public static func reaches(_ from: Int, _ target: Int, macros: [Macro]) -> Bool {
@@ -314,6 +306,16 @@ public enum MacroCheck {
             for entry in macro.commands { if case .macro(let next) = entry.command { queue.append(next) } }
         }
         return false
+    }
+
+    /// G-202 — "Edits library ... on a row that holds an edit, a restore, or a media replace or delete": a command that
+    /// changes the library as an edit does (Spec 5 §2).
+    public static func changesLibrary(_ command: Command) -> Bool {
+        switch command {
+        case .edit, .systemRestoreList, .systemRestoreSnapshot: return true
+        case .media(let media): return media.isEdit
+        default: return false
+        }
     }
 
     /// "Recursive (it calls a macro that calls this one ...), Missing (it names a macro, a channel, a stack, an
@@ -339,7 +341,7 @@ public enum MacroCheck {
             missing = true
         }
         if missing { return .missing }
-        if case .edit = command { return .changesLibrary }
+        if changesLibrary(command) { return .changesLibrary }
         return nil
     }
 }

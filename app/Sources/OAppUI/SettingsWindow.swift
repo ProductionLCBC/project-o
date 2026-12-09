@@ -31,8 +31,9 @@ final class SettingsObserver: ObservableObject {
     @Published var newBinding: Command?
     @Published var recorder: KeyRecorder?
     /// Spec 10 §11 as corrected 2026-11-29 — a binding's command "picked in the palette's command browser (Spec 11 §4)
-    /// ... as a sheet on this window": the window controller opens it, and hands back what is picked.
-    var chooseCommand: ((@escaping @MainActor (Command) -> Void) -> Void)?
+    /// ... as a sheet on this window": the window controller opens it, at the row's command for Change Command… (as
+    /// corrected 2026-12-08, G-190), and hands back what is picked.
+    var chooseCommand: ((Command?, @escaping @MainActor (Command) -> Void) -> Void)?
     private var recorderTick: (any ClockTask)?
     /// Spec 10 §11, Network — the + under the OSC out targets: an empty row to type one in.
     @Published var addingTarget = false
@@ -67,13 +68,13 @@ final class SettingsObserver: ObservableObject {
     /// New Binding: "New Binding opens it, then the recorder" — the command picked, then its key pressed.
     func startNewBinding() {
         stopListening()
-        chooseCommand? { [weak self] command in self?.bind(command) }
+        chooseCommand?(nil) { [weak self] command in self?.bind(command) }
     }
 
-    /// "a row's Change Command… opens it again": the row's command replaced by the one picked.
-    func changeCommand(key: String) {
+    /// "a row's Change Command… opens it again": at the row's command, filled in, which the one picked replaces.
+    func changeCommand(key: String, from command: Command? = nil) {
         stopListening()
-        chooseCommand? { [weak self] command in
+        chooseCommand?(command) { [weak self] command in
             self?.commit("keys", SettingsEdits.bindingCommand(key: key, command))
         }
     }
@@ -1033,7 +1034,7 @@ struct KeysPage: View {
                     SettingsRow(keyWords(row.key)) {
                         HStack(spacing: 6) {
                             commandWords(row.command).frame(maxWidth: .infinity, alignment: .leading)
-                            Button(Strings.text(.settingsChangeCommand)) { observer.changeCommand(key: row.key) }.fixedSize()
+                            Button(Strings.text(.settingsChangeCommand)) { observer.changeCommand(key: row.key, from: row.command) }.fixedSize()
                             Button(Strings.text(.settingsChangeKey)) { observer.rekey(row.key) }.fixedSize()
                             Button(Strings.text(.settingsRemoveBinding)) { observer.commit("keys", SettingsEdits.removeBinding(key: row.key)) }.fixedSize()
                         }
@@ -1147,18 +1148,19 @@ final class SettingsWindowController: NSWindowController {
         window.setContentSize(NSSize(width: 920, height: 640))
         window.appearance = NSAppearance(named: .darkAqua)
         super.init(window: window)
-        observer.chooseCommand = { [weak self] done in self?.presentBrowser(done) }
+        observer.chooseCommand = { [weak self] opening, done in self?.presentBrowser(opening, done) }
     }
 
     /// Spec 10 §11 as corrected 2026-11-29 — "Its command is picked in the palette's command browser (Spec 11 §4), its
-    /// Channels group included, as a sheet on this window".
-    private func presentBrowser(_ done: @escaping @MainActor (Command) -> Void) {
+    /// Channels group included, as a sheet on this window"; Change Command… opens it at the row's command (G-190).
+    private func presentBrowser(_ opening: Command?, _ done: @escaping @MainActor (Command) -> Void) {
         guard let window, window.attachedSheet == nil else { return }
         let sheet = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
         sheet.appearance = NSAppearance(named: .darkAqua)
         let (panel, browser) = CommandBrowser.panel(model: observer.model, scope: .keyBinding, action: Strings.text(.settingsUseCommand),
-                                                    heading: Strings.text(.settingsBindingBrowserHeading)) { command in done(command) }
-        browser.machineRoot = SettingsEntry.machineRoot?()
+                                                    heading: Strings.text(.settingsBindingBrowserHeading), opening: opening) { command in
+            done(command)
+        }
         panel.onClose = { [weak window, weak sheet] in
             guard let sheet else { return }
             window?.endSheet(sheet)
@@ -1169,7 +1171,7 @@ final class SettingsWindowController: NSWindowController {
         sheet.contentViewController = controller
         sheet.setContentSize(panel.frame.size)
         window.beginSheet(sheet)
-        sheet.makeFirstResponder(browser.search)
+        sheet.makeFirstResponder(browser.firstFocus ?? browser.search)
     }
 
     @available(*, unavailable)

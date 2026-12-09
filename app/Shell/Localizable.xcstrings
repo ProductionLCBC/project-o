@@ -1129,6 +1129,18 @@
         }
       }
     },
+    "command.cueState" : {
+      "comment" : "Plain name of `cue N state`: fires that cue in the live list, taking up the state the cues before it build first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to cue %lld with the state before it"
+          }
+        }
+      }
+    },
     "command.disarm" : {
       "comment" : "Plain name of `disarm`: the cue armed to fire by itself doesn't.",
       "extractionState" : "manual",
@@ -1153,6 +1165,18 @@
         }
       }
     },
+    "command.itemCueState" : {
+      "comment" : "Plain name of `item N cue M state`: %1$lld is the playlist item, %2$lld the cue, fired with the state the cues before it build.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fire cue %2$lld of item %1$lld with the state before it"
+          }
+        }
+      }
+    },
     "command.itemSection" : {
       "comment" : "Plain name of `item N section \"NAME\"`: %1$lld is the playlist item, %2$@ the section's name.",
       "extractionState" : "manual",
@@ -1173,6 +1197,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fire cue %2$lld of list %1$lld"
+          }
+        }
+      }
+    },
+    "command.listCueState" : {
+      "comment" : "Plain name of `list N cue M state`: %1$lld is the list's number, %2$lld the cue, fired with the state the cues before it build.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fire cue %2$lld of list %1$lld with the state before it"
           }
         }
       }
@@ -2245,6 +2281,198 @@
         }
       }
     },
+    "edit.action.archive" : {
+      "comment" : "An action of an edit in the command browser's form: a playlist's `archive`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        }
+      }
+    },
+    "edit.action.create" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … create`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        }
+      }
+    },
+    "edit.action.cueChannel" : {
+      "comment" : "An action of an edit in the command browser's form: a cue's channel, as the inspector's Channel column sets it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel"
+          }
+        }
+      }
+    },
+    "edit.action.delete" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … delete`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "edit.action.duplicate" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … duplicate`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate"
+          }
+        }
+      }
+    },
+    "edit.action.folder" : {
+      "comment" : "An action of an edit in the command browser's form: a list's `folder \"PATH\"`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to Folder"
+          }
+        }
+      }
+    },
+    "edit.action.insert" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … insert PATH AT VALUE`, into an array.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert"
+          }
+        }
+      }
+    },
+    "edit.action.insertCue" : {
+      "comment" : "An action of an edit in the command browser's form: a list's `insert cues`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert a Cue"
+          }
+        }
+      }
+    },
+    "edit.action.insertItem" : {
+      "comment" : "An action of an edit in the command browser's form: a playlist's `insert items`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insert an Item"
+          }
+        }
+      }
+    },
+    "edit.action.move" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … move`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "edit.action.remove" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … remove`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "edit.action.rename" : {
+      "comment" : "An action of an edit in the command browser's form: a folder's `rename`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename"
+          }
+        }
+      }
+    },
+    "edit.action.renumber" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … renumber N`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renumber"
+          }
+        }
+      }
+    },
+    "edit.action.section" : {
+      "comment" : "An action of an edit in the command browser's form: a cue's section, as the Section menu sets it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section"
+          }
+        }
+      }
+    },
+    "edit.action.set" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … set PATH VALUE`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a Field"
+          }
+        }
+      }
+    },
+    "edit.action.swap" : {
+      "comment" : "An action of an edit in the command browser's form: `edit … swap N`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swap"
+          }
+        }
+      }
+    },
     "edit.audio.crossfade" : {
       "comment" : "An audio transition's type.",
       "extractionState" : "manual",
@@ -2293,6 +2521,114 @@
         }
       }
     },
+    "edit.browser.action" : {
+      "comment" : "A field of the command browser's edit form: what the edit does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Action"
+          }
+        }
+      }
+    },
+    "edit.browser.addField" : {
+      "comment" : "A button of the command browser's text write: another named field of the text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Field"
+          }
+        }
+      }
+    },
+    "edit.browser.after" : {
+      "comment" : "A position in the command browser's edit form. %@ is what is there now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After “%@”"
+          }
+        }
+      }
+    },
+    "edit.browser.allAudioOutputs" : {
+      "comment" : "The last choice of an audio output picker in the command browser: `audio all`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Audio Outputs"
+          }
+        }
+      }
+    },
+    "edit.browser.allChannels" : {
+      "comment" : "The last choice of a channel picker in the command browser: `channel all`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Channels"
+          }
+        }
+      }
+    },
+    "edit.browser.allStacks" : {
+      "comment" : "The last choice of a stack picker in the command browser: `stack all`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Stacks"
+          }
+        }
+      }
+    },
+    "edit.browser.archiveTitle" : {
+      "comment" : "The placeholder of the command browser's Archive title: the engine dates it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its title and date"
+          }
+        }
+      }
+    },
+    "edit.browser.array" : {
+      "comment" : "A field of the command browser's edit form: the array an insert, remove or move names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List"
+          }
+        }
+      }
+    },
+    "edit.browser.at" : {
+      "comment" : "A field of the command browser's edit form: a position in an array.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position"
+          }
+        }
+      }
+    },
     "edit.browser.atEnd" : {
       "comment" : "A field of the command browser: loop, hold or clear.",
       "extractionState" : "manual",
@@ -2301,6 +2637,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "At the end"
+          }
+        }
+      }
+    },
+    "edit.browser.atTheEnd" : {
+      "comment" : "A position in the command browser's edit form: after the last.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the End"
           }
         }
       }
@@ -2341,6 +2689,186 @@
         }
       }
     },
+    "edit.browser.axis" : {
+      "comment" : "A field of the command browser's edit form: a font's variation axis.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Axis"
+          }
+        }
+      }
+    },
+    "edit.browser.badColor" : {
+      "comment" : "Under the command browser's form for a color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That isn’t a color."
+          }
+        }
+      }
+    },
+    "edit.browser.badCount" : {
+      "comment" : "Under the command browser's form. %@ is what was typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t a number of 1 or more."
+          }
+        }
+      }
+    },
+    "edit.browser.badJSON" : {
+      "comment" : "Under the command browser's form for a value typed as JSON.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That isn’t JSON."
+          }
+        }
+      }
+    },
+    "edit.browser.badNumber" : {
+      "comment" : "Under the command browser's form. %@ is what was typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t a number."
+          }
+        }
+      }
+    },
+    "edit.browser.badTime" : {
+      "comment" : "Under the command browser's form. %@ is what was typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t a time: seconds, or minutes and seconds as 1:30."
+          }
+        }
+      }
+    },
+    "edit.browser.badWhole" : {
+      "comment" : "Under the command browser's form. %@ is what was typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” isn’t a whole number."
+          }
+        }
+      }
+    },
+    "edit.browser.before" : {
+      "comment" : "A position in the command browser's edit form. %@ is what is there now.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before “%@”"
+          }
+        }
+      }
+    },
+    "edit.browser.beforeEnd" : {
+      "comment" : "After the command browser's Starts field: seconds before the media's end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "s before the end"
+          }
+        }
+      }
+    },
+    "edit.browser.blackout" : {
+      "comment" : "A field of the command browser: a stack's blackout, on, off or toggled.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blackout"
+          }
+        }
+      }
+    },
+    "edit.browser.build" : {
+      "comment" : "The command browser: `channel N build K`, which a later version brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build…"
+          }
+        }
+      }
+    },
+    "edit.browser.buildRider" : {
+      "comment" : "A write's rider in the command browser that version 2 brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build"
+          }
+        }
+      }
+    },
+    "edit.browser.channelsTransition" : {
+      "comment" : "A clear's transition in the command browser: the channel's own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel’s Transition"
+          }
+        }
+      }
+    },
+    "edit.browser.chase" : {
+      "comment" : "A write's rider in the command browser that version 2 brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chase"
+          }
+        }
+      }
+    },
+    "edit.browser.choose" : {
+      "comment" : "A button of the command browser's Import form: opens a file dialog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose…"
+          }
+        }
+      }
+    },
     "edit.browser.clear" : {
       "comment" : "A choice in the command browser's end behavior field.",
       "extractionState" : "manual",
@@ -2349,6 +2877,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clear"
+          }
+        }
+      }
+    },
+    "edit.browser.clearAfter" : {
+      "comment" : "A field of the command browser: how long a popup shows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear after"
+          }
+        }
+      }
+    },
+    "edit.browser.clearWith" : {
+      "comment" : "A field of the command browser: a clear's transition.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear with"
+          }
+        }
+      }
+    },
+    "edit.browser.color" : {
+      "comment" : "A field of the command browser's edit form: a section's color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        }
+      }
+    },
+    "edit.browser.commandLabel" : {
+      "comment" : "A field of the command browser's edit form: a command typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command"
+          }
+        }
+      }
+    },
+    "edit.browser.content" : {
+      "comment" : "A field of the command browser: what a write puts in the channel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Content"
+          }
+        }
+      }
+    },
+    "edit.browser.crashApp" : {
+      "comment" : "The command browser: `system crash app`, a test.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crash the App"
+          }
+        }
+      }
+    },
+    "edit.browser.crashAppNote" : {
+      "comment" : "What the command browser's Crash the App does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has the app crash, so the engine opens it again."
+          }
+        }
+      }
+    },
+    "edit.browser.crashEngine" : {
+      "comment" : "The command browser: `system crash engine`, a test.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crash the Engine"
+          }
+        }
+      }
+    },
+    "edit.browser.crashEngineNote" : {
+      "comment" : "What the command browser's Crash the Engine does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends the engine with a crash, so the app starts it again."
           }
         }
       }
@@ -2377,6 +3013,54 @@
         }
       }
     },
+    "edit.browser.decibels" : {
+      "comment" : "A unit after a gain field in the command browser: decibels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dB"
+          }
+        }
+      }
+    },
+    "edit.browser.deleteFolderNote" : {
+      "comment" : "Under the command browser's Delete form for a folder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A folder is deleted only when it is empty."
+          }
+        }
+      }
+    },
+    "edit.browser.deleteNote" : {
+      "comment" : "Under the command browser's Delete form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "References to it stay, and the reference report shows them."
+          }
+        }
+      }
+    },
+    "edit.browser.device" : {
+      "comment" : "A field of the command browser's New form: an output's screen or port, an audio output's device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
+          }
+        }
+      }
+    },
     "edit.browser.disarm" : {
       "comment" : "The command browser: `disarm`.",
       "extractionState" : "manual",
@@ -2385,6 +3069,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disarm"
+          }
+        }
+      }
+    },
+    "edit.browser.duplicateCueNote" : {
+      "comment" : "Under the command browser's Duplicate form for a cue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The copy goes just after it."
+          }
+        }
+      }
+    },
+    "edit.browser.duration" : {
+      "comment" : "A field of the command browser: a timer's length.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duration"
+          }
+        }
+      }
+    },
+    "edit.browser.editHeading" : {
+      "comment" : "The command browser's heading when Edit… opens it at a command, filled in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Command"
+          }
+        }
+      }
+    },
+    "edit.browser.end" : {
+      "comment" : "The placeholder of the command browser's Out field: the media's own end.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End"
           }
         }
       }
@@ -2401,6 +3133,66 @@
         }
       }
     },
+    "edit.browser.entry" : {
+      "comment" : "In the command browser's field menu: one entry of a map, under its key.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry"
+          }
+        }
+      }
+    },
+    "edit.browser.field" : {
+      "comment" : "A field of the command browser: a text write's named field, or the part of an object an edit sets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field"
+          }
+        }
+      }
+    },
+    "edit.browser.fieldName" : {
+      "comment" : "The placeholder of a text write's field name in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "edit.browser.folder" : {
+      "comment" : "A field of the command browser's edit form: a library folder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
+          }
+        }
+      }
+    },
+    "edit.browser.folderPath" : {
+      "comment" : "A field of the command browser's New form: a folder's path, as Worship/Hymns.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Path"
+          }
+        }
+      }
+    },
     "edit.browser.freeze" : {
       "comment" : "The command browser: a channel's freeze.",
       "extractionState" : "manual",
@@ -2409,6 +3201,90 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Freeze…"
+          }
+        }
+      }
+    },
+    "edit.browser.from" : {
+      "comment" : "A field of the command browser's edit form: the position a move takes from.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From"
+          }
+        }
+      }
+    },
+    "edit.browser.fromHere" : {
+      "comment" : "A rider's scope in the command browser: `track`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Here On"
+          }
+        }
+      }
+    },
+    "edit.browser.gain" : {
+      "comment" : "A field of the command browser: a gain in decibels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain"
+          }
+        }
+      }
+    },
+    "edit.browser.gainRange" : {
+      "comment" : "Under the command browser's form, for a gain out of range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A gain is from −60 to 60 dB."
+          }
+        }
+      }
+    },
+    "edit.browser.hangEngine" : {
+      "comment" : "The command browser: `system hang engine`, a test.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hang the Engine"
+          }
+        }
+      }
+    },
+    "edit.browser.hangEngineNote" : {
+      "comment" : "What the command browser's Hang the Engine does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stops the engine answering; the outputs keep what was live."
+          }
+        }
+      }
+    },
+    "edit.browser.header" : {
+      "comment" : "A kind of playlist item in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Header"
           }
         }
       }
@@ -2425,6 +3301,30 @@
         }
       }
     },
+    "edit.browser.historyJump" : {
+      "comment" : "The command browser: `history jump N`, which a later version brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jump in History…"
+          }
+        }
+      }
+    },
+    "edit.browser.hit" : {
+      "comment" : "VoiceOver for a field the command browser's search found under an object: its words, then its path.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, field %@"
+          }
+        }
+      }
+    },
     "edit.browser.hold" : {
       "comment" : "A choice in the command browser's end behavior field.",
       "extractionState" : "manual",
@@ -2433,6 +3333,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hold"
+          }
+        }
+      }
+    },
+    "edit.browser.in" : {
+      "comment" : "A field of the command browser: a media write's in-point.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In"
+          }
+        }
+      }
+    },
+    "edit.browser.input" : {
+      "comment" : "A write's content in the command browser that version 1.5 brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Input"
           }
         }
       }
@@ -2473,6 +3397,102 @@
         }
       }
     },
+    "edit.browser.itemsDefault" : {
+      "comment" : "A media write's end action in the command browser: the item's own.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item’s Default"
+          }
+        }
+      }
+    },
+    "edit.browser.key" : {
+      "comment" : "A field of the command browser's edit form: a keyboard key's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key"
+          }
+        }
+      }
+    },
+    "edit.browser.kind" : {
+      "comment" : "A field of the command browser's Insert an Item form: a list or a header.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind"
+          }
+        }
+      }
+    },
+    "edit.browser.label" : {
+      "comment" : "A field of the command browser's Insert an Item form: a header's words.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label"
+          }
+        }
+      }
+    },
+    "edit.browser.laterOneFive" : {
+      "comment" : "A quiet tag on what version 1.5 brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "v1.5"
+          }
+        }
+      }
+    },
+    "edit.browser.laterTwo" : {
+      "comment" : "A quiet tag on what version 2 brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "v2"
+          }
+        }
+      }
+    },
+    "edit.browser.length" : {
+      "comment" : "A field of the command browser: a transition's length.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Length"
+          }
+        }
+      }
+    },
+    "edit.browser.libraryEdits" : {
+      "comment" : "The command browser's group of the edits of the library's objects.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library Edits"
+          }
+        }
+      }
+    },
     "edit.browser.list" : {
       "comment" : "A field of the command browser: a library list.",
       "extractionState" : "manual",
@@ -2493,6 +3513,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Go to a List’s Cue…"
+          }
+        }
+      }
+    },
+    "edit.browser.listItem" : {
+      "comment" : "In the command browser's edit form: one item of an array, by its position.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item"
           }
         }
       }
@@ -2533,6 +3565,78 @@
         }
       }
     },
+    "edit.browser.machineEdits" : {
+      "comment" : "The command browser's group of the edits of this Mac's objects.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Machine Edits"
+          }
+        }
+      }
+    },
+    "edit.browser.media" : {
+      "comment" : "The command browser's group of the media commands.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media"
+          }
+        }
+      }
+    },
+    "edit.browser.mediaDelete" : {
+      "comment" : "The command browser: `media delete ID`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete…"
+          }
+        }
+      }
+    },
+    "edit.browser.mediaImport" : {
+      "comment" : "The command browser: `media import \"PATH\"`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import…"
+          }
+        }
+      }
+    },
+    "edit.browser.mediaRebuild" : {
+      "comment" : "The command browser: `media rebuild`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rebuild"
+          }
+        }
+      }
+    },
+    "edit.browser.mediaReplace" : {
+      "comment" : "The command browser: `media replace OLD NEW`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace…"
+          }
+        }
+      }
+    },
     "edit.browser.mode" : {
       "comment" : "A field of the command browser: play, pause or stop.",
       "extractionState" : "manual",
@@ -2545,6 +3649,78 @@
         }
       }
     },
+    "edit.browser.ms" : {
+      "comment" : "A unit after a field in the command browser: milliseconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ms"
+          }
+        }
+      }
+    },
+    "edit.browser.mute" : {
+      "comment" : "A field of the command browser: a mute, on, off or toggled.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mute"
+          }
+        }
+      }
+    },
+    "edit.browser.needs" : {
+      "comment" : "Under the command browser's form while a field is empty. %@ is the field's label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is needed."
+          }
+        }
+      }
+    },
+    "edit.browser.never" : {
+      "comment" : "The placeholder of the command browser's Clear after field: the popup stays.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never"
+          }
+        }
+      }
+    },
+    "edit.browser.newNote" : {
+      "comment" : "Under the command browser's New form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Made as New on its page makes it."
+          }
+        }
+      }
+    },
+    "edit.browser.newPath" : {
+      "comment" : "A field of the command browser's Rename form for a folder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New path"
+          }
+        }
+      }
+    },
     "edit.browser.next" : {
       "comment" : "The command browser: `next`.",
       "extractionState" : "manual",
@@ -2553,6 +3729,546 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Next"
+          }
+        }
+      }
+    },
+    "edit.browser.nextFree" : {
+      "comment" : "The placeholder of a number in the command browser's edit form: the engine picks the next free one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next free"
+          }
+        }
+      }
+    },
+    "edit.browser.noMatch" : {
+      "comment" : "In the command browser's tree when the search finds nothing: %@ is what was typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No command matches “%@”."
+          }
+        }
+      }
+    },
+    "edit.browser.noSnapshots" : {
+      "comment" : "The command browser's restore form while no snapshot is kept.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No snapshots are kept yet."
+          }
+        }
+      }
+    },
+    "edit.browser.noVersions" : {
+      "comment" : "The command browser's restore form for a list with no kept version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This list has no kept versions."
+          }
+        }
+      }
+    },
+    "edit.browser.none" : {
+      "comment" : "A value in the command browser's edit form: `null`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
+    "edit.browser.noneChosen" : {
+      "comment" : "The placeholder of the command browser's file field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None chosen"
+          }
+        }
+      }
+    },
+    "edit.browser.notAvailable" : {
+      "comment" : "Under the command browser's form for a part a later version brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version can’t make that."
+          }
+        }
+      }
+    },
+    "edit.browser.notSet" : {
+      "comment" : "A value in the command browser's edit form: the part left out, `unset`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Set"
+          }
+        }
+      }
+    },
+    "edit.browser.nothing" : {
+      "comment" : "A write's content in the command browser: `empty`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing"
+          }
+        }
+      }
+    },
+    "edit.browser.nothingToSet" : {
+      "comment" : "In the command browser's form, for a command that takes nothing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to set."
+          }
+        }
+      }
+    },
+    "edit.browser.number" : {
+      "comment" : "A field of the command browser: a number typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Number"
+          }
+        }
+      }
+    },
+    "edit.browser.object.audioOutputs" : {
+      "comment" : "The command browser: the edits of the audio outputs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio Outputs"
+          }
+        }
+      }
+    },
+    "edit.browser.object.audioTransitions" : {
+      "comment" : "The command browser: the edits of the audio transitions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio Transitions"
+          }
+        }
+      }
+    },
+    "edit.browser.object.channels" : {
+      "comment" : "The command browser: the edits of the channels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channels"
+          }
+        }
+      }
+    },
+    "edit.browser.object.cues" : {
+      "comment" : "The command browser: the edits of a list's cues.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cues"
+          }
+        }
+      }
+    },
+    "edit.browser.object.folders" : {
+      "comment" : "The command browser: the edits of the library's folders.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library Folders"
+          }
+        }
+      }
+    },
+    "edit.browser.object.grades" : {
+      "comment" : "The command browser: the edits of the grades.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grades"
+          }
+        }
+      }
+    },
+    "edit.browser.object.inputs" : {
+      "comment" : "The command browser: the edits of the live inputs, which a later version brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inputs"
+          }
+        }
+      }
+    },
+    "edit.browser.object.items" : {
+      "comment" : "The command browser: the edits of a playlist's items.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlist Items"
+          }
+        }
+      }
+    },
+    "edit.browser.object.keys" : {
+      "comment" : "The command browser: the edits of the keyboard's bindings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key Bindings"
+          }
+        }
+      }
+    },
+    "edit.browser.object.lists" : {
+      "comment" : "The command browser: the edits of the lists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lists"
+          }
+        }
+      }
+    },
+    "edit.browser.object.macros" : {
+      "comment" : "The command browser: the edits of the macros, the library's and this Mac's.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macros"
+          }
+        }
+      }
+    },
+    "edit.browser.object.mediaDefaults" : {
+      "comment" : "The command browser: the edits of a media item's defaults.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media Defaults"
+          }
+        }
+      }
+    },
+    "edit.browser.object.outputs" : {
+      "comment" : "The command browser: the edits of the outputs.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outputs"
+          }
+        }
+      }
+    },
+    "edit.browser.object.playlists" : {
+      "comment" : "The command browser: the edits of the playlists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists"
+          }
+        }
+      }
+    },
+    "edit.browser.object.presets" : {
+      "comment" : "The command browser: the edits of the presets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presets"
+          }
+        }
+      }
+    },
+    "edit.browser.object.sectionColors" : {
+      "comment" : "The command browser: the edits of the library's section colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section Colors"
+          }
+        }
+      }
+    },
+    "edit.browser.object.settings" : {
+      "comment" : "The command browser: the edits of this Mac's settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "edit.browser.object.slots" : {
+      "comment" : "The command browser: the edits of a stack's slots.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stack Slots"
+          }
+        }
+      }
+    },
+    "edit.browser.object.stacks" : {
+      "comment" : "The command browser: the edits of the stacks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stacks"
+          }
+        }
+      }
+    },
+    "edit.browser.object.textStyles" : {
+      "comment" : "The command browser: the edits of the text styles.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text Styles"
+          }
+        }
+      }
+    },
+    "edit.browser.object.transitions" : {
+      "comment" : "The command browser: the edits of the transitions.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transitions"
+          }
+        }
+      }
+    },
+    "edit.browser.onThisMac" : {
+      "comment" : "Beside a macro in the command browser that lives on this Mac, not in the library.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On this Mac"
+          }
+        }
+      }
+    },
+    "edit.browser.once" : {
+      "comment" : "A rider's scope in the command browser: `once`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Cue Only"
+          }
+        }
+      }
+    },
+    "edit.browser.one.macro" : {
+      "comment" : "A field of the command browser's edit form: which macro.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macro"
+          }
+        }
+      }
+    },
+    "edit.browser.one.preset" : {
+      "comment" : "A field of the command browser's edit form: which preset.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preset"
+          }
+        }
+      }
+    },
+    "edit.browser.one.textStyle" : {
+      "comment" : "A field of the command browser's edit form: which text style.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text style"
+          }
+        }
+      }
+    },
+    "edit.browser.onlyOnNote" : {
+      "comment" : "Beside the operator lock's value in the command browser: it only turns on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off is the unlock request."
+          }
+        }
+      }
+    },
+    "edit.browser.orLess" : {
+      "comment" : "Beside a number in the command browser: its most.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ or less"
+          }
+        }
+      }
+    },
+    "edit.browser.orMore" : {
+      "comment" : "Beside a number in the command browser: its least.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ or more"
+          }
+        }
+      }
+    },
+    "edit.browser.out" : {
+      "comment" : "A field of the command browser: a media write's out-point.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out"
+          }
+        }
+      }
+    },
+    "edit.browser.outOfRange" : {
+      "comment" : "Under the command browser's form for a number out of range. %@ is its range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This takes %@."
+          }
+        }
+      }
+    },
+    "edit.browser.over" : {
+      "comment" : "A field of the command browser: how long a grade takes to change.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over"
+          }
+        }
+      }
+    },
+    "edit.browser.pastIn" : {
+      "comment" : "After the command browser's seek position: it counts from the media's in-point.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "past the in-point"
+          }
+        }
+      }
+    },
+    "edit.browser.path" : {
+      "comment" : "A field of the command browser: what media import reads.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File or folder"
           }
         }
       }
@@ -2677,6 +4393,18 @@
         }
       }
     },
+    "edit.browser.range" : {
+      "comment" : "Beside a number in the command browser: its range.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ to %@"
+          }
+        }
+      }
+    },
     "edit.browser.redo" : {
       "comment" : "The command browser: `redo`.",
       "extractionState" : "manual",
@@ -2685,6 +4413,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Redo"
+          }
+        }
+      }
+    },
+    "edit.browser.replaceWith" : {
+      "comment" : "A field of the command browser: the item a media replace puts in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace with"
+          }
+        }
+      }
+    },
+    "edit.browser.restoreList" : {
+      "comment" : "The command browser: `system restore list N version K`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore a List Version…"
+          }
+        }
+      }
+    },
+    "edit.browser.restoreSnapshot" : {
+      "comment" : "The command browser: `system restore snapshot \"ID\"`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore a Snapshot…"
+          }
+        }
+      }
+    },
+    "edit.browser.riders" : {
+      "comment" : "A heading in the command browser's write form: what rides with the write.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riders"
+          }
+        }
+      }
+    },
+    "edit.browser.sameItem" : {
+      "comment" : "Under the command browser's media replace form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An item can’t replace itself."
           }
         }
       }
@@ -2701,6 +4489,18 @@
         }
       }
     },
+    "edit.browser.secondsUnit" : {
+      "comment" : "A unit after a time field in the command browser: seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "s"
+          }
+        }
+      }
+    },
     "edit.browser.section" : {
       "comment" : "A field of the command browser: a section's name.",
       "extractionState" : "manual",
@@ -2709,6 +4509,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Section"
+          }
+        }
+      }
+    },
+    "edit.browser.section.duplicate" : {
+      "comment" : "A section action in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate"
+          }
+        }
+      }
+    },
+    "edit.browser.section.hue" : {
+      "comment" : "A section action in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        }
+      }
+    },
+    "edit.browser.section.join" : {
+      "comment" : "A section action in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join the One Before"
+          }
+        }
+      }
+    },
+    "edit.browser.section.move" : {
+      "comment" : "A section action in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move"
+          }
+        }
+      }
+    },
+    "edit.browser.section.remove" : {
+      "comment" : "A section action in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "edit.browser.section.start" : {
+      "comment" : "A section action in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a Section Here"
           }
         }
       }
@@ -2725,6 +4597,30 @@
         }
       }
     },
+    "edit.browser.slide" : {
+      "comment" : "A write's content in the command browser that version 2 brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide"
+          }
+        }
+      }
+    },
+    "edit.browser.slotsRange" : {
+      "comment" : "Beside the timer and popup slots in the command browser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 to 16"
+          }
+        }
+      }
+    },
     "edit.browser.snapshot" : {
       "comment" : "The command browser: `system snapshot`.",
       "extractionState" : "manual",
@@ -2737,6 +4633,18 @@
         }
       }
     },
+    "edit.browser.starts" : {
+      "comment" : "A field of the command browser: how long before the media's end its clear starts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starts"
+          }
+        }
+      }
+    },
     "edit.browser.stop" : {
       "comment" : "A choice in the command browser's transport field.",
       "extractionState" : "manual",
@@ -2745,6 +4653,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop"
+          }
+        }
+      }
+    },
+    "edit.browser.syncOffset" : {
+      "comment" : "A field of the command browser that version 1.5 brings: audio's offset from the picture.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync offset"
+          }
+        }
+      }
+    },
+    "edit.browser.test" : {
+      "comment" : "A quiet tag on the command browser's crash commands.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test"
+          }
+        }
+      }
+    },
+    "edit.browser.tested" : {
+      "comment" : "VoiceOver: a crash command of the command browser. The first %@ is its title, the second the Test tag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@"
           }
         }
       }
@@ -2785,6 +4729,54 @@
         }
       }
     },
+    "edit.browser.title" : {
+      "comment" : "A field of the command browser's edit form: a list's or a playlist's title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
+          }
+        }
+      }
+    },
+    "edit.browser.to" : {
+      "comment" : "A field of the command browser's edit form: where to, or what number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
+          }
+        }
+      }
+    },
+    "edit.browser.topLevel" : {
+      "comment" : "A folder choice in the command browser's edit form: in no folder.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top Level"
+          }
+        }
+      }
+    },
+    "edit.browser.track" : {
+      "comment" : "The command browser: `channel N skip` and `back`, which a later version brings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip or Back…"
+          }
+        }
+      }
+    },
     "edit.browser.transport" : {
       "comment" : "The command browser: a channel's transport.",
       "extractionState" : "manual",
@@ -2809,6 +4801,30 @@
         }
       }
     },
+    "edit.browser.typedPlaceholder" : {
+      "comment" : "The placeholder of the line at the command browser's foot, which takes any command in canonical text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or type a command"
+          }
+        }
+      }
+    },
+    "edit.browser.unavailable" : {
+      "comment" : "VoiceOver: a row of the command browser a later version brings. The first %@ is its title, the second its version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@, not available"
+          }
+        }
+      }
+    },
     "edit.browser.undo" : {
       "comment" : "The command browser: `undo`.",
       "extractionState" : "manual",
@@ -2829,6 +4845,174 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unlock"
+          }
+        }
+      }
+    },
+    "edit.browser.value" : {
+      "comment" : "A field of the command browser's edit form: the value a field is set to.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Value"
+          }
+        }
+      }
+    },
+    "edit.browser.version" : {
+      "comment" : "A field of the command browser: a list's kept version.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        }
+      }
+    },
+    "edit.browser.versionTitle" : {
+      "comment" : "A list's kept version in the command browser. %d is its number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %d"
+          }
+        }
+      }
+    },
+    "edit.browser.with" : {
+      "comment" : "A field of the command browser's edit form: what a swap swaps with.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With"
+          }
+        }
+      }
+    },
+    "edit.browser.withState" : {
+      "comment" : "A checkbox of the command browser's cue commands: `state`, the cue's tracked state with it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the state before it"
+          }
+        }
+      }
+    },
+    "edit.browser.words.end" : {
+      "comment" : "Words the command browser's search also finds the end action by. Space-separated, lowercase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "loop hold end action"
+          }
+        }
+      }
+    },
+    "edit.browser.words.fire" : {
+      "comment" : "Words the command browser's search also finds the cue commands by. Space-separated, lowercase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fire go jump state"
+          }
+        }
+      }
+    },
+    "edit.browser.words.macro" : {
+      "comment" : "Words the command browser's search also finds a macro by. Space-separated, lowercase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macro run"
+          }
+        }
+      }
+    },
+    "edit.browser.words.panic" : {
+      "comment" : "Words the command browser's search also finds Clear All by. Space-separated, lowercase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "panic"
+          }
+        }
+      }
+    },
+    "edit.browser.words.restore" : {
+      "comment" : "Words the command browser's search also finds the restores by. Space-separated, lowercase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "version kept"
+          }
+        }
+      }
+    },
+    "edit.browser.words.timer" : {
+      "comment" : "Words the command browser's search also finds Set a Timer by. Space-separated, lowercase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "countdown count up"
+          }
+        }
+      }
+    },
+    "edit.browser.words.write" : {
+      "comment" : "Words the command browser's search also finds a write by. Space-separated, lowercase.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "media text show content riders transition grade gain"
+          }
+        }
+      }
+    },
+    "edit.browser.write" : {
+      "comment" : "The command browser: a channel's write, its content and riders.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write…"
+          }
+        }
+      }
+    },
+    "edit.browser.writeState" : {
+      "comment" : "A cue channel's state in the command browser: something written.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write"
           }
         }
       }
@@ -3789,6 +5973,354 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Value"
+          }
+        }
+      }
+    },
+    "edit.choice.any" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `any`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Any"
+          }
+        }
+      }
+    },
+    "edit.choice.black" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `black`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black"
+          }
+        }
+      }
+    },
+    "edit.choice.body" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `body`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Body"
+          }
+        }
+      }
+    },
+    "edit.choice.bottom" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `bottom`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bottom"
+          }
+        }
+      }
+    },
+    "edit.choice.center" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `center`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Center"
+          }
+        }
+      }
+    },
+    "edit.choice.device" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `device`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
+          }
+        }
+      }
+    },
+    "edit.choice.display" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `display`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display"
+          }
+        }
+      }
+    },
+    "edit.choice.field" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `field`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Field"
+          }
+        }
+      }
+    },
+    "edit.choice.firstLine" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `firstLine`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First Line"
+          }
+        }
+      }
+    },
+    "edit.choice.freeRun" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `freeRun`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free Run"
+          }
+        }
+      }
+    },
+    "edit.choice.full" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `full`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full"
+          }
+        }
+      }
+    },
+    "edit.choice.left" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `left`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left"
+          }
+        }
+      }
+    },
+    "edit.choice.limited" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `limited`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limited"
+          }
+        }
+      }
+    },
+    "edit.choice.live" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `live`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live"
+          }
+        }
+      }
+    },
+    "edit.choice.media" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `media`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media"
+          }
+        }
+      }
+    },
+    "edit.choice.percent" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `percent`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percent"
+          }
+        }
+      }
+    },
+    "edit.choice.pixels" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `pixels`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pixels"
+          }
+        }
+      }
+    },
+    "edit.choice.pt" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `pt`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points"
+          }
+        }
+      }
+    },
+    "edit.choice.readOnlyMasters" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `readOnlyMasters`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-Only Masters"
+          }
+        }
+      }
+    },
+    "edit.choice.reference" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `reference`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reference"
+          }
+        }
+      }
+    },
+    "edit.choice.right" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `right`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right"
+          }
+        }
+      }
+    },
+    "edit.choice.sdi" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `sdi`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDI"
+          }
+        }
+      }
+    },
+    "edit.choice.sdiEmbedded" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `sdiEmbedded`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SDI Embedded"
+          }
+        }
+      }
+    },
+    "edit.choice.slide" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `slide`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide"
+          }
+        }
+      }
+    },
+    "edit.choice.static" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `static`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Static"
+          }
+        }
+      }
+    },
+    "edit.choice.text" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `text`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        }
+      }
+    },
+    "edit.choice.top" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `top`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top"
+          }
+        }
+      }
+    },
+    "edit.choice.transparent" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `transparent`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transparent"
+          }
+        }
+      }
+    },
+    "edit.choice.writable" : {
+      "comment" : "A word of a set, as the command browser's value menu shows it: `writable`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Writable"
           }
         }
       }
@@ -5041,6 +7573,726 @@
         }
       }
     },
+    "edit.field.advanceAfterMs" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `advanceAfterMs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advance after"
+          }
+        }
+      }
+    },
+    "edit.field.alignment" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `alignment`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alignment"
+          }
+        }
+      }
+    },
+    "edit.field.allCaps" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `allCaps`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All caps"
+          }
+        }
+      }
+    },
+    "edit.field.apiPort" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `apiPort`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "API port"
+          }
+        }
+      }
+    },
+    "edit.field.archived" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `archived`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archived"
+          }
+        }
+      }
+    },
+    "edit.field.audio" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `audio`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio"
+          }
+        }
+      }
+    },
+    "edit.field.audioOutputs" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `audioOutputs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio outputs"
+          }
+        }
+      }
+    },
+    "edit.field.audioTransition" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `audioTransition`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio transition"
+          }
+        }
+      }
+    },
+    "edit.field.author" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `author`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Author"
+          }
+        }
+      }
+    },
+    "edit.field.base" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `base`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Base"
+          }
+        }
+      }
+    },
+    "edit.field.binding" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `binding`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binding"
+          }
+        }
+      }
+    },
+    "edit.field.bindings" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `bindings`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bindings"
+          }
+        }
+      }
+    },
+    "edit.field.blackout" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `blackout`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blackout"
+          }
+        }
+      }
+    },
+    "edit.field.blur" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `blur`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blur"
+          }
+        }
+      }
+    },
+    "edit.field.boxes" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `boxes`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boxes"
+          }
+        }
+      }
+    },
+    "edit.field.brightness" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `brightness`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brightness"
+          }
+        }
+      }
+    },
+    "edit.field.campusName" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `campusName`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Campus name"
+          }
+        }
+      }
+    },
+    "edit.field.ccli" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `ccli`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CCLI song number"
+          }
+        }
+      }
+    },
+    "edit.field.channel" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `channel`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Channel"
+          }
+        }
+      }
+    },
+    "edit.field.channels" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `channels`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device channels"
+          }
+        }
+      }
+    },
+    "edit.field.color" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `color`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        }
+      }
+    },
+    "edit.field.colorRange" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `colorRange`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color range"
+          }
+        }
+      }
+    },
+    "edit.field.command" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `command`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command"
+          }
+        }
+      }
+    },
+    "edit.field.commandBar" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `commandBar`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Command bar"
+          }
+        }
+      }
+    },
+    "edit.field.commands" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `commands`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commands"
+          }
+        }
+      }
+    },
+    "edit.field.contrast" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `contrast`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrast"
+          }
+        }
+      }
+    },
+    "edit.field.copyright" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `copyright`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copyright"
+          }
+        }
+      }
+    },
+    "edit.field.decoderCap" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `decoderCap`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decoder cap"
+          }
+        }
+      }
+    },
+    "edit.field.decoderCapDefault" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `decoderCapDefault`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decoder cap for new channels"
+          }
+        }
+      }
+    },
+    "edit.field.defaultChannel" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `defaultChannel`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop channel"
+          }
+        }
+      }
+    },
+    "edit.field.defaultImportFolder" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `defaultImportFolder`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default import folder"
+          }
+        }
+      }
+    },
+    "edit.field.defaultPreset" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `defaultPreset`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default preset"
+          }
+        }
+      }
+    },
+    "edit.field.defaultStack" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `defaultStack`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default stack"
+          }
+        }
+      }
+    },
+    "edit.field.defaults" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `defaults`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defaults"
+          }
+        }
+      }
+    },
+    "edit.field.delayMs" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `delayMs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delay"
+          }
+        }
+      }
+    },
+    "edit.field.den" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `den`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denominator"
+          }
+        }
+      }
+    },
+    "edit.field.device" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `device`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Device"
+          }
+        }
+      }
+    },
+    "edit.field.dropChannels" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `dropChannels`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop channels"
+          }
+        }
+      }
+    },
+    "edit.field.easing" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `easing`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Easing"
+          }
+        }
+      }
+    },
+    "edit.field.end" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `end`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At the end"
+          }
+        }
+      }
+    },
+    "edit.field.fallback" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `fallback`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallback"
+          }
+        }
+      }
+    },
+    "edit.field.fallbackDevice" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `fallbackDevice`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallback device"
+          }
+        }
+      }
+    },
+    "edit.field.fallbackFont" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `fallbackFont`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fallback font"
+          }
+        }
+      }
+    },
+    "edit.field.fit" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `fit`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fit"
+          }
+        }
+      }
+    },
+    "edit.field.font" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `font`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Font"
+          }
+        }
+      }
+    },
+    "edit.field.format" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `format`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format"
+          }
+        }
+      }
+    },
+    "edit.field.frame" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `frame`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame"
+          }
+        }
+      }
+    },
+    "edit.field.fromStyle" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `fromStyle`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From style"
+          }
+        }
+      }
+    },
+    "edit.field.gain" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `gain`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gain"
+          }
+        }
+      }
+    },
+    "edit.field.gammaBlend" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `gammaBlend`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gamma blend"
+          }
+        }
+      }
+    },
+    "edit.field.genlock" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `genlock`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genlock"
+          }
+        }
+      }
+    },
+    "edit.field.grade" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `grade`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grade"
+          }
+        }
+      }
+    },
+    "edit.field.h" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `h`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "H"
+          }
+        }
+      }
+    },
+    "edit.field.height" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `height`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Height"
+          }
+        }
+      }
+    },
+    "edit.field.host" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `host`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Host"
+          }
+        }
+      }
+    },
+    "edit.field.hue" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `hue`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hue"
+          }
+        }
+      }
+    },
+    "edit.field.image" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `image`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        }
+      }
+    },
+    "edit.field.interlaced" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `interlaced`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interlaced"
+          }
+        }
+      }
+    },
+    "edit.field.key" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `key`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Key"
+          }
+        }
+      }
+    },
+    "edit.field.kind" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `kind`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kind"
+          }
+        }
+      }
+    },
     "edit.field.label" : {
       "comment" : "The inspector's field for a cue's label.",
       "extractionState" : "manual",
@@ -5049,6 +8301,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Label"
+          }
+        }
+      }
+    },
+    "edit.field.layouts" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `layouts`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layouts"
+          }
+        }
+      }
+    },
+    "edit.field.letterSpacing" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `letterSpacing`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letter spacing"
+          }
+        }
+      }
+    },
+    "edit.field.libraryMode" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `libraryMode`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library mode"
+          }
+        }
+      }
+    },
+    "edit.field.lineSpacing" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `lineSpacing`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Line spacing"
+          }
+        }
+      }
+    },
+    "edit.field.loop" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `loop`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loop"
+          }
+        }
+      }
+    },
+    "edit.field.mask" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `mask`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mask"
+          }
+        }
+      }
+    },
+    "edit.field.mediaRoot" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `mediaRoot`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media root"
+          }
+        }
+      }
+    },
+    "edit.field.ms" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `ms`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Length"
+          }
+        }
+      }
+    },
+    "edit.field.mute" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `mute`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mute"
+          }
+        }
+      }
+    },
+    "edit.field.network" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `network`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network"
           }
         }
       }
@@ -5077,6 +8449,198 @@
         }
       }
     },
+    "edit.field.num" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `num`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numerator"
+          }
+        }
+      }
+    },
+    "edit.field.offset" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `offset`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offset"
+          }
+        }
+      }
+    },
+    "edit.field.offsetMs" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `offsetMs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offset"
+          }
+        }
+      }
+    },
+    "edit.field.opacity" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `opacity`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opacity"
+          }
+        }
+      }
+    },
+    "edit.field.operatorLock" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `operatorLock`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Operator lock"
+          }
+        }
+      }
+    },
+    "edit.field.oscInPort" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `oscInPort`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSC in port"
+          }
+        }
+      }
+    },
+    "edit.field.oscOutTargets" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `oscOutTargets`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OSC out targets"
+          }
+        }
+      }
+    },
+    "edit.field.outline" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `outline`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outline"
+          }
+        }
+      }
+    },
+    "edit.field.popups" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `popups`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popup slots"
+          }
+        }
+      }
+    },
+    "edit.field.port" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `port`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port"
+          }
+        }
+      }
+    },
+    "edit.field.preset" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `preset`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preset"
+          }
+        }
+      }
+    },
+    "edit.field.rate" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `rate`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame rate"
+          }
+        }
+      }
+    },
+    "edit.field.ref" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `ref`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Number"
+          }
+        }
+      }
+    },
+    "edit.field.renderSize" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `renderSize`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Render size"
+          }
+        }
+      }
+    },
+    "edit.field.restoreLastState" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `restoreLastState`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore last state"
+          }
+        }
+      }
+    },
+    "edit.field.saturation" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `saturation`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturation"
+          }
+        }
+      }
+    },
     "edit.field.section" : {
       "comment" : "The inspector's field for a cue's section.",
       "extractionState" : "manual",
@@ -5085,6 +8649,486 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Section"
+          }
+        }
+      }
+    },
+    "edit.field.sectionHues" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `sectionHues`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section colors"
+          }
+        }
+      }
+    },
+    "edit.field.serviceDate" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `serviceDate`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service date"
+          }
+        }
+      }
+    },
+    "edit.field.serviceTime" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `serviceTime`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service time"
+          }
+        }
+      }
+    },
+    "edit.field.shadow" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `shadow`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shadow"
+          }
+        }
+      }
+    },
+    "edit.field.shutdownMacro" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `shutdownMacro`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shutdown macro"
+          }
+        }
+      }
+    },
+    "edit.field.size" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `size`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Size"
+          }
+        }
+      }
+    },
+    "edit.field.slots" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `slots`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slots"
+          }
+        }
+      }
+    },
+    "edit.field.startupMacro" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `startupMacro`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startup macro"
+          }
+        }
+      }
+    },
+    "edit.field.switch" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `switch`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch"
+          }
+        }
+      }
+    },
+    "edit.field.syncOffsetMs" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `syncOffsetMs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync offset"
+          }
+        }
+      }
+    },
+    "edit.field.textStyle" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `textStyle`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text style"
+          }
+        }
+      }
+    },
+    "edit.field.textThumbnail" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `textThumbnail`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text thumbnail"
+          }
+        }
+      }
+    },
+    "edit.field.thumbnailMs" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `thumbnailMs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thumbnail at"
+          }
+        }
+      }
+    },
+    "edit.field.thumbnailStack" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `thumbnailStack`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thumbnail stack"
+          }
+        }
+      }
+    },
+    "edit.field.tileLabel" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `tileLabel`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tile label"
+          }
+        }
+      }
+    },
+    "edit.field.timeFormat" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `timeFormat`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time format"
+          }
+        }
+      }
+    },
+    "edit.field.timeZone" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `timeZone`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time zone"
+          }
+        }
+      }
+    },
+    "edit.field.timers" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `timers`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer slots"
+          }
+        }
+      }
+    },
+    "edit.field.tint" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `tint`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tint"
+          }
+        }
+      }
+    },
+    "edit.field.title" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `title`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Title"
+          }
+        }
+      }
+    },
+    "edit.field.trackThrough" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `trackThrough`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Track through"
+          }
+        }
+      }
+    },
+    "edit.field.tracking" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `tracking`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracking"
+          }
+        }
+      }
+    },
+    "edit.field.transition" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `transition`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transition"
+          }
+        }
+      }
+    },
+    "edit.field.transitionOnVariableChange" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `transitionOnVariableChange`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transition on variable change"
+          }
+        }
+      }
+    },
+    "edit.field.transitions" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `transitions`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transitions"
+          }
+        }
+      }
+    },
+    "edit.field.trigger" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `trigger`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trigger"
+          }
+        }
+      }
+    },
+    "edit.field.trimInMs" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `trimInMs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In"
+          }
+        }
+      }
+    },
+    "edit.field.trimOutMs" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `trimOutMs`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out"
+          }
+        }
+      }
+    },
+    "edit.field.type" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `type`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        }
+      }
+    },
+    "edit.field.unit" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `unit`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unit"
+          }
+        }
+      }
+    },
+    "edit.field.usualContent" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `usualContent`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usual content"
+          }
+        }
+      }
+    },
+    "edit.field.value" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `value`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Value"
+          }
+        }
+      }
+    },
+    "edit.field.variations" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `variations`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Variations"
+          }
+        }
+      }
+    },
+    "edit.field.verticalAlignment" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `verticalAlignment`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertical alignment"
+          }
+        }
+      }
+    },
+    "edit.field.video" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `video`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        }
+      }
+    },
+    "edit.field.w" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `w`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W"
+          }
+        }
+      }
+    },
+    "edit.field.weight" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `weight`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weight"
+          }
+        }
+      }
+    },
+    "edit.field.width" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `width`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Width"
+          }
+        }
+      }
+    },
+    "edit.field.x" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `x`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "X"
+          }
+        }
+      }
+    },
+    "edit.field.y" : {
+      "comment" : "A part of an object an edit sets, as the command browser's field menu shows it (Spec 5 §3); its path shows beside it: `y`.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Y"
           }
         }
       }

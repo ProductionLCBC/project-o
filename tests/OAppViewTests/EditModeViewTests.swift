@@ -875,17 +875,17 @@ final class EditModeViewTests: XCTestCase {
         // grouped by what they touch and offering only what exists"; a cue's has no Channels group.
         let (panel, browser) = inspector.browser()
         XCTAssertEqual(panel.save.title, "Add")
-        XCTAssertEqual(browser.nodes.map(\.title), ["Playback", "Stacks and outputs", "Audio", "Macros", "Timers", "Popups", "System"])
+        XCTAssertEqual(browser.nodes.map(\.title), ["Playback", "Stacks and outputs", "Audio", "Macros", "Timers", "Popups", "Media", "System"])
         XCTAssertEqual(browser.nodes[3].children.map(\.title), ["1 · Welcome", "2 · Preshow"])
         XCTAssertTrue(browser.select("1 · Welcome"))
-        XCTAssertEqual(browser.preview.stringValue, "macro 1")
+        XCTAssertEqual(browser.canon.stringValue, "macro 1")
         panel.commit()
         XCTAssertEqual(last(rig), ["edit list 7 cue \(out) insert commands 3 { \"cmd\": \"macro.run\", \"macro\": 1 }"])
         // One with a form: its pickers beside the tree, its canonical text under them; Add inserts it.
         let (second, form) = inspector.browser()
         XCTAssertTrue(form.select("Black Out a Stack…"))
         XCTAssertEqual(form.formTitle.stringValue, "Black Out a Stack")
-        XCTAssertEqual(form.preview.stringValue, "stack 1 blackout on")
+        XCTAssertEqual(form.canon.stringValue, "stack 1 blackout on")
         second.commit()
         XCTAssertEqual(last(rig), ["edit list 7 cue \(out) insert commands 3 { \"cmd\": \"stack.blackout\", \"stack\": 1, \"state\": \"on\" }"])
         // The search narrows the tree; the line at the foot takes any command typed.
@@ -1495,18 +1495,21 @@ final class EditModeViewTests: XCTestCase {
         // The browser, with the Channels group and the macro itself refused.
         let (panel, browser) = commands.browser()
         XCTAssertEqual(browser.nodes.prefix(2).map(\.title), ["Playback", "Channels"])
+        // Spec 11 §4 as corrected 2026-12-08 — one Write… whose Media or Text decides its rows; the later ones last, dimmed.
         XCTAssertEqual(browser.nodes[1].children.map(\.title),
-                       ["Write Media…", "Write Text…", "Clear…", "Reset…", "Play, Pause or Stop…", "Go to a Position…", "At the End…", "Lock or Unlock…", "Freeze…",
-                        "Grade…", "Transition…", "Audio Transition…", "Gain…"])
+                       ["Write…", "Clear…", "Reset…", "Play, Pause or Stop…", "Go to a Position…", "At the End…", "Lock or Unlock…",
+                        "Grade…", "Transition…", "Audio Transition…", "Gain…", "Freeze…", "Skip or Back…", "Build…"])
         XCTAssertFalse(browser.select("1 · Welcome"), "Recursive and not offered")
-        // A write from the pool picks its item in the chooser, inside the form.
-        XCTAssertTrue(browser.select("Write Media…"))
-        let mediaField = try XCTUnwrap(browser.controls.compactMap { $0 as? MediaPickerView }.first)
-        let first = try XCTUnwrap(mediaField.tiles.first?.tile.id)
-        mediaField.pick(first)
-        XCTAssertEqual(browser.preview.stringValue.hasPrefix("channel 1 write media "), true, browser.preview.stringValue)
+        XCTAssertFalse(browser.select("Freeze…"), "v1.5's, not picked")
+        // A write from the pool picks its item in the form's Item menu.
+        XCTAssertTrue(browser.select("Write…"))
+        let media = try XCTUnwrap(browser.controls["media"]?.first as? NSPopUpButton)
+        let item = try XCTUnwrap(media.itemArray.firstIndex { $0.isEnabled && !$0.isSeparatorItem })
+        media.selectItem(at: item)
+        media.sendAction(media.action, to: media.target)
+        XCTAssertTrue(browser.canon.stringValue.hasPrefix("channel 1 write media "), browser.canon.stringValue)
         XCTAssertTrue(browser.select("Clear…"))
-        XCTAssertEqual(browser.preview.stringValue, "channel 1 clear")
+        XCTAssertEqual(browser.canon.stringValue, "channel 1 clear")
         panel.commit()
         XCTAssertEqual(last(rig), ["edit macro 1 insert commands 4 { \"channel\": 1, \"cmd\": \"channel.clear\" }"])
         let rowMenu = try XCTUnwrap(commands.rows[0].menuNow)
@@ -1534,14 +1537,17 @@ final class EditModeViewTests: XCTestCase {
             try ViewStrings.install(transform: transform)
             let rig = try editing()
             let view = rig.view
-            func check(_ what: String) {
-                view.refreshAll()
-                view.layoutSubtreeIfNeeded()
-                if index == 0 { XCTAssertEqual(Audit.unlabeled(in: view), [], "every control has a label (\(what))") }
-                for button in Audit.all(FlatButton.self, in: view) where button.frame.width > 0 {
+            func check(_ what: String, in root: NSView? = nil) {
+                let root = root ?? view
+                if root === view {
+                    view.refreshAll()
+                    view.layoutSubtreeIfNeeded()
+                }
+                if index == 0 { XCTAssertEqual(Audit.unlabeled(in: root), [], "every control has a label (\(what))") }
+                for button in Audit.all(FlatButton.self, in: root) where button.frame.width > 0 {
                     XCTAssertTrue(button.titleFits, "\"\(button.title)\" is clipped (\(what))")
                 }
-                for label in Audit.all(NSTextField.self, in: view)
+                for label in Audit.all(NSTextField.self, in: root)
                 where !label.isEditable && label.tag != Kit.mayTruncate && label.maximumNumberOfLines == 1 && label.frame.width > 0 {
                     XCTAssertFalse(Audit.isCutOff(label), "\"\(label.stringValue)\" is clipped: \(label.frame.width) of \(Kit.width(of: label)) points (\(what))")
                 }
@@ -1571,6 +1577,16 @@ final class EditModeViewTests: XCTestCase {
             for key in [ObjectKey(.grade, 1), ObjectKey(.transition, 3), ObjectKey(.audioTransition, 2), ObjectKey(.textStyle, 1), ObjectKey(.macro, 2)] {
                 rig.model.editing.selectObject(key)
                 check("objects, \(key.kind) \(key.number)")
+            }
+            // Spec 11 §4 as corrected 2026-12-08 for Area 29 — every form of a macro's browser, which holds every command.
+            let (panel, browser) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: Strings.text(.editFormAdd)) { _ in }
+            panel.finish()
+            panel.layoutSubtreeIfNeeded()
+            check("the command browser", in: panel)
+            for leaf in browser.nodes.flatMap(\.children).compactMap(\.leaf) where leaf.canPick {
+                XCTAssertTrue(browser.select(leaf.kind), leaf.title)
+                panel.layoutSubtreeIfNeeded()
+                check("the command browser's \(leaf.kind)", in: panel)
             }
         }
         try ViewStrings.install()

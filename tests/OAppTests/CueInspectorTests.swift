@@ -112,6 +112,12 @@ final class CueInspectorTests: XCTestCase {
         XCTAssertEqual(out.commands.map(\.canEdit), [true, true, false])
         XCTAssertEqual(out.commands.map(\.canMoveUp), [false, true, true])
         XCTAssertEqual(out.commands.map(\.canMoveDown), [true, true, false])
+        // G-202 — the tag "on a row that holds an edit, a restore, or a media replace or delete".
+        let more = try inspector("list-7", uuid: Recorded.list7, cues: [2], row: .header) { document in
+            document.list.cues[2].commands += [GuardedCommand(.systemRestoreList(list: 42, version: 16)), GuardedCommand(.systemRestoreSnapshot(id: "s1")),
+                                               GuardedCommand(.media(.delete(id: "sha256:00", files: nil))), GuardedCommand(.timerStart(timer: 1))]
+        }
+        XCTAssertEqual(more.commands.map(\.warning), [nil, .changesLibrary, .changesLibrary, .changesLibrary, nil])
     }
 
     // MARK: - The Channel column

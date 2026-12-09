@@ -361,6 +361,15 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
         }
     }
 
+    /// Spec 11 §4 as corrected 2026-12-08 (G-190) — "Edit opens the palette's browser at the command's form, filled in";
+    /// Save puts the command back in its place, its guard and the rest of its row kept.
+    func editor(at position: Int) -> (PromptView, CommandBrowserView)? {
+        guard let cue = model.editing.selectedCues.first, cue.commands.indices.contains(position) else { return nil }
+        return CommandBrowser.panel(model: model, macro: nil, opening: cue.commands[position].command) { [weak model] command in
+            model?.editing.setCommand(command, at: position)
+        }
+    }
+
     private func menu(for line: CueCommandLine, at anchor: NSView) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -371,10 +380,7 @@ final class InspectorView: PanelView, EditFocus, NSTextViewDelegate {
             menu.addItem(item)
         }
         add(.editMenuEdit, line.canEdit) { [weak self, weak anchor] in
-            guard let self, let cue = self.model.editing.selectedCues.first, cue.commands.indices.contains(line.position) else { return }
-            let panel = EditPopovers.command(heading: line.name, command: cue.commands[line.position].command, options: self.model.editing.parseOptions) { [weak self] command in
-                self?.model.editing.setCommand(command, at: line.position)
-            }
+            guard let self, let panel = self.editor(at: line.position)?.0 else { return }
             self.host?.present(panel, at: anchor ?? self)
         }
         add(.editMenuMoveUp, line.canMoveUp) { [weak model] in model?.editing.moveCommand(at: line.position, up: true) }

@@ -145,7 +145,8 @@ public struct CueInspector: Equatable, Sendable {
                 let command = row.entry.command
                 let kept = command.isUnknown || command.isInvalid
                 var warning: CueCommandLine.Warning?
-                if kept { warning = .keptVerbatim } else if case .edit = command { warning = .changesLibrary }
+                // G-202 — "on a row that holds an edit, a restore, or a media replace or delete".
+                if kept { warning = .keptVerbatim } else if MacroCheck.changesLibrary(command) { warning = .changesLibrary }
                 return CueCommandLine(position: row.position, name: kept ? command.cmd : KeyWording.plain(command, transitions: catalog.transitions), warning: warning,
                                       canEdit: !kept, canMoveUp: index > 0, canMoveDown: index < rows.count - 1)
             }

@@ -615,6 +615,21 @@ final class LookRenderTests: XCTestCase {
         let (browser, _) = CommandBrowser.panel(model: rig.model, macro: nil) { _ in }
         browser.finish()
         try alone(browser, "popover-command-browser")
+        // Area 29 — a macro's browser with a write's form, a field set on an object, and a command with no form.
+        let (macroPanel, macroBrowser) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add") { _ in }
+        macroPanel.finish()
+        _ = macroBrowser.select(.write)
+        macroBrowser.set("rider.transition", .bool(true))
+        try alone(macroPanel, "popover-command-browser-write")
+        macroBrowser.search.stringValue = "operator lock"
+        macroBrowser.filter("operator lock")
+        _ = macroBrowser.select(.object(.settings), field: "operatorLock.enabled")
+        try alone(macroPanel, "popover-command-browser-field")
+        if case .success(let entry) = CommandText.parse("channel 1 freeze on") {
+            let (later, _) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add", opening: entry.command) { _ in }
+            later.finish()
+            try alone(later, "popover-command-browser-later")
+        }
 
         for page in [EditPage.text, .stacks, .channels, .presets] {
             rig.model.editing.show(page: page)

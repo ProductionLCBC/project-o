@@ -581,6 +581,14 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
         }
     }
 
+    /// Spec 11 §4 as corrected 2026-12-08 (G-190) — Edit opens the browser at the macro's command, filled in.
+    func editor(at position: Int) -> (PromptView, CommandBrowserView)? {
+        guard let macro = model.editing.selectedMacro, macro.commands.indices.contains(position) else { return nil }
+        return CommandBrowser.panel(model: model, macro: macro.number, opening: macro.commands[position].command) { [weak model] command in
+            model?.editing.setMacroCommand(command, at: position)
+        }
+    }
+
     private func menu(for line: CueCommandLine, at anchor: NSView) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -590,11 +598,7 @@ final class MacroCommandsView: NSView, NSTextViewDelegate {
             menu.addItem(item)
         }
         add(.editMenuEdit, line.canEdit) { [weak self, weak anchor] in
-            guard let self, let macro = self.model.editing.selectedMacro, macro.commands.indices.contains(line.position) else { return }
-            let panel = EditPopovers.command(heading: line.name, command: macro.commands[line.position].command,
-                                             options: self.model.editing.parseOptions) { [weak self] command in
-                self?.model.editing.setMacroCommand(command, at: line.position)
-            }
+            guard let self, let panel = self.editor(at: line.position)?.0 else { return }
             self.host?.present(panel, at: anchor ?? self)
         }
         add(.editMenuMoveUp, line.canMoveUp) { [weak model] in model?.editing.moveMacroCommand(at: line.position, up: true) }

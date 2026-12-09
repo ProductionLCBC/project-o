@@ -346,16 +346,23 @@ final class PromptView: Surface {
         return picker
     }
 
-    /// Spec 10 §4's spacing rule for a panel that holds it whole (the media inspector's two popovers, Area 26): 12 from
-    /// every edge, rows 12 apart. Other panels keep the 14 and 8 they were drawn at.
+    /// Spec 10 §4's spacing rule, which every prompt holds since Area 29 (G-204): 12 from every edge, rows 12 apart. A
+    /// panel whose rows line up with a view's own column above it (the media inspector's) fixes its label column's width.
     func holdsSpacingRule(labelWidth: CGFloat? = nil) {
         edge = Kit.inset
         rowGap = Kit.rowGap
         fixedLabelWidth = labelWidth
     }
 
-    private var edge: CGFloat = 14
-    private var rowGap: CGFloat = 8
+    private var edge: CGFloat = Kit.inset
+    private var rowGap: CGFloat = Kit.rowGap
+    /// What stands at the foot's left, level with the buttons: the browser's warning that a command changes the library.
+    var foot: NSView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            if let foot { addSubview(foot) }
+        }
+    }
     /// The label column's width, so a row's control lines up with a view's own column above it (the media inspector's
     /// fields); nil measures the labels.
     private var fixedLabelWidth: CGFloat?
@@ -364,10 +371,12 @@ final class PromptView: Surface {
     func finish() {
         let edge = self.edge, gap = rowGap
         let inner = width - 2 * edge
-        let headingHeight = ceil(heading.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: inner, height: 100)).height ?? 17)
+        // Spec 10 §4, "Spacing" — on the 4-point grid: a title's line takes 20.
+        let measured = heading.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: inner, height: 100)).height ?? 17
+        let headingHeight = ceil(measured / 4) * 4
         var y: CGFloat = edge
         heading.frame = NSRect(x: edge, y: y, width: inner, height: headingHeight)
-        y += headingHeight + (edge == 14 ? 10 : gap)
+        y += headingHeight + gap
         let labelWidth = fixedLabelWidth ?? min(inner * 0.4, (rows.map { Kit.width(of: $0.label) }.max() ?? 0) + 6)
         for (index, row) in rows.enumerated() {
             let height = index < heights.count ? heights[index] : Kit.Height.regular
@@ -395,11 +404,14 @@ final class PromptView: Surface {
         }
         let saveWidth = max(64, save.fitting.width)
         let cancelWidth = max(64, cancel.fitting.width)
-        let buttonsTop = edge == 14 ? y + 2 : y
+        let buttonsTop = y
         save.frame = NSRect(x: width - edge - saveWidth, y: buttonsTop, width: saveWidth, height: Kit.Height.regular)
-        cancel.frame = NSRect(x: save.frame.minX - 8 - cancelWidth, y: buttonsTop, width: cancelWidth, height: Kit.Height.regular)
-        // The panels drawn before the rule end 12 under their buttons too.
-        y = buttonsTop + Kit.Height.regular + (edge == 14 ? 12 : edge)
+        cancel.frame = NSRect(x: save.frame.minX - Kit.controlGap - cancelWidth, y: buttonsTop, width: cancelWidth, height: Kit.Height.regular)
+        // A line of words sits on the buttons' middle; anything else takes their height.
+        let footHeight: CGFloat = foot is NSTextField ? 16 : Kit.Height.regular
+        foot?.frame = NSRect(x: edge, y: buttonsTop + (Kit.Height.regular - footHeight) / 2, width: max(0, cancel.frame.minX - Kit.controlGap - edge),
+                             height: footHeight)
+        y = buttonsTop + Kit.Height.regular + edge
         frame.size = NSSize(width: width, height: y)
     }
 

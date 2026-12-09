@@ -103,7 +103,7 @@ final class SettingsTypingTests: XCTestCase {
         let rig = try DropsViewTests.Rig()
         let observer = SettingsObserver(model: rig.model, clock: rig.clock)
         var picked: ((Command) -> Void)?
-        observer.chooseCommand = { done in picked = done }
+        observer.chooseCommand = { _, done in picked = done }
         let (window, host) = open(observer, page: .keyBindings)
         defer { close(window, host) }
         observer.startNewBinding()
@@ -127,15 +127,37 @@ final class SettingsTypingTests: XCTestCase {
         XCTAssertNil(observer.newBinding)
     }
 
-    /// Spec 10 §11 as corrected 2026-11-29 — "a row's Change Command… opens it again": the row's command replaced.
+    /// Spec 10 §11 as corrected 2026-11-29 — "a row's Change Command… opens it again": the row's command replaced; as
+    /// corrected 2026-12-08 (G-190), the browser opens at the row's command, filled in.
     func test_changeCommandReplacesARowsCommand() throws {
         let rig = try DropsViewTests.Rig()
         let observer = SettingsObserver(model: rig.model, clock: rig.clock)
-        observer.chooseCommand = { done in done(.previous) }
-        observer.changeCommand(key: "space")
+        var opened: Command?
+        observer.chooseCommand = { opening, done in
+            opened = opening
+            done(.previous)
+        }
+        observer.changeCommand(key: "space", from: .next)
+        XCTAssertEqual(opened, .next, "the browser opens at the row's command")
         let sent = try XCTUnwrap(rig.commands.last?.first)
         XCTAssertTrue(sent.hasPrefix("edit keys keyboard \"space\" command "), sent)
         XCTAssertTrue(sent.contains("previous"), sent)
+    }
+
+    /// The Settings window's Change Command… opens the sheet at the binding's command: its form filled in and Save.
+    func test_changeCommandOpensTheSheetFilledIn() throws {
+        let rig = try DropsViewTests.Rig()
+        let controller = SettingsWindowController(model: rig.model, clock: rig.clock)
+        let window = try XCTUnwrap(controller.window)
+        controller.observer.changeCommand(key: "space", from: .cue(3, state: false))
+        let sheet = try XCTUnwrap(window.attachedSheet)
+        let panel = try XCTUnwrap(sheet.contentViewController?.view as? PromptView)
+        let browser = try XCTUnwrap(panel.subviews.compactMap { $0 as? CommandBrowserView }.first)
+        XCTAssertEqual(panel.save.title, "Save")
+        XCTAssertEqual(browser.state?.leaf, .cue)
+        XCTAssertEqual(browser.command, .cue(3, state: false))
+        panel.cancel.onPress?()
+        settle(window.contentView ?? NSView())
     }
 
     /// "as a sheet on this window": the Settings window's New Binding… opens the browser over it, and Cancel closes it.

@@ -88,10 +88,12 @@ public enum KeyWording {
             }
         case .next: return Strings.text(.commandNext)
         case .previous: return Strings.text(.commandPrevious)
-        case .cue(let cue, _): return Strings.text(.commandCue, cue)
-        case .itemCue(let item, let cue, _): return Strings.text(.commandItemCue, item, cue)
+        // Spec 10 §15 as corrected 2026-12-08 for Area 29 — "a fire that takes up its list's state first: "Go to cue 3
+        // with the state before it"".
+        case .cue(let cue, let state): return Strings.text(state ? .commandCueState : .commandCue, cue)
+        case .itemCue(let item, let cue, let state): return Strings.text(state ? .commandItemCueState : .commandItemCue, item, cue)
         case .itemSection(let item, let section): return Strings.text(.commandItemSection, item, section)
-        case .listCue(let list, let cue, _): return Strings.text(.commandListCue, list, cue)
+        case .listCue(let list, let cue, let state): return Strings.text(state ? .commandListCueState : .commandListCue, list, cue)
         case .playlistLoad(let title): return Strings.text(.commandPlaylist, title)
         case .disarm: return Strings.text(.commandDisarm)
         case .systemClearAll: return Strings.text(.commandClearAll)

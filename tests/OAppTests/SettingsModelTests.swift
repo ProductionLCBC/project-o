@@ -220,7 +220,7 @@ final class SettingsModelTests: XCTestCase {
         // The command browser's picks (Spec 11 §4).
         var catalog = Catalog()
         catalog.settings = settings
-        XCTAssertEqual(CommandCatalog.choices(.timer, catalog: catalog, media: []).map(\.title).prefix(2), ["1 Walk-in", "2"])
+        XCTAssertEqual(CommandForms.timers(BrowserContext(catalog: catalog)).map(\.title).prefix(2), ["1 Walk-in", "2"])
     }
 
     /// A new audio output on a device with one channel takes that channel; on any other, its first two.

@@ -181,14 +181,16 @@ final class LookAuditTests: XCTestCase {
             if let prompt = view.prompt { audit("a chip's form", prompt) }
             view.closePrompt()
         }
-        let (browser, commands) = CommandBrowser.panel(model: rig.model, macro: nil) { _ in }
+        // Spec 11 §4 as corrected 2026-12-08 — every form the browser draws, a macro's tree holding every command.
+        let (browser, commands) = CommandBrowser.panel(model: rig.model, scope: .macro(99), action: "Add") { _ in }
         browser.finish()
-        browser.frame = NSRect(x: 0, y: 0, width: 640, height: 520)
         browser.layoutSubtreeIfNeeded()
         found += LookAudit.findings(in: browser).map { "the command browser: \($0)" }
-        _ = commands.select("Write Media…")
-        browser.layoutSubtreeIfNeeded()
-        found += LookAudit.findings(in: browser).map { "the command browser's form: \($0)" }
+        for leaf in commands.nodes.flatMap(\.children).compactMap(\.leaf) where leaf.canPick {
+            XCTAssertTrue(commands.select(leaf.kind), leaf.title)
+            browser.layoutSubtreeIfNeeded()
+            found += LookAudit.findings(in: browser).map { "the command browser's \(leaf.title): \($0)" }
+        }
         for page in [EditPage.text, .stacks, .channels, .presets] {
             rig.model.editing.show(page: page)
             audit("the \(page) page")
