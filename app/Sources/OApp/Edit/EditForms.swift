@@ -301,10 +301,22 @@ public enum EditForms {
         let names = current != .create && !(object == .keys && current == .insert)
         var rows = whichRows(object, state, context, enabled: names)
         let first = separated(object)
-        rows.append(row(.editBrowserAction, [pick("action", all.map { FormChoice(.text($0.rawValue), title($0), separatorBefore: $0 == first) },
-                                                  .medium)]))
+        let refused = isBuiltIn(object, state) ? Self.refusedOnBuiltIns : []
+        rows.append(row(.editBrowserAction, [pick("action", all.map {
+            FormChoice(.text($0.rawValue), title($0), separatorBefore: $0 == first, isDisabled: refused.contains($0))
+        }, .medium)]))
         guard let current else { return rows }
+        if refused.contains(current) { return rows + [.note(Strings.text(.rejectedProtected))] }
         return rows + actionRows(object, current, state, context)
+    }
+
+    /// Spec 5 §6 — "Preset 1 and Transitions 1–3 can't be deleted, renumbered or swapped".
+    static let refusedOnBuiltIns: Set<EditFormAction> = [.delete, .renumber, .swap]
+
+    /// Whether the object picked is one Spec 5 §6 protects.
+    static func isBuiltIn(_ object: EditObject, _ state: FormState) -> Bool {
+        guard let number = state.int("number") else { return false }
+        return builtIn(object).contains(number)
     }
 
     /// Spec 11 §4 — "which one, from what exists: a numbered object by its number and label, a cue by its list and then
@@ -905,6 +917,7 @@ public enum EditForms {
     }
 
     static func edit(_ object: EditObject, _ action: EditFormAction, _ state: FormState, _ context: BrowserContext) throws -> EditCommand {
+        if refusedOnBuiltIns.contains(action), isBuiltIn(object, state) { throw FormProblem.bad(Strings.text(.rejectedProtected)) }
         switch action {
         case .set:
             guard let field = EditFieldList.fields(object).first(where: { $0.path == state.text("field") }), field.value != .group else {

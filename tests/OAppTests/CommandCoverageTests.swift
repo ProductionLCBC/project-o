@@ -73,17 +73,18 @@ final class CommandCoverageTests: XCTestCase {
         XCTAssertEqual(EditForms.actions(.inputs), [], "inputs are v1.5's (G-187)")
     }
 
-    /// The pairs the fixture itself refuses, and why: "Preset 1 and Transitions 1–3 can't be deleted, renumbered or
-    /// swapped" (Spec 5 §6), and the fixture has no others; and output 1 renumbered to 2, the next free number, which
-    /// references in the fixture already name (Spec 5 §6, check 5).
+    /// The pair the fixture itself refuses, and why: output 1 renumbered to 2, the next free number, which references in
+    /// the fixture already name (Spec 5 §6, check 5).
     static let refusedOnTheFixture: [String: RejectionReason] = [
-        "transitions.delete": .protected, "transitions.renumber": .protected,
         "outputs.renumber": .danglingReferences,
     ]
 
     /// The actions with nothing to act on in the fixture: one grade and one output, nothing to swap with; transitions
-    /// 1–3 alone, all built in, which Swap's With leaves out; and each channel with one audio output, nothing to move.
-    static let unbuildableOnTheFixture: Set<String> = ["grades.swap", "outputs.swap", "transitions.swap", "channels.move"]
+    /// 1–3 alone, which "can't be deleted, renumbered or swapped" (Spec 5 §6), so the form builds none of the three for
+    /// them; and each channel with one audio output, nothing to move.
+    static let unbuildableOnTheFixture: Set<String> = [
+        "grades.swap", "outputs.swap", "transitions.delete", "transitions.renumber", "transitions.swap", "channels.move",
+    ]
 
     /// Every field a Set a Field offers, set to a value of its kind, and each one that may be left out unset: the editor
     /// takes each (Spec 5 §6, checks 3 and 4).

@@ -252,4 +252,37 @@ final class CommandFormTests: XCTestCase {
         let output = FormDriver.start(.outputs, .create, context)
         XCTAssertEqual(choices(output, "device").map(\.title), ["Studio Display", "DeckLink SDI 4K"], "G-200 — the devices the engine reports")
     }
+
+    /// Spec 5 §6 — "Preset 1 and Transitions 1–3 can't be deleted, renumbered or swapped": with one picked, those actions
+    /// stay in the menu, dimmed (Spec 10 §4: disabled, not hidden), and one already chosen says why and builds nothing.
+    func test_aBuiltInObjectCantBeDeletedRenumberedOrSwapped() throws {
+        let context = try BrowserFixture.context()
+        func actions(_ state: FormState) -> [String: Bool] {
+            for row in CommandForms.rows(state, context: context) {
+                for control in row.controls where control.key == "action" {
+                    if case .pick(let choices) = control.kind {
+                        return Dictionary(uniqueKeysWithValues: choices.compactMap { choice in
+                            if case .text(let action) = choice.value { return (action, choice.canPick) } else { return nil }
+                        })
+                    }
+                }
+            }
+            return [:]
+        }
+        let picked = FormDriver.start(.transitions, .set, context, which: [("number", .int(2))])
+        let menu = actions(picked)
+        XCTAssertEqual(menu["delete"], false)
+        XCTAssertEqual(menu["renumber"], false)
+        XCTAssertEqual(menu["swap"], false)
+        XCTAssertEqual(menu["set"], true, "its fields are set as any transition's")
+        XCTAssertEqual(menu["duplicate"], true)
+        for action in [EditFormAction.delete, .renumber, .swap] {
+            let state = FormDriver.start(.transitions, action, context, which: [("number", .int(2))])
+            XCTAssertTrue(CommandForms.rows(state, context: context).contains { $0.note == Strings.text(.rejectedProtected) }, "\(action)")
+            XCTAssertEqual(CommandForms.build(FormDriver.fill(state, context), context: context), .bad(Strings.text(.rejectedProtected)), "\(action)")
+        }
+        let preset = FormDriver.start(.presets, .set, context, which: [("number", .int(2))])
+        XCTAssertEqual(actions(preset)["delete"], true, "preset 2 is the library's own")
+        XCTAssertEqual(actions(FormDriver.start(.presets, .set, context, which: [("number", .int(1))]))["delete"], false)
+    }
 }

@@ -134,9 +134,11 @@ public struct FormChoice: Equatable, Sendable {
     /// How deep a field sits in its object, for a field menu (G-193); a group's own row can't be picked.
     public var indent: Int
     public var isGroup: Bool
+    /// Spec 10 §4 — disabled, not hidden: an action the picked object refuses, as a built-in's Delete (Spec 5 §6).
+    public var isDisabled: Bool
 
     public init(_ value: CommandValue, _ title: String, detail: String? = nil, separatorBefore: Bool = false, later: String? = nil,
-                indent: Int = 0, isGroup: Bool = false) {
+                indent: Int = 0, isGroup: Bool = false, isDisabled: Bool = false) {
         self.value = value
         self.title = title
         self.detail = detail
@@ -144,10 +146,11 @@ public struct FormChoice: Equatable, Sendable {
         self.later = later
         self.indent = indent
         self.isGroup = isGroup
+        self.isDisabled = isDisabled
     }
 
     /// Whether picking it is allowed.
-    public var canPick: Bool { later == nil && !isGroup }
+    public var canPick: Bool { later == nil && !isGroup && !isDisabled }
 }
 
 /// One control of a form's row, holding the value under `key`.
